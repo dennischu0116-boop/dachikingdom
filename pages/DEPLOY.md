@@ -11,6 +11,12 @@
 | Build output directory | `dist/pages` |
 | Root directory | 留空（repository 根目錄） |
 
+## v1.5.3 版位預覽
+
+- `preview/v1.5.3-ad-layout` 分支會由 `CF_PAGES_BRANCH` 自動開啟展示廣告版位預覽，不需要加入正式廣告變數。
+- 預覽卡不載入 AdSense、不產生曝光或收益，只用於核對開始畫面、朝堂及系統設定的行動／桌面版面。
+- 正式 Production 分支不會因這個預覽開關顯示模擬版位。
+
 ## 接回 GAS
 
 1. 依專案批准的發布流程將含同站 API 的版本推送到 Google Apps Script，並更新原有正式 `/exec` 部署。原部署網址可沿用，既有 Google OAuth 重新導向 URI 繼續指向該網址。僅推送功能分支時，正式 GAS 的 GitHub Actions 部署不會執行。

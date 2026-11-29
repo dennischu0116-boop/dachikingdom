@@ -1,7 +1,7 @@
 {
   "name": "dachikingdom-tools",
   "private": true,
-  "version": "1.5.2",
+  "version": "1.5.3",
   "scripts": {
     "build:pages": "node scripts/build-pages.mjs",
     "build:beta-preview": "node scripts/build-beta-preview.mjs && tailwindcss -i scripts/beta-preview-tailwind.css -o .beta-preview/tailwind.css --content .beta-preview/index.html --minify",

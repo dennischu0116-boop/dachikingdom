@@ -1,7 +1,31 @@
       let qingRewardGpt;
       const QING_REWARD_TEST_UNIT = '/22639388115/rewarded_web_example';
       const QING_REWARD_TEST_KEY = 'qing_reward_test_throne_frame';
-      const qingRewardTestMode = qingPagesGame && globalThis.QING_REWARD_AD_TEST_MODE === true;
+      const qingDisplayAdPreviewMode = qingPagesGame && globalThis.QING_DISPLAY_AD_PREVIEW_MODE === true;
+      const qingRewardTestMode = qingPagesGame &&
+          (globalThis.QING_REWARD_AD_TEST_MODE === true || qingDisplayAdPreviewMode);
+
+      const QingDisplayAdPreview = ({ placement, dark = false }) => {
+          if (!qingDisplayAdPreviewMode) return null;
+          const placementLabel = placement === 'start' ? '開始畫面' : '朝堂底部';
+          return <aside aria-label={`${placementLabel}廣告版位預覽`}
+              className={`qing-ad-preview mt-4 w-full rounded-lg border border-dashed p-3 text-left ${dark
+                  ? 'border-amber-300/60 bg-stone-950/55 text-amber-50'
+                  : 'border-amber-500 bg-amber-50 text-stone-800'}`}>
+              <div className="flex items-center justify-between gap-3">
+                  <span className={`rounded px-2 py-1 text-sm font-bold ${dark?'bg-amber-100 text-red-950':'bg-amber-800 text-white'}`}>廣告</span>
+                  <span className="text-sm opacity-75">{placementLabel}・響應式版位</span>
+              </div>
+              <div className={`mt-3 flex min-h-[88px] items-center justify-center rounded border ${dark
+                  ? 'border-stone-600 bg-stone-800/80'
+                  : 'border-amber-200 bg-white'}`}>
+                  <div className="text-center">
+                      <b className="block text-base">一般展示廣告預覽</b>
+                      <span className="mt-1 block text-sm opacity-70">正式版有廣告時才顯示；無廣告時整個區域會收起</span>
+                  </div>
+              </div>
+          </aside>;
+      };
       const qingLoadRewardGpt = () => {
           if (!qingRewardGpt) {
               qingRewardGpt = new Promise((resolve, reject) => {
@@ -210,7 +234,7 @@
 
       const QingRewardPanel = ({ reward, loggedIn }) => (
           <section className="col-span-full rounded border border-amber-300 bg-amber-50 p-3 text-stone-900">
-              <h3 className="font-bold">朝堂外框 {reward.testMode && <span className="ml-1 rounded bg-red-800 px-2 py-1 text-sm text-white">廣告測試模式</span>}</h3>
+              <h3 className="font-bold">御前賞賜・朝堂外框 {reward.testMode && <span className="ml-1 rounded bg-red-800 px-2 py-1 text-sm text-white">廣告測試模式</span>}</h3>
               {reward.testMode ? <>
                   <p className="mt-2">使用 Google 官方測試廣告，不會產生廣告收益，也不需要 Google 登入。測試外框只保留在本次瀏覽器工作階段。</p>
                   {reward.unlocked ? <button type="button" onClick={reward.reset}

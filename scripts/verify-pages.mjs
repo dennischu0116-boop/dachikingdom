@@ -18,8 +18,12 @@ const gameJs = read('dist/pages/game.js');
 assert.match(gameJs, /^globalThis.QING_PAGES_GAME = true;/);
 const rewardAdTestMode = process.env.QING_REWARD_AD_TEST_MODE === 'true';
 assert.ok(gameJs.includes(`globalThis.QING_REWARD_AD_TEST_MODE = ${rewardAdTestMode};`));
+const displayAdPreviewMode = process.env.QING_DISPLAY_AD_PREVIEW_MODE === 'true' ||
+  process.env.CF_PAGES_BRANCH === 'preview/v1.5.3-ad-layout';
+assert.ok(gameJs.includes(`globalThis.QING_DISPLAY_AD_PREVIEW_MODE = ${displayAdPreviewMode};`));
 assert.ok(gameJs.includes('/22639388115/rewarded_web_example'));
 assert.ok(gameJs.includes('廣告測試模式'));
+assert.ok(gameJs.includes('qing-ad-preview'));
 assert.match(read('dist/pages/privacy.html'), /隱私權政策/);
 assert.deepEqual(JSON.parse(read('dist/pages/_routes.json')).include, ['/api/game']);
 const publisherId = process.env.QING_ADSENSE_PUBLISHER_ID?.trim();

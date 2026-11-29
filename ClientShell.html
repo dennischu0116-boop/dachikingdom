@@ -165,6 +165,7 @@
                           <EmperorAvatarSelector avatar={avatar} assets={avatarAssets} onChange={changeAvatar} dark />
                       </fieldset>
                       <button disabled={cloudBusy||(gameMode==='challenge'&&challengePoints<=0)} onClick={() => onStart(era,name,{avatar,assets:avatarAssets,gameMode,challengeConfig})} className="w-full bg-yellow-600 text-white py-3 rounded font-bold text-lg shadow-lg hover:bg-yellow-500 transition-transform hover:scale-[1.01] disabled:opacity-40 disabled:cursor-not-allowed">{cloudBusy?cloudOperation:pendingCloudSlot?(cloudDraft?'重試建立雲端存檔':gameMode==='challenge'?`開始${challengeTier.label}挑戰（建立雲端新遊戲）`:'登基大典（建立雲端新遊戲）'):gameMode==='challenge'?(challengePoints?`開始${challengeTier.label}挑戰（${challengePoints}分）`:'請先選擇至少一項挑戰條件'):'登基大典（開始新遊戲）'}</button>
+                      <QingDisplayAdPreview placement="start" dark />
                       {qingPagesGame&&<a href="/privacy" target="_blank" rel="noopener" className="mt-3 block text-sm text-amber-100 underline">隱私權政策</a>}
                       {pendingCloudSlot&&<button type="button" disabled={cloudBusy} onClick={onCancelCloud} className="mt-3 w-full rounded border border-amber-500 px-3 py-2 text-sm disabled:opacity-50">取消建立</button>}
                   </div>
@@ -184,6 +185,12 @@
                       <div className="text-xs mt-1">遊戲進度會自動保存在目前瀏覽器；下載備份可另存到電腦或雲端。</div>
                   </div>
                   <PlayerPreferenceControls preferences={preferences} setPreferences={setPreferences} gameState={preferenceGame}/>
+                  {qingPagesGame&&<section className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-stone-800">
+                      <h4 className="font-bold text-red-950">廣告與贊助</h4>
+                      <p className="mt-1">一般廣告不影響遊戲結果；獎勵廣告必須由玩家主動選擇，提前關閉不會扣除資源。</p>
+                      <p className="mt-2 text-xs text-stone-600">目前狀態：{qingDisplayAdPreviewMode?'v1.5.3 版位預覽・不載入正式廣告':qingRewardTestMode?'Google 獎勵廣告測試模式':'正式廣告未啟用'}</p>
+                      <a href="/privacy" target="_blank" rel="noopener" className="mt-2 inline-block font-bold text-red-900 underline">查看隱私權政策</a>
+                  </section>}
                   {isGameStarted&&gameState?.gameMode==='challenge'&&<div className="rounded-lg border-2 border-red-300 bg-red-50 p-3 mb-4 text-sm text-red-950">
                       <div className="flex justify-between gap-2"><b>🔥 挑戰模式・{challengeTierOf(gameState.challengePoints).label}</b><b>{gameState.challengePoints}分</b></div>
                       <p className="text-xs mt-1 mb-2">挑戰條件已在登基時鎖定，繼位與讀取存檔後仍持續生效。</p>
