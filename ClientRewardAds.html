@@ -1,0 +1,179 @@
+      let qingRewardGpt;
+      const qingLoadRewardGpt = () => {
+          if (!qingRewardGpt) {
+              qingRewardGpt = new Promise((resolve, reject) => {
+                  const gpt = globalThis.googletag ||= { cmd: [] };
+                  const script = document.createElement('script');
+                  const failure = () => {
+                      clearTimeout(timeout);
+                      script.remove();
+                      reject(new Error('目前無法載入廣告。'));
+                  };
+                  const timeout = setTimeout(failure, 8000);
+                  script.async = true;
+                  script.src = 'https://securepubads.g.doubleclick.net/tag/js/gpt.js';
+                  script.onerror = failure;
+                  gpt.cmd.push(() => {
+                      clearTimeout(timeout);
+                      resolve(gpt);
+                  });
+                  document.head.append(script);
+              }).catch(error => {
+                  qingRewardGpt = undefined;
+                  throw error;
+              });
+          }
+          return qingRewardGpt;
+      };
+
+      const qingShowRewardAd = async (adUnit, claimId) => {
+          const gpt = await qingLoadRewardGpt();
+          return new Promise(resolve => {
+              const slot = gpt.defineOutOfPageSlot(adUnit, gpt.enums.OutOfPageFormat.REWARDED);
+              if (!slot) {
+                  resolve('unavailable');
+                  return;
+              }
+              const service = gpt.pubads();
+              let granted = false;
+              let settled = false;
+              const finish = outcome => {
+                  if (settled) return;
+                  settled = true;
+                  clearTimeout(timeout);
+                  for (const [type, handler] of listeners) service.removeEventListener(type, handler);
+                  gpt.destroySlots([slot]);
+                  resolve(outcome);
+              };
+              const timeout = setTimeout(() => finish('unavailable'), 10000);
+              const listeners = [
+                  ['rewardedSlotReady', event => {
+                      if (event.slot !== slot) return;
+                      if (event.makeRewardedVisible()) clearTimeout(timeout);
+                      else finish('unavailable');
+                  }],
+                  // 只用於等候畫面，實際是否發獎一律向後端查詢。
+                  ['rewardedSlotGranted', event => { if (event.slot === slot) granted = true; }],
+                  ['rewardedSlotClosed', event => {
+                      if (event.slot === slot) finish(granted ? 'verifying' : 'closed');
+                  }],
+                  ['slotRenderEnded', event => {
+                      if (event.slot === slot && event.isEmpty) finish('unavailable');
+                  }]
+              ];
+              try {
+                  for (const [type, handler] of listeners) service.addEventListener(type, handler);
+                  slot.setConfig({ targeting: { qing_reward_claim: claimId } });
+                  slot.addService(service);
+                  gpt.enableServices();
+                  gpt.display(slot);
+              } catch (error) {
+                  finish('unavailable');
+              }
+          });
+      };
+
+      const useQingReward = (cloudToken, ads, showCloudLogin, setAudioPause) => {
+          const [status, setStatus] = useState({});
+          const [notice, setNotice] = useState('');
+          const [busy, setBusy] = useState(false);
+          const [confirming, setConfirming] = useState(false);
+          const running = useRef(false);
+          const tokenRef = useRef(cloudToken);
+          tokenRef.current = cloudToken;
+          const unlocked = !!cloudToken && status.token === cloudToken && status.unlocked === true;
+
+          useEffect(() => {
+              let active = true;
+              setNotice('');
+              setConfirming(false);
+              if (qingPagesGame && cloudToken) {
+                  qingCloudGas('getRewardStatus', cloudToken).then(result => {
+                      if (active) setStatus(previous => ({
+                          token: cloudToken, unlocked: !!result.unlocked ||
+                              (previous.token === cloudToken && previous.unlocked)
+                      }));
+                  }).catch(() => {});
+              }
+              return () => { active = false; };
+          }, [cloudToken]);
+
+          const start = async () => {
+              setConfirming(false);
+              if (!ads?.enabled || !cloudToken || running.current) return;
+              running.current = true;
+              setBusy(true);
+              setNotice('正在尋找可播放的獎勵廣告…');
+              try {
+                  const claim = await qingCloudGas('beginRewardAd', cloudToken);
+                  if (tokenRef.current !== cloudToken) return;
+                  if (!claim.unlocked) {
+                      setAudioPause(true);
+                      let outcome;
+                      try {
+                          outcome = await qingShowRewardAd(ads.adUnit, claim.claimId);
+                      } finally {
+                          setAudioPause(false);
+                      }
+                      if (tokenRef.current !== cloudToken) return;
+                      if (outcome !== 'verifying') {
+                          setNotice(outcome === 'closed' ? '廣告已關閉。若已完成觀看，可重新登入查詢。' : '目前沒有可播放的廣告，稍後可再試。');
+                          return;
+                      }
+                      setNotice('正在向伺服器確認獎勵…');
+                  }
+                  for (let i = 0; i < 5; i++) {
+                      if (tokenRef.current !== cloudToken) return;
+                      if (i) await new Promise(resolve => setTimeout(resolve, 1500 * i));
+                      if (tokenRef.current !== cloudToken) return;
+                      const result = claim.unlocked ? claim : await qingCloudGas('getRewardStatus', cloudToken);
+                      if (tokenRef.current !== cloudToken) return;
+                      if (result.unlocked) {
+                          setStatus({ token: cloudToken, unlocked: true });
+                          setNotice('已永久解鎖朝堂外框。');
+                          return;
+                      }
+                  }
+                  setNotice('正在等待平台確認，稍後重新登入即可查詢。');
+              } catch (error) {
+                  if (tokenRef.current === cloudToken) setNotice(error.message || '目前無法播放廣告，請稍後再試。');
+              } finally {
+                  running.current = false;
+                  setBusy(false);
+              }
+          };
+
+          return {
+              unlocked, busy, notice, confirming, start,
+              open: () => cloudToken ? setConfirming(true) : showCloudLogin(),
+              cancel: () => setConfirming(false)
+          };
+      };
+
+      const QingRewardPanel = ({ reward, loggedIn }) => (
+          <section className="col-span-full rounded border border-amber-300 bg-amber-50 p-3 text-stone-900">
+              <h3 className="font-bold">朝堂外框</h3>
+              {reward.unlocked ? <p>此帳號已永久解鎖朝堂外框。</p> : <>
+                  <p>自願觀看一則獎勵廣告，可為此 Google 帳號永久解鎖朝堂外框。</p>
+                  <button type="button" disabled={reward.busy} onClick={reward.open}
+                      className="mt-2 rounded bg-amber-800 px-3 py-2 font-bold text-white disabled:opacity-50">
+                      {loggedIn ? '觀看廣告領取外框' : '登入以領取外框'}
+                  </button>
+              </>}
+              {reward.notice && <p role="status" className="mt-2">{reward.notice}</p>}
+          </section>
+      );
+
+      const QingRewardConsent = ({ reward }) => (
+          <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/70 p-4">
+              <section role="dialog" aria-modal="true" aria-labelledby="reward-consent-title"
+                  className="w-full max-w-sm rounded-lg bg-amber-50 p-5 text-stone-900">
+                  <h2 id="reward-consent-title" className="text-xl font-bold">觀看廣告解鎖朝堂外框</h2>
+                  <p className="my-3">廣告將以全螢幕顯示。完成一則廣告後，經平台驗證即可永久解鎖外框。</p>
+                  <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={reward.cancel} className="rounded bg-stone-200 px-3 py-2">繼續遊玩</button>
+                      <button type="button" onClick={reward.start} className="rounded bg-amber-800 px-3 py-2 font-bold text-white">同意觀看</button>
+                  </div>
+              </section>
+          </div>
+      );

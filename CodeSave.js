@@ -57,14 +57,15 @@ function getCloudPublicConfig() {
 }
 
 /** 建立一次性 OAuth state，支援多個玩家同時開啟登入流程。 */
-function getGoogleAuthUrl(mode) {
+function getGoogleAuthUrl(mode) { return qcsGoogleAuthUrl_(mode, false); }
+function qcsGoogleAuthUrl_(mode, fromPages) {
   try {
     const clientId = qcsClientId_();
     if (!clientId || !qcsClientSecret_()) throw new Error('管理員尚未設定 QING_CLOUD_CLIENT_ID／QING_OAUTH_CLIENT_SECRET');
     const state = qcsRandom_();
     const nonce = qcsRandom_();
     const loginMode = mode === 'same_tab' ? 'same_tab' : 'popup';
-    qcsProperties_().setProperty(QCS_OAUTH_STATE_PREFIX + state, JSON.stringify({ nonce, loginMode, createdAt: Date.now() }));
+    qcsProperties_().setProperty(QCS_OAUTH_STATE_PREFIX + state, JSON.stringify({ nonce, loginMode, fromPages, createdAt: Date.now() }));
     const params = {
       client_id: clientId,
       redirect_uri: qcsRedirectUri_(),
@@ -151,9 +152,9 @@ function qcsOAuthCallback_(e) {
       sessionToken, createdAt: Date.now()
     }));
     success = true;
-    message = loginMode === 'same_tab'
-      ? 'Google 帳號授權成功，正在自動返回大清帝國。'
-      : 'Google 帳號授權成功，原本的遊戲分頁將自動完成登入。';
+    if (loginMode === 'popup') message = 'Google 帳號授權成功，原本的遊戲分頁將自動完成登入。';
+    else if (stateData.fromPages) message = 'Google 帳號授權成功，請點下方按鈕返回遊戲。';
+    else message = 'Google 帳號授權成功，正在自動返回大清帝國。';
   } catch (err) {
     console.error('OAuth callback: ' + err);
     message = '登入未完成：' + String(err.message || err);
@@ -166,17 +167,25 @@ function qcsOAuthCallback_(e) {
 
   const safeMessage = qcsHtmlEscape_(message);
   const closeButton = '<button onclick="window.close()" style="margin-top:14px;padding:10px 18px;border:0;border-radius:8px;background:#e7e5e4;color:#292524;font-weight:bold">關閉此登入視窗</button>';
+  const pagesSameTab = loginMode === 'same_tab' && stateData?.fromPages === true;
+  const pagesUrl = 'https://dachikingdom.pages.dev/';
   const returnUrl = qcsSafeJsonForHtml_(qcsRedirectUri_());
-  const automaticAction = loginMode === 'same_tab'
-    ? '<script>setTimeout(function(){window.location.replace(' + returnUrl + ');},900);</script>'
-    : success ? '<script>setTimeout(function(){window.close();},700);</script>' : '';
+  const controls = pagesSameTab
+    ? '<a href="' + pagesUrl + '" target="_top" style="display:inline-block;padding:10px 18px;background:#fef3c7;color:#78350f">返回大清帝國</a>'
+    : closeButton;
+  let automaticAction = '';
+  if (!pagesSameTab && loginMode === 'same_tab') {
+    automaticAction = '<script>setTimeout(function(){window.location.replace(' + returnUrl + ');},900);</script>';
+  } else if (loginMode === 'popup' && success) {
+    automaticAction = '<script>setTimeout(function(){window.close();},700);</script>';
+  }
   return HtmlService.createHtmlOutput(
     '<!doctype html><html><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>大清帝國 Google 登入</title></head>' +
     '<body style="font-family:Arial,sans-serif;padding:28px;text-align:center;background:#fffdf5;color:#292524">' +
     '<h2>' + (success ? 'Google 授權成功' : 'Google 登入未完成') + '</h2>' +
-    '<p style="line-height:1.8">' + safeMessage + '</p>' + closeButton +
+    '<p style="line-height:1.8">' + safeMessage + '</p>' + controls +
     '<p style="font-size:12px;color:#78716c;margin-top:22px">若瀏覽器未自動關閉或返回，可使用上方按鈕後回到遊戲。</p>' +
     automaticAction +
     '</body></html>'
@@ -586,4 +595,103 @@ function deleteCloudSave(sessionToken, slot, expectedRevision, expectedIdentity)
       return { ok:true };
     });
   });
+}
+
+// 玩家獎勵與存檔槽分開管理。帳號識別碼與廣告交易識別碼只保存雜湊。
+const QPR_SHEET = '玩家廣告獎勵';
+const QPR_HEADERS = ['account', 'claim', 'expiresAt', 'lastAttemptAt', 'transaction', 'unlockedAt'];
+const QPR_CLAIM_TTL_MS = 24 * 60 * 60 * 1000;
+const QPR_RETRY_MS = 30 * 1000;
+
+function qprPublicAdConfig_() {
+  const properties = qcsProperties_();
+  const adUnit = properties.getProperty('QING_REWARD_GPT_UNIT') || '';
+  const verifier = properties.getProperty('QING_REWARD_VERIFIER_SECRET') || '';
+  const enabled = properties.getProperty('QING_REWARD_ADS_ENABLED') === 'true' &&
+    /^\/\d+(?:,\d+)?\/[A-Za-z0-9_/-]{1,180}$/.test(adUnit) && verifier.length >= 43 &&
+    verifier !== properties.getProperty('QING_PAGES_API_SECRET');
+  return { enabled, adUnit: enabled ? adUnit : '' };
+}
+
+function qprSheet_(create) {
+  const book = SpreadsheetApp.openById(QING_SPREADSHEET_ID);
+  let sheet = book.getSheetByName(QPR_SHEET);
+  if (!sheet && create) {
+    sheet = book.insertSheet(QPR_SHEET);
+    sheet.appendRow(QPR_HEADERS);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function qprFind_(sheet, column, value) {
+  const last = sheet?.getLastRow() || 0;
+  if (last < 2) return 0;
+  const hit = sheet.getRange(2, column, last - 1, 1).createTextFinder(value)
+    .matchEntireCell(true).matchCase(true).findNext();
+  return hit ? hit.getRow() : 0;
+}
+
+function qprStatus_(sessionToken) {
+  const account = qcsSha256_('reward:' + qcsUser_(sessionToken).id);
+  const sheet = qprSheet_(false);
+  const row = qprFind_(sheet, 1, account);
+  const unlocked = !!(row && sheet.getRange(row, 6).getValue());
+  return { ok: true, unlocked };
+}
+
+function qprBegin_(sessionToken) {
+  if (!qprPublicAdConfig_().enabled) return { ok: false, error: '獎勵廣告目前未開放。' };
+  const account = qcsSha256_('reward:' + qcsUser_(sessionToken).id);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    const sheet = qprSheet_(true);
+    const row = qprFind_(sheet, 1, account);
+    const previous = row ? sheet.getRange(row, 1, 1, QPR_HEADERS.length).getValues()[0] : [];
+    if (previous[5]) return { ok: true, unlocked: true };
+
+    const now = Date.now();
+    if (now - Number(previous[3] || 0) < QPR_RETRY_MS) {
+      return { ok: false, error: '請等候 30 秒後再嘗試觀看。' };
+    }
+    const validClaim = Number(previous[2]) > now;
+    const claimId = validClaim ? String(previous[1]) : 'reward_' + qcsRandom_();
+    const expiresAt = validClaim ? Number(previous[2]) : now + QPR_CLAIM_TTL_MS;
+    const values = [account, claimId, expiresAt, now, '', ''];
+    if (row) sheet.getRange(row, 1, 1, values.length).setValues([values]);
+    else sheet.appendRow(values);
+    SpreadsheetApp.flush();
+    return { ok: true, unlocked: false, claimId };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// 只由已驗證廣告平台通知的伺服器呼叫；瀏覽器傳輸方法清單沒有這個入口。
+function qprComplete_(claimId, transactionId) {
+  if (typeof claimId !== 'string' || !/^reward_[a-f0-9]{64}$/.test(claimId) ||
+      typeof transactionId !== 'string' || !transactionId.trim() || transactionId.length > 256) {
+    return { ok: false, error: '廣告驗證資料格式無效。' };
+  }
+  const transaction = qcsSha256_('transaction:' + transactionId);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    const sheet = qprSheet_(false);
+    const row = qprFind_(sheet, 2, claimId);
+    const used = qprFind_(sheet, 5, transaction);
+    if (used) return used === row && row
+      ? { ok: true, unlocked: true } : { ok: false, error: '交易已結算。' };
+    if (!row) return { ok: false, error: '找不到獎勵請求。' };
+    const values = sheet.getRange(row, 1, 1, QPR_HEADERS.length).getValues()[0];
+    if (values[5]) return { ok: false, error: '此帳號已發放獎勵。' };
+    const now = Date.now();
+    if (Number(values[2]) < now) return { ok: false, error: '獎勵請求已逾時。' };
+    sheet.getRange(row, 5, 1, 2).setValues([[transaction, now]]);
+    SpreadsheetApp.flush();
+    return { ok: true, unlocked: true };
+  } finally {
+    lock.releaseLock();
+  }
 }

@@ -934,6 +934,7 @@
           </div>
       </div>}
       {appBooting&&<AppLoadingScreen/>}
+      {reward.confirming && currentView === 'THRONE' && !isTransitioning && <QingRewardConsent reward={reward} />}
       {(!isGameStarted||pendingCloudNewGameSlot) && <StartScreen onStart={handleStartGame} onSettings={()=>setShowSystemSettings(true)} onHelp={()=>{setManualTab('PALACE');setShowGameManual(true);}} onUpdates={()=>setShowReleaseNotes(true)} onCloud={()=>setShowCloudPanel(true)} cloudStatus={cloudUser?'管理雲端存檔':'Google 登入／雲端存檔'} pendingCloudSlot={pendingCloudNewGameSlot} onCancelCloud={cancelCloudNewGame} cloudBusy={!!cloudOperation} cloudDraft={cloudDraftRef.current} cloudOperation={cloudOperation} audioMuted={preferences.muted} onToggleAudio={togglePalaceAudio} />}
       {activeTutorial && <TutorialModal />}
       {isTransitioning && <TransitionScreen />}
@@ -1049,7 +1050,7 @@
           </div>
         )}
 
-        <main className="game-main-surface flex-1 relative bg-amber-50 border-4 border-double border-stone-300 rounded-xl shadow-xl overflow-hidden">
+        <main className="game-main-surface flex-1 relative bg-amber-50 border-4 border-double border-stone-300 rounded-xl shadow-xl overflow-hidden" data-reward-frame={currentView === 'THRONE' && reward.unlocked ? true : undefined}>
            {currentView === 'THRONE' && (
              <div className="throne-columns grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-3 md:p-4 h-full overflow-y-auto">
                 {(rescueCandidates.length>0||gameState.annualSummary?.report)&&<div className="col-span-full flex flex-wrap gap-2">
@@ -1136,6 +1137,8 @@
                       <div ref={logScrollRef} data-scroll-key="throne-log" onScroll={event=>{const element=event.currentTarget;logWasAtBottomRef.current=element.scrollHeight-element.scrollTop-element.clientHeight<12;}} className="flex-1 text-sm space-y-1 font-serif overflow-y-auto">{(logExpanded ? logs : logs.slice(-100)).map((log, i) => <div key={`${logExpanded?'all':'recent'}-${i}`} className="border-b border-dashed border-gray-100 pb-1">{log}</div>)}<div /></div>
                    </div>
                 </div>
+                {qingPagesGame && (cloudConfig.rewardAds?.enabled || reward.unlocked) && !isTransitioning &&
+                    !recruitReveal && !consortVisitTransition && <QingRewardPanel reward={reward} loggedIn={!!cloudUser} />}
              </div>
            )}
 

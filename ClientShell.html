@@ -1,32 +1,38 @@
-      const qingCloudGas = (method, ...args) => new Promise((resolve, reject) => {
-          if (typeof google === 'undefined' || !google.script?.run) {
-              reject(new Error('雲端功能只能在正式的 Google Apps Script 網頁中使用。'));
-              return;
+      const qingPagesGame = globalThis.QING_PAGES_GAME === true;
+      const qingServerAvailable = () => qingPagesGame || (typeof google !== 'undefined' && !!google.script?.run);
+      const qingGameApi = (method, ...args) => {
+          if (qingPagesGame) {
+              return fetch('/api/game', {
+                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ method, args })
+              }).then(async response => {
+                  const result = await response.json().catch(() => null);
+                  if (!response.ok || !result || !Object.hasOwn(result, 'data')) {
+                      throw new Error(result?.error || '遊戲雲端服務暫時無法連線。');
+                  }
+                  return result.data;
+              });
           }
-          const runner = google.script.run
-              .withSuccessHandler(result => {
-                  if(result && result.ok === false) {
-                      const error=new Error(result.error || '雲端操作失敗');
-                      error.conflict=!!result.conflict;
-                      reject(error);
-                  } else resolve(result);
-              })
-              .withFailureHandler(error => reject(new Error(error?.message || String(error || '雲端服務連線失敗'))));
-          try {
-              if (method === 'getCloudPublicConfig') runner.getCloudPublicConfig();
-              else if (method === 'getGoogleAuthUrl') runner.getGoogleAuthUrl(...args);
-              else if (method === 'consumeCloudLoginHandoff') runner.consumeCloudLoginHandoff(...args);
-              else if (method === 'logoutCloudSession') runner.logoutCloudSession(...args);
-              else if (method === 'listCloudSaves') runner.listCloudSaves(...args);
-              else if (method === 'loadCloudSave') runner.loadCloudSave(...args);
-              else if (method === 'saveCloudGame') runner.saveCloudGame(...args);
-              else if (method === 'renameCloudSave') runner.renameCloudSave(...args);
-              else if (method === 'deleteCloudSave') runner.deleteCloudSave(...args);
-              else reject(new Error('不支援的雲端操作。'));
-          } catch (error) {
-              reject(error);
+          return new Promise((resolve, reject) => {
+              if (!qingServerAvailable()) {
+                  reject(new Error('請由正式發佈的網頁開啟遊戲。'));
+                  return;
+              }
+              const runner = google.script.run
+                  .withSuccessHandler(resolve)
+                  .withFailureHandler(error => reject(new Error(error?.message || String(error || '雲端服務連線失敗'))));
+              runner[method](...args);
+          });
+      };
+      const qingCloudGas = async (method, ...args) => {
+          const result = await qingGameApi(method, ...args);
+          if (result?.ok === false) {
+              const error = new Error(result.error || '雲端操作失敗');
+              error.conflict = !!result.conflict;
+              throw error;
           }
-      });
+          return result;
+      };
 
       const emperorAvatarDataBytes=value=>{
           const encoded=String(value||'').split(',')[1]||'';
@@ -159,6 +165,7 @@
                           <EmperorAvatarSelector avatar={avatar} assets={avatarAssets} onChange={changeAvatar} dark />
                       </fieldset>
                       <button disabled={cloudBusy||(gameMode==='challenge'&&challengePoints<=0)} onClick={() => onStart(era,name,{avatar,assets:avatarAssets,gameMode,challengeConfig})} className="w-full bg-yellow-600 text-white py-3 rounded font-bold text-lg shadow-lg hover:bg-yellow-500 transition-transform hover:scale-[1.01] disabled:opacity-40 disabled:cursor-not-allowed">{cloudBusy?cloudOperation:pendingCloudSlot?(cloudDraft?'重試建立雲端存檔':gameMode==='challenge'?`開始${challengeTier.label}挑戰（建立雲端新遊戲）`:'登基大典（建立雲端新遊戲）'):gameMode==='challenge'?(challengePoints?`開始${challengeTier.label}挑戰（${challengePoints}分）`:'請先選擇至少一項挑戰條件'):'登基大典（開始新遊戲）'}</button>
+                      {qingPagesGame&&<a href="/privacy" target="_blank" rel="noopener" className="mt-3 block text-sm text-amber-100 underline">隱私權政策</a>}
                       {pendingCloudSlot&&<button type="button" disabled={cloudBusy} onClick={onCancelCloud} className="mt-3 w-full rounded border border-amber-500 px-3 py-2 text-sm disabled:opacity-50">取消建立</button>}
                   </div>
               </div>
@@ -190,6 +197,7 @@
                       <button disabled={!isGameStarted} onClick={onDownload} className="p-3 rounded bg-indigo-700 text-white font-bold disabled:opacity-40">📄 下載備份</button>
                       <button onClick={onImport} className="col-span-2 p-3 rounded bg-blue-800 text-white font-bold">📥 導入存檔（TXT／JSON／代碼）</button>
                   </div>
+                  {qingPagesGame&&<a href="/privacy" target="_blank" rel="noopener" className="mt-4 inline-block text-sm text-stone-900 underline">隱私權政策</a>}
                   <div className="mt-4 border-t border-stone-300 pt-4">
                       <div className="font-bold text-red-900 mb-1">重新開始新遊戲</div>
                       <p className="text-xs text-stone-600 mb-3">清除目前王朝、成就與本機進度；雲端排行榜舊紀錄不會刪除，新遊戲會使用全新的遊戲編號。</p>

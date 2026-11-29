@@ -44,6 +44,61 @@ function doGet(e) {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
+// 瀏覽器只可透過 Pages 的同站代理呼叫這些既有遊戲端點。
+function doPost(e) {
+  const output = data => ContentService.createTextOutput(
+    JSON.stringify({ transport: 'qing-pages-v1', ...data })
+  ).setMimeType(ContentService.MimeType.JSON);
+  let request;
+  try {
+    if (String(e?.postData?.type || '').split(';')[0].trim() !== 'application/json' || !e.postData.contents ||
+        e.postData.contents.length > 8000000) {
+      return output({ ok: false, error: '請求格式或大小無效。' });
+    }
+    request = JSON.parse(e.postData.contents);
+    const properties = PropertiesService.getScriptProperties();
+    if (request?.kind === 'rewardCompletion') {
+      const verifier = properties.getProperty('QING_REWARD_VERIFIER_SECRET');
+      if (verifier === properties.getProperty('QING_PAGES_API_SECRET') ||
+          !qprSecretMatches_(verifier, request.secret)) {
+        return output({ ok: false, status: 403, error: '來源驗證失敗。' });
+      }
+      const result = qprComplete_(request.claimId, request.transactionId);
+      return output(result.ok ? { ok: true, data: result } : result);
+    }
+    if (!qprSecretMatches_(properties.getProperty('QING_PAGES_API_SECRET'), request?.secret)) {
+      return output({ ok: false, status: 403, error: '來源驗證失敗。' });
+    }
+
+    // OAuth 回呼與帳號資料仍走原有伺服器邏輯；不接受由瀏覽器指定回跳網址。
+    const methods = {
+      getCloudPublicConfig: () => ({ ...getCloudPublicConfig(), rewardAds: qprPublicAdConfig_() }),
+      getGoogleAuthUrl: mode => qcsGoogleAuthUrl_(mode, true),
+      consumeCloudLoginHandoff, logoutCloudSession, listCloudSaves, loadCloudSave,
+      saveCloudGame, renameCloudSave, deleteCloudSave,
+      getLeaderboard, getLeaderboardAvatar, submitLeaderboardScore, importExistingLeaderboardScores,
+      getRewardStatus: qprStatus_, beginRewardAd: qprBegin_
+    };
+    if (!Object.prototype.hasOwnProperty.call(methods, request.method) ||
+        !Array.isArray(request.args) || request.args.length > 8) {
+      return output({ ok: false, error: '不支援的遊戲操作。' });
+    }
+    return output({ ok: true, data: methods[request.method](...request.args) });
+  } catch (error) {
+    console.warn('Pages game request failed');
+    return output({ ok: false, error: '遊戲服務暫時無法完成操作。' });
+  }
+}
+
+function qprSecretMatches_(secret, supplied) {
+  if (!secret || secret.length < 43 || typeof supplied !== 'string' || supplied.length !== secret.length) return false;
+  const left = qcsSha256_(secret);
+  const right = qcsSha256_(supplied);
+  let difference = 0;
+  for (let i = 0; i < left.length; i++) difference |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return difference === 0;
+}
+
 /** 將拆分後的 HTML／CSS／前端程式依 Index.html 的順序組合成同一個頁面。 */
 function include(filename) {
   return HtmlService.createTemplateFromFile(filename).getRawContent();

@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { onRequest } from '../functions/api/game.js';
+
+const read = name => fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+const origin = 'https://dachikingdom.pages.dev';
+const execUrl = 'https://script.google.com/macros/s/test-deployment/exec';
+const pagesSecret = 'p'.repeat(64);
+const verifierSecret = 'v'.repeat(64);
+
+const html = read('dist/pages/index.html');
+assert.match(html, /name="viewport"/);
+assert.match(html, /src="\/game\.js"/);
+assert.doesNotMatch(html, /<\?!=|text\/babel|node_modules|cdn\.tailwindcss/);
+assert.match(read('dist/pages/game.js'), /^globalThis.QING_PAGES_GAME = true;/);
+assert.match(read('dist/pages/privacy.html'), /隱私權政策/);
+assert.deepEqual(JSON.parse(read('dist/pages/_routes.json')).include, ['/api/game']);
+const publisherId = process.env.QING_ADSENSE_PUBLISHER_ID?.trim();
+if (publisherId) {
+  assert.ok(html.includes(`name="google-adsense-account" content="${publisherId}"`));
+  assert.equal(read('dist/pages/ads.txt'), `google.com, ${publisherId.slice(3)}, DIRECT, f08c47fec0942fa0\n`);
+} else {
+  assert.ok(!fs.existsSync(new URL('../dist/pages/ads.txt', import.meta.url)));
+}
+
+const properties = new Map([['QING_PAGES_API_SECRET', pagesSecret]]);
+const rows = [];
+const range = (firstRow, firstColumn, height = 1, width = 1) => ({
+  getValue: () => rows[firstRow - 1]?.[firstColumn - 1],
+  getValues: () => rows.slice(firstRow - 1, firstRow - 1 + height)
+    .map(row => row.slice(firstColumn - 1, firstColumn - 1 + width)),
+  setValues: (values) => values.forEach((row, index) => {
+    rows[firstRow - 1 + index].splice(firstColumn - 1, width, ...row);
+  }),
+  createTextFinder: value => ({
+    matchEntireCell() { return this; },
+    matchCase() { return this; },
+    findNext() {
+      const index = rows.slice(firstRow - 1, firstRow - 1 + height)
+        .findIndex(row => row[firstColumn - 1] === value);
+      return index < 0 ? null : { getRow: () => firstRow + index };
+    }
+  })
+});
+const sheet = {
+  appendRow: row => rows.push([...row]),
+  setFrozenRows: () => {},
+  getLastRow: () => rows.length,
+  getRange: range
+};
+const book = {
+  getSheetByName: () => rows.length ? sheet : null,
+  insertSheet: () => sheet
+};
+let now = Date.UTC(2026, 10, 29);
+let held = false;
+let sequence = 0;
+const ctx = vm.createContext({
+  console: { warn() {}, error() {} },
+  Date: class extends Date { static now() { return now; } },
+  PropertiesService: { getScriptProperties: () => ({
+    getProperty: key => properties.get(key),
+    setProperty: (key, value) => properties.set(key, value),
+    deleteProperty: key => properties.delete(key)
+  }) },
+  HtmlService: { createHtmlOutput: value => value },
+  ScriptApp: { getService: () => ({ getUrl: () => execUrl }) },
+  ContentService: {
+    MimeType: { JSON: 'json' },
+    createTextOutput: text => ({ setMimeType: () => text })
+  },
+  LockService: { getScriptLock: () => ({
+    waitLock() { assert.equal(held, false); held = true; },
+    releaseLock() { assert.equal(held, true); held = false; }
+  }) },
+  SpreadsheetApp: { openById: () => book, flush() { assert.equal(held, true); } }
+});
+vm.runInContext(read('程式碼.js') + '\n' + read('CodeSave.js'), ctx);
+ctx.qcsSha256_ = value => createHash('sha256').update(value).digest('base64url');
+ctx.qcsRandom_ = () => (++sequence).toString(16).padStart(64, '0');
+ctx.qcsUser_ = token => {
+  if (!['alice', 'bob', 'carol'].includes(token)) throw new Error('login required');
+  return { id: token };
+};
+ctx.getLeaderboard = (...args) => ({ ok: true, args });
+ctx.saveCloudGame = (...args) => ({ ok: true, args });
+const originalAuth = ctx.qcsGoogleAuthUrl_;
+ctx.qcsGoogleAuthUrl_ = (...args) => ({ ok: true, args });
+
+const gas = request => JSON.parse(ctx.doPost({
+  postData: { type: 'application/json; charset=utf-8', contents: JSON.stringify(request) }
+}));
+const api = (method, ...args) => gas({ method, args, secret: pagesSecret });
+assert.equal(gas({ method: 'getCloudPublicConfig', args: [], secret: 'x'.repeat(64) }).status, 403);
+assert.equal(api('toString').ok, false);
+assert.equal(api('setupCloudSaves').ok, false);
+assert.deepEqual(api('getGoogleAuthUrl', 'same_tab', 'https://example.invalid').data.args, ['same_tab', true]);
+ctx.qcsGoogleAuthUrl_ = originalAuth;
+properties.set('QING_CLOUD_CLIENT_ID', 'test-client');
+properties.set('QING_OAUTH_CLIENT_SECRET', 'test-oauth-secret');
+const pagesAuth = api('getGoogleAuthUrl', 'same_tab').data;
+const legacyAuth = ctx.getGoogleAuthUrl('same_tab');
+for (const auth of [pagesAuth, legacyAuth]) {
+  assert.equal(new URL(auth.url).searchParams.get('redirect_uri'), execUrl);
+}
+const pagesCallback = ctx.qcsOAuthCallback_({ parameter: { state: pagesAuth.state, error: 'access_denied' } });
+const legacyCallback = ctx.qcsOAuthCallback_({ parameter: { state: legacyAuth.state, error: 'access_denied' } });
+assert.match(pagesCallback, /href="https:\/\/dachikingdom\.pages\.dev\/" target="_top"/);
+assert.match(legacyCallback, /window\.location\.replace/);
+assert.match(api('consumeCloudLoginHandoff', pagesAuth.state).data.error, /access_denied/);
+assert.deepEqual(api('getLeaderboard', 'run_01', 'challenge', 1).data.args, ['run_01', 'challenge', 1]);
+const write = ['token', 5, '舊檔', { version: 2, gameState: { gameId: 'run_01' } }, 1, 'run_01', 'slot_1', 'request'];
+assert.deepEqual(api('saveCloudGame', ...write).data.args, write);
+assert.deepEqual(api('getCloudPublicConfig').data.rewardAds, { enabled: false, adUnit: '' });
+assert.equal(api('beginRewardAd', 'alice').data.ok, false);
+assert.equal(api('getRewardStatus', 'guest').ok, false);
+
+properties.set('QING_REWARD_GPT_UNIT', '/123/abc/reward');
+properties.set('QING_REWARD_ADS_ENABLED', 'true');
+properties.set('QING_REWARD_VERIFIER_SECRET', pagesSecret);
+assert.equal(api('getCloudPublicConfig').data.rewardAds.enabled, false);
+properties.set('QING_REWARD_VERIFIER_SECRET', verifierSecret);
+assert.equal(api('getCloudPublicConfig').data.rewardAds.enabled, true);
+const alice = api('beginRewardAd', 'alice').data.claimId;
+const bob = api('beginRewardAd', 'bob').data.claimId;
+assert.notEqual(alice, bob);
+assert.equal(api('beginRewardAd', 'alice').data.ok, false);
+assert.equal(api('completeRewardAd', alice, 'transactionA').ok, false);
+const complete = (claimId, transactionId, secret = verifierSecret) =>
+  gas({ kind: 'rewardCompletion', claimId, transactionId, secret });
+assert.equal(complete(alice, 'transactionA', pagesSecret).status, 403);
+assert.equal(api('getRewardStatus', 'alice').data.unlocked, false);
+assert.equal(complete(alice, 'transactionA').data.unlocked, true);
+assert.equal(complete(alice, 'transactionA').data.unlocked, true);
+assert.equal(complete(bob, 'transactionA').ok, false);
+assert.equal(api('getRewardStatus', 'bob').data.unlocked, false);
+assert.equal(api('getRewardStatus', 'alice').data.unlocked, true);
+assert.equal(api('beginRewardAd', 'alice').data.unlocked, true);
+const carol = api('beginRewardAd', 'carol').data.claimId;
+now += 25 * 60 * 60 * 1000;
+assert.equal(complete(carol, 'transactionC').ok, false);
+properties.set('QING_REWARD_ADS_ENABLED', 'false');
+assert.equal(api('beginRewardAd', 'carol').data.ok, false);
+assert.equal(api('getRewardStatus', 'alice').data.unlocked, true);
+
+const env = { QING_GAS_EXEC_URL: execUrl, QING_PAGES_API_SECRET: pagesSecret };
+const makeRequest = (body, from = origin, bindings = env) => onRequest({
+  request: new Request(origin + '/api/game', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: from },
+    body: JSON.stringify(body)
+  }),
+  env: bindings
+});
+let calls = 0;
+globalThis.fetch = async (url, opts) => {
+  calls++;
+  if (String(url) === execUrl) {
+    const payload = JSON.parse(opts.body);
+    assert.equal(payload.secret, pagesSecret);
+    assert.equal(Object.hasOwn(payload, 'kind'), false);
+    return new Response('', {
+      status: 302, headers: { Location: 'https://script.googleusercontent.com/macros/echo?test=1' }
+    });
+  }
+  assert.match(String(url), /^https:\/\/script\.googleusercontent\.com\/macros\/echo\?/);
+  assert.equal(opts.body, undefined);
+  return Response.json({ transport: 'qing-pages-v1', ok: true, data: { ok: true } });
+};
+assert.equal((await makeRequest({}, 'https://example.invalid')).status, 403);
+assert.equal((await makeRequest({}, origin, {})).status, 503);
+assert.equal(calls, 0);
+const upstream = await makeRequest({ method: 'getCloudPublicConfig', args: [], kind: 'rewardCompletion', secret: verifierSecret });
+assert.equal(upstream.status, 200);
+assert.deepEqual(await upstream.json(), { data: { ok: true } });
+assert.equal(upstream.headers.get('Cache-Control'), 'no-store');
+globalThis.fetch = async () => new Response('', {
+  status: 302, headers: { Location: 'https://example.invalid/collect' }
+});
+assert.equal((await makeRequest({ method: 'getCloudPublicConfig', args: [] })).status, 502);
+
+console.log('Pages build, proxy isolation, cloud API compatibility, and reward verification passed.');

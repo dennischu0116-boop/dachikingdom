@@ -17,7 +17,8 @@
         const [initialCloudDraft]=useState(readCloudNewGameDraft);
         const [pendingCloudNewGameSlot, setPendingCloudNewGameSlot] = useState(initialCloudDraft?.slot||null);
         const scene=!isGameStarted||pendingCloudNewGameSlot?'title':['WAR','DEFEND'].includes(currentView)?'war':'court';
-        const {preferences,change:changePreferences,reduceMotion,play:playPalaceCue}=usePlayerPreferences(scene);
+        const [rewardAudioPaused, setRewardAudioPaused] = useState(false);
+        const {preferences,change:changePreferences,reduceMotion,play:playPalaceCue}=usePlayerPreferences(scene,rewardAudioPaused);
         const togglePalaceAudio=()=>changePreferences({muted:!preferences.muted});
         const playEventOutcome=success=>{
             const cue=eventOutcomeCue(success);
@@ -177,6 +178,7 @@
         const [cloudConfig, setCloudConfig] = useState({enabled:false, oauthReady:false, maxSlots:5, loading:true});
         const [cloudToken, setCloudToken] = useState('');
         const [cloudUser, setCloudUser] = useState(null);
+        const reward = useQingReward(cloudToken, cloudConfig.rewardAds, () => setShowCloudPanel(true), setRewardAudioPaused);
         const [cloudLoginState, setCloudLoginState] = useState(()=>{try{return sessionStorage.getItem('qing_cloud_oauth_state')||'';}catch(error){return '';}});
         const [cloudAuthUrl, setCloudAuthUrl] = useState('');
         const [cloudSlots, setCloudSlots] = useState(Array.from({length:5},(_,index)=>({slot:index+1,empty:true})));
@@ -197,7 +199,7 @@
             } catch (error) { console.warn('無法在此分頁保留雲端開局草稿'); }
         };
         const cloudListGenerationRef=useRef(0);
-        const [appBooting,setAppBooting]=useState(true);
+        const [appBooting,setAppBooting]=useState(!qingPagesGame);
         const [cloudSessionChecking,setCloudSessionChecking]=useState(false);
         const [cloudBinding,setCloudBinding]=useState(initialCloudBinding);
         const cloudBindingRef=useRef(initialCloudBinding);
@@ -985,28 +987,25 @@
             setShowLeaderboard(true);
             setIsLeaderboardLoading(true);
             setLeaderboardError('');
-            if (typeof google === 'undefined' || !google.script || !google.script.run) {
+            if (!qingServerAvailable()) {
                 setIsLeaderboardLoading(false);
-                setLeaderboardError('請由部署後的 Google Apps Script 網頁開啟遊戲。');
+                setLeaderboardError('請由正式發佈的網頁開啟遊戲。');
                 return;
             }
-            google.script.run
-                .withSuccessHandler(result => {
-                    if (!result || !result.ok || !Array.isArray(result.data)) {
-                        setLeaderboardError(result?.error || '排行榜回傳格式不正確');
-                        setLeaderboardData([]);
-                        setLeaderboardMine({});
-                    } else {
-                        setLeaderboardData(result.data);
-                        setLeaderboardMine(result.mine || {});
-                    }
-                    setIsLeaderboardLoading(false);
-                })
-                .withFailureHandler(error => {
-                    setLeaderboardError(error?.message || String(error));
-                    setIsLeaderboardLoading(false);
-                })
-                .getLeaderboard(gameState.gameId || '',mode,rulesVersion);
+            qingGameApi('getLeaderboard', gameState.gameId || '', mode, rulesVersion).then(result => {
+                if (!result || !result.ok || !Array.isArray(result.data)) {
+                    setLeaderboardError(result?.error || '排行榜回傳格式不正確');
+                    setLeaderboardData([]);
+                    setLeaderboardMine({});
+                } else {
+                    setLeaderboardData(result.data);
+                    setLeaderboardMine(result.mine || {});
+                }
+                setIsLeaderboardLoading(false);
+            }).catch(error => {
+                setLeaderboardError(error?.message || String(error));
+                setIsLeaderboardLoading(false);
+            });
         };
         const fetchLeaderboard = (requestedMode = leaderboardMode, requestedRulesVersion = leaderboardRulesVersion) => {
             const mode=requestedMode==='challenge'?'challenge':'standard';
@@ -1017,7 +1016,7 @@
             setShowLeaderboard(true);
             setIsLeaderboardLoading(true);
             setLeaderboardError('');
-            if (isGameStarted && gameState.gameId && (gameState.gameMode==='challenge'?'challenge':'standard')===mode && typeof google !== 'undefined' && google.script?.run) {
+            if (isGameStarted && gameState.gameId && (gameState.gameMode==='challenge'?'challenge':'standard')===mode && qingServerAvailable()) {
                 submitScore(gameState, true,()=>loadLeaderboard(mode,rulesVersion));
                 return;
             }
@@ -1030,23 +1029,23 @@
             const opening=String(leaderboardExpandedId)!==id;
             setLeaderboardExpandedId(opening?id:null);
             if(!opening||entry.avatarKind!=='custom'||Object.prototype.hasOwnProperty.call(leaderboardAvatarCache,cacheKey)||leaderboardAvatarLoading[cacheKey])return;
-            if(typeof google==='undefined'||!google.script?.run){
-                setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:'只能由正式 GAS 網頁讀取玩家頭像'}));return;
+            if(!qingServerAvailable()){
+                setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:'請由正式遊戲網頁讀取玩家頭像'}));return;
             }
             setLeaderboardAvatarLoading(previous=>({...previous,[cacheKey]:true}));
             setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:''}));
-            google.script.run.withSuccessHandler(result=>{
+            qingGameApi('getLeaderboardAvatar', id, leaderboardMode, leaderboardRulesVersion).then(result=>{
                 if(result?.ok&&validEmperorCustomImage(result.value,18000))setLeaderboardAvatarCache(previous=>({...previous,[cacheKey]:result.value}));
                 else setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:result?.error||'玩家頭像無法讀取'}));
                 setLeaderboardAvatarLoading(previous=>({...previous,[cacheKey]:false}));
-            }).withFailureHandler(error=>{
+            }).catch(error=>{
                 setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:error?.message||'玩家頭像讀取失敗'}));
                 setLeaderboardAvatarLoading(previous=>({...previous,[cacheKey]:false}));
-            }).getLeaderboardAvatar(id,leaderboardMode,leaderboardRulesVersion);
+            });
         };
 
         const submitScore = (stateToSave = gameState, silent = false, onDone = null) => {
-            if (typeof google === 'undefined' || !google.script || !google.script.run) {
+            if (!qingServerAvailable()) {
                 if (!silent) showMessage('目前無法連線至世界排行榜', 'error');
                 if (onDone) onDone();
                 return;
@@ -1097,24 +1096,21 @@
                     ...peaks
                 };
                 if (!record.gameId) return;
-                google.script.run
-                    .withSuccessHandler(result => {
-                        if (!result?.ok) {
-                            console.warn('世界排行榜儲存失敗：', result?.error);
-                            if (!silent) showMessage(result?.error || '成績儲存失敗', 'error');
-                            if (onDone) onDone();
-                            return;
-                        }
-                        if (!silent) showMessage(record.gameMode==='challenge'?'挑戰模式排行榜成績已更新！':'世界排行榜成績已更新！', 'success');
+                qingGameApi('submitLeaderboardScore', record).then(result => {
+                    if (!result?.ok) {
+                        console.warn('世界排行榜儲存失敗：', result?.error);
+                        if (!silent) showMessage(result?.error || '成績儲存失敗', 'error');
                         if (onDone) onDone();
-                        else if (showLeaderboard) loadLeaderboard(leaderboardMode,leaderboardRulesVersion);
-                    })
-                    .withFailureHandler(error => {
-                        console.warn('世界排行榜連線失敗：', error);
-                        if (!silent) showMessage('排行榜儲存失敗：' + (error?.message || error), 'error');
-                        if (onDone) onDone();
-                    })
-                    .submitLeaderboardScore(record);
+                        return;
+                    }
+                    if (!silent) showMessage(record.gameMode==='challenge'?'挑戰模式排行榜成績已更新！':'世界排行榜成績已更新！', 'success');
+                    if (onDone) onDone();
+                    else if (showLeaderboard) loadLeaderboard(leaderboardMode,leaderboardRulesVersion);
+                }).catch(error => {
+                    console.warn('世界排行榜連線失敗：', error);
+                    if (!silent) showMessage('排行榜儲存失敗：' + (error?.message || error), 'error');
+                    if (onDone) onDone();
+                });
             } catch (err) {
                 console.error(err);
                 if (!silent) showMessage('無法提交排行榜', 'error');
@@ -1127,7 +1123,7 @@
         const legacyImportRunningRef = useRef(false);
         useEffect(() => {
             if (legacyImportRunningRef.current) return;
-            if (typeof google === 'undefined' || !google.script?.run) return;
+            if (!qingServerAvailable()) return;
             legacyImportRunningRef.current = true;
             let rawRecords = [];
             try {
@@ -1211,62 +1207,39 @@
             if (!pending.length) return;
             let offset = 0;
             let fallbackMode = false;
-            // 兼容尚未部署批次匯入函式的舊版 GAS 後端。
-            // 特別注意：google.script.run 的動態方法在呼叫當下可能拋出 TypeError，
-            // withFailureHandler 不會捕捉這種同步錯誤，因此必須 try/catch。
-            const importOneByOne = (batch, index, onDone) => {
-                if (index >= batch.length) { onDone(); return; }
-                try {
-                    google.script.run
-                        .withSuccessHandler(result => {
-                            if (!result?.ok) {
-                                console.warn('舊玩家單筆成績匯入失敗：', result?.error);
-                                return; // 不標記已完成，下一次載入可重試
-                            }
-                            importOneByOne(batch, index + 1, onDone);
-                        })
-                        .withFailureHandler(err => console.warn('舊玩家單筆匯入連線失敗：', err))
-                        .submitLeaderboardScore(batch[index]);
-                } catch (err) {
-                    // 讓遊戲畫面正常渲染，不因後端函式缺失而白屏。
-                    console.warn('舊玩家匯入暫時不可用，不影響遊戲：', err);
+            const importOneByOne = async (batch, onDone) => {
+                for (const record of batch) {
+                    try {
+                        const result = await qingGameApi('submitLeaderboardScore', record);
+                        if (!result?.ok) throw new Error(result?.error || '單筆成績未儲存');
+                    } catch (error) {
+                        console.warn('舊玩家單筆成績匯入失敗：', error);
+                        return;
+                    }
                 }
+                onDone();
             };
-            const importNext = () => {
+            const importNext = async () => {
                 if (offset >= pending.length) {
                     try { localStorage.setItem('qing_leaderboard_migrated_v1', new Date().toISOString()); } catch (ignore) {}
-                    console.info('舊版玩家成績已同步至世界排行榜：', pending.length);
                     return;
                 }
                 const batch = pending.slice(offset, offset + 200);
-                const advance = () => { offset += batch.length; importNext(); };
-                if (fallbackMode) { importOneByOne(batch, 0, advance); return; }
-                try {
-                    google.script.run
-                        .withSuccessHandler(result => {
-                            if (!result?.ok) {
-                                console.warn('舊玩家紀錄批次匯入失敗，嘗試逐筆備援：', result?.error);
-                                fallbackMode = true;
-                                importOneByOne(batch, 0, advance);
-                                return;
-                            }
-                            advance();
-                        })
-                        .withFailureHandler(err => {
-                            // GAS 舊版本若不認識函式，改為逐筆提交。
-                            console.warn('批次匯入不可用，改以逐筆模式：', err);
-                            fallbackMode = true;
-                            importOneByOne(batch, 0, advance);
-                        })
-                        .importExistingLeaderboardScores(batch);
-                } catch (err) {
-                    console.warn('後端缺少批次匯入函式，改以逐筆模式：', err);
-                    fallbackMode = true;
-                    importOneByOne(batch, 0, advance);
+                const advance = () => { offset += batch.length; return importNext(); };
+                if (!fallbackMode) {
+                    try {
+                        const result = await qingGameApi('importExistingLeaderboardScores', batch);
+                        if (!result?.ok) throw new Error(result?.error || '批次匯入不可用');
+                        return advance();
+                    } catch (error) {
+                        console.warn('批次匯入不可用，改以逐筆模式：', error);
+                        fallbackMode = true;
+                    }
                 }
+                return importOneByOne(batch, advance);
             };
             // 即使雲端服務發生問題，也不能讓 React 初始化中斷。
-            try { importNext(); } catch (err) { console.warn('舊紀錄同步已跳過：', err); }
+            importNext().catch(error => console.warn('舊紀錄同步已跳過：', error));
         }, []);
 
         useEffect(() => { if (showVictoryModal) submitScore(gameState, true); }, [showVictoryModal]);
