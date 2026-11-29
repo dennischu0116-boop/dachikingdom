@@ -3,6 +3,56 @@
       ::-webkit-scrollbar-track { background: transparent; }
       ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
       ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        /* v1.5.2：開始畫面使用橫向空間，主要操作固定可見。 */
+        .start-screen-card {
+          width:100%; max-width:1180px; max-height:calc(100dvh - 24px); display:flex; flex-direction:column;
+          overflow:hidden; padding:16px 18px; text-align:center;
+        }
+        .start-screen-header,.start-screen-actions,.start-screen-cloud-note { flex:0 0 auto; }
+        .start-screen-header { padding-bottom:12px; }
+        .start-screen-title-row { position:relative; display:flex; align-items:center; justify-content:center; gap:12px; min-height:58px; }
+        .start-screen-title-row > svg { width:34px; height:34px; color:#fde68a; }
+        .start-screen-title-row h1 { line-height:1.05; }
+        .start-screen-version { position:absolute; right:0; top:50%; transform:translateY(-50%); white-space:nowrap; }
+        .start-screen-toolbar { margin-top:10px; }
+        .start-screen-toolbar button { min-height:38px; }
+        .start-screen-cloud-note { margin-bottom:12px; }
+        .start-screen-fieldset { min-height:0; flex:1 1 auto; overflow:auto; overscroll-behavior:contain; padding:2px 3px 10px; }
+        .start-screen-layout { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(340px,.85fr); gap:16px; align-items:start; min-height:0; }
+        .start-screen-primary { min-width:0; display:flex; flex-direction:column; gap:12px; }
+        .start-name-grid { display:grid; grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr); gap:12px; }
+        .start-challenge-panel { max-height:clamp(260px,42dvh,410px); overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable; }
+        .start-screen-profile { min-width:0; }
+        .start-screen-profile .emperor-avatar-selector { height:100%; }
+        .start-screen-profile .emperor-avatar-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
+        .start-screen-profile .emperor-avatar-options button { max-width:190px; width:100%; justify-self:center; }
+        .start-screen-actions { padding-top:12px; border-top:1px solid rgba(251,191,36,.32); background:rgba(127,29,29,.25); }
+        @media(max-width:1023px) {
+          .start-screen-card { max-width:760px; padding:14px; }
+          .start-screen-title-row { padding-right:0; }
+          .start-screen-version { position:static; transform:none; margin-left:auto; }
+          .start-screen-layout { grid-template-columns:1fr; }
+          .start-screen-profile .emperor-avatar-selector { height:auto; }
+          .start-screen-profile .emperor-avatar-options button { max-width:230px; }
+          .start-challenge-panel { max-height:none; overflow:visible; }
+        }
+        @media(max-width:639px) {
+          .start-screen-overlay { padding:6px; }
+          .start-screen-card { max-height:calc(100dvh - 12px); padding:10px; border-width:3px; }
+          .start-screen-title-row { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px; text-align:left; }
+          .start-screen-title-row h1 { font-size:1.55rem; }
+          .start-screen-title-row > svg { width:28px; height:28px; }
+          .start-screen-version { grid-column:1 / -1; margin:0; text-align:center; }
+          .start-screen-toolbar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+          .start-screen-toolbar button { min-width:0; padding:7px 6px; font-size:.72rem; line-height:1.25; }
+          .start-screen-toolbar button:nth-child(4) { grid-column:1 / -1; }
+          .start-name-grid { grid-template-columns:1fr; gap:10px; }
+          .start-screen-profile .emperor-avatar-options button { max-width:180px; }
+          .start-screen-profile .emperor-avatar-upload { align-items:stretch; flex-direction:column; }
+          .start-screen-profile .emperor-avatar-upload > div { align-self:center; }
+          .start-screen-actions { padding-top:9px; }
+          .start-screen-actions button { font-size:.92rem; }
+        }
         /* v1.1.4：保留宣紙、朱紅、琥珀主題，優化三欄視覺對齊與操作密度。 */
         .throne-columns { align-items: stretch; }
         .game-main-surface { background-image:url("https://www.transparenttextures.com/patterns/cream-paper.png"); }
