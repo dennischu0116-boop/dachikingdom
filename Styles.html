@@ -11,6 +11,14 @@
           box-shadow: inset 0 0 0 2px #e5b95c, 0 8px 22px #42200640;
         }
         .game-main-surface { background-image:url("https://www.transparenttextures.com/patterns/cream-paper.png"); }
+        .qing-throne-side-ads { display:none; }
+        @media(min-width:1536px) {
+          .qing-throne-side-ads { display:block; }
+          .qing-throne-side-ad { position:absolute; top:72px; z-index:20; width:160px; }
+          .qing-throne-side-ad-left { left:calc(50% - 752px); }
+          .qing-throne-side-ad-right { right:calc(50% - 752px); }
+          .qing-ad-preview-bottom[aria-label="朝堂底部廣告版位預覽"] { display:none; }
+        }
         .throne-column { min-width:0; display:flex; flex-direction:column; gap:12px; padding:12px; border:1px solid #e7d8bd; border-radius:12px; background:rgba(255,251,235,.42); }
         .throne-column > div { min-width:0; }
         .throne-log-panel { min-height:160px; overflow:hidden; }

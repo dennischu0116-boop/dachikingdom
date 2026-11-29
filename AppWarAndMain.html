@@ -1039,6 +1039,12 @@
          </div>
       </div>
 
+      {qingPagesGame && currentView === 'THRONE' && !isTransitioning && !recruitReveal && !consortVisitTransition &&
+          <div className="qing-throne-side-ads" aria-label="朝堂雙側廣告版位預覽">
+              <div className="qing-throne-side-ad qing-throne-side-ad-left"><QingDisplayAdPreview placement="throne-left" /></div>
+              <div className="qing-throne-side-ad qing-throne-side-ad-right"><QingDisplayAdPreview placement="throne-right" /></div>
+          </div>}
+
       <div className="flex-1 max-w-6xl mx-auto w-full p-2 md:p-4 flex flex-col">
         {currentView === 'THRONE' && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mb-4 text-xs md:text-sm">
@@ -1138,7 +1144,7 @@
                    </div>
                 </div>
                 {qingPagesGame && !isTransitioning && !recruitReveal && !consortVisitTransition &&
-                    <QingDisplayAdPreview placement="throne" />}
+                    <QingDisplayAdPreview placement="throne-bottom" />}
                 {qingPagesGame && (reward.testMode || cloudConfig.rewardAds?.enabled || reward.unlocked) && !isTransitioning &&
                     !recruitReveal && !consortVisitTransition && <QingRewardPanel reward={reward} loggedIn={!!cloudUser} />}
              </div>

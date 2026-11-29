@@ -7,16 +7,19 @@
 
       const QingDisplayAdPreview = ({ placement, dark = false }) => {
           if (!qingDisplayAdPreviewMode) return null;
-          const placementLabel = placement === 'start' ? '開始畫面' : '朝堂底部';
+          const rail = placement === 'throne-left' || placement === 'throne-right';
+          const placementLabel = placement === 'start' ? '開始畫面' :
+              placement === 'throne-left' ? '朝堂左側' :
+              placement === 'throne-right' ? '朝堂右側' : '朝堂底部';
           return <aside aria-label={`${placementLabel}廣告版位預覽`}
-              className={`qing-ad-preview mt-4 w-full rounded-lg border border-dashed p-3 text-left ${dark
+              className={`qing-ad-preview ${rail?'qing-ad-preview-rail':'qing-ad-preview-bottom mt-4 w-full'} rounded-lg border border-dashed p-3 text-left ${dark
                   ? 'border-amber-300/60 bg-stone-950/55 text-amber-50'
                   : 'border-amber-500 bg-amber-50 text-stone-800'}`}>
-              <div className="flex items-center justify-between gap-3">
+              <div className={`flex gap-3 ${rail?'flex-col items-start':'items-center justify-between'}`}>
                   <span className={`rounded px-2 py-1 text-sm font-bold ${dark?'bg-amber-100 text-red-950':'bg-amber-800 text-white'}`}>廣告</span>
                   <span className="text-sm opacity-75">{placementLabel}・響應式版位</span>
               </div>
-              <div className={`mt-3 flex min-h-[88px] items-center justify-center rounded border ${dark
+              <div className={`mt-3 flex items-center justify-center rounded border ${rail?'min-h-[500px]':'min-h-[88px]'} ${dark
                   ? 'border-stone-600 bg-stone-800/80'
                   : 'border-amber-200 bg-white'}`}>
                   <div className="text-center">

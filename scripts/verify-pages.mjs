@@ -24,6 +24,8 @@ assert.ok(gameJs.includes(`globalThis.QING_DISPLAY_AD_PREVIEW_MODE = ${displayAd
 assert.ok(gameJs.includes('/22639388115/rewarded_web_example'));
 assert.ok(gameJs.includes('廣告測試模式'));
 assert.ok(gameJs.includes('qing-ad-preview'));
+assert.ok(gameJs.includes('qing-throne-side-ads'));
+assert.ok(gameJs.includes('throne-bottom'));
 assert.match(read('dist/pages/privacy.html'), /隱私權政策/);
 assert.deepEqual(JSON.parse(read('dist/pages/_routes.json')).include, ['/api/game']);
 const publisherId = process.env.QING_ADSENSE_PUBLISHER_ID?.trim();
