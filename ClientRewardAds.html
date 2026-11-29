@@ -1,4 +1,7 @@
       let qingRewardGpt;
+      const QING_REWARD_TEST_UNIT = '/22639388115/rewarded_web_example';
+      const QING_REWARD_TEST_KEY = 'qing_reward_test_throne_frame';
+      const qingRewardTestMode = qingPagesGame && globalThis.QING_REWARD_AD_TEST_MODE === true;
       const qingLoadRewardGpt = () => {
           if (!qingRewardGpt) {
               qingRewardGpt = new Promise((resolve, reject) => {
@@ -150,10 +153,73 @@
           };
       };
 
+      const useQingRewardTest = setAudioPause => {
+          const [unlocked, setUnlocked] = useState(() => {
+              if (!qingRewardTestMode) return false;
+              try { return sessionStorage.getItem(QING_REWARD_TEST_KEY) === 'true'; }
+              catch (error) { return false; }
+          });
+          const [notice, setNotice] = useState('');
+          const [busy, setBusy] = useState(false);
+          const [confirming, setConfirming] = useState(false);
+          const running = useRef(false);
+
+          const start = async () => {
+              setConfirming(false);
+              if (!qingRewardTestMode || running.current) return;
+              running.current = true;
+              setBusy(true);
+              setNotice('正在載入 Google 官方測試廣告…');
+              try {
+                  setAudioPause(true);
+                  let outcome;
+                  try {
+                      outcome = await qingShowRewardAd(QING_REWARD_TEST_UNIT, 'browser-session-test');
+                  } finally {
+                      setAudioPause(false);
+                  }
+                  if (outcome === 'verifying') {
+                      try { sessionStorage.setItem(QING_REWARD_TEST_KEY, 'true'); } catch (error) {}
+                      setUnlocked(true);
+                      setNotice('測試完成：本次瀏覽器工作階段已解鎖朝堂外框。');
+                  } else {
+                      setNotice(outcome === 'closed'
+                          ? '測試廣告已關閉，未發放測試外框。'
+                          : '目前無法顯示測試廣告，遊戲進度不受影響，稍後可再試。');
+                  }
+              } catch (error) {
+                  setNotice('目前無法載入測試廣告，遊戲進度不受影響，稍後可再試。');
+              } finally {
+                  running.current = false;
+                  setBusy(false);
+              }
+          };
+
+          const reset = () => {
+              try { sessionStorage.removeItem(QING_REWARD_TEST_KEY); } catch (error) {}
+              setUnlocked(false);
+              setNotice('已重設本次瀏覽器工作階段的測試獎勵。');
+          };
+
+          return {
+              testMode: qingRewardTestMode, unlocked, busy, notice, confirming, start, reset,
+              open: () => setConfirming(true),
+              cancel: () => setConfirming(false)
+          };
+      };
+
       const QingRewardPanel = ({ reward, loggedIn }) => (
           <section className="col-span-full rounded border border-amber-300 bg-amber-50 p-3 text-stone-900">
-              <h3 className="font-bold">朝堂外框</h3>
-              {reward.unlocked ? <p>此帳號已永久解鎖朝堂外框。</p> : <>
+              <h3 className="font-bold">朝堂外框 {reward.testMode && <span className="ml-1 rounded bg-red-800 px-2 py-1 text-sm text-white">廣告測試模式</span>}</h3>
+              {reward.testMode ? <>
+                  <p className="mt-2">使用 Google 官方測試廣告，不會產生廣告收益，也不需要 Google 登入。測試外框只保留在本次瀏覽器工作階段。</p>
+                  {reward.unlocked ? <button type="button" onClick={reward.reset}
+                      className="mt-2 rounded bg-stone-600 px-3 py-2 font-bold text-white">重設測試獎勵</button> :
+                      <button type="button" disabled={reward.busy} onClick={reward.open}
+                          className="mt-2 rounded bg-amber-800 px-3 py-2 font-bold text-white disabled:opacity-50">
+                          觀看 Google 測試廣告
+                      </button>}
+              </> : reward.unlocked ? <p>此帳號已永久解鎖朝堂外框。</p> : <>
                   <p>自願觀看一則獎勵廣告，可為此 Google 帳號永久解鎖朝堂外框。</p>
                   <button type="button" disabled={reward.busy} onClick={reward.open}
                       className="mt-2 rounded bg-amber-800 px-3 py-2 font-bold text-white disabled:opacity-50">
@@ -168,8 +234,10 @@
           <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/70 p-4">
               <section role="dialog" aria-modal="true" aria-labelledby="reward-consent-title"
                   className="w-full max-w-sm rounded-lg bg-amber-50 p-5 text-stone-900">
-                  <h2 id="reward-consent-title" className="text-xl font-bold">觀看廣告解鎖朝堂外框</h2>
-                  <p className="my-3">廣告將以全螢幕顯示。完成一則廣告後，經平台驗證即可永久解鎖外框。</p>
+                  <h2 id="reward-consent-title" className="text-xl font-bold">{reward.testMode ? '觀看測試廣告' : '觀看廣告解鎖朝堂外框'}</h2>
+                  <p className="my-3">{reward.testMode
+                      ? 'Google 官方測試廣告將以全螢幕顯示，不會產生收益。完整觀看後只在本次瀏覽器工作階段解鎖測試外框。'
+                      : '廣告將以全螢幕顯示。完成一則廣告後，經平台驗證即可永久解鎖外框。'}</p>
                   <div className="flex flex-wrap gap-2">
                       <button type="button" onClick={reward.cancel} className="rounded bg-stone-200 px-3 py-2">繼續遊玩</button>
                       <button type="button" onClick={reward.start} className="rounded bg-amber-800 px-3 py-2 font-bold text-white">同意觀看</button>

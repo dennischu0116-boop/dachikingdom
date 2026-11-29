@@ -1137,7 +1137,7 @@
                       <div ref={logScrollRef} data-scroll-key="throne-log" onScroll={event=>{const element=event.currentTarget;logWasAtBottomRef.current=element.scrollHeight-element.scrollTop-element.clientHeight<12;}} className="flex-1 text-sm space-y-1 font-serif overflow-y-auto">{(logExpanded ? logs : logs.slice(-100)).map((log, i) => <div key={`${logExpanded?'all':'recent'}-${i}`} className="border-b border-dashed border-gray-100 pb-1">{log}</div>)}<div /></div>
                    </div>
                 </div>
-                {qingPagesGame && (cloudConfig.rewardAds?.enabled || reward.unlocked) && !isTransitioning &&
+                {qingPagesGame && (reward.testMode || cloudConfig.rewardAds?.enabled || reward.unlocked) && !isTransitioning &&
                     !recruitReveal && !consortVisitTransition && <QingRewardPanel reward={reward} loggedIn={!!cloudUser} />}
              </div>
            )}

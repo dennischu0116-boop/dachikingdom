@@ -178,7 +178,9 @@
         const [cloudConfig, setCloudConfig] = useState({enabled:false, oauthReady:false, maxSlots:5, loading:true});
         const [cloudToken, setCloudToken] = useState('');
         const [cloudUser, setCloudUser] = useState(null);
-        const reward = useQingReward(cloudToken, cloudConfig.rewardAds, () => setShowCloudPanel(true), setRewardAudioPaused);
+        const liveReward = useQingReward(cloudToken, cloudConfig.rewardAds, () => setShowCloudPanel(true), setRewardAudioPaused);
+        const testReward = useQingRewardTest(setRewardAudioPaused);
+        const reward = qingRewardTestMode ? testReward : liveReward;
         const [cloudLoginState, setCloudLoginState] = useState(()=>{try{return sessionStorage.getItem('qing_cloud_oauth_state')||'';}catch(error){return '';}});
         const [cloudAuthUrl, setCloudAuthUrl] = useState('');
         const [cloudSlots, setCloudSlots] = useState(Array.from({length:5},(_,index)=>({slot:index+1,empty:true})));

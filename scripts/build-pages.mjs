@@ -24,6 +24,7 @@ const css = await postcss([
   tailwindcss({ content: [{ raw: source, extension: 'html' }] })
 ]).process(read('scripts/beta-preview-tailwind.css'), { from: undefined });
 const publisherId = process.env.QING_ADSENSE_PUBLISHER_ID?.trim();
+const rewardAdTestMode = process.env.QING_REWARD_AD_TEST_MODE === 'true';
 if (publisherId && !/^ca-pub-\d{16}$/.test(publisherId)) {
   throw new Error('QING_ADSENSE_PUBLISHER_ID must be a public ca-pub- ID');
 }
@@ -48,7 +49,7 @@ const html = source
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output, { recursive: true });
 fs.writeFileSync(path.join(output, 'index.html'), html);
-fs.writeFileSync(path.join(output, 'game.js'), `globalThis.QING_PAGES_GAME = true;\nglobalThis.QING_IMAGE_BETA_ASSET_BASE = '/assets/characters/';\n${code}\n`);
+fs.writeFileSync(path.join(output, 'game.js'), `globalThis.QING_PAGES_GAME = true;\nglobalThis.QING_REWARD_AD_TEST_MODE = ${rewardAdTestMode};\nglobalThis.QING_IMAGE_BETA_ASSET_BASE = '/assets/characters/';\n${code}\n`);
 fs.writeFileSync(path.join(output, 'game.css'), css.css);
 fs.copyFileSync(path.join(root, 'node_modules/react/umd/react.production.min.js'), path.join(output, 'react.js'));
 fs.copyFileSync(path.join(root, 'node_modules/react-dom/umd/react-dom.production.min.js'), path.join(output, 'react-dom.js'));
