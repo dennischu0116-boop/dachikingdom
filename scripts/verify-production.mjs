@@ -13,9 +13,9 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
-assert(packageJson.version === '1.5.0', 'package.json must be v1.5.0');
+assert(packageJson.version === '1.5.1', 'package.json must be v1.5.1');
 assert(manifest.version === 'v1.4.2' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.4.2');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.5.0"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.5.1"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'browser Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -80,6 +80,30 @@ const foreignOccupiedState={provinces:[],lostProvinces:[{id:'former-a',name:'甲
 assert(territoryRuleContext.__enemyHomelandOccupation(foreignOccupiedState,'甲國')?.occupier==='乙國', 'foreign occupier was not resolved from lost territory');
 assert(territoryRuleContext.__enemyHomelandOccupation({provinces:[{id:'owned-a',name:'甲國舊地'}],lostProvinces:[]},'甲國')===null, 'owned homeland must not be treated as foreign occupied');
 assert(territoryRuleContext.__enemyHomelandOccupation({provinces:[],lostProvinces:[{id:'former-a',name:'甲國舊地',occupier:'甲國'}]},'甲國')===null, 'enemy reclaiming its own homeland must remain an actionable occupier');
+
+const contentSource=read('ClientContent.html');
+const campaignRuleSource=contentSource.slice(contentSource.indexOf('      const ENEMIES ='),contentSource.indexOf('      const TECHNOLOGIES ='));
+assert(campaignRuleSource.includes("makeCampaignStages('america',['太平洋航線','西部要塞','華盛頓'])"), 'campaign stage definitions are incomplete');
+const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
+  royalNewId:()=> 'test-id',enemyActualStrength:enemy=>enemy.strength,
+  activeSpecialConsort:()=>false,emperorPolicyBonus:()=>0,
+  challengeEnemyPowerMultiplier:()=>1,challengePlayerPowerMultiplier:()=>1};
+vm.createContext(campaignRuleContext);
+vm.runInContext(`${campaignRuleSource}
+globalThis.__campaign={ENEMIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions};`,campaignRuleContext);
+const campaign=campaignRuleContext.__campaign;
+assert(campaign.CAMPAIGN_TOTAL_STAGES===25,'campaign must contain exactly 25 stages');
+const freshCampaign=campaign.normalizeCampaignState({campaignVersion:1,campaignProgress:{},campaignStats:{},provinces:[],lostProvinces:[]});
+assert(campaign.campaignCompletedStageCount(freshCampaign)===0&&campaign.campaignNextStage(freshCampaign,'hui').name==='天山南路','fresh campaign must begin at the first stage');
+const migratedCampaign=campaign.normalizeCampaignState({gameWon:true,provinces:[],lostProvinces:[],conqueredEnemies:[]});
+assert(campaign.campaignCompletedStageCount(migratedCampaign)===25,'legacy unified saves must migrate as fully cleared');
+const annualBase=campaign.normalizeCampaignState({campaignVersion:1,campaignProgress:{},campaignStats:{},provinces:[],lostProvinces:[],enemyDiplomacy:{},royalMarriages:[],unlockedTechs:[],ministers:[],army:50});
+const quietAnnual=campaign.prepareAnnualInvasions(annualBase,1,()=>1);
+assert(quietAnnual.enemyDiplomacy.hui.relation===47,'normal annual relationship decay must be 3');
+const frontState=structuredClone(annualBase);
+frontState.campaignProgress.hui.cleared=['hui_1'];
+const frontAnnual=campaign.prepareAnnualInvasions(frontState,1,()=>0);
+assert(frontAnnual.pendingBattleLines.length===1&&frontAnnual.pendingBattleLines[0].kind==='campaign'&&frontAnnual.pendingBattleLines[0].campaignStageId==='hui_1','front counterattack must target only the latest cleared stage');
 
 // Exercise the cloud API with separate Drive and Sheets stores and injectable write failures.
 const cloudRows=[];
@@ -456,14 +480,29 @@ assert(state.includes('setBetaPortraitAssignments(normalized.betaPortraitAssignm
 assert(!state.includes('圖片測試版已停用排行榜連線'), 'beta leaderboard guard remains');
 assert(!read('AppWarAndMain.html').includes('圖片效能實驗室'), 'image performance lab remains in player UI');
 assert(state.includes('...emperorLeaderboardAvatarPayload(stateToSave)'), 'leaderboard submission omits emperor avatar');
-assert(state.includes("submitScore(gameState, true,()=>loadLeaderboard(mode))") && state.includes('else if (showLeaderboard) loadLeaderboard(leaderboardMode)'), 'leaderboard refresh must sync once without recursion');
+assert(state.includes("submitScore(gameState, true,()=>loadLeaderboard(mode,rulesVersion))") && state.includes('else if (showLeaderboard) loadLeaderboard(leaderboardMode,leaderboardRulesVersion)'), 'leaderboard refresh must sync once without recursion');
 assert(state.includes('submitScore(next,true)'), 'avatar changes must immediately update the leaderboard');
 assert(read('AppModals.html').includes("id===String(gameState.gameId||'')") && read('AppModals.html').includes('assets={gameState.emperorAvatarAssets}'), 'current leaderboard entry must use the local avatar');
 const leaderboardServer=read('程式碼.js');
 assert(leaderboardServer.includes("'avatarKind', 'avatarValue'"), 'leaderboard avatar columns are missing');
 assert(leaderboardServer.includes('function getLeaderboardAvatar(gameId)'), 'on-demand leaderboard avatar endpoint is missing');
 assert(leaderboardServer.includes("const QING_CHALLENGE_SHEET_NAME = '挑戰模式排行榜'")&&leaderboardServer.includes('function submitChallengeLeaderboardScore_'), 'independent challenge leaderboard is missing');
+assert(leaderboardServer.includes("'campaignRulesVersion', 'campaignCompletedStages'")&&leaderboardServer.includes('record.campaignRulesVersion===rulesVersion'), 'legacy and campaign leaderboard records are not separated');
 assert(state.includes("gameMode:stateToSave.gameMode==='challenge'?'challenge':'standard'")&&state.includes('challengeConfig:stateToSave.gameMode'), 'challenge leaderboard payload is missing');
+assert(state.includes('campaignCompletedStages:campaignCompletedStageCount(stateToSave)')&&state.includes('dynastyWinYears:stateToSave.unificationGameId===stateToSave.gameId'), 'campaign leaderboard payload is missing');
+const leaderboardContext={console,Date,Math,JSON,Object,Array,String,Number,Boolean,RegExp,Error,Set,Map};
+vm.createContext(leaderboardContext);
+vm.runInContext(leaderboardServer,leaderboardContext);
+const campaignScore={gameId:'run_campaign_test',name:'測試',years:10,gameWon:true,winYears:5,
+  unificationOwnerGameId:'run_campaign_test',campaignRulesVersion:1,campaignCompletedStages:25,
+  campaignAttackWins:25,campaignAttackLosses:2,campaignDraws:1,campaignDefenseWins:3,
+  campaignFrontLosses:1,campaignCasualties:99,dynastyWinYears:18};
+const normalizedCampaignScore=leaderboardContext.normalizeScore_(campaignScore);
+const standardRoundTrip=leaderboardContext.rowToObject_(leaderboardContext.scoreToRow_(normalizedCampaignScore));
+assert(standardRoundTrip.campaignCompletedStages===25&&standardRoundTrip.dynastyWinYears===18,'standard campaign leaderboard row round-trip failed');
+const challengeCampaignScore=leaderboardContext.normalizeChallengeScore_({...campaignScore,challengeConfig:{income:1}});
+const challengeRoundTrip=leaderboardContext.challengeRowToObject_(leaderboardContext.challengeScoreToRow_(challengeCampaignScore));
+assert(challengeRoundTrip.challengePoints===1&&challengeRoundTrip.campaignAttackWins===25&&challengeRoundTrip.dynastyWinYears===18,'challenge campaign leaderboard row round-trip failed');
 assert(read('ClientCore.html').includes("{id:'recruitment',name:'募兵困難'")&&read('ClientCore.html').includes('calculateChallengePoints'), 'challenge rules are missing');
 assert(read('ClientShell.html').includes('fullCanvas.width=256')&&read('ClientShell.html').includes('boardCanvas.width=96'), 'avatar upload resize rules are missing');
 
@@ -546,4 +585,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.5.0, challenge mode, Babel syntax, automatic OAuth handoff, cloud save integrity, IME-safe prompts, legacy cloud recovery, event and battle cues, responsive recruit cards, player preferences and annual notices, 173 character IDs and 523 WebP assets.');
+console.log('Production verification passed: v1.5.1, 25-stage campaigns, challenge mode, Babel syntax, automatic OAuth handoff, cloud save integrity, IME-safe prompts, legacy cloud recovery, event and battle cues, responsive recruit cards, player preferences and annual notices, 173 character IDs and 523 WebP assets.');

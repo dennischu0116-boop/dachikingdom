@@ -303,7 +303,7 @@
       const cleanGameStateForSave = (state) => {
           const { logsAdd: _unused, ...rest } = normalizeTerritoryState(state);
           // 相容舊版圖片存檔：避免把龐大的 base64 圖片再度存入。
-          return normalizeChallengeState(normalizeEmperorAvatarState({
+          return normalizeChallengeState(normalizeCampaignState(normalizeEmperorAvatarState({
               ...rest,
               ministers: (rest.ministers || []).map(m => ({...m, avatar: typeof m.avatar === 'string' && m.avatar.startsWith('data:') ? '👤' : m.avatar})),
               consorts: (rest.consorts || []).map(c => ({...c, avatar: typeof c.avatar === 'string' && c.avatar.startsWith('data:') ? '🌸' : c.avatar})),
@@ -312,7 +312,7 @@
                   consorts: (record.consorts || []).map(c => ({...c, avatar: typeof c.avatar === 'string' && c.avatar.startsWith('data:') ? '🌸' : c.avatar}))
               })),
               childrenList: (rest.childrenList || []).map(c => ({...c, avatar: typeof c.avatar === 'string' && c.avatar.startsWith('data:') ? '👤' : c.avatar}))
-          }));
+          })));
       };
       // 官職空缺清單：只統計需要正式任命的中央三職與各省總督、巡撫。
       // 兵部戰時主將、副將、軍師屬臨時出征配置，不納入常設官職空缺總數。
