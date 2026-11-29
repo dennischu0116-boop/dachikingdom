@@ -329,7 +329,8 @@ function qcsSummary_(g) {
     ministerCount: Array.isArray(g.ministers) ? g.ministers.length : 0,
     consortCount: Array.isArray(g.consorts) ? g.consorts.length : 0,
     descendantCount: Array.isArray(g.childrenList) ? g.childrenList.length : 0,
-    unified: !!(g.gameWon || g.unificationGameId)
+    unified: !!(g.gameWon || g.unificationGameId),
+    campaignRulesVersion: Number(g.campaignVersion) === 1 ? 1 : 0
   };
 }
 function qcsSlotRows_(rows, slot) {
@@ -387,7 +388,7 @@ function qcsReadFile_(row, includePayload) {
   if (legacyName || filename.startsWith(qcsFilePrefix_(row.userId, row.slot) + '_')) {
     try {
       cache = CacheService.getScriptCache();
-      key = 'cloud-v146-' + qcsSha256_(JSON.stringify([row.userId,row.slot,row.fileId,row.gameId,row.revision,
+      key = 'cloud-v152-war-rules-' + qcsSha256_(JSON.stringify([row.userId,row.slot,row.fileId,row.gameId,row.revision,
         row.name,row.updatedAt,file.getLastUpdated().getTime(),filename]));
       if (!includePayload) {
         const cached = cache.get(key);

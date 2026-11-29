@@ -1,9 +1,12 @@
       const PALACE_RELEASE_NOTES = [
-          {version:'v1.5.2',title:'開始畫面・寬螢幕雙欄優化',details:[
-              '開始畫面在桌機改用左右雙欄：遊戲模式、年號、姓名與挑戰條件置於左側，皇帝頭像與上傳入口置於右側，充分利用原本留白的橫向空間。',
+          {version:'v1.5.2',title:'開始畫面雙欄・新舊戰爭規則並行',details:[
+              '開始畫面在桌機改用左右雙欄：遊戲模式、戰爭規則、年號、姓名與挑戰條件置於左側，皇帝頭像與上傳入口置於右側，充分利用原本留白的橫向空間。',
               '年號與皇帝姓名在寬螢幕並排，四款皇帝頭像改為2×2大型選擇；頂端功能列與各區間距同步壓縮，降低一般模式所需畫面高度。',
               '標題與登基按鈕保持可見，設定內容超出高度時只在中央區域捲動；挑戰條件在桌機使用獨立捲動區，避免把登基操作推到畫面外。',
-              '平板與手機會依寬度自動恢復單欄，名稱欄、頭像上傳與頂端按鈕重新排列；支援文字放大並避免水平溢出，不改變玩法、登入、存檔或頭像資料。'
+              '平板與手機會依寬度自動恢復單欄，名稱欄、頭像上傳與頂端按鈕重新排列；支援文字放大並避免水平溢出，不改變登入、存檔或頭像資料。',
+              '新遊戲可在「新版25關戰役制」與「經典10國單戰制」之間選擇；選定後整個王朝永久鎖定，皇位繼承、讀檔及雲端同步都不會改變規則。',
+              '經典制保留一次攻下一國、原版成本與戰利品，不使用中間關、戰敗情報或前線反攻；外交、和親、年度城市入侵、聯軍、多線防守及失土收復仍照常運作。',
+              '兩套戰爭規則在一般榜與挑戰榜中分開計算；現有新版存檔維持新版，原始舊存檔維持經典制，日後停止舊制新開局也不會讓既有存檔失效。'
           ]},
           {version:'v1.5.1',title:'天下征伐・二十五關戰役制',details:[
               '十個敵國改為共二十五個依序推進的固定關卡；中間據點只記錄戰役進度，不增加城市、地方官職、人口、稅收或建設負擔。',
@@ -568,29 +571,29 @@
           america:makeCampaignStages('america',['太平洋航線','西部要塞','華盛頓'])
       };
       const CAMPAIGN_TOTAL_STAGES=Object.values(CAMPAIGN_STAGES).reduce((sum,stages)=>sum+stages.length,0);
+      const campaignRulesVersionOf=state=>Number(state?.campaignVersion)===CAMPAIGN_RULES_VERSION?CAMPAIGN_RULES_VERSION:0;
+      const usesCampaignRules=state=>campaignRulesVersionOf(state)===CAMPAIGN_RULES_VERSION;
       const campaignStagesForEnemy=enemyOrId=>CAMPAIGN_STAGES[typeof enemyOrId==='string'?enemyOrId:enemyOrId?.id]||[];
       const campaignStageById=id=>Object.values(CAMPAIGN_STAGES).flat().find(stage=>stage.id===id)||null;
       const emptyCampaignStats=()=>({attackWins:0,attackLosses:0,draws:0,defenseWins:0,frontLosses:0,casualties:0});
       const normalizeCampaignState=rawState=>{
           const state=rawState&&typeof rawState==='object'?rawState:{};
-          const legacy=Number(state.campaignVersion)!==CAMPAIGN_RULES_VERSION;
           const rawProgress=state.campaignProgress&&typeof state.campaignProgress==='object'?state.campaignProgress:{};
+          const rawStats=state.campaignStats||{},stats=emptyCampaignStats();
+          Object.keys(stats).forEach(key=>{stats[key]=Math.max(0,Math.floor(Number(rawStats[key])||0));});
+          // 經典制存檔維持規則版本0；不得在讀檔時自動升級成25關戰役制。
+          if(!usesCampaignRules(state))return {...state,campaignVersion:0,campaignProgress:{},campaignStats:stats};
           const progress={};
           ENEMIES.forEach((enemy,index)=>{
               const stages=campaignStagesForEnemy(enemy),source=rawProgress[enemy.id]||{};
-              const legacyComplete=legacy&&(!!state.gameWon||
-                  (state.conqueredEnemies||[]).some(value=>Number(value)===index)||hasEnemyHomeland(state,enemy.name));
               const allowed=new Set(stages.map(stage=>stage.id));
-              let cleared=legacyComplete?stages.map(stage=>stage.id):
-                  (Array.isArray(source.cleared)?source.cleared.filter(id=>allowed.has(String(id))).map(String):[]);
+              let cleared=Array.isArray(source.cleared)?source.cleared.filter(id=>allowed.has(String(id))).map(String):[];
               const clearedSet=new Set(cleared),ordered=[];
               for(const stage of stages){if(!clearedSet.has(stage.id))break;ordered.push(stage.id);}
               const intel={};
               stages.forEach(stage=>{intel[stage.id]=Math.max(0,Math.min(3,Math.floor(Number(source.intel?.[stage.id])||0)));});
               progress[enemy.id]={cleared:ordered,intel};
           });
-          const rawStats=state.campaignStats||{},stats=emptyCampaignStats();
-          Object.keys(stats).forEach(key=>{stats[key]=Math.max(0,Math.floor(Number(rawStats[key])||0));});
           return {...state,campaignVersion:CAMPAIGN_RULES_VERSION,campaignProgress:progress,campaignStats:stats};
       };
       const campaignEnemyProgress=(state,enemyOrId)=>normalizeCampaignState(state).campaignProgress[typeof enemyOrId==='string'?enemyOrId:enemyOrId?.id]||{cleared:[],intel:{}};
@@ -609,7 +612,10 @@
       const campaignCompletedStageCount=state=>ENEMIES.reduce((sum,enemy)=>sum+campaignEnemyProgress(state,enemy).cleared.length,0);
       const campaignStageStrength=(enemy,stage,state,year=state?.dynastyYear)=>Math.max(1,Math.round(enemyActualStrength(enemy,state,year)*Number(stage?.strengthRate||1)));
       const campaignStageIntelBonus=(state,stage)=>Math.max(0,Math.min(15,(campaignEnemyProgress(state,stage?.enemyId).intel?.[stage?.id]||0)*5));
-      const campaignRulesLabel=state=>Number(state?.campaignVersion)===CAMPAIGN_RULES_VERSION?'戰役制':'舊制';
+      const campaignRulesLabel=state=>usesCampaignRules(state)?'新版25關戰役制':'經典10國單戰制';
+      const warEnemyDefeated=(state,enemy,index=ENEMIES.findIndex(item=>item.id===enemy?.id))=>usesCampaignRules(state)
+          ?campaignEnemyComplete(state,enemy)
+          :(state.conqueredEnemies||[]).some(value=>Number(value)===index)||hasEnemyHomeland(state,enemy.name);
       const DIPLOMACY_GIFTS = [
           {silver:200,relation:5,label:'薄禮'},
           {silver:500,relation:12,label:'厚禮'},
@@ -714,16 +720,17 @@
               return marriage;
           });
           let diplomacy=normalizeEnemyDiplomacy(sourceState.enemyDiplomacy);
-          const campaignState=normalizeCampaignState(sourceState);
+          const campaignState=normalizeCampaignState(sourceState),campaignMode=usesCampaignRules(campaignState);
           ENEMIES.forEach((enemy,index)=>{
-              if(campaignEnemyComplete(campaignState,enemy))return;
+              if(warEnemyDefeated(campaignState,enemy,index))return;
               const protectedMarriage=marriages.find(m=>m.kind==='foreign'&&m.enemyId===enemy.id&&m.status==='active'&&!m.protectionSuspended);
               const decayReduction=((sourceState.unlockedTechs||[]).includes('translation_school')?1:0)+
                   (activeSpecialConsort(sourceState,'wang_zhaojun')?1:0);
-              diplomacy[enemy.id]={...diplomacy[enemy.id],relation:Math.max(0,diplomacy[enemy.id].relation-Math.max(0,(protectedMarriage?1:3)-decayReduction))};
+              const baseDecay=campaignMode?(protectedMarriage?1:3):(protectedMarriage?2:5);
+              diplomacy[enemy.id]={...diplomacy[enemy.id],relation:Math.max(0,diplomacy[enemy.id].relation-Math.max(0,baseDecay-decayReduction))};
           });
           const threshold=150+targetYear*40;
-          const eligible=ENEMIES.filter(enemy=>enemy.strength<=threshold&&!campaignEnemyComplete(campaignState,enemy));
+          const eligible=ENEMIES.filter((enemy,index)=>enemy.strength<=threshold&&!warEnemyDefeated(campaignState,enemy,index));
           const temp=normalizeCampaignState({...sourceState,enemyDiplomacy:diplomacy,royalMarriages:marriages});
           const attacks=[];
           if((sourceState.provinces||[]).length)eligible.forEach(enemy=>{
@@ -748,7 +755,7 @@
                   attackers:detailed,coalitionStrength:Math.round(coalition),assignedTroops:0,commanderId:null,viceId:null,strategistId:null,abandon:false};
           });
           // 城市入侵優先；若本年沒有城市戰線，最多產生一場原敵國收復最前線據點的反攻。
-          if(!lines.length){
+          if(campaignMode&&!lines.length){
               const frontCandidates=eligible.filter(enemy=>{
                   const progress=campaignEnemyProgress(temp,enemy);
                   return progress.cleared.length>0&&!campaignEnemyComplete(temp,enemy);
@@ -820,6 +827,10 @@
       };
       const hasConqueredAllEnemies = state => {
           const normalized=normalizeCampaignState(state);
+          if(!usesCampaignRules(normalized))return ENEMIES.every((enemy,index)=>
+              (normalized.conqueredEnemies||[]).some(value=>Number(value)===index)&&
+              (normalized.provinces||[]).some(province=>String(province.name||'')===enemyTerritoryName(enemy.name)))&&
+              !(normalized.lostProvinces||[]).length&&!(normalized.pendingBattleLines||[]).length;
           return ENEMIES.every(enemy=>campaignEnemyComplete(normalized,enemy)&&
               (normalized.provinces||[]).some(province=>String(province.name||'')===enemyTerritoryName(enemy.name)))&&
               !(normalized.lostProvinces||[]).length&&!(normalized.pendingBattleLines||[]).length;
@@ -1111,13 +1122,8 @@
       TUTORIAL_CONTENT.INTRO.desc += '\n\n【低體力預警】\n● 玩家主動操作若會使剩餘體力低於10，扣除前會顯示目前體力、消耗及剩餘體力並再次確認；剩餘正好10不提示。取消不扣資源，免費操作及年度自動結算不提示。';
       TUTORIAL_CONTENT.WAR.desc += '\n\n【軍職配置記憶】\n● 主動進攻與防守分開保存最近使用的主將、副將及軍師。單一防守戰線會自動套用防守配置；多線防守只套用第一條戰線，其餘須另行指派。官員離任、死亡或改任地方官後會自動從失效配置移除。';
       TUTORIAL_CONTENT.PROVINCES.desc += '\n● 地方官員選單在任命後會保留目前頁面及捲動位置；官員一旦改任地方總督或巡撫，失效的進攻與防守軍職記憶會自動解除。';
-      TUTORIAL_CONTENT.WAR.desc = TUTORIAL_CONTENT.WAR.desc
-          .replace('● 主動進攻消耗銀500與基礎體力20；勝利可取得敵國舊地與戰利品。收復失土只歸還原城市，不建立重複領土。',
-              '● 主動進攻改為25個固定關卡。三關戰役依序消耗銀250／350／500與基礎體力12／16／20；二關戰役為銀350／500與基礎體力16／20。收復被第三國占領的失土沿用銀500與基礎體力20。')
-          + '\n\n【25關戰役】\n● 十個敵國分為2或3個固定關卡，共25關。三關戰役敵軍使用原有效戰力的65%／80%／90%，傷亡倍率50%／70%／90%；二關戰役為75%／90%，傷亡倍率65%／90%。最後一關刻意低於舊版100%，補償前段連戰耗兵。\n● 中間關只記錄征服進度，不成為可建設城市，也不產生人口、稅收、發展度或官職。只有打完最後一關，才建立一塊既有規則的「敵國舊地」。\n● 戰利品總量為原本150%；三關依35%／45%／70%發放，二關依60%／90%發放。中間關勝利民心-2、相持-3、失敗-8；最後一關為-5／-5／-10。\n● 同一關戰敗或相持會獲得5%戰敗情報，最高15%；下次再攻同一關提高畫面勝率，過關後清除。敵軍不因重試額外變強，但仍按王朝年份正常成長。\n\n【前線反攻與失土】\n● 尚未完成的敵國每年最多反攻一次目前最新突破的中間關；該年若已發生城市入侵，就不另開前線反攻。守敗或棄守只倒退一關，並清除該關情報；完成敵國最後一關後永久停止前線反攻。\n● 最終敵國舊地仍可被其他符合資格的敵軍攻擊。第三國占領後，原敵國戰役保持完成，不會復活或出現幽靈紀錄；玩家須攻打實際占領者，收復原本土地ID。\n● 完成統一需25關全數完成、十塊最終敵國舊地都在手中、沒有其他失土，也沒有待結算戰線。';
-      TUTORIAL_CONTENT.DIPLOMACY.desc = TUTORIAL_CONTENT.DIPLOMACY.desc
-          .replace('一般每年自然下降5；有效和親期間每年只下降2。','一般每年自然下降3；有效和親期間每年只下降1。')
-          + '\n\n【戰役外交】\n● 主動攻打任何關卡後，目標國邦交立即下降20，不論勝利、相持或失敗；若正在有效和親，婚姻仍保留，但外交保障暫停，仍可依既有條件重新議和。\n● 前線反攻沿用一般入侵的邦交與和親機率公式。同文館與王昭君各使年度衰退再少1點，最低為0。';
+      TUTORIAL_CONTENT.WAR.desc += '\n\n【戰爭規則選擇】\n● 建立新遊戲時可選擇新版25關戰役制或經典10國單戰制；選定後整個王朝永久鎖定，讀檔、雲端同步及皇位繼承都不會改變。一般模式與挑戰模式都可使用任一規則，排行榜分開計算。\n● 經典制每個敵國只需一次勝利，使用完整敵軍戰力、銀500與基礎體力20，勝利直接取得原版戰利品與敵國舊地；沒有中間關、戰敗情報或前線反攻。\n\n【新版25關戰役】\n● 十個敵國分為2或3個固定關卡，共25關。三關戰役依序消耗銀250／350／500與基礎體力12／16／20；二關戰役為銀350／500與基礎體力16／20。收復被第三國占領的失土沿用銀500與基礎體力20。\n● 三關戰役敵軍使用原有效戰力的65%／80%／90%，傷亡倍率50%／70%／90%；二關戰役為75%／90%，傷亡倍率65%／90%。最後一關刻意低於經典制100%，補償前段連戰耗兵。\n● 中間關只記錄征服進度，不成為可建設城市，也不產生人口、稅收、發展度或官職。只有打完最後一關，才建立一塊既有規則的「敵國舊地」。\n● 戰利品總量為經典制150%；三關依35%／45%／70%發放，二關依60%／90%發放。中間關勝利民心-2、相持-3、失敗-8；最後一關為-5／-5／-10。\n● 同一關戰敗或相持會獲得5%戰敗情報，最高15%；下次再攻同一關提高畫面勝率，過關後清除。敵軍不因重試額外變強，但仍按王朝年份正常成長。\n\n【新版前線反攻與失土】\n● 尚未完成的敵國每年最多反攻一次目前最新突破的中間關；該年若已發生城市入侵，就不另開前線反攻。守敗或棄守只倒退一關，並清除該關情報；完成敵國最後一關後永久停止前線反攻。\n● 兩種規則的正式敵國舊地都可被其他符合資格的敵軍攻擊。第三國占領後必須攻打實際占領者，勝利收復原本土地ID，不會建立重複領土。\n● 新版統一需25關全數完成、十塊最終敵國舊地都在手中、沒有其他失土及待結算戰線；經典制則需征服十國並持有十塊敵國舊地。';
+      TUTORIAL_CONTENT.DIPLOMACY.desc += '\n\n【戰爭規則與外交】\n● 新版25關戰役制的一般邦交每年下降3、有效和親下降1；每次主動攻打任何關卡都使目標國邦交-20並暫停和親保障。前線反攻沿用一般入侵的邦交與和親機率公式。\n● 經典10國單戰制保留原規則：一般邦交每年下降5、有效和親下降2；主動出征本身不另外扣除邦交。\n● 同文館與王昭君在兩種規則下都各使年度衰退再少1點，最低為0。';
       TUTORIAL_CONTENT.CLOUD.desc += '\n\n【閒置續玩保護】\n● 已連結雲端的遊戲在分頁重新可見或視窗重新取得焦點時，會先核對登入、帳號、槽位、遊戲編號及revision；核對完成前不能操作。登入逾期時必須重新登入原帳號，不可返回開始頁面另開同局分支。\n● 建立雲端新遊戲時，只有遠端槽位成功建立後才切換本機畫面；既有槽位會核對遊戲編號並更新同一份Drive檔案，不會因每次同步新增另一份存檔檔案。';
 
       const generateName = (isBoy, existingNames = []) => {

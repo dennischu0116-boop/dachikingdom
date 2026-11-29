@@ -105,6 +105,7 @@
           const [avatar,setAvatar]=useState(()=>cloudDraft?.payload?.gameState?.emperorAvatar||emperorBuiltinAvatar(EMPEROR_AVATAR_IDS[0]));
           const [avatarAssets,setAvatarAssets]=useState(()=>cloudDraft?.payload?.gameState?.emperorAvatarAssets||{});
           const [gameMode,setGameMode]=useState(()=>cloudDraft?.payload?.gameState?.gameMode==='challenge'?'challenge':'standard');
+          const [campaignVersion,setCampaignVersion]=useState(()=>Number(cloudDraft?.payload?.gameState?.campaignVersion)===0?0:CAMPAIGN_RULES_VERSION);
           const [challengeConfig,setChallengeConfig]=useState(()=>normalizeChallengeConfig(cloudDraft?.payload?.gameState?.challengeConfig));
           const changeAvatar=(next,newAssets)=>{setAvatar(next);setAvatarAssets(next.kind==='custom'?{...avatarAssets,...newAssets}:{});};
           const randomizeBoth = () => { setEra(generateRandomEraName()); setName(generateRandomEmperorName()); };
@@ -132,6 +133,13 @@
                               <div className="grid grid-cols-2 gap-2">
                                   <button type="button" onClick={()=>setGameMode('standard')} className={`rounded-lg border-2 p-3 text-left ${gameMode==='standard'?'border-yellow-400 bg-yellow-500/20':'border-stone-600 bg-stone-900/40'}`}><b className="block">👑 一般模式</b><span className="text-[11px] text-amber-100/75">現行規則與一般排行榜</span></button>
                                   <button type="button" onClick={()=>setGameMode('challenge')} className={`rounded-lg border-2 p-3 text-left ${gameMode==='challenge'?'border-red-300 bg-red-700/50':'border-stone-600 bg-stone-900/40'}`}><b className="block">🔥 挑戰模式</b><span className="text-[11px] text-amber-100/75">自選負面效果，成績獨立計算</span></button>
+                              </div>
+                          </div>
+                          <div className="start-war-rules">
+                              <label className="block text-xs font-bold text-yellow-200 mb-2">戰爭規則（登基後永久鎖定）</label>
+                              <div className="grid grid-cols-2 gap-2">
+                                  <button type="button" onClick={()=>setCampaignVersion(CAMPAIGN_RULES_VERSION)} className={`rounded-lg border-2 p-3 text-left ${campaignVersion===CAMPAIGN_RULES_VERSION?'border-emerald-300 bg-emerald-800/55':'border-stone-600 bg-stone-900/40'}`}><b className="block">🗺️ 新版25關戰役制</b><span className="text-[11px] text-amber-100/75">分段進攻、情報與前線反攻</span></button>
+                                  <button type="button" onClick={()=>setCampaignVersion(0)} className={`rounded-lg border-2 p-3 text-left ${campaignVersion===0?'border-sky-300 bg-sky-900/55':'border-stone-600 bg-stone-900/40'}`}><b className="block">⚔️ 經典10國單戰制</b><span className="text-[11px] text-amber-100/75">一戰攻下一國，供比較測試</span></button>
                               </div>
                           </div>
                           {gameMode==='challenge'&&<div className="start-challenge-panel rounded-xl border-2 border-red-400/70 bg-stone-950/55 p-3">
@@ -165,7 +173,7 @@
                           </aside>
                         </div>
                       </fieldset>
-                      <div className="start-screen-actions"><button disabled={cloudBusy||(gameMode==='challenge'&&challengePoints<=0)} onClick={() => onStart(era,name,{avatar,assets:avatarAssets,gameMode,challengeConfig})} className="w-full bg-yellow-600 text-white py-3 rounded font-bold text-lg shadow-lg hover:bg-yellow-500 transition-transform hover:scale-[1.01] disabled:opacity-40 disabled:cursor-not-allowed">{cloudBusy?cloudOperation:pendingCloudSlot?(cloudDraft?'重試建立雲端存檔':gameMode==='challenge'?`開始${challengeTier.label}挑戰（建立雲端新遊戲）`:'登基大典（建立雲端新遊戲）'):gameMode==='challenge'?(challengePoints?`開始${challengeTier.label}挑戰（${challengePoints}分）`:'請先選擇至少一項挑戰條件'):'登基大典（開始新遊戲）'}</button>
+                      <div className="start-screen-actions"><button disabled={cloudBusy||(gameMode==='challenge'&&challengePoints<=0)} onClick={() => onStart(era,name,{avatar,assets:avatarAssets,gameMode,challengeConfig,campaignVersion})} className="w-full bg-yellow-600 text-white py-3 rounded font-bold text-lg shadow-lg hover:bg-yellow-500 transition-transform hover:scale-[1.01] disabled:opacity-40 disabled:cursor-not-allowed">{cloudBusy?cloudOperation:pendingCloudSlot?(cloudDraft?'重試建立雲端存檔':gameMode==='challenge'?`開始${challengeTier.label}挑戰（建立雲端新遊戲）`:'登基大典（建立雲端新遊戲）'):gameMode==='challenge'?(challengePoints?`開始${challengeTier.label}挑戰（${challengePoints}分）`:'請先選擇至少一項挑戰條件'):'登基大典（開始新遊戲）'}</button>
                       {pendingCloudSlot&&<button type="button" disabled={cloudBusy} onClick={onCancelCloud} className="mt-2 w-full rounded border border-amber-500 px-3 py-2 text-sm disabled:opacity-50">取消建立</button>}</div>
                   </div>
               </div>
@@ -184,6 +192,10 @@
                       <div className="text-xs mt-1">遊戲進度會自動保存在目前瀏覽器；下載備份可另存到電腦或雲端。</div>
                   </div>
                   <PlayerPreferenceControls preferences={preferences} setPreferences={setPreferences} gameState={preferenceGame}/>
+                  {isGameStarted&&<div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-3 mb-4 text-sm text-red-950">
+                      <div className="flex justify-between gap-2"><b>⚔️ 戰爭規則</b><b>{campaignRulesLabel(gameState)}</b></div>
+                      <p className="text-xs mt-1">此規則已在登基時鎖定，繼位與讀取存檔後仍持續生效。</p>
+                  </div>}
                   {isGameStarted&&gameState?.gameMode==='challenge'&&<div className="rounded-lg border-2 border-red-300 bg-red-50 p-3 mb-4 text-sm text-red-950">
                       <div className="flex justify-between gap-2"><b>🔥 挑戰模式・{challengeTierOf(gameState.challengePoints).label}</b><b>{gameState.challengePoints}分</b></div>
                       <p className="text-xs mt-1 mb-2">挑戰條件已在登基時鎖定，繼位與讀取存檔後仍持續生效。</p>

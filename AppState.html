@@ -362,10 +362,11 @@
             const base = JSON.parse(JSON.stringify(INITIAL_STATE));
             const challengeConfig=normalizeChallengeConfig(avatarSelection.challengeConfig);
             const gameMode=avatarSelection.gameMode==='challenge'&&calculateChallengePoints(challengeConfig)>0?'challenge':'standard';
+            const campaignVersion=Number(avatarSelection.campaignVersion)===0?0:CAMPAIGN_RULES_VERSION;
             const challengeSeed={gameMode,challengeConfig};
             const state = normalizeChallengeState(normalizeCampaignState(normalizeEmperorAvatarState(normalizeRoyalState({
                 ...base, gameId, currentEmperorId: `emperor_${gameId}`,
-                gameMode,challengeConfig,
+                gameMode,challengeConfig,campaignVersion,
                 emperorAvatar:avatarSelection.avatar||emperorBuiltinAvatar(EMPEROR_AVATAR_IDS[0]),
                 emperorAvatarAssets:avatarSelection.assets||{},
                 consorts:(base.consorts||[]).map(makeConsort),
@@ -377,8 +378,9 @@
                 unificationGameId: null, unificationYear: null, unificationDynastyYear: null, unificationAttributionUnknown: false
             }))));
             const firstLog=`奉天承運，皇帝詔曰：朕繼承大統，改元${finalEraName}，定名${finalPlayerName}。`;
+            const warRulesLog=`【戰爭規則】${campaignRulesLabel(state)}已鎖定，本王朝不可切換。`;
             const challengeLog=state.gameMode==='challenge'?`【挑戰模式】${challengeTierOf(state.challengePoints).label}・${state.challengePoints}分：${challengeSummary(state).join('；')}`:null;
-            return {state,logs:[firstLog,challengeLog].filter(Boolean)};
+            return {state,logs:[firstLog,warRulesLog,challengeLog].filter(Boolean)};
         };
 
         const handleStartGame = async (eraName, playerName, avatarSelection) => {
