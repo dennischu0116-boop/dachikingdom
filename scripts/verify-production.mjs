@@ -17,13 +17,16 @@ assert(packageJson.version === '1.5.2', 'package.json must be v1.5.2');
 assert(manifest.version === 'v1.4.2' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.4.2');
 assert(read('ClientCore.html').includes('const APP_VERSION = "v1.5.2"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
-assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'browser Babel version must stay pinned to 7.28.5');
+assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
 assert(!read('AppWarAndMain.html').includes("bg-[url('https://"), 'external background URLs must not be embedded in JSX utility classes');
 assert(read('AppWarAndMain.html').includes('className="game-main-surface ') && read('Styles.html').includes('.game-main-surface {'), 'main background must use the GAS-safe CSS class');
 assert(read('AppWarAndMain.html').includes("onClick={()=>setShowCloudPanel(true)}") && read('AppWarAndMain.html').includes("cloudSessionChecking?'雲端核對中…':currentSaveLocation"), 'in-game cloud slot button is missing');
-assert(read('AppWarAndMain.html').includes('appBooting&&<AppLoadingScreen/>') && !read('AppWarAndMain.html').includes('appBooting||cloudSessionChecking'), 'cloud session checks must not trigger the full-screen loader');
+assert(read('AppWarAndMain.html').includes('appBooting&&<AppLoadingScreen message={appBootStatus}/>') && !read('AppWarAndMain.html').includes('appBooting||cloudSessionChecking'), 'cloud session checks must not trigger the full-screen loader');
 assert(read('AppWarAndMain.html').includes("cloudSessionChecking?'雲端核對中…'"), 'cloud session check needs a non-blocking status indicator');
+assert(read('AppState.html').includes('const bootRequiresCloudCheck=!!initialCloudBinding||!!initialCloudDraft')&&
+  read('AppState.html').includes('useState(bootRequiresCloudCheck)')&&read('AppState.html').includes('雲端回應較慢'),
+  'guest boot bypass or staged cloud-loading status is missing');
 const shellSource=read('ClientShell.html');
 const startStyles=read('Styles.html');
 assert(shellSource.includes('start-screen-layout')&&shellSource.includes('start-screen-profile')&&shellSource.includes('start-screen-actions'), 'responsive start screen structure is missing');
@@ -613,4 +616,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.5.2, selectable 25-stage and classic war rules, responsive start screen, challenge mode, Babel syntax, automatic OAuth handoff, cloud save integrity, IME-safe prompts, legacy cloud recovery, event and battle cues, responsive recruit cards, player preferences and annual notices, 173 character IDs and 523 WebP assets.');
+console.log('Production verification passed: v1.5.2, precompiled GAS build, non-blocking guest boot, selectable 25-stage and classic war rules, responsive start screen, challenge mode, JSX syntax, automatic OAuth handoff, cloud save integrity, IME-safe prompts, legacy cloud recovery, event and battle cues, responsive recruit cards, player preferences and annual notices, 173 character IDs and 523 WebP assets.');

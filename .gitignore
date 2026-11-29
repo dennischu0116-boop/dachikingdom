@@ -8,6 +8,7 @@ dist/
 build/
 coverage/
 .beta-preview/
+gas_production_deploy/
 
 # Temporary verification and local working files.
 .clasp-verify-*/

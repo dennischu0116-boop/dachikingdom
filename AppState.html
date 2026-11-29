@@ -197,7 +197,10 @@
             } catch (error) { console.warn('無法在此分頁保留雲端開局草稿'); }
         };
         const cloudListGenerationRef=useRef(0);
-        const [appBooting,setAppBooting]=useState(true);
+        // 訪客與未綁定存檔不必等待 GAS 冷啟動；只有需要保護雲端槽位的進度才阻擋操作。
+        const bootRequiresCloudCheck=!!initialCloudBinding||!!initialCloudDraft;
+        const [appBooting,setAppBooting]=useState(bootRequiresCloudCheck);
+        const [appBootStatus,setAppBootStatus]=useState(bootRequiresCloudCheck?'正在核對雲端存檔…':'正在準備遊戲…');
         const [cloudSessionChecking,setCloudSessionChecking]=useState(false);
         const [cloudBinding,setCloudBinding]=useState(initialCloudBinding);
         const cloudBindingRef=useRef(initialCloudBinding);
@@ -273,8 +276,12 @@
 
         useEffect(() => {
             let active = true;
+            const slowTimer=bootRequiresCloudCheck?setTimeout(()=>{
+                if(active)setAppBootStatus('雲端回應較慢，仍在安全核對存檔，請稍候…');
+            },8000):null;
             (async()=>{
                 try{
+                    if(bootRequiresCloudCheck)setAppBootStatus('正在讀取雲端設定…');
                     const config=await qingCloudGas('getCloudPublicConfig');
                     if(!active)return;
                     setCloudConfig({...config,enabled:!!config?.oauthReady,loading:false});
@@ -282,6 +289,7 @@
                     try{session=sessionStorage.getItem('qing_cloud_session')||'';}catch(error){}
                     if(session){
                         try{
+                            if(bootRequiresCloudCheck)setAppBootStatus('正在核對 Google 帳號與存檔版本…');
                             const result=await refreshCloudSlots(session);
                             if(!active||!result)return;
                             setCloudToken(session);setCloudUser(result.user||null);
@@ -295,7 +303,7 @@
                     if(active){setCloudConfig({enabled:false,oauthReady:false,maxSlots:5,loading:false,error:error.message});setCloudStatus('雲端設定未完成');}
                 }finally{if(active)setAppBooting(false);}
             })();
-            return () => { active=false; };
+            return () => { active=false;if(slowTimer)clearTimeout(slowTimer); };
         }, []);
 
         useEffect(() => {
