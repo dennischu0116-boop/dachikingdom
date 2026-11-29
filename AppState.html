@@ -1694,6 +1694,9 @@
             return minister ? minister.id : null;
         };
         const getOfficialStats = (id) => gameState.ministers.find(m => String(m.id) === String(id)) || { civil: 0, military: 0, name: '無', id: null };
+        const WAR_ROLE_KEYS=['commanderId','viceId','strategistId'];
+        const isMinisterAssignedToOtherWarRole=(setup,roleKey,ministerId)=>WAR_ROLE_KEYS.some(key=>
+            key!==roleKey&&setup?.[key]!=null&&String(setup[key])===String(ministerId));
         const isMinisterAvailable = (ministerId, isForWar = false) => {
             if (!ministerId) return true;
             const key=String(ministerId);

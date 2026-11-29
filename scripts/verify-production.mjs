@@ -33,6 +33,16 @@ assert(startStyles.includes('.start-screen-fieldset { min-height:0; flex:1 1 aut
 assert(shellSource.includes('新版25關戰役制')&&shellSource.includes('經典10國單戰制')&&shellSource.includes('campaignVersion})'), 'new-game war rules selector is missing');
 assert(read('AppWarAndMain.html').includes("usesCampaignRules(gameState)?CampaignWarView():<WarView mode=\"ATTACK\" />"), 'war screen does not route by the locked rules version');
 assert(read('CodeSave.js').includes('campaignRulesVersion: Number(g.campaignVersion) === 1 ? 1 : 0'), 'cloud slot summary does not expose the war rules version');
+const stateSource=read('AppState.html'),warSource=read('AppWarAndMain.html');
+const warRoleStart=stateSource.indexOf("        const WAR_ROLE_KEYS=['commanderId','viceId','strategistId'];");
+const warRoleEnd=stateSource.indexOf('        const isMinisterAvailable =',warRoleStart);
+assert(warRoleStart>=0&&warRoleEnd>warRoleStart, 'war-role collision guard is missing');
+const warRoleContext={};
+vm.createContext(warRoleContext);
+vm.runInContext(`${stateSource.slice(warRoleStart,warRoleEnd)}\nglobalThis.__isAssigned=isMinisterAssignedToOtherWarRole;`,warRoleContext);
+assert(warRoleContext.__isAssigned({targetIndex:2,commanderId:null,viceId:null,strategistId:null},'commanderId',2)===false,'enemy target index must not hide a minister with the same numeric ID');
+assert(warRoleContext.__isAssigned({targetIndex:2,commanderId:null,viceId:'2',strategistId:null},'commanderId',2)===true,'another military role must still exclude the same minister');
+assert((warSource.match(/isMinisterAssignedToOtherWarRole\(gameState\.warSetup,roleKey,m\.id\)/g)||[]).length===2&&!warSource.includes('Object.values(gameState.warSetup)'), 'both attack screens must use only the three military roles when filtering ministers');
 const modalSource=read('AppModals.html');
 const dialogSource=read('ClientShell.html').slice(read('ClientShell.html').indexOf('      const GameDialogModal ='));
 assert(!modalSource.includes('const GameDialogModal')&&read('AppWarAndMain.html').includes('key={gameDialog.id} dialog={gameDialog}'),
