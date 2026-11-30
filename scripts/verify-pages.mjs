@@ -17,10 +17,13 @@ assert.doesNotMatch(html, /<\?!=|text\/babel|node_modules|cdn\.tailwindcss/);
 assert.doesNotMatch(html, /adsbygoogle|securepubads\.g\.doubleclick\.net/);
 const gameJs = read('dist/pages/game.js');
 assert.match(gameJs, /^globalThis.QING_PAGES_GAME = true;/);
-const rewardAdTestMode = process.env.QING_REWARD_AD_TEST_MODE === 'true';
+const pagesBranch = process.env.CF_PAGES_BRANCH?.trim();
+const isAdPreviewBranch = pagesBranch === 'preview/v1.5.3-ad-layout';
+const adPreviewAllowed = !pagesBranch || isAdPreviewBranch;
+const rewardAdTestMode = adPreviewAllowed && process.env.QING_REWARD_AD_TEST_MODE === 'true';
 assert.ok(gameJs.includes(`globalThis.QING_REWARD_AD_TEST_MODE = ${rewardAdTestMode};`));
-const displayAdPreviewMode = process.env.QING_DISPLAY_AD_PREVIEW_MODE === 'true' ||
-  process.env.CF_PAGES_BRANCH === 'preview/v1.5.3-ad-layout';
+const displayAdPreviewMode = adPreviewAllowed &&
+  (process.env.QING_DISPLAY_AD_PREVIEW_MODE === 'true' || isAdPreviewBranch);
 assert.ok(gameJs.includes(`globalThis.QING_DISPLAY_AD_PREVIEW_MODE = ${displayAdPreviewMode};`));
 assert.ok(gameJs.includes('/22639388115/rewarded_web_example'));
 assert.ok(gameJs.includes('廣告測試模式'));

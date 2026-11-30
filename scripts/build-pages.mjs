@@ -25,9 +25,12 @@ const css = await postcss([
   tailwindcss({ content: [{ raw: source, extension: 'html' }] })
 ]).process(read('scripts/beta-preview-tailwind.css'), { from: undefined });
 const publisherId = process.env.QING_ADSENSE_PUBLISHER_ID?.trim();
-const rewardAdTestMode = process.env.QING_REWARD_AD_TEST_MODE === 'true';
-const displayAdPreviewMode = process.env.QING_DISPLAY_AD_PREVIEW_MODE === 'true' ||
-  process.env.CF_PAGES_BRANCH === 'preview/v1.5.3-ad-layout';
+const pagesBranch = process.env.CF_PAGES_BRANCH?.trim();
+const isAdPreviewBranch = pagesBranch === 'preview/v1.5.3-ad-layout';
+const adPreviewAllowed = !pagesBranch || isAdPreviewBranch;
+const rewardAdTestMode = adPreviewAllowed && process.env.QING_REWARD_AD_TEST_MODE === 'true';
+const displayAdPreviewMode = adPreviewAllowed &&
+  (process.env.QING_DISPLAY_AD_PREVIEW_MODE === 'true' || isAdPreviewBranch);
 if (publisherId && !/^ca-pub-\d{16}$/.test(publisherId)) {
   throw new Error('QING_ADSENSE_PUBLISHER_ID must be a public ca-pub- ID');
 }
