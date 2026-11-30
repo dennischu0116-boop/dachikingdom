@@ -396,7 +396,7 @@ assert(!rescueNeedsPopup(heir,{kind:'consort',personId:8},settings)&&
 class TestAudio {
   static instances=[];
   constructor(src=''){
-    this.src=src;this.volume=1;this.currentTime=0;this.loop=false;this.paused=true;this.playCalls=0;this.pauseCalls=0;
+    this.src=src;this.volume=1;this.currentTime=0;this.loop=false;this.paused=true;this.playCalls=0;this.pauseCalls=0;this.readyState=4;
     this.listeners=new Map();TestAudio.instances.push(this);
   }
   load(){this.loaded=true;}
@@ -415,6 +415,9 @@ playerAudio.update(settingsDefault,'title',true);
 assert(TestAudio.instances.length===0,'muted audio must not load any media');
 const enabledSettings={...settingsDefault,muted:false};
 playerAudio.update(enabledSettings,'title',true);
+const preparedButton=playerAudio.prepare();
+assert(preparedButton?.loaded&&preparedButton.src.includes('/sfx/button-palace-knock.wav')&&TestAudio.instances.length===1,
+  'unmuted settings must prewarm only the reusable low-latency button cue before a gesture');
 await playerAudio.resume();flushAudioFades();
 const titleAudio=TestAudio.instances.find(audio=>audio.src.includes('/music/title-gorgeous-entrance.mp3'));
 assert(titleAudio?.playCalls===1&&titleAudio.loop&&titleAudio.volume===.3,'title recording must loop at the saved music volume');
@@ -430,17 +433,21 @@ await Promise.resolve();
 const recruitAudio=TestAudio.instances.slice(beforeRecruit).find(audio=>audio.src.includes('/sfx/recruit-success.mp3'));
 assert(recruitAudio?.playCalls===1&&recruitAudio.volume===.45,'recruit should play one complete recorded event cue');
 const beforeButton=TestAudio.instances.length;
+preparedButton.readyState=2;
+playerAudio.play('button');
+assert(preparedButton.playCalls===0&&TestAudio.instances.length===beforeButton,
+  'an unready button cue must be skipped instead of playing after the interaction');
+preparedButton.readyState=4;
 playerAudio.play('button');
 await Promise.resolve();
-const buttonAudio=TestAudio.instances.slice(beforeButton).find(audio=>audio.src.includes('/sfx/button-palace-knock.mp3'));
 playerAudio.play('button');
-assert(buttonAudio?.playCalls===1&&buttonAudio.volume===.45*.55&&recruitAudio.paused&&recruitAudio.currentTime===0&&
-  TestAudio.instances.length===beforeButton+1,'button cue must replace the event cue, use 55% gain, and throttle rapid repeats');
+assert(preparedButton.playCalls===1&&preparedButton.volume===.45*.55&&recruitAudio.paused&&recruitAudio.currentTime===0&&
+  TestAudio.instances.length===beforeButton,'button cue must reuse its preloaded player, replace the event cue, use 55% gain, and throttle rapid repeats');
 const beforePriorityCue=TestAudio.instances.length;
 playerAudio.play('win');
 await Promise.resolve();
 const priorityCue=TestAudio.instances.slice(beforePriorityCue).find(audio=>audio.src.includes('/sfx/victory.mp3'));
-assert(priorityCue?.playCalls===1&&buttonAudio.paused&&buttonAudio.currentTime===0,
+assert(priorityCue?.playCalls===1&&preparedButton.paused&&preparedButton.currentTime===0,
   'a new event cue must replace the button cue without overlapping');
 playerAudio.update({...settingsDefault,muted:false},'war',false);
 const beforeHiddenCue=TestAudio.instances.length;
@@ -454,9 +461,10 @@ await Promise.resolve();
 const reportAudio=TestAudio.instances.slice(beforeReport).find(audio=>audio.src.includes('/sfx/annual-report.mp3'));
 assert(reportAudio?.playCalls===1&&!TestAudio.instances.some(audio=>audio.src.includes('/music/court-contemplation.mp3')),
   'event recordings must work with background music disabled');
-assert(preferenceSource.includes("document.addEventListener('click',buttonClicked,true)")&&
+assert(preferenceSource.includes("document.addEventListener('pointerdown',buttonPointerDown,true)")&&
+  preferenceSource.includes("document.addEventListener('click',buttonClicked,true)")&&preferenceSource.includes('event.detail!==0')&&
   preferenceSource.includes("event.target?.closest?.('button')")&&preferenceSource.includes('button.disabled'),
-  'enabled mouse, touch, and keyboard button activation must route through the global button cue');
+  'pointer-down and keyboard activation must route enabled buttons once through the low-latency cue');
 playerAudio.dispose();
 assert(liveAudioIntervals.size===0&&TestAudio.instances.every(audio=>audio.paused),'disposing audio must stop tracks, cues, and fades');
 
@@ -573,7 +581,7 @@ assert(audioFiles.length===11,'expected three music tracks, seven event cues, an
 const listedAudioPaths=new Set(),actualAudioPaths=[];
 let totalAudioBytes=0;
 for(const entry of audioFiles){
-  assert(/^((music|sfx)\/[a-z0-9-]+\.mp3)$/.test(entry.path),`unexpected audio path ${entry.path}`);
+  assert(/^((music|sfx)\/[a-z0-9-]+\.(mp3|wav))$/.test(entry.path),`unexpected audio path ${entry.path}`);
   assert(!listedAudioPaths.has(entry.path),`duplicate audio path ${entry.path}`);
   listedAudioPaths.add(entry.path);
   const fullPath=path.join(root,'assets/audio',entry.path);
@@ -581,8 +589,10 @@ for(const entry of audioFiles){
   const buffer=fs.readFileSync(fullPath),hash=createHash('sha256').update(buffer).digest('hex');
   assert(buffer.length===entry.bytes,`${entry.path} byte size changed`);
   assert(hash===entry.sha256,`${entry.path} hash changed`);
-  assert(buffer.toString('ascii',0,3)==='ID3'||(buffer[0]===0xff&&(buffer[1]&0xe0)===0xe0),`${entry.path} is not MP3 audio`);
-  const validDuration=entry.path==='sfx/button-palace-knock.mp3'
+  const isMp3=buffer.toString('ascii',0,3)==='ID3'||(buffer[0]===0xff&&(buffer[1]&0xe0)===0xe0);
+  const isWav=buffer.toString('ascii',0,4)==='RIFF'&&buffer.toString('ascii',8,12)==='WAVE';
+  assert(isMp3||isWav,`${entry.path} is not supported production audio`);
+  const validDuration=entry.path==='sfx/button-palace-knock.wav'
     ?entry.durationSeconds>=.15&&entry.durationSeconds<=.5
     :entry.durationSeconds>=4&&entry.durationSeconds<=105;
   assert(validDuration,`${entry.path} duration metadata is out of bounds`);
@@ -590,7 +600,7 @@ for(const entry of audioFiles){
 }
 for(const directory of ['music','sfx']){
   for(const file of fs.readdirSync(path.join(root,'assets/audio',directory))){
-    if(file.endsWith('.mp3'))actualAudioPaths.push(`${directory}/${file}`);
+    if(/\.(mp3|wav)$/.test(file))actualAudioPaths.push(`${directory}/${file}`);
   }
 }
 assert(actualAudioPaths.length===11&&actualAudioPaths.every(file=>listedAudioPaths.has(file)),'unlisted production audio file found');
@@ -754,4 +764,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.5.3, precompiled GAS build, non-blocking guest boot, selectable 25-stage and classic war rules, responsive start screen, challenge mode, JSX syntax, automatic OAuth handoff, cloud save integrity, IME-safe prompts, legacy cloud recovery, exclusive palace event and button cues, responsive recruit cards, player preferences and annual notices, 173 character IDs, 523 WebP assets, and 11 production MP3 assets.');
+console.log('Production verification passed: v1.5.3, precompiled GAS build, non-blocking guest boot, selectable 25-stage and classic war rules, responsive start screen, challenge mode, JSX syntax, automatic OAuth handoff, cloud save integrity, IME-safe prompts, legacy cloud recovery, low-latency exclusive palace event and button cues, responsive recruit cards, player preferences and annual notices, 173 character IDs, 523 WebP assets, and 11 production audio assets.');
