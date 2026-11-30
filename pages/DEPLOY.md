@@ -17,6 +17,12 @@
 - 預覽卡不載入 AdSense、不產生曝光或收益。1536px 以上的朝堂使用左右各一個 160px 直式版位；較窄畫面改用底部單一橫幅，只用於核對行動／桌面版面。
 - 正式 Production 分支不會因這個預覽開關顯示模擬版位。
 
+## AdSense 重新送審
+
+- 重新送審前，Production 的 `QING_REWARD_AD_TEST_MODE` 必須移除或設為 `false`，並重新部署確認朝堂不顯示測試入口。
+- `/about`、`/guide`、`/campaign`、`/cloud-save`、`/faq`、`/contact`、`/terms` 與 `/privacy` 是不含廣告的公開原創內容頁；開始畫面提供直接導覽。
+- 送審期間不要設定正式展示廣告版位。AdSense 核准後才依朝堂內容區規則啟用，開始畫面、設定、戰爭、過場、彈窗與裁決畫面維持無廣告。
+
 ## 接回 GAS
 
 1. 依專案批准的發布流程將含同站 API 的版本推送到 Google Apps Script，並更新原有正式 `/exec` 部署。原部署網址可沿用，既有 Google OAuth 重新導向 URI 繼續指向該網址。僅推送功能分支時，正式 GAS 的 GitHub Actions 部署不會執行。

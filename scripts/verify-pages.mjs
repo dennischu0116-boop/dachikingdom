@@ -14,6 +14,7 @@ const html = read('dist/pages/index.html');
 assert.match(html, /name="viewport"/);
 assert.match(html, /src="\/game\.js"/);
 assert.doesNotMatch(html, /<\?!=|text\/babel|node_modules|cdn\.tailwindcss/);
+assert.doesNotMatch(html, /adsbygoogle|securepubads\.g\.doubleclick\.net/);
 const gameJs = read('dist/pages/game.js');
 assert.match(gameJs, /^globalThis.QING_PAGES_GAME = true;/);
 const rewardAdTestMode = process.env.QING_REWARD_AD_TEST_MODE === 'true';
@@ -26,7 +27,16 @@ assert.ok(gameJs.includes('廣告測試模式'));
 assert.ok(gameJs.includes('qing-ad-preview'));
 assert.ok(gameJs.includes('qing-throne-side-ads'));
 assert.ok(gameJs.includes('throne-bottom'));
-assert.match(read('dist/pages/privacy.html'), /隱私權政策/);
+const contentPageSlugs = ['about', 'guide', 'campaign', 'cloud-save', 'faq', 'contact', 'terms', 'privacy'];
+for (const slug of contentPageSlugs) {
+  const content = read(`dist/pages/${slug}.html`);
+  assert.match(content, /網站內容導覽/);
+  assert.match(content, /大清帝國模擬器/);
+  assert.doesNotMatch(content, /adsbygoogle|securepubads\.g\.doubleclick\.net/);
+}
+assert.match(read('dist/pages/privacy.html'), /重新送審期間網站不載入測試或正式廣告/);
+assert.ok(gameJs.includes('start-site-content-nav'));
+assert.ok(!read('ClientShell.html').includes('<QingDisplayAdPreview placement="start"'));
 assert.deepEqual(JSON.parse(read('dist/pages/_routes.json')).include, ['/api/game']);
 const publisherId = process.env.QING_ADSENSE_PUBLISHER_ID?.trim();
 if (publisherId) {

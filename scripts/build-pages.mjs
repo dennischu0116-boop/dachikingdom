@@ -5,6 +5,7 @@ import { transformSync } from '@babel/core';
 import presetReact from '@babel/preset-react';
 import postcss from 'postcss';
 import tailwindcss from 'tailwindcss';
+import { contentPages, renderContentPage } from '../pages/site-content.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const output = path.join(root, 'dist/pages');
@@ -55,7 +56,10 @@ fs.writeFileSync(path.join(output, 'game.js'), `globalThis.QING_PAGES_GAME = tru
 fs.writeFileSync(path.join(output, 'game.css'), css.css);
 fs.copyFileSync(path.join(root, 'node_modules/react/umd/react.production.min.js'), path.join(output, 'react.js'));
 fs.copyFileSync(path.join(root, 'node_modules/react-dom/umd/react-dom.production.min.js'), path.join(output, 'react-dom.js'));
-fs.copyFileSync(path.join(root, 'pages/privacy.html'), path.join(output, 'privacy.html'));
+fs.copyFileSync(path.join(root, 'pages/site.css'), path.join(output, 'site.css'));
+for (const page of contentPages) {
+  fs.writeFileSync(path.join(output, `${page.slug}.html`), renderContentPage(page, publisherId));
+}
 fs.cpSync(path.join(root, 'assets/characters'), path.join(output, 'assets/characters'), { recursive: true });
 if (publisherId) {
   fs.writeFileSync(path.join(output, 'ads.txt'), `google.com, ${publisherId.slice(3)}, DIRECT, f08c47fec0942fa0\n`);

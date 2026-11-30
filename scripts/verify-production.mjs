@@ -17,13 +17,35 @@ assert(packageJson.version === '1.5.3', 'package.json must be v1.5.3');
 assert(manifest.version === 'v1.4.2' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.4.2');
 assert(read('ClientCore.html').includes('const APP_VERSION = "v1.5.3"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
-assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'browser Babel version must stay pinned to 7.28.5');
+assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
 assert(!read('AppWarAndMain.html').includes("bg-[url('https://"), 'external background URLs must not be embedded in JSX utility classes');
 assert(read('AppWarAndMain.html').includes('className="game-main-surface ') && read('Styles.html').includes('.game-main-surface {'), 'main background must use the GAS-safe CSS class');
 assert(read('AppWarAndMain.html').includes("onClick={()=>setShowCloudPanel(true)}") && read('AppWarAndMain.html').includes("cloudSessionChecking?'雲端核對中…':currentSaveLocation"), 'in-game cloud slot button is missing');
-assert(read('AppWarAndMain.html').includes('appBooting&&<AppLoadingScreen/>') && !read('AppWarAndMain.html').includes('appBooting||cloudSessionChecking'), 'cloud session checks must not trigger the full-screen loader');
+assert(read('AppWarAndMain.html').includes('appBooting&&<AppLoadingScreen message={appBootStatus}/>') && !read('AppWarAndMain.html').includes('appBooting||cloudSessionChecking'), 'cloud session checks must not trigger the full-screen loader');
 assert(read('AppWarAndMain.html').includes("cloudSessionChecking?'雲端核對中…'"), 'cloud session check needs a non-blocking status indicator');
+assert(read('AppState.html').includes('const bootRequiresCloudCheck=!!initialCloudBinding||!!initialCloudDraft')&&
+  read('AppState.html').includes('useState(bootRequiresCloudCheck)')&&read('AppState.html').includes('雲端回應較慢'),
+  'guest boot bypass or staged cloud-loading status is missing');
+const shellSource=read('ClientShell.html');
+const startStyles=read('Styles.html');
+assert(shellSource.includes('start-screen-layout')&&shellSource.includes('start-screen-profile')&&shellSource.includes('start-screen-actions'), 'responsive start screen structure is missing');
+assert(startStyles.includes('grid-template-columns:minmax(0,1.15fr) minmax(340px,.85fr)')&&startStyles.includes('.start-screen-profile .emperor-avatar-options { grid-template-columns:repeat(2'), 'desktop start screen columns or 2x2 avatar grid are missing');
+assert(startStyles.includes('@media(max-width:1023px)')&&startStyles.includes('.start-screen-layout { grid-template-columns:1fr; }')&&startStyles.includes('@media(max-width:639px)'), 'tablet or mobile start screen fallback is missing');
+assert(startStyles.includes('.start-screen-fieldset { min-height:0; flex:1 1 auto; overflow:auto')&&startStyles.includes('.start-challenge-panel { max-height:clamp('), 'start screen overflow containment is missing');
+assert(shellSource.includes('新版25關戰役制')&&shellSource.includes('經典10國單戰制')&&shellSource.includes('campaignVersion})'), 'new-game war rules selector is missing');
+assert(read('AppWarAndMain.html').includes("usesCampaignRules(gameState)?CampaignWarView():<WarView mode=\"ATTACK\" />"), 'war screen does not route by the locked rules version');
+assert(read('CodeSave.js').includes('campaignRulesVersion: Number(g.campaignVersion) === 1 ? 1 : 0'), 'cloud slot summary does not expose the war rules version');
+const stateSource=read('AppState.html'),warSource=read('AppWarAndMain.html');
+const warRoleStart=stateSource.indexOf("        const WAR_ROLE_KEYS=['commanderId','viceId','strategistId'];");
+const warRoleEnd=stateSource.indexOf('        const isMinisterAvailable =',warRoleStart);
+assert(warRoleStart>=0&&warRoleEnd>warRoleStart, 'war-role collision guard is missing');
+const warRoleContext={};
+vm.createContext(warRoleContext);
+vm.runInContext(`${stateSource.slice(warRoleStart,warRoleEnd)}\nglobalThis.__isAssigned=isMinisterAssignedToOtherWarRole;`,warRoleContext);
+assert(warRoleContext.__isAssigned({targetIndex:2,commanderId:null,viceId:null,strategistId:null},'commanderId',2)===false,'enemy target index must not hide a minister with the same numeric ID');
+assert(warRoleContext.__isAssigned({targetIndex:2,commanderId:null,viceId:'2',strategistId:null},'commanderId',2)===true,'another military role must still exclude the same minister');
+assert((warSource.match(/isMinisterAssignedToOtherWarRole\(gameState\.warSetup,roleKey,m\.id\)/g)||[]).length===2&&!warSource.includes('Object.values(gameState.warSetup)'), 'both attack screens must use only the three military roles when filtering ministers');
 const modalSource=read('AppModals.html');
 const dialogSource=read('ClientShell.html').slice(read('ClientShell.html').indexOf('      const GameDialogModal ='));
 assert(!modalSource.includes('const GameDialogModal')&&read('AppWarAndMain.html').includes('key={gameDialog.id} dialog={gameDialog}'),
@@ -90,13 +112,13 @@ const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
   challengeEnemyPowerMultiplier:()=>1,challengePlayerPowerMultiplier:()=>1};
 vm.createContext(campaignRuleContext);
 vm.runInContext(`${campaignRuleSource}
-globalThis.__campaign={ENEMIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions};`,campaignRuleContext);
+globalThis.__campaign={ENEMIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,usesCampaignRules,hasConqueredAllEnemies};`,campaignRuleContext);
 const campaign=campaignRuleContext.__campaign;
 assert(campaign.CAMPAIGN_TOTAL_STAGES===25,'campaign must contain exactly 25 stages');
 const freshCampaign=campaign.normalizeCampaignState({campaignVersion:1,campaignProgress:{},campaignStats:{},provinces:[],lostProvinces:[]});
 assert(campaign.campaignCompletedStageCount(freshCampaign)===0&&campaign.campaignNextStage(freshCampaign,'hui').name==='天山南路','fresh campaign must begin at the first stage');
-const migratedCampaign=campaign.normalizeCampaignState({gameWon:true,provinces:[],lostProvinces:[],conqueredEnemies:[]});
-assert(campaign.campaignCompletedStageCount(migratedCampaign)===25,'legacy unified saves must migrate as fully cleared');
+const legacyCampaign=campaign.normalizeCampaignState({gameWon:true,provinces:[],lostProvinces:[],conqueredEnemies:[]});
+assert(!campaign.usesCampaignRules(legacyCampaign)&&campaign.campaignCompletedStageCount(legacyCampaign)===0,'legacy saves must remain on the classic rules instead of auto-upgrading');
 const annualBase=campaign.normalizeCampaignState({campaignVersion:1,campaignProgress:{},campaignStats:{},provinces:[],lostProvinces:[],enemyDiplomacy:{},royalMarriages:[],unlockedTechs:[],ministers:[],army:50});
 const quietAnnual=campaign.prepareAnnualInvasions(annualBase,1,()=>1);
 assert(quietAnnual.enemyDiplomacy.hui.relation===47,'normal annual relationship decay must be 3');
@@ -104,6 +126,15 @@ const frontState=structuredClone(annualBase);
 frontState.campaignProgress.hui.cleared=['hui_1'];
 const frontAnnual=campaign.prepareAnnualInvasions(frontState,1,()=>0);
 assert(frontAnnual.pendingBattleLines.length===1&&frontAnnual.pendingBattleLines[0].kind==='campaign'&&frontAnnual.pendingBattleLines[0].campaignStageId==='hui_1','front counterattack must target only the latest cleared stage');
+const classicAnnualBase=campaign.normalizeCampaignState({campaignVersion:0,provinces:[],lostProvinces:[],conqueredEnemies:[],enemyDiplomacy:{},royalMarriages:[],unlockedTechs:[],ministers:[],army:50});
+const classicQuietAnnual=campaign.prepareAnnualInvasions(classicAnnualBase,1,()=>1);
+assert(classicQuietAnnual.enemyDiplomacy.hui.relation===45,'classic annual relationship decay must remain 5');
+const classicAggressiveAnnual=campaign.prepareAnnualInvasions({...classicAnnualBase,provinces:[{id:'capital',name:'京師',officials:[null,null]}]},1,()=>0);
+assert(classicAggressiveAnnual.pendingBattleLines.every(line=>line.kind!=='campaign'),'classic rules must never create campaign-front counterattacks');
+const classicUnified={...classicAnnualBase,conqueredEnemies:campaign.ENEMIES.map((_,index)=>index),
+  provinces:campaign.ENEMIES.map((enemy,index)=>({id:`homeland-${index}`,name:`${enemy.name}舊地`,officials:[null,null]})),pendingBattleLines:[]};
+assert(campaign.hasConqueredAllEnemies(classicUnified),'classic victory must require all ten conquered homelands');
+assert(!campaign.hasConqueredAllEnemies({...classicUnified,lostProvinces:[{id:'homeland-0',name:`${campaign.ENEMIES[0].name}舊地`,occupier:campaign.ENEMIES[1].name}],provinces:classicUnified.provinces.slice(1)}),'classic victory must be blocked while a homeland is lost');
 
 // Exercise the cloud API with separate Drive and Sheets stores and injectable write failures.
 const cloudRows=[];
@@ -585,4 +616,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.5.3, ad layout preview, 25-stage campaigns, challenge mode, Babel syntax, automatic OAuth handoff, cloud save integrity, IME-safe prompts, legacy cloud recovery, event and battle cues, responsive recruit cards, player preferences and annual notices, 173 character IDs and 523 WebP assets.');
+console.log('Production verification passed: v1.5.3, ad review content and layout preview, precompiled GAS build, non-blocking guest boot, selectable 25-stage and classic war rules, responsive start screen, challenge mode, JSX syntax, automatic OAuth handoff, cloud save integrity, IME-safe prompts, legacy cloud recovery, event and battle cues, responsive recruit cards, player preferences and annual notices, 173 character IDs and 523 WebP assets.');

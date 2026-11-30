@@ -201,7 +201,10 @@
             } catch (error) { console.warn('無法在此分頁保留雲端開局草稿'); }
         };
         const cloudListGenerationRef=useRef(0);
-        const [appBooting,setAppBooting]=useState(!qingPagesGame);
+        // 訪客與未綁定存檔不必等待 GAS 冷啟動；只有需要保護雲端槽位的進度才阻擋操作。
+        const bootRequiresCloudCheck=!!initialCloudBinding||!!initialCloudDraft;
+        const [appBooting,setAppBooting]=useState(bootRequiresCloudCheck);
+        const [appBootStatus,setAppBootStatus]=useState(bootRequiresCloudCheck?'正在核對雲端存檔…':'正在準備遊戲…');
         const [cloudSessionChecking,setCloudSessionChecking]=useState(false);
         const [cloudBinding,setCloudBinding]=useState(initialCloudBinding);
         const cloudBindingRef=useRef(initialCloudBinding);
@@ -277,8 +280,12 @@
 
         useEffect(() => {
             let active = true;
+            const slowTimer=bootRequiresCloudCheck?setTimeout(()=>{
+                if(active)setAppBootStatus('雲端回應較慢，仍在安全核對存檔，請稍候…');
+            },8000):null;
             (async()=>{
                 try{
+                    if(bootRequiresCloudCheck)setAppBootStatus('正在讀取雲端設定…');
                     const config=await qingCloudGas('getCloudPublicConfig');
                     if(!active)return;
                     setCloudConfig({...config,enabled:!!config?.oauthReady,loading:false});
@@ -286,6 +293,7 @@
                     try{session=sessionStorage.getItem('qing_cloud_session')||'';}catch(error){}
                     if(session){
                         try{
+                            if(bootRequiresCloudCheck)setAppBootStatus('正在核對 Google 帳號與存檔版本…');
                             const result=await refreshCloudSlots(session);
                             if(!active||!result)return;
                             setCloudToken(session);setCloudUser(result.user||null);
@@ -299,7 +307,7 @@
                     if(active){setCloudConfig({enabled:false,oauthReady:false,maxSlots:5,loading:false,error:error.message});setCloudStatus('雲端設定未完成');}
                 }finally{if(active)setAppBooting(false);}
             })();
-            return () => { active=false; };
+            return () => { active=false;if(slowTimer)clearTimeout(slowTimer); };
         }, []);
 
         useEffect(() => {
@@ -366,10 +374,11 @@
             const base = JSON.parse(JSON.stringify(INITIAL_STATE));
             const challengeConfig=normalizeChallengeConfig(avatarSelection.challengeConfig);
             const gameMode=avatarSelection.gameMode==='challenge'&&calculateChallengePoints(challengeConfig)>0?'challenge':'standard';
+            const campaignVersion=Number(avatarSelection.campaignVersion)===0?0:CAMPAIGN_RULES_VERSION;
             const challengeSeed={gameMode,challengeConfig};
             const state = normalizeChallengeState(normalizeCampaignState(normalizeEmperorAvatarState(normalizeRoyalState({
                 ...base, gameId, currentEmperorId: `emperor_${gameId}`,
-                gameMode,challengeConfig,
+                gameMode,challengeConfig,campaignVersion,
                 emperorAvatar:avatarSelection.avatar||emperorBuiltinAvatar(EMPEROR_AVATAR_IDS[0]),
                 emperorAvatarAssets:avatarSelection.assets||{},
                 consorts:(base.consorts||[]).map(makeConsort),
@@ -381,8 +390,9 @@
                 unificationGameId: null, unificationYear: null, unificationDynastyYear: null, unificationAttributionUnknown: false
             }))));
             const firstLog=`奉天承運，皇帝詔曰：朕繼承大統，改元${finalEraName}，定名${finalPlayerName}。`;
+            const warRulesLog=`【戰爭規則】${campaignRulesLabel(state)}已鎖定，本王朝不可切換。`;
             const challengeLog=state.gameMode==='challenge'?`【挑戰模式】${challengeTierOf(state.challengePoints).label}・${state.challengePoints}分：${challengeSummary(state).join('；')}`:null;
-            return {state,logs:[firstLog,challengeLog].filter(Boolean)};
+            return {state,logs:[firstLog,warRulesLog,challengeLog].filter(Boolean)};
         };
 
         const handleStartGame = async (eraName, playerName, avatarSelection) => {
@@ -1667,6 +1677,9 @@
             return minister ? minister.id : null;
         };
         const getOfficialStats = (id) => gameState.ministers.find(m => String(m.id) === String(id)) || { civil: 0, military: 0, name: '無', id: null };
+        const WAR_ROLE_KEYS=['commanderId','viceId','strategistId'];
+        const isMinisterAssignedToOtherWarRole=(setup,roleKey,ministerId)=>WAR_ROLE_KEYS.some(key=>
+            key!==roleKey&&setup?.[key]!=null&&String(setup[key])===String(ministerId));
         const isMinisterAvailable = (ministerId, isForWar = false) => {
             if (!ministerId) return true;
             const key=String(ministerId);
