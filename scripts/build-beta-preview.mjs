@@ -18,7 +18,7 @@ if (html.includes('<?!=')) throw new Error('Unresolved Apps Script template incl
 
 html = html.replace(
   '<script type="text/babel">',
-  '<script>window.QING_IMAGE_BETA_ASSET_BASE="/assets/characters/";</script>\n    <script type="text/babel">'
+  '<script>window.QING_IMAGE_BETA_ASSET_BASE="/assets/characters/";window.QING_AUDIO_ASSET_BASE="/assets/audio/";</script>\n    <script type="text/babel">'
 );
 html = html
   .replace('https://unpkg.com/react@18/umd/react.production.min.js', '/node_modules/react/umd/react.production.min.js')

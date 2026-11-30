@@ -121,7 +121,7 @@
           const [avatar,setAvatar]=useState(()=>cloudDraft?.payload?.gameState?.emperorAvatar||emperorBuiltinAvatar(EMPEROR_AVATAR_IDS[0]));
           const [avatarAssets,setAvatarAssets]=useState(()=>cloudDraft?.payload?.gameState?.emperorAvatarAssets||{});
           const [gameMode,setGameMode]=useState(()=>cloudDraft?.payload?.gameState?.gameMode==='challenge'?'challenge':'standard');
-          const [campaignVersion,setCampaignVersion]=useState(()=>Number(cloudDraft?.payload?.gameState?.campaignVersion)===0?0:CAMPAIGN_RULES_VERSION);
+          const [campaignVersion,setCampaignVersion]=useState(()=>cloudDraft?campaignRulesVersionOf(cloudDraft.payload?.gameState):CAMPAIGN_RULES_VERSION);
           const [challengeConfig,setChallengeConfig]=useState(()=>normalizeChallengeConfig(cloudDraft?.payload?.gameState?.challengeConfig));
           const changeAvatar=(next,newAssets)=>{setAvatar(next);setAvatarAssets(next.kind==='custom'?{...avatarAssets,...newAssets}:{});};
           const randomizeBoth = () => { setEra(generateRandomEraName()); setName(generateRandomEmperorName()); };

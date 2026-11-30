@@ -13,12 +13,16 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
+const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
 assert(packageJson.version === '1.5.3', 'package.json must be v1.5.3');
 assert(manifest.version === 'v1.4.2' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.4.2');
+assert(audioManifest.version === 'v1.5.3' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.3');
 assert(read('ClientCore.html').includes('const APP_VERSION = "v1.5.3"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
+assert(read('ClientPreferences.html').includes('const PALACE_AUDIO_BASE=String(globalThis.QING_AUDIO_ASSET_BASE || "https://'), 'production audio base must use the GAS-safe single-line literal');
+assert(read('scripts/build-beta-preview.mjs').includes('window.QING_AUDIO_ASSET_BASE="/assets/audio/"'), 'beta preview must use local audio assets');
 assert(!read('AppWarAndMain.html').includes("bg-[url('https://"), 'external background URLs must not be embedded in JSX utility classes');
 assert(read('AppWarAndMain.html').includes('className="game-main-surface ') && read('Styles.html').includes('.game-main-surface {'), 'main background must use the GAS-safe CSS class');
 assert(read('AppWarAndMain.html').includes("onClick={()=>setShowCloudPanel(true)}") && read('AppWarAndMain.html').includes("cloudSessionChecking?'雲端核對中…':currentSaveLocation"), 'in-game cloud slot button is missing');
@@ -35,7 +39,7 @@ assert(startStyles.includes('@media(max-width:1023px)')&&startStyles.includes('.
 assert(startStyles.includes('.start-screen-fieldset { min-height:0; flex:1 1 auto; overflow:auto')&&startStyles.includes('.start-challenge-panel { max-height:clamp('), 'start screen overflow containment is missing');
 assert(shellSource.includes('新版25關戰役制')&&shellSource.includes('經典10國單戰制')&&shellSource.includes('campaignVersion})'), 'new-game war rules selector is missing');
 assert(read('AppWarAndMain.html').includes("usesCampaignRules(gameState)?CampaignWarView():<WarView mode=\"ATTACK\" />"), 'war screen does not route by the locked rules version');
-assert(read('CodeSave.js').includes('campaignRulesVersion: Number(g.campaignVersion) === 1 ? 1 : 0'), 'cloud slot summary does not expose the war rules version');
+assert(read('CodeSave.js').includes('campaignRulesVersion: qcsCampaignRulesVersion_(g)')&&read('CodeSave.js').includes('QCS_CAMPAIGN_RULES_INTRODUCED_AT_'), 'cloud slot summary does not apply the legacy dynasty war-rules migration');
 const stateSource=read('AppState.html'),warSource=read('AppWarAndMain.html');
 const warRoleStart=stateSource.indexOf("        const WAR_ROLE_KEYS=['commanderId','viceId','strategistId'];");
 const warRoleEnd=stateSource.indexOf('        const isMinisterAvailable =',warRoleStart);
@@ -119,6 +123,28 @@ const freshCampaign=campaign.normalizeCampaignState({campaignVersion:1,campaignP
 assert(campaign.campaignCompletedStageCount(freshCampaign)===0&&campaign.campaignNextStage(freshCampaign,'hui').name==='天山南路','fresh campaign must begin at the first stage');
 const legacyCampaign=campaign.normalizeCampaignState({gameWon:true,provinces:[],lostProvinces:[],conqueredEnemies:[]});
 assert(!campaign.usesCampaignRules(legacyCampaign)&&campaign.campaignCompletedStageCount(legacyCampaign)===0,'legacy saves must remain on the classic rules instead of auto-upgrading');
+const migratedLegacyCampaign=campaign.normalizeCampaignState({
+  gameId:'run_1795930000000_old',dynastyId:'dynasty_run_1795930000000_old',campaignVersion:1,
+  campaignProgress:{hui:{cleared:['hui_1'],intel:{hui_2:2}}},campaignStats:{attackWins:1},provinces:[],lostProvinces:[]
+});
+assert(!campaign.usesCampaignRules(migratedLegacyCampaign)&&Object.keys(migratedLegacyCampaign.campaignProgress).length===0,
+  'a pre-v1.5.1 dynasty stamped as campaign mode must be restored to classic rules');
+const inheritedLegacyCampaign=campaign.normalizeCampaignState({
+  gameId:'run_1796000000000_heir',dynastyId:'dynasty_run_1795930000000_old',campaignVersion:1,provinces:[],lostProvinces:[]
+});
+assert(!campaign.usesCampaignRules(inheritedLegacyCampaign),'succession must use the dynasty creation time, not the new emperor game ID');
+assert(!campaign.usesCampaignRules(campaign.normalizeCampaignState({
+  gameId:'run_1796000000000_heir',emperorHistory:[{gameId:'run_1795930000000_founder'}],campaignVersion:1,provinces:[],lostProvinces:[]
+})),'legacy succession without dynastyId must fall back to the founding reign');
+const postCampaignLaunch=campaign.normalizeCampaignState({
+  gameId:'run_1795940000000_new',dynastyId:'dynasty_run_1795940000000_new',campaignVersion:1,campaignProgress:{},provinces:[],lostProvinces:[]
+});
+assert(campaign.usesCampaignRules(postCampaignLaunch),'a dynasty created after v1.5.1 must retain campaign rules');
+assert(read('ClientRules.html').includes('campaignVersion:campaignRulesVersionOf(saved)')&&
+  read('ClientShell.html').includes('cloudDraft?campaignRulesVersionOf(cloudDraft.payload?.gameState)'),
+  'local saves or pending cloud drafts do not use the legacy dynasty migration');
+assert(contentSource.includes('【舊王朝相容】')&&contentSource.includes('依永久王朝建立時間判定'),
+  'war manual does not explain legacy dynasty classification');
 const annualBase=campaign.normalizeCampaignState({campaignVersion:1,campaignProgress:{},campaignStats:{},provinces:[],lostProvinces:[],enemyDiplomacy:{},royalMarriages:[],unlockedTechs:[],ministers:[],army:50});
 const quietAnnual=campaign.prepareAnnualInvasions(annualBase,1,()=>1);
 assert(quietAnnual.enemyDiplomacy.hui.relation===47,'normal annual relationship decay must be 3');
@@ -199,6 +225,12 @@ qcsSha256_ = hash;
 qcsRandom_ = newId;
 `,cloudApiContext);
 const {listCloudSaves,loadCloudSave,saveCloudGame,renameCloudSave,deleteCloudSave}=cloudApiContext;
+assert(cloudApiContext.qcsSummary_({gameId:'run_1796000000000_heir',dynastyId:'dynasty_run_1795930000000_old',campaignVersion:1}).campaignRulesVersion===0,
+  'cloud summary must restore a pre-v1.5.1 dynasty to classic rules');
+assert(cloudApiContext.qcsSummary_({gameId:'run_1796000000000_heir',emperorHistory:[{gameId:'run_1795930000000_founder'}],campaignVersion:1}).campaignRulesVersion===0,
+  'cloud summary without dynastyId must use the founding reign');
+assert(cloudApiContext.qcsSummary_({gameId:'run_1795940000000_new',dynastyId:'dynasty_run_1795940000000_new',campaignVersion:1}).campaignRulesVersion===1,
+  'cloud summary changed a post-v1.5.1 campaign dynasty');
 const cloudPayload=(gameId,dynastyId,year)=>({version:2,savedAt:1,gameState:{gameId,dynastyId,year,ministers:[],provinces:[]},logs:[]});
 const legacyPayload=cloudPayload('run_old','dynasty_old',8);
 const legacyFile=cloudDriveFolder.createFile({name:`save_${cloudApiContext.hash('player').slice(0,12)}_1.json`,raw:JSON.stringify(legacyPayload)});
@@ -328,8 +360,8 @@ assert(clientWrites[0][0]==='local'&&clientWrites[0][2].cloudBinding===null&&
 const preferenceSource=read('ClientPreferences.html');
 const audioContextMarker=preferenceSource.indexOf('      const usePlayerPreferences');
 assert(audioContextMarker>0,'missing player preferences hook');
-let intervalId=0,testsAudioContext;
-const liveAudioIntervals=new Set();
+let intervalId=0;
+const liveAudioIntervals=new Map();
 const storageForPreferences=new Map();
 const preferencesContext={
   localStorage:{getItem:key=>storageForPreferences.get(key)},
@@ -337,9 +369,8 @@ const preferencesContext={
   rulerIdOf:state=>state.currentEmperorId,
   royalIdOf:person=>person.royalId||person.id,
   royalConsortIdOf:(person,ruler)=>person.royalConsortId||ruler+'_'+person.id,
-  setInterval:()=>{liveAudioIntervals.add(++intervalId);return intervalId;},
-  clearInterval:id=>liveAudioIntervals.delete(id),
-  setTimeout:callback=>callback()
+  setInterval:callback=>{const id=++intervalId;liveAudioIntervals.set(id,callback);return id;},
+  clearInterval:id=>liveAudioIntervals.delete(id)
 };
 vm.createContext(preferencesContext);
 vm.runInContext(`${preferenceSource.slice(0,audioContextMarker)}
@@ -362,40 +393,80 @@ assert(rescueNeedsPopup(heir,{kind:'royal',personId:7},settings),'person excepti
 assert(!rescueNeedsPopup({...heir,dynastyId:'dynasty_b'},{kind:'royal',personId:7},settings),'person exception must belong to its dynasty');
 assert(!rescueNeedsPopup(heir,{kind:'consort',personId:8},settings)&&
   rescueNeedsPopup(heir,{kind:'emperor',personId:1},settings),'quiet candidates must be filtered, but emperor always announces');
-class TestAudioContext {
-  constructor(){this.state='suspended';this.currentTime=0;this.destination={};this.oscillators=[];testsAudioContext=this;}
-  parameter(){return {value:0,setValueAtTime(){},exponentialRampToValueAtTime(){},cancelScheduledValues(){},setTargetAtTime(){}};}
-  createGain(){return {gain:this.parameter(),connect(){},disconnect(){}};}
-  createOscillator(){
-    const node={frequency:this.parameter(),connect(){},disconnect(){},start(){},stops:[],stop(time){this.stops.push(time);}};
-    this.oscillators.push(node);
-    return node;
+class TestAudio {
+  static instances=[];
+  constructor(src=''){
+    this.src=src;this.volume=1;this.currentTime=0;this.loop=false;this.paused=true;this.playCalls=0;this.pauseCalls=0;this.readyState=4;
+    this.listeners=new Map();TestAudio.instances.push(this);
   }
-  async resume(){this.state='running';}
-  async suspend(){this.state='suspended';}
-  async close(){this.state='closed';}
+  load(){this.loaded=true;}
+  play(){this.paused=false;this.playCalls+=1;return Promise.resolve();}
+  pause(){this.paused=true;this.pauseCalls+=1;}
+  cloneNode(){return new TestAudio(this.src);}
+  addEventListener(name,callback){this.listeners.set(name,callback);}
 }
-const playerAudio=createPalaceAudio(TestAudioContext);
+const flushAudioFades=()=>{
+  for(let round=0;round<30&&liveAudioIntervals.size;round++){
+    [...liveAudioIntervals.values()].forEach(callback=>callback());
+  }
+};
+const playerAudio=createPalaceAudio(TestAudio);
 playerAudio.update(settingsDefault,'title',true);
-assert(testsAudioContext.oscillators.length===0,'muted audio must not schedule any notes');
-await playerAudio.resume();
-playerAudio.update({...settingsDefault,muted:false},'title',true);
-assert(liveAudioIntervals.size===1&&testsAudioContext.oscillators.length>0,'enabled score must start a single music scheduler');
-const titleNoteCount=testsAudioContext.oscillators.length;
+assert(TestAudio.instances.length===0,'muted audio must not load any media');
+const enabledSettings={...settingsDefault,muted:false};
+playerAudio.update(enabledSettings,'title',true);
+const preparedButton=playerAudio.prepare();
+assert(preparedButton?.loaded&&preparedButton.src.includes('/sfx/button-palace-knock.wav')&&TestAudio.instances.length===1,
+  'unmuted settings must prewarm only the reusable low-latency button cue before a gesture');
+await playerAudio.resume();flushAudioFades();
+const titleAudio=TestAudio.instances.find(audio=>audio.src.includes('/music/title-gorgeous-entrance.mp3'));
+assert(titleAudio?.playCalls===1&&titleAudio.loop&&titleAudio.volume===.3,'title recording must loop at the saved music volume');
+assert(TestAudio.instances.filter(audio=>audio.loaded).length===8,'enabling audio must preload the seven event recordings and button cue');
 playerAudio.update({...settingsDefault,muted:false},'war',true);
-const warNoteCount=testsAudioContext.oscillators.length;
-assert(liveAudioIntervals.size===1&&warNoteCount>titleNoteCount,'scene change must replace the score scheduler');
+flushAudioFades();
+const warAudio=TestAudio.instances.find(audio=>audio.src.includes('/music/war-dragon-dance-loop.mp3'));
+assert(warAudio?.playCalls===1&&warAudio.loop&&warAudio.volume===.3&&titleAudio.paused&&titleAudio.currentTime===0,
+  'scene change must crossfade to the selected war recording and retire the old track');
+const beforeRecruit=TestAudio.instances.length;
 playerAudio.play('recruit');
-assert(testsAudioContext.oscillators.length===warNoteCount+3,'recruit should schedule one complete event cue');
-playerAudio.update({...settingsDefault,muted:false},'war',false);
+await Promise.resolve();
+const recruitAudio=TestAudio.instances.slice(beforeRecruit).find(audio=>audio.src.includes('/sfx/recruit-success.mp3'));
+assert(recruitAudio?.playCalls===1&&recruitAudio.volume===.45,'recruit should play one complete recorded event cue');
+const beforeButton=TestAudio.instances.length;
+preparedButton.readyState=2;
+playerAudio.play('button');
+assert(preparedButton.playCalls===0&&TestAudio.instances.length===beforeButton,
+  'an unready button cue must be skipped instead of playing after the interaction');
+preparedButton.readyState=4;
+playerAudio.play('button');
+await Promise.resolve();
+playerAudio.play('button');
+assert(preparedButton.playCalls===1&&preparedButton.volume===.45*.55&&recruitAudio.paused&&recruitAudio.currentTime===0&&
+  TestAudio.instances.length===beforeButton,'button cue must reuse its preloaded player, replace the event cue, use 55% gain, and throttle rapid repeats');
+const beforePriorityCue=TestAudio.instances.length;
 playerAudio.play('win');
-assert(liveAudioIntervals.size===0&&testsAudioContext.state==='suspended'&&testsAudioContext.oscillators.length===warNoteCount+3,
-  'background tab must stop scheduling score and event cues');
-await playerAudio.resume();
+await Promise.resolve();
+const priorityCue=TestAudio.instances.slice(beforePriorityCue).find(audio=>audio.src.includes('/sfx/victory.mp3'));
+assert(priorityCue?.playCalls===1&&preparedButton.paused&&preparedButton.currentTime===0,
+  'a new event cue must replace the button cue without overlapping');
+playerAudio.update({...settingsDefault,muted:false},'war',false);
+const beforeHiddenCue=TestAudio.instances.length;
+playerAudio.play('win');
+assert(warAudio.paused&&recruitAudio.paused&&TestAudio.instances.length===beforeHiddenCue,
+  'background tab must pause the score and suppress event cues');
 playerAudio.update({...settingsDefault,muted:false,music:false,effects:true},'court',true);
+const beforeReport=TestAudio.instances.length;
 playerAudio.play('report');
-assert(liveAudioIntervals.size===0&&testsAudioContext.oscillators.length===warNoteCount+5,'event cues must work with background music disabled');
+await Promise.resolve();
+const reportAudio=TestAudio.instances.slice(beforeReport).find(audio=>audio.src.includes('/sfx/annual-report.mp3'));
+assert(reportAudio?.playCalls===1&&!TestAudio.instances.some(audio=>audio.src.includes('/music/court-contemplation.mp3')),
+  'event recordings must work with background music disabled');
+assert(preferenceSource.includes("document.addEventListener('pointerdown',buttonPointerDown,true)")&&
+  preferenceSource.includes("document.addEventListener('click',buttonClicked,true)")&&preferenceSource.includes('event.detail!==0')&&
+  preferenceSource.includes("event.target?.closest?.('button')")&&preferenceSource.includes('button.disabled'),
+  'pointer-down and keyboard activation must route enabled buttons once through the low-latency cue');
 playerAudio.dispose();
+assert(liveAudioIntervals.size===0&&TestAudio.instances.every(audio=>audio.paused),'disposing audio must stop tracks, cues, and fades');
 
 const deathSource=cloudClient.slice(cloudClient.indexOf('        const resolvePendingDeaths ='),cloudClient.indexOf('        const handleAdventure ='));
 const deaths=[{id:'death_1',kind:'emperor',personId:'emperor_a',name:'皇帝'},
@@ -505,6 +576,38 @@ for(const [id,relative] of emperorEntries){
   assert(buffer.length<=96*1024,`${relative} exceeds 96KB`);
 }
 
+const audioFiles=Object.values(audioManifest.files||{});
+assert(audioFiles.length===11,'expected three music tracks, seven event cues, and one button cue');
+const listedAudioPaths=new Set(),actualAudioPaths=[];
+let totalAudioBytes=0;
+for(const entry of audioFiles){
+  assert(/^((music|sfx)\/[a-z0-9-]+\.(mp3|wav))$/.test(entry.path),`unexpected audio path ${entry.path}`);
+  assert(!listedAudioPaths.has(entry.path),`duplicate audio path ${entry.path}`);
+  listedAudioPaths.add(entry.path);
+  const fullPath=path.join(root,'assets/audio',entry.path);
+  assert(fs.existsSync(fullPath),`missing audio ${entry.path}`);
+  const buffer=fs.readFileSync(fullPath),hash=createHash('sha256').update(buffer).digest('hex');
+  assert(buffer.length===entry.bytes,`${entry.path} byte size changed`);
+  assert(hash===entry.sha256,`${entry.path} hash changed`);
+  const isMp3=buffer.toString('ascii',0,3)==='ID3'||(buffer[0]===0xff&&(buffer[1]&0xe0)===0xe0);
+  const isWav=buffer.toString('ascii',0,4)==='RIFF'&&buffer.toString('ascii',8,12)==='WAVE';
+  assert(isMp3||isWav,`${entry.path} is not supported production audio`);
+  const validDuration=entry.path==='sfx/button-palace-knock.wav'
+    ?entry.durationSeconds>=.15&&entry.durationSeconds<=.5
+    :entry.durationSeconds>=4&&entry.durationSeconds<=105;
+  assert(validDuration,`${entry.path} duration metadata is out of bounds`);
+  totalAudioBytes+=buffer.length;
+}
+for(const directory of ['music','sfx']){
+  for(const file of fs.readdirSync(path.join(root,'assets/audio',directory))){
+    if(/\.(mp3|wav)$/.test(file))actualAudioPaths.push(`${directory}/${file}`);
+  }
+}
+assert(actualAudioPaths.length===11&&actualAudioPaths.every(file=>listedAudioPaths.has(file)),'unlisted production audio file found');
+assert(totalAudioBytes===audioManifest.totalBytes&&totalAudioBytes<6*1024*1024,'production audio total must match the manifest and stay below 6MB');
+const audioLicenses=read('assets/audio/LICENSES.md');
+assert(audioLicenses.includes('Hong Kong Music Miniatures')&&audioLicenses.includes('BiteMe Games')&&audioLicenses.includes('CC0'),'audio source and license record is incomplete');
+
 const state = read('AppState.html');
 assert(state.includes('betaPortraitAssignments:latest.betaPortraitAssignments||{}'), 'cloud sync omits portrait assignments');
 assert(state.includes('setBetaPortraitAssignments(normalized.betaPortraitAssignments||{})'), 'cloud load omits portrait assignments');
@@ -534,6 +637,51 @@ assert(standardRoundTrip.campaignCompletedStages===25&&standardRoundTrip.dynasty
 const challengeCampaignScore=leaderboardContext.normalizeChallengeScore_({...campaignScore,challengeConfig:{income:1}});
 const challengeRoundTrip=leaderboardContext.challengeRowToObject_(leaderboardContext.challengeScoreToRow_(challengeCampaignScore));
 assert(challengeRoundTrip.challengePoints===1&&challengeRoundTrip.campaignAttackWins===25&&challengeRoundTrip.dynastyWinYears===18,'challenge campaign leaderboard row round-trip failed');
+const legacyStampedScore=leaderboardContext.normalizeScore_({...campaignScore,
+  gameId:'run_1795930000000_old',dynastyId:'dynasty_run_1795930000000_old',campaignRulesVersion:1
+});
+assert(legacyStampedScore.campaignRulesVersion===0&&legacyStampedScore.campaignCompletedStages===0&&legacyStampedScore.campaignAttackWins===0,
+  'pre-v1.5.1 leaderboard score must be restored to classic rules and drop campaign-only statistics');
+const inheritedLegacyScore=leaderboardContext.normalizeScore_({...campaignScore,
+  gameId:'run_1796000000000_heir',dynastyId:'dynasty_run_1795930000000_old',campaignRulesVersion:1
+});
+assert(inheritedLegacyScore.campaignRulesVersion===0,'leaderboard succession must follow the dynasty creation time');
+const postLaunchScore=leaderboardContext.normalizeScore_({...campaignScore,
+  gameId:'run_1795940000000_new',dynastyId:'dynasty_run_1795940000000_new',campaignRulesVersion:1
+});
+assert(postLaunchScore.campaignRulesVersion===1&&postLaunchScore.campaignCompletedStages===25,
+  'post-v1.5.1 campaign leaderboard score changed rules');
+const collapsedLegacy=leaderboardContext.collapseLeaderboardRecords_([
+  {...legacyStampedScore,years:10,maxTreasury:1000,maxMinisterScore:50,maxMinisterName:'新官'},
+  {...legacyStampedScore,years:8,maxTreasury:2000,maxMinisterScore:100,maxMinisterName:'舊榜名臣',campaignRulesVersion:1,campaignCompletedStages:4}
+]);
+assert(collapsedLegacy.length===1&&collapsedLegacy[0].years===10&&collapsedLegacy[0].maxTreasury===2000&&
+  collapsedLegacy[0].maxMinisterScore===100&&collapsedLegacy[0].maxMinisterName==='舊榜名臣'&&
+  collapsedLegacy[0].campaignRulesVersion===0&&collapsedLegacy[0].campaignCompletedStages===0,
+  'duplicate legacy leaderboard rows must collapse into one classic record');
+const leaderboardRows=[
+  leaderboardContext.scoreToRow_({...legacyStampedScore,years:8,maxTreasury:1000}),
+  leaderboardContext.scoreToRow_({...legacyStampedScore,years:9,maxTreasury:1500,campaignRulesVersion:1,campaignCompletedStages:3})
+];
+const leaderboardSheet={
+  getLastRow:()=>leaderboardRows.length+1,
+  getRange:(start,column,count,width)=>({
+    getValues:()=>leaderboardRows.slice(start-2,start-2+count).map(row=>row.slice(column-1,column-1+width)),
+    setValues:([row])=>{leaderboardRows[start-2]=[...row];}
+  }),
+  appendRow:row=>leaderboardRows.push([...row]),
+  deleteRow:row=>leaderboardRows.splice(row-2,1)
+};
+leaderboardContext.getLeaderboardSheet_=()=>leaderboardSheet;
+leaderboardContext.LockService={getScriptLock:()=>({waitLock(){},releaseLock(){}})};
+leaderboardContext.SpreadsheetApp={flush(){}};
+const repairedSubmission=leaderboardContext.submitLeaderboardScore({...campaignScore,
+  gameId:'run_1795930000000_old',dynastyId:'dynasty_run_1795930000000_old',years:11,maxTreasury:2500,campaignRulesVersion:1
+});
+const repairedRow=leaderboardContext.rowToObject_(leaderboardRows[0]);
+assert(repairedSubmission.ok&&leaderboardRows.length===1&&repairedRow.campaignRulesVersion===0&&
+  repairedRow.years===11&&repairedRow.maxTreasury===2500&&repairedRow.campaignCompletedStages===0,
+  'submitting a legacy score must physically merge and remove duplicate leaderboard rows');
 assert(read('ClientCore.html').includes("{id:'recruitment',name:'募兵困難'")&&read('ClientCore.html').includes('calculateChallengePoints'), 'challenge rules are missing');
 assert(read('ClientShell.html').includes('fullCanvas.width=256')&&read('ClientShell.html').includes('boardCanvas.width=96'), 'avatar upload resize rules are missing');
 
@@ -616,4 +764,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.5.3, ad review content and layout preview, precompiled GAS build, non-blocking guest boot, selectable 25-stage and classic war rules, responsive start screen, challenge mode, JSX syntax, automatic OAuth handoff, cloud save integrity, IME-safe prompts, legacy cloud recovery, event and battle cues, responsive recruit cards, player preferences and annual notices, 173 character IDs and 523 WebP assets.');
+console.log('Production verification passed: v1.5.3, ad review content and layout, precompiled GAS build, non-blocking guest boot, selectable 25-stage and classic war rules, responsive start screen, challenge mode, JSX syntax, automatic OAuth handoff, cloud save integrity, IME-safe prompts, legacy cloud recovery, low-latency exclusive palace event and button cues, responsive recruit cards, player preferences and annual notices, 173 character IDs, 523 WebP assets, and 11 production audio assets.');

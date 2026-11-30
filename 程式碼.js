@@ -32,6 +32,7 @@ const QING_CHALLENGE_POINTS = {
   recruitment:[1,2,3], income:[1,2,3], playerPower:[2,4,6], enemyPower:[2,4,6],
   energyCost:[1,2,3], corruptionFloor:[1,2,3], stabilityDrain:[1,2,3]
 };
+const QING_CAMPAIGN_RULES_INTRODUCED_AT = 1795936543000;
 
 function doGet(e) {
   // Google OAuth2 授權碼回呼與遊戲首頁共用同一個正式 /exec 網址。
@@ -210,6 +211,32 @@ function safeNumber_(value, max) {
   return Math.min(max, Math.max(0, Math.floor(n)));
 }
 
+function dynastyCreatedAt_(record) {
+  const match=String(record&&record.dynastyId||record&&record.gameId||'').match(/(?:^|_)run_(\d{13})(?:_|$)/);
+  return match?Number(match[1]):0;
+}
+
+function campaignRulesVersion_(record, requestedVersion) {
+  const createdAt=dynastyCreatedAt_(record);
+  return createdAt>0&&createdAt<QING_CAMPAIGN_RULES_INTRODUCED_AT
+    ? 0 : (Number(requestedVersion)===1?1:0);
+}
+
+function normalizeCampaignRecord_(record) {
+  record.campaignRulesVersion=campaignRulesVersion_(record,record.campaignRulesVersion);
+  if(record.campaignRulesVersion===0){
+    record.campaignCompletedStages=0;
+    record.campaignAttackWins=0;
+    record.campaignAttackLosses=0;
+    record.campaignDraws=0;
+    record.campaignDefenseWins=0;
+    record.campaignFrontLosses=0;
+    record.campaignCasualties=0;
+    record.dynastyWinYears=0;
+  }
+  return record;
+}
+
 function webpDimensions_(bytes) {
   const byte = index => (Number(bytes[index]) + 256) % 256;
   const text = (start, length) => Array.from({length}, (_, i) => String.fromCharCode(byte(start + i))).join('');
@@ -273,8 +300,8 @@ function normalizeScore_(input) {
   const requestedWinYears = safeNumber_(input.winYears, 100000);
   const winYears = gameWon && requestedWinYears > 0 ? requestedWinYears : 0;
   const avatar = normalizeLeaderboardAvatar_(input.avatarKind, input.avatarValue);
-  const campaignRulesVersion = Number(input.campaignRulesVersion) === 1 ? 1 : 0;
-  return stripRoyalChildMinister_({
+  const campaignRulesVersion = campaignRulesVersion_({gameId,dynastyId},input.campaignRulesVersion);
+  return stripRoyalChildMinister_(normalizeCampaignRecord_({
     gameId,
     name: safeText_(input.name || '無名氏', 30),
     eraName: safeText_(input.eraName || '天命', 20),
@@ -303,7 +330,7 @@ function normalizeScore_(input) {
     campaignCasualties: safeNumber_(input.campaignCasualties, 1000000000000),
     dynastyWinYears: gameWon && campaignRulesVersion === 1
       ? safeNumber_(input.dynastyWinYears, 100000) : 0
-  });
+  }));
 }
 
 function normalizeChallengeConfig_(raw) {
@@ -375,7 +402,7 @@ function rowToObject_(row) {
   o.maxDescendantCount = safeNumber_(o.maxDescendantCount, 100000);
   o.avatarKind = String(o.avatarKind || '');
   o.avatarValue = String(o.avatarValue || '');
-  o.campaignRulesVersion = Number(o.campaignRulesVersion) === 1 ? 1 : 0;
+  o.campaignRulesVersion = campaignRulesVersion_(o,o.campaignRulesVersion);
   o.campaignCompletedStages = safeNumber_(o.campaignCompletedStages, 25);
   o.campaignAttackWins = safeNumber_(o.campaignAttackWins, 1000000);
   o.campaignAttackLosses = safeNumber_(o.campaignAttackLosses, 1000000);
@@ -389,7 +416,7 @@ function rowToObject_(row) {
     o.winYears = 0;
     o.dynastyWinYears = 0;
   }
-  return stripRoyalChildMinister_(o);
+  return stripRoyalChildMinister_(normalizeCampaignRecord_(o));
 }
 
 function scoreToRow_(record) {
@@ -469,6 +496,27 @@ function mergeLeaderboardScore_(old, incoming) {
   return incoming;
 }
 
+function mergeComparableLeaderboardRecords_(left,right) {
+  const leftIsOlder=Number(left.years||0)<=Number(right.years||0);
+  const older=leftIsOlder?left:right,newer=leftIsOlder?right:left;
+  const merged=mergeLeaderboardScore_(older,{...newer})||{...newer};
+  if(left.challengeConfig&&!merged.challengeConfig)merged.challengeConfig=left.challengeConfig;
+  if(right.challengeConfig&&!merged.challengeConfig)merged.challengeConfig=right.challengeConfig;
+  return normalizeCampaignRecord_(merged);
+}
+
+function collapseLeaderboardRecords_(records) {
+  const byKey=new Map();
+  (records||[]).forEach(record=>{
+    const normalized=normalizeCampaignRecord_({...record});
+    const key=`${normalized.campaignRulesVersion}:${normalized.gameId}`;
+    const previous=byKey.get(key);
+    if(!previous){byKey.set(key,normalized);return;}
+    byKey.set(key,mergeComparableLeaderboardRecords_(previous,normalized));
+  });
+  return [...byKey.values()];
+}
+
 function publicLeaderboardRecord_(record) {
   return {...record, avatarValue:record.avatarKind === 'custom' ? '' : record.avatarValue,
     hasCustomAvatar:record.avatarKind === 'custom'};
@@ -485,20 +533,20 @@ function submitLeaderboardScore(input) {
     locked = true;
     const sheet = getLeaderboardSheet_();
     const last = sheet.getLastRow();
-    let existingRow = -1;
+    let rows=[],matchingIndexes=[];
     if (last > 1) {
-      const rows=sheet.getRange(2,1,last-1,QING_HEADERS.length).getValues();
-      const index=rows.findIndex(row=>{
+      rows=sheet.getRange(2,1,last-1,QING_HEADERS.length).getValues();
+      rows.forEach((row,index)=>{
         const record=rowToObject_(row);
-        return String(record.gameId)===incoming.gameId&&record.campaignRulesVersion===incoming.campaignRulesVersion;
+        if(String(record.gameId)===incoming.gameId&&record.campaignRulesVersion===incoming.campaignRulesVersion)matchingIndexes.push(index);
       });
-      if (index >= 0) existingRow = index + 2;
     }
-    if (existingRow > 0) {
-      const old = rowToObject_(sheet.getRange(existingRow, 1, 1, QING_HEADERS.length).getValues()[0]);
-      const merged = mergeLeaderboardScore_(old, incoming);
-      if (!merged) return { ok: true, updated: false };
-      sheet.getRange(existingRow, 1, 1, QING_HEADERS.length).setValues([scoreToRow_(merged)]);
+    if (matchingIndexes.length) {
+      let merged={...incoming};
+      matchingIndexes.forEach(index=>{merged=mergeComparableLeaderboardRecords_(rowToObject_(rows[index]),merged);});
+      merged=normalizeCampaignRecord_(merged);
+      sheet.getRange(matchingIndexes[0]+2,1,1,QING_HEADERS.length).setValues([scoreToRow_(merged)]);
+      matchingIndexes.slice(1).sort((a,b)=>b-a).forEach(index=>sheet.deleteRow(index+2));
     } else {
       sheet.appendRow(scoreToRow_(incoming));
     }
@@ -517,22 +565,25 @@ function submitChallengeLeaderboardScore_(input) {
   try{
     const incoming=normalizeChallengeScore_(input);
     lock.waitLock(30000);locked=true;
-    const sheet=getChallengeLeaderboardSheet_(),last=sheet.getLastRow();let existingRow=-1;
+    const sheet=getChallengeLeaderboardSheet_(),last=sheet.getLastRow();let rows=[],matchingIndexes=[];
     if(last>1){
-      const rows=sheet.getRange(2,1,last-1,QING_CHALLENGE_HEADERS.length).getValues();
-      const index=rows.findIndex(row=>{
+      rows=sheet.getRange(2,1,last-1,QING_CHALLENGE_HEADERS.length).getValues();
+      rows.forEach((row,index)=>{
         const record=challengeRowToObject_(row);
-        return String(record.gameId)===incoming.gameId&&record.campaignRulesVersion===incoming.campaignRulesVersion;
+        if(String(record.gameId)===incoming.gameId&&record.campaignRulesVersion===incoming.campaignRulesVersion)matchingIndexes.push(index);
       });
-      if(index>=0)existingRow=index+2;
     }
-    if(existingRow>0){
-      const old=challengeRowToObject_(sheet.getRange(existingRow,1,1,QING_CHALLENGE_HEADERS.length).getValues()[0]);
-      if(JSON.stringify(old.challengeConfig)!==JSON.stringify(incoming.challengeConfig))throw new Error('挑戰條件與此局首次提交的記錄不一致');
-      const merged=mergeLeaderboardScore_(old,incoming);
-      if(!merged)return {ok:true,updated:false};
-      merged.challengeConfig=old.challengeConfig;merged.challengePoints=old.challengePoints;merged.challengeTier=old.challengeTier;
-      sheet.getRange(existingRow,1,1,QING_CHALLENGE_HEADERS.length).setValues([challengeScoreToRow_(merged)]);
+    if(matchingIndexes.length){
+      let merged={...incoming};
+      matchingIndexes.forEach(index=>{
+        const old=challengeRowToObject_(rows[index]);
+        if(JSON.stringify(old.challengeConfig)!==JSON.stringify(incoming.challengeConfig))throw new Error('挑戰條件與此局首次提交的記錄不一致');
+        merged=mergeComparableLeaderboardRecords_(old,merged);
+      });
+      merged=normalizeCampaignRecord_(merged);
+      merged.challengeConfig=incoming.challengeConfig;merged.challengePoints=incoming.challengePoints;merged.challengeTier=incoming.challengeTier;
+      sheet.getRange(matchingIndexes[0]+2,1,1,QING_CHALLENGE_HEADERS.length).setValues([challengeScoreToRow_(merged)]);
+      matchingIndexes.slice(1).sort((a,b)=>b-a).forEach(index=>sheet.deleteRow(index+2));
     }else sheet.appendRow(challengeScoreToRow_(incoming));
     SpreadsheetApp.flush();return {ok:true,updated:true};
   }catch(error){
@@ -551,7 +602,7 @@ function getLeaderboard(playerGameId) {
     const last = sheet.getLastRow();
     if (last <= 1) return { ok: true, data: [], mine: {} };
     const values = sheet.getRange(2, 1, last - 1, QING_HEADERS.length).getValues();
-    const all = values.map(rowToObject_).filter(record => record.gameId&&record.campaignRulesVersion===rulesVersion);
+    const all = collapseLeaderboardRecords_(values.map(rowToObject_)).filter(record => record.gameId&&record.campaignRulesVersion===rulesVersion);
     const worldYears = record => record.campaignRulesVersion===1
       ? (record.dynastyWinYears>0?record.dynastyWinYears:9999)
       : (record.winYears > 0 ? record.winYears : (record.years || 9999));
@@ -594,7 +645,7 @@ function getChallengeLeaderboard_(playerGameId,requestedRulesVersion) {
     if(last<=1)return {ok:true,data:[],mine:{}};
     const values=sheet.getRange(2,1,last-1,QING_CHALLENGE_HEADERS.length).getValues();
     const rulesVersion=Number(requestedRulesVersion)===0?0:1;
-    const all=values.map(challengeRowToObject_).filter(record=>record.gameId&&record.campaignRulesVersion===rulesVersion);
+    const all=collapseLeaderboardRecords_(values.map(challengeRowToObject_)).filter(record=>record.gameId&&record.campaignRulesVersion===rulesVersion);
     const pointsTie=(a,b)=>(b.challengePoints||0)-(a.challengePoints||0)||a.timestamp-b.timestamp;
     const worldYears=record=>record.campaignRulesVersion===1
       ?(record.dynastyWinYears>0?record.dynastyWinYears:9999)
