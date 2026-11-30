@@ -35,7 +35,7 @@ assert(startStyles.includes('@media(max-width:1023px)')&&startStyles.includes('.
 assert(startStyles.includes('.start-screen-fieldset { min-height:0; flex:1 1 auto; overflow:auto')&&startStyles.includes('.start-challenge-panel { max-height:clamp('), 'start screen overflow containment is missing');
 assert(shellSource.includes('新版25關戰役制')&&shellSource.includes('經典10國單戰制')&&shellSource.includes('campaignVersion})'), 'new-game war rules selector is missing');
 assert(read('AppWarAndMain.html').includes("usesCampaignRules(gameState)?CampaignWarView():<WarView mode=\"ATTACK\" />"), 'war screen does not route by the locked rules version');
-assert(read('CodeSave.js').includes('campaignRulesVersion: Number(g.campaignVersion) === 1 ? 1 : 0'), 'cloud slot summary does not expose the war rules version');
+assert(read('CodeSave.js').includes('campaignRulesVersion: qcsCampaignRulesVersion_(g)')&&read('CodeSave.js').includes('QCS_CAMPAIGN_RULES_INTRODUCED_AT_'), 'cloud slot summary does not apply the legacy dynasty war-rules migration');
 const stateSource=read('AppState.html'),warSource=read('AppWarAndMain.html');
 const warRoleStart=stateSource.indexOf("        const WAR_ROLE_KEYS=['commanderId','viceId','strategistId'];");
 const warRoleEnd=stateSource.indexOf('        const isMinisterAvailable =',warRoleStart);
@@ -119,6 +119,28 @@ const freshCampaign=campaign.normalizeCampaignState({campaignVersion:1,campaignP
 assert(campaign.campaignCompletedStageCount(freshCampaign)===0&&campaign.campaignNextStage(freshCampaign,'hui').name==='天山南路','fresh campaign must begin at the first stage');
 const legacyCampaign=campaign.normalizeCampaignState({gameWon:true,provinces:[],lostProvinces:[],conqueredEnemies:[]});
 assert(!campaign.usesCampaignRules(legacyCampaign)&&campaign.campaignCompletedStageCount(legacyCampaign)===0,'legacy saves must remain on the classic rules instead of auto-upgrading');
+const migratedLegacyCampaign=campaign.normalizeCampaignState({
+  gameId:'run_1795930000000_old',dynastyId:'dynasty_run_1795930000000_old',campaignVersion:1,
+  campaignProgress:{hui:{cleared:['hui_1'],intel:{hui_2:2}}},campaignStats:{attackWins:1},provinces:[],lostProvinces:[]
+});
+assert(!campaign.usesCampaignRules(migratedLegacyCampaign)&&Object.keys(migratedLegacyCampaign.campaignProgress).length===0,
+  'a pre-v1.5.1 dynasty stamped as campaign mode must be restored to classic rules');
+const inheritedLegacyCampaign=campaign.normalizeCampaignState({
+  gameId:'run_1796000000000_heir',dynastyId:'dynasty_run_1795930000000_old',campaignVersion:1,provinces:[],lostProvinces:[]
+});
+assert(!campaign.usesCampaignRules(inheritedLegacyCampaign),'succession must use the dynasty creation time, not the new emperor game ID');
+assert(!campaign.usesCampaignRules(campaign.normalizeCampaignState({
+  gameId:'run_1796000000000_heir',emperorHistory:[{gameId:'run_1795930000000_founder'}],campaignVersion:1,provinces:[],lostProvinces:[]
+})),'legacy succession without dynastyId must fall back to the founding reign');
+const postCampaignLaunch=campaign.normalizeCampaignState({
+  gameId:'run_1795940000000_new',dynastyId:'dynasty_run_1795940000000_new',campaignVersion:1,campaignProgress:{},provinces:[],lostProvinces:[]
+});
+assert(campaign.usesCampaignRules(postCampaignLaunch),'a dynasty created after v1.5.1 must retain campaign rules');
+assert(read('ClientRules.html').includes('campaignVersion:campaignRulesVersionOf(saved)')&&
+  read('ClientShell.html').includes('cloudDraft?campaignRulesVersionOf(cloudDraft.payload?.gameState)'),
+  'local saves or pending cloud drafts do not use the legacy dynasty migration');
+assert(contentSource.includes('【舊王朝相容】')&&contentSource.includes('依永久王朝建立時間判定'),
+  'war manual does not explain legacy dynasty classification');
 const annualBase=campaign.normalizeCampaignState({campaignVersion:1,campaignProgress:{},campaignStats:{},provinces:[],lostProvinces:[],enemyDiplomacy:{},royalMarriages:[],unlockedTechs:[],ministers:[],army:50});
 const quietAnnual=campaign.prepareAnnualInvasions(annualBase,1,()=>1);
 assert(quietAnnual.enemyDiplomacy.hui.relation===47,'normal annual relationship decay must be 3');
@@ -199,6 +221,12 @@ qcsSha256_ = hash;
 qcsRandom_ = newId;
 `,cloudApiContext);
 const {listCloudSaves,loadCloudSave,saveCloudGame,renameCloudSave,deleteCloudSave}=cloudApiContext;
+assert(cloudApiContext.qcsSummary_({gameId:'run_1796000000000_heir',dynastyId:'dynasty_run_1795930000000_old',campaignVersion:1}).campaignRulesVersion===0,
+  'cloud summary must restore a pre-v1.5.1 dynasty to classic rules');
+assert(cloudApiContext.qcsSummary_({gameId:'run_1796000000000_heir',emperorHistory:[{gameId:'run_1795930000000_founder'}],campaignVersion:1}).campaignRulesVersion===0,
+  'cloud summary without dynastyId must use the founding reign');
+assert(cloudApiContext.qcsSummary_({gameId:'run_1795940000000_new',dynastyId:'dynasty_run_1795940000000_new',campaignVersion:1}).campaignRulesVersion===1,
+  'cloud summary changed a post-v1.5.1 campaign dynasty');
 const cloudPayload=(gameId,dynastyId,year)=>({version:2,savedAt:1,gameState:{gameId,dynastyId,year,ministers:[],provinces:[]},logs:[]});
 const legacyPayload=cloudPayload('run_old','dynasty_old',8);
 const legacyFile=cloudDriveFolder.createFile({name:`save_${cloudApiContext.hash('player').slice(0,12)}_1.json`,raw:JSON.stringify(legacyPayload)});
@@ -534,6 +562,51 @@ assert(standardRoundTrip.campaignCompletedStages===25&&standardRoundTrip.dynasty
 const challengeCampaignScore=leaderboardContext.normalizeChallengeScore_({...campaignScore,challengeConfig:{income:1}});
 const challengeRoundTrip=leaderboardContext.challengeRowToObject_(leaderboardContext.challengeScoreToRow_(challengeCampaignScore));
 assert(challengeRoundTrip.challengePoints===1&&challengeRoundTrip.campaignAttackWins===25&&challengeRoundTrip.dynastyWinYears===18,'challenge campaign leaderboard row round-trip failed');
+const legacyStampedScore=leaderboardContext.normalizeScore_({...campaignScore,
+  gameId:'run_1795930000000_old',dynastyId:'dynasty_run_1795930000000_old',campaignRulesVersion:1
+});
+assert(legacyStampedScore.campaignRulesVersion===0&&legacyStampedScore.campaignCompletedStages===0&&legacyStampedScore.campaignAttackWins===0,
+  'pre-v1.5.1 leaderboard score must be restored to classic rules and drop campaign-only statistics');
+const inheritedLegacyScore=leaderboardContext.normalizeScore_({...campaignScore,
+  gameId:'run_1796000000000_heir',dynastyId:'dynasty_run_1795930000000_old',campaignRulesVersion:1
+});
+assert(inheritedLegacyScore.campaignRulesVersion===0,'leaderboard succession must follow the dynasty creation time');
+const postLaunchScore=leaderboardContext.normalizeScore_({...campaignScore,
+  gameId:'run_1795940000000_new',dynastyId:'dynasty_run_1795940000000_new',campaignRulesVersion:1
+});
+assert(postLaunchScore.campaignRulesVersion===1&&postLaunchScore.campaignCompletedStages===25,
+  'post-v1.5.1 campaign leaderboard score changed rules');
+const collapsedLegacy=leaderboardContext.collapseLeaderboardRecords_([
+  {...legacyStampedScore,years:10,maxTreasury:1000,maxMinisterScore:50,maxMinisterName:'新官'},
+  {...legacyStampedScore,years:8,maxTreasury:2000,maxMinisterScore:100,maxMinisterName:'舊榜名臣',campaignRulesVersion:1,campaignCompletedStages:4}
+]);
+assert(collapsedLegacy.length===1&&collapsedLegacy[0].years===10&&collapsedLegacy[0].maxTreasury===2000&&
+  collapsedLegacy[0].maxMinisterScore===100&&collapsedLegacy[0].maxMinisterName==='舊榜名臣'&&
+  collapsedLegacy[0].campaignRulesVersion===0&&collapsedLegacy[0].campaignCompletedStages===0,
+  'duplicate legacy leaderboard rows must collapse into one classic record');
+const leaderboardRows=[
+  leaderboardContext.scoreToRow_({...legacyStampedScore,years:8,maxTreasury:1000}),
+  leaderboardContext.scoreToRow_({...legacyStampedScore,years:9,maxTreasury:1500,campaignRulesVersion:1,campaignCompletedStages:3})
+];
+const leaderboardSheet={
+  getLastRow:()=>leaderboardRows.length+1,
+  getRange:(start,column,count,width)=>({
+    getValues:()=>leaderboardRows.slice(start-2,start-2+count).map(row=>row.slice(column-1,column-1+width)),
+    setValues:([row])=>{leaderboardRows[start-2]=[...row];}
+  }),
+  appendRow:row=>leaderboardRows.push([...row]),
+  deleteRow:row=>leaderboardRows.splice(row-2,1)
+};
+leaderboardContext.getLeaderboardSheet_=()=>leaderboardSheet;
+leaderboardContext.LockService={getScriptLock:()=>({waitLock(){},releaseLock(){}})};
+leaderboardContext.SpreadsheetApp={flush(){}};
+const repairedSubmission=leaderboardContext.submitLeaderboardScore({...campaignScore,
+  gameId:'run_1795930000000_old',dynastyId:'dynasty_run_1795930000000_old',years:11,maxTreasury:2500,campaignRulesVersion:1
+});
+const repairedRow=leaderboardContext.rowToObject_(leaderboardRows[0]);
+assert(repairedSubmission.ok&&leaderboardRows.length===1&&repairedRow.campaignRulesVersion===0&&
+  repairedRow.years===11&&repairedRow.maxTreasury===2500&&repairedRow.campaignCompletedStages===0,
+  'submitting a legacy score must physically merge and remove duplicate leaderboard rows');
 assert(read('ClientCore.html').includes("{id:'recruitment',name:'募兵困難'")&&read('ClientCore.html').includes('calculateChallengePoints'), 'challenge rules are missing');
 assert(read('ClientShell.html').includes('fullCanvas.width=256')&&read('ClientShell.html').includes('boardCanvas.width=96'), 'avatar upload resize rules are missing');
 

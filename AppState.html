@@ -374,7 +374,7 @@
             const challengeSeed={gameMode,challengeConfig};
             const state = normalizeChallengeState(normalizeCampaignState(normalizeEmperorAvatarState(normalizeRoyalState({
                 ...base, gameId, currentEmperorId: `emperor_${gameId}`,
-                gameMode,challengeConfig,campaignVersion,
+                gameMode,challengeConfig,campaignVersion,campaignRulesLocked:true,
                 emperorAvatar:avatarSelection.avatar||emperorBuiltinAvatar(EMPEROR_AVATAR_IDS[0]),
                 emperorAvatarAssets:avatarSelection.assets||{},
                 consorts:(base.consorts||[]).map(makeConsort),

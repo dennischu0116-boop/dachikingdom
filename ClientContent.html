@@ -9,7 +9,9 @@
               '兩套戰爭規則在一般榜與挑戰榜中分開計算；現有新版存檔維持新版，原始舊存檔維持經典制，日後停止舊制新開局也不會讓既有存檔失效。',
               '修正敵國目標編號與舊版數字官員ID相同時，中央官員會從進攻武將清單消失的問題；新版與經典制現在都只依主將、副將、軍師三個軍職排除重複人選。',
               '正式版改為在GitHub部署階段預先編譯React介面與Tailwind樣式，不再由玩家瀏覽器即時編譯近1MB程式，降低手機與平板載入時出現「頁面沒有回應」的情況。',
-              '訪客與未綁定雲端的本機進度不再等待GAS雲端查詢即可進入；已綁定槽位仍會先核對帳號與版本，載入畫面會顯示目前核對階段，不改變任何存檔格式或雲端安全規則。'
+              '訪客與未綁定雲端的本機進度不再等待GAS雲端查詢即可進入；已綁定槽位仍會先核對帳號與版本，載入畫面會顯示目前核對階段，不改變任何存檔格式或雲端安全規則。',
+              '修正v1.5.1曾把更早建立的10關王朝寫成25關版本的相容問題；系統改依永久王朝建立時間恢復原規則，皇位繼承、本機備份及Google雲端槽位都使用相同判定。',
+              '誤列在25關排行榜的舊王朝會改回10關榜；同一局若因此留下兩筆紀錄，讀取時只顯示合併結果，下次提交成績時會合併一般成績並移除重複列。'
           ]},
           {version:'v1.5.1',title:'天下征伐・二十五關戰役制',details:[
               '十個敵國改為共二十五個依序推進的固定關卡；中間據點只記錄戰役進度，不增加城市、地方官職、人口、稅收或建設負擔。',
@@ -548,6 +550,16 @@
         { id:'america', name: '美利堅', strength: 1600, loot: 3000, aggression:1 },
       ];
       const CAMPAIGN_RULES_VERSION=1;
+      // v1.5.1 上線前建立的王朝原本只有10國單戰；v1.5.1 曾誤把它們寫成戰役制。
+      const CAMPAIGN_RULES_INTRODUCED_AT=1795936543000;
+      const dynastyCreatedAt=state=>{
+          const match=String(state?.dynastyId||state?.emperorHistory?.[0]?.gameId||state?.gameId||'').match(/(?:^|_)run_(\d{13})(?:_|$)/);
+          return match?Number(match[1]):0;
+      };
+      const isLegacyClassicDynasty=state=>{
+          const createdAt=dynastyCreatedAt(state);
+          return createdAt>0&&createdAt<CAMPAIGN_RULES_INTRODUCED_AT;
+      };
       const makeCampaignStages=(enemyId,names)=>names.map((name,index)=>{
           const isFinal=index===names.length-1;
           const three=names.length===3;
@@ -574,7 +586,7 @@
           america:makeCampaignStages('america',['太平洋航線','西部要塞','華盛頓'])
       };
       const CAMPAIGN_TOTAL_STAGES=Object.values(CAMPAIGN_STAGES).reduce((sum,stages)=>sum+stages.length,0);
-      const campaignRulesVersionOf=state=>Number(state?.campaignVersion)===CAMPAIGN_RULES_VERSION?CAMPAIGN_RULES_VERSION:0;
+      const campaignRulesVersionOf=state=>!isLegacyClassicDynasty(state)&&Number(state?.campaignVersion)===CAMPAIGN_RULES_VERSION?CAMPAIGN_RULES_VERSION:0;
       const usesCampaignRules=state=>campaignRulesVersionOf(state)===CAMPAIGN_RULES_VERSION;
       const campaignStagesForEnemy=enemyOrId=>CAMPAIGN_STAGES[typeof enemyOrId==='string'?enemyOrId:enemyOrId?.id]||[];
       const campaignStageById=id=>Object.values(CAMPAIGN_STAGES).flat().find(stage=>stage.id===id)||null;
@@ -1128,6 +1140,8 @@
       TUTORIAL_CONTENT.WAR.desc += '\n\n【戰爭規則選擇】\n● 建立新遊戲時可選擇新版25關戰役制或經典10國單戰制；選定後整個王朝永久鎖定，讀檔、雲端同步及皇位繼承都不會改變。一般模式與挑戰模式都可使用任一規則，排行榜分開計算。\n● 經典制每個敵國只需一次勝利，使用完整敵軍戰力、銀500與基礎體力20，勝利直接取得原版戰利品與敵國舊地；沒有中間關、戰敗情報或前線反攻。\n\n【新版25關戰役】\n● 十個敵國分為2或3個固定關卡，共25關。三關戰役依序消耗銀250／350／500與基礎體力12／16／20；二關戰役為銀350／500與基礎體力16／20。收復被第三國占領的失土沿用銀500與基礎體力20。\n● 三關戰役敵軍使用原有效戰力的65%／80%／90%，傷亡倍率50%／70%／90%；二關戰役為75%／90%，傷亡倍率65%／90%。最後一關刻意低於經典制100%，補償前段連戰耗兵。\n● 中間關只記錄征服進度，不成為可建設城市，也不產生人口、稅收、發展度或官職。只有打完最後一關，才建立一塊既有規則的「敵國舊地」。\n● 戰利品總量為經典制150%；三關依35%／45%／70%發放，二關依60%／90%發放。中間關勝利民心-2、相持-3、失敗-8；最後一關為-5／-5／-10。\n● 同一關戰敗或相持會獲得5%戰敗情報，最高15%；下次再攻同一關提高畫面勝率，過關後清除。敵軍不因重試額外變強，但仍按王朝年份正常成長。\n\n【新版前線反攻與失土】\n● 尚未完成的敵國每年最多反攻一次目前最新突破的中間關；該年若已發生城市入侵，就不另開前線反攻。守敗或棄守只倒退一關，並清除該關情報；完成敵國最後一關後永久停止前線反攻。\n● 兩種規則的正式敵國舊地都可被其他符合資格的敵軍攻擊。第三國占領後必須攻打實際占領者，勝利收復原本土地ID，不會建立重複領土。\n● 新版統一需25關全數完成、十塊最終敵國舊地都在手中、沒有其他失土及待結算戰線；經典制則需征服十國並持有十塊敵國舊地。';
       TUTORIAL_CONTENT.DIPLOMACY.desc += '\n\n【戰爭規則與外交】\n● 新版25關戰役制的一般邦交每年下降3、有效和親下降1；每次主動攻打任何關卡都使目標國邦交-20並暫停和親保障。前線反攻沿用一般入侵的邦交與和親機率公式。\n● 經典10國單戰制保留原規則：一般邦交每年下降5、有效和親下降2；主動出征本身不另外扣除邦交。\n● 同文館與王昭君在兩種規則下都各使年度衰退再少1點，最低為0。';
       TUTORIAL_CONTENT.CLOUD.desc += '\n\n【閒置續玩保護】\n● 已連結雲端的遊戲在分頁重新可見或視窗重新取得焦點時，會先核對登入、帳號、槽位、遊戲編號及revision；核對完成前不能操作。登入逾期時必須重新登入原帳號，不可返回開始頁面另開同局分支。\n● 建立雲端新遊戲時，只有遠端槽位成功建立後才切換本機畫面；既有槽位會核對遊戲編號並更新同一份Drive檔案，不會因每次同步新增另一份存檔檔案。';
+
+      TUTORIAL_CONTENT.WAR.desc += '\n\n【舊王朝相容】\n● v1.5.1的25關制度上線前已建立的王朝沿用經典10國制；系統依永久王朝建立時間判定，曾在v1.5.1被誤標為25關的本機、備份或雲端存檔會自動恢復。';
 
       const generateName = (isBoy, existingNames = []) => {
         const n = isBoy ? ['弘', '永', '綿', '奕', '載', '胤', '福', '玄', '岳'] : ['固倫', '和碩', '榮壽', '莊靜'];

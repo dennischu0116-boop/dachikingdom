@@ -321,6 +321,14 @@ function qcsLocked_(operation) {
 function qcsDynasty_(game) {
   return String(game.dynastyId || ('dynasty_' + game.gameId));
 }
+var QCS_CAMPAIGN_RULES_INTRODUCED_AT_ = 1795936543000;
+function qcsCampaignRulesVersion_(game) {
+  var firstReign = Array.isArray(game.emperorHistory) && game.emperorHistory.length ? game.emperorHistory[0] : null;
+  var match = String(game.dynastyId || firstReign && firstReign.gameId || game.gameId || '').match(/(?:^|_)run_(\d{13})(?:_|$)/);
+  var createdAt = match ? Number(match[1]) : 0;
+  return createdAt > 0 && createdAt < QCS_CAMPAIGN_RULES_INTRODUCED_AT_
+    ? 0 : (Number(game.campaignVersion) === 1 ? 1 : 0);
+}
 function qcsSummary_(g) {
   return {
     eraName: String(g.eraName || '').slice(0, 40), year: Number(g.year) || 0,
@@ -330,7 +338,7 @@ function qcsSummary_(g) {
     consortCount: Array.isArray(g.consorts) ? g.consorts.length : 0,
     descendantCount: Array.isArray(g.childrenList) ? g.childrenList.length : 0,
     unified: !!(g.gameWon || g.unificationGameId),
-    campaignRulesVersion: Number(g.campaignVersion) === 1 ? 1 : 0
+    campaignRulesVersion: qcsCampaignRulesVersion_(g)
   };
 }
 function qcsSlotRows_(rows, slot) {
