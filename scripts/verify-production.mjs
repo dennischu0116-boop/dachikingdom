@@ -418,7 +418,7 @@ playerAudio.update(enabledSettings,'title',true);
 await playerAudio.resume();flushAudioFades();
 const titleAudio=TestAudio.instances.find(audio=>audio.src.includes('/music/title-gorgeous-entrance.mp3'));
 assert(titleAudio?.playCalls===1&&titleAudio.loop&&titleAudio.volume===.3,'title recording must loop at the saved music volume');
-assert(TestAudio.instances.filter(audio=>audio.loaded).length===7,'enabling audio must preload the seven unique event recordings');
+assert(TestAudio.instances.filter(audio=>audio.loaded).length===8,'enabling audio must preload the seven event recordings and button cue');
 playerAudio.update({...settingsDefault,muted:false},'war',true);
 flushAudioFades();
 const warAudio=TestAudio.instances.find(audio=>audio.src.includes('/music/war-dragon-dance-loop.mp3'));
@@ -429,6 +429,19 @@ playerAudio.play('recruit');
 await Promise.resolve();
 const recruitAudio=TestAudio.instances.slice(beforeRecruit).find(audio=>audio.src.includes('/sfx/recruit-success.mp3'));
 assert(recruitAudio?.playCalls===1&&recruitAudio.volume===.45,'recruit should play one complete recorded event cue');
+const beforeButton=TestAudio.instances.length;
+playerAudio.play('button');
+await Promise.resolve();
+const buttonAudio=TestAudio.instances.slice(beforeButton).find(audio=>audio.src.includes('/sfx/button-palace-knock.mp3'));
+playerAudio.play('button');
+assert(buttonAudio?.playCalls===1&&buttonAudio.volume===.45*.55&&recruitAudio.paused&&recruitAudio.currentTime===0&&
+  TestAudio.instances.length===beforeButton+1,'button cue must replace the event cue, use 55% gain, and throttle rapid repeats');
+const beforePriorityCue=TestAudio.instances.length;
+playerAudio.play('win');
+await Promise.resolve();
+const priorityCue=TestAudio.instances.slice(beforePriorityCue).find(audio=>audio.src.includes('/sfx/victory.mp3'));
+assert(priorityCue?.playCalls===1&&buttonAudio.paused&&buttonAudio.currentTime===0,
+  'a new event cue must replace the button cue without overlapping');
 playerAudio.update({...settingsDefault,muted:false},'war',false);
 const beforeHiddenCue=TestAudio.instances.length;
 playerAudio.play('win');
@@ -441,6 +454,9 @@ await Promise.resolve();
 const reportAudio=TestAudio.instances.slice(beforeReport).find(audio=>audio.src.includes('/sfx/annual-report.mp3'));
 assert(reportAudio?.playCalls===1&&!TestAudio.instances.some(audio=>audio.src.includes('/music/court-contemplation.mp3')),
   'event recordings must work with background music disabled');
+assert(preferenceSource.includes("document.addEventListener('click',buttonClicked,true)")&&
+  preferenceSource.includes("event.target?.closest?.('button')")&&preferenceSource.includes('button.disabled'),
+  'enabled mouse, touch, and keyboard button activation must route through the global button cue');
 playerAudio.dispose();
 assert(liveAudioIntervals.size===0&&TestAudio.instances.every(audio=>audio.paused),'disposing audio must stop tracks, cues, and fades');
 
@@ -553,7 +569,7 @@ for(const [id,relative] of emperorEntries){
 }
 
 const audioFiles=Object.values(audioManifest.files||{});
-assert(audioFiles.length===10,'expected three music tracks and seven event cues');
+assert(audioFiles.length===11,'expected three music tracks, seven event cues, and one button cue');
 const listedAudioPaths=new Set(),actualAudioPaths=[];
 let totalAudioBytes=0;
 for(const entry of audioFiles){
@@ -566,7 +582,10 @@ for(const entry of audioFiles){
   assert(buffer.length===entry.bytes,`${entry.path} byte size changed`);
   assert(hash===entry.sha256,`${entry.path} hash changed`);
   assert(buffer.toString('ascii',0,3)==='ID3'||(buffer[0]===0xff&&(buffer[1]&0xe0)===0xe0),`${entry.path} is not MP3 audio`);
-  assert(entry.durationSeconds>=4&&entry.durationSeconds<=105,`${entry.path} duration metadata is out of bounds`);
+  const validDuration=entry.path==='sfx/button-palace-knock.mp3'
+    ?entry.durationSeconds>=.15&&entry.durationSeconds<=.5
+    :entry.durationSeconds>=4&&entry.durationSeconds<=105;
+  assert(validDuration,`${entry.path} duration metadata is out of bounds`);
   totalAudioBytes+=buffer.length;
 }
 for(const directory of ['music','sfx']){
@@ -574,7 +593,7 @@ for(const directory of ['music','sfx']){
     if(file.endsWith('.mp3'))actualAudioPaths.push(`${directory}/${file}`);
   }
 }
-assert(actualAudioPaths.length===10&&actualAudioPaths.every(file=>listedAudioPaths.has(file)),'unlisted production audio file found');
+assert(actualAudioPaths.length===11&&actualAudioPaths.every(file=>listedAudioPaths.has(file)),'unlisted production audio file found');
 assert(totalAudioBytes===audioManifest.totalBytes&&totalAudioBytes<6*1024*1024,'production audio total must match the manifest and stay below 6MB');
 const audioLicenses=read('assets/audio/LICENSES.md');
 assert(audioLicenses.includes('Hong Kong Music Miniatures')&&audioLicenses.includes('BiteMe Games')&&audioLicenses.includes('CC0'),'audio source and license record is incomplete');
@@ -735,4 +754,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.5.3, precompiled GAS build, non-blocking guest boot, selectable 25-stage and classic war rules, responsive start screen, challenge mode, JSX syntax, automatic OAuth handoff, cloud save integrity, IME-safe prompts, legacy cloud recovery, recorded palace music and event cues, responsive recruit cards, player preferences and annual notices, 173 character IDs, 523 WebP assets, and 10 production MP3 assets.');
+console.log('Production verification passed: v1.5.3, precompiled GAS build, non-blocking guest boot, selectable 25-stage and classic war rules, responsive start screen, challenge mode, JSX syntax, automatic OAuth handoff, cloud save integrity, IME-safe prompts, legacy cloud recovery, exclusive palace event and button cues, responsive recruit cards, player preferences and annual notices, 173 character IDs, 523 WebP assets, and 11 production MP3 assets.');

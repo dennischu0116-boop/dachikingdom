@@ -61,6 +61,7 @@
           war:'music/war-dragon-dance-loop.mp3'
       });
       const PALACE_CUES=Object.freeze({
+          button:'sfx/button-palace-knock.mp3',
           enthrone:'sfx/enthrone-succession.mp3',succession:'sfx/enthrone-succession.mp3',
           recruit:'sfx/recruit-success.mp3',report:'sfx/annual-report.mp3',win:'sfx/victory.mp3',
           loss:'sfx/loss-failure.mp3',draw:'sfx/draw.mp3',mixed:'sfx/mixed.mp3',
@@ -73,7 +74,8 @@
       };
       const createPalaceAudio = AudioClass => {
           let visible=true,preferences=DEFAULT_PREFERENCES,scene='title',unlocked=false,track=null;
-          const activeCues=new Set(),musicTracks=new Set(),preloadedCues=new Map(),fadeTimers=new Map();
+          let activeCue=null,activeCueGain=1,lastButtonPlayedAt=-Infinity;
+          const musicTracks=new Set(),preloadedCues=new Map(),fadeTimers=new Map();
           const makeAudio=(asset,loop=false)=>{
               const audio=new AudioClass(palaceAudioUrl(asset));
               if(!audio.src)audio.src=palaceAudioUrl(asset);
@@ -102,9 +104,10 @@
                   return result&&typeof result.then==='function'?result.then(()=>true).catch(()=>false):Promise.resolve(true);
               }catch(error){return Promise.resolve(false);}
           };
-          const stopCues=()=>{
-              activeCues.forEach(cue=>{clearFade(cue);cue.pause();try{cue.currentTime=0;}catch(error){}});
-              activeCues.clear();
+          const stopCue=()=>{
+              if(!activeCue)return;
+              const cue=activeCue;activeCue=null;activeCueGain=1;
+              clearFade(cue);cue.pause();try{cue.currentTime=0;}catch(error){}
           };
           const preloadCues=()=>{
               [...new Set(Object.values(PALACE_CUES))].forEach(asset=>{
@@ -130,8 +133,8 @@
           };
           const update=(next,nextScene,isVisible)=>{
               preferences=next;scene=PALACE_MUSIC[nextScene]?nextScene:'court';visible=isVisible;
-              if(!visible||next.muted||!next.effects||!next.effectsVolume)stopCues();
-              else activeCues.forEach(cue=>{cue.volume=next.effectsVolume/100;});
+              if(!visible||next.muted||!next.effects||!next.effectsVolume)stopCue();
+              else if(activeCue)activeCue.volume=(next.effectsVolume/100)*activeCueGain;
               if(!visible||next.muted){musicTracks.forEach(audio=>audio.pause());return;}
               if(unlocked){preloadCues();syncTrack();}
           };
@@ -142,14 +145,19 @@
               play:name=>{
                   const asset=PALACE_CUES[name];
                   if(!asset||!unlocked||!visible||preferences.muted||!preferences.effects||!preferences.effectsVolume)return;
+                  const now=Date.now();
+                  if(name==='button'&&now-lastButtonPlayedAt<80)return;
+                  if(name==='button')lastButtonPlayedAt=now;
+                  stopCue();
                   const template=preloadedCues.get(asset),cue=template?.cloneNode?template.cloneNode(true):makeAudio(asset);
-                  cue.volume=preferences.effectsVolume/100;cue.loop=false;
-                  const cleanup=()=>{clearFade(cue);cue.pause();activeCues.delete(cue);};
+                  activeCueGain=name==='button'?.55:1;
+                  cue.volume=(preferences.effectsVolume/100)*activeCueGain;cue.loop=false;activeCue=cue;
+                  const cleanup=()=>{clearFade(cue);cue.pause();if(activeCue===cue){activeCue=null;activeCueGain=1;}};
                   cue.addEventListener?.('ended',cleanup,{once:true});cue.addEventListener?.('error',cleanup,{once:true});
-                  activeCues.add(cue);safePlay(cue).then(started=>{if(!started)cleanup();});
+                  safePlay(cue).then(started=>{if(!started)cleanup();});
               },
               dispose:()=>{
-                  unlocked=false;stopCues();
+                  unlocked=false;stopCue();
                   fadeTimers.forEach(id=>clearInterval(id));fadeTimers.clear();
                   musicTracks.forEach(audio=>audio.pause());musicTracks.clear();track=null;
                   preloadedCues.forEach(audio=>audio.pause());preloadedCues.clear();
@@ -197,17 +205,24 @@
               const colorChanged=event=>setSystemDark(event.matches);
               const visibilityChanged=()=>{if(document.hidden)sync();else if(engine.current)unlock();};
               const userGesture=()=>{if(!engine.current?.running)unlock();};
+              const buttonClicked=event=>{
+                  const button=event.target?.closest?.('button');
+                  if(!button||button.disabled||button.getAttribute('aria-disabled')==='true')return;
+                  engine.current?.play('button');
+              };
               motion?.addEventListener?.('change',motionChanged);
               color?.addEventListener?.('change',colorChanged);
               document.addEventListener('visibilitychange',visibilityChanged);
               window.addEventListener('pointerdown',userGesture);
               window.addEventListener('keydown',userGesture);
+              document.addEventListener('click',buttonClicked,true);
               return ()=>{
                   motion?.removeEventListener?.('change',motionChanged);
                   color?.removeEventListener?.('change',colorChanged);
                   document.removeEventListener('visibilitychange',visibilityChanged);
                   window.removeEventListener('pointerdown',userGesture);
                   window.removeEventListener('keydown',userGesture);
+                  document.removeEventListener('click',buttonClicked,true);
                   engine.current?.dispose();engine.current=null;
               };
           },[]);
@@ -255,7 +270,7 @@
                   <legend className="font-bold px-2">音訊</legend>
                   <p className="text-xs text-stone-600">古典宮廷錄音配樂；開始畫面、朝堂與戰事會自動切換。素材來源與授權詳見更新說明。</p>
                   <label className="flex gap-2 items-center"><input type="checkbox" checked={!preferences.muted} onChange={event=>setPreferences({muted:!event.target.checked})}/>開啟音訊</label>
-                  {[['music','背景音樂'],['effects','事件音效']].map(([key,label])=><div key={key} className="space-y-1">
+                  {[['music','背景音樂'],['effects','事件與按鈕音效']].map(([key,label])=><div key={key} className="space-y-1">
                       <label className="flex gap-2 items-center"><input type="checkbox" checked={preferences[key]} onChange={event=>setPreferences({[key]:event.target.checked})}/>{label}</label>
                       <label className="flex gap-2 items-center"><span>{label}音量 {preferences[key+'Volume']}%</span><input type="range" min="0" max="100" value={preferences[key+'Volume']} onChange={event=>setPreferences({[key+'Volume']:Number(event.target.value)})} className="min-w-0 flex-1"/></label>
                   </div>)}
