@@ -89,7 +89,7 @@
                   const validCampaign=campaignLine&&campaignStageById(line.campaignStageId)&&campaignLastClearedStage(gameState,line.campaignEnemyId)?.id===line.campaignStageId;
                   return (campaignLine?!validCampaign:!liveProvinceIds.has(provinceId))||duplicateTarget||!attackerIds.length||new Set(attackerIds).size!==attackerIds.length;
               });
-              if(invalidLines){setGameState(prev=>({...prev,pendingBattleLines:normalizeBattleLines(prev.pendingBattleLines,prev.provinces)}));showMessage('已修復重複或失效的戰線資料，請重新確認部署','error');return;}
+              if(invalidLines){setGameState(prev=>({...prev,pendingBattleLines:sanitizePendingBattleLines(prev.pendingBattleLines,prev)}));showMessage('已修復重複或失效的戰線資料，請重新確認部署','error');return;}
               if(totalAssigned>Number(gameState.army)){showMessage('各戰線分配兵力超過全國總兵力','error');return;}
               if(lines.some(line=>!line.peaceSucceeded&&!line.abandon&&battleTroops(line)<=0)){showMessage(singleFront?'目前沒有可投入的兵力':'每條未談和戰線都必須分配兵力或明確選擇棄守','error');return;}
               const allAssigned=lines.flatMap(line=>line.abandon||line.peaceSucceeded?[]:[line.commanderId,line.viceId,line.strategistId].filter(Boolean).map(String));
@@ -152,6 +152,7 @@
           if(!lines.length)return <div className="h-full bg-stone-100 flex flex-col"><ResourceBar/><div className="p-6"><button onClick={()=>setCurrentView('THRONE')} className="screen-page-return font-bold">← 返回</button><p className="text-center mt-10">目前沒有待處理的入侵戰線。</p></div></div>;
           return <div className="h-full bg-stone-100 flex flex-col overflow-hidden"><ResourceBar/><div className="p-4 flex-1 overflow-y-auto">
             <h2 className="text-2xl text-center font-serif font-bold text-red-950 mb-2">兵部・{singleFront?'單一戰線防守':'多線防守部署'}</h2>
+            <div className="mb-3 rounded-lg border-2 border-red-700 bg-red-100 p-3 text-center text-sm font-bold text-red-950">⚠️ 邊疆告急為年度強制階段；完成全部 {lines.length} 條戰線後才能返回朝堂。無力迎戰時可免費選擇棄守。</div>
             <div className="sticky top-0 z-30 bg-stone-900 text-white rounded p-3 mb-3 flex flex-wrap justify-around gap-2 text-sm"><b>全國兵力 {gameState.army}千</b><span>{singleFront?'單一戰線':`已分配 ${totalAssigned}千`}</span><span>預備兵 {remaining}千</span><span>談和成功 {lines.filter(line=>line.peaceSucceeded).length}條</span></div>
             <div className="space-y-4">{lines.map(line=>{const info=preview(line),envoy=gameState.ministers.find(item=>String(item.id)===String(line.peaceEnvoyId));const peace=defensePeaceBreakdown(gameState,line,envoy,line.peaceSilver);const eligibleEnvoys=gameState.ministers.filter(minister=>!localOfficialIds.has(String(minister.id))&&!militaryIds.has(String(minister.id))&&(!peaceEnvoyIds.has(String(minister.id))||String(line.peaceEnvoyId)===String(minister.id))).sort((a,b)=>(Number(b.civil)||0)-(Number(a.civil)||0));const activeSkills=[['commanderId',info.cmd],['viceId',info.vice],['strategistId',info.strat]].filter(([role,minister])=>minister.specialId&&hasSpecialSkillForPost(minister,role,'DEFEND'));return <section key={line.id} className={`rounded-xl border-2 p-4 ${line.peaceSucceeded?'bg-cyan-50 border-cyan-500':line.abandon?'bg-stone-200 border-stone-500':'bg-red-50 border-red-300'}`}>
               <div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-bold text-lg">⚔️ {line.provinceName}戰線</h3><p className="text-xs text-red-900">{line.attackers.map(item=>`${item.name} ${item.strength}×${Math.round(item.ratio*100)}%=${item.contribution}`).join('＋')}</p></div><b>{line.attackers.length>1?'聯軍':'敵軍'} {line.coalitionStrength}</b></div>
@@ -900,8 +901,8 @@
               {!!palacePersonDetails(gameState.pendingPalaceEvent,gameState) && <div className="mb-3 px-3 py-2 rounded border border-rose-200 bg-rose-50 text-xs sm:text-sm text-rose-950 whitespace-pre-line leading-relaxed font-semibold">{palacePersonDetails(gameState.pendingPalaceEvent,gameState)}</div>}
               <div className="space-y-2">
                   {gameState.pendingPalaceEvent.step==='peaceful' && <>
-                      <button disabled={gameState.treasury < ({homeVisit:100,giftWish:180,familyLetter:80,festival:160,charity:200,illnessCare:0}[gameState.pendingPalaceEvent.type]||0)} onClick={()=>decidePalaceEvent('approve')} className="w-full p-3 bg-rose-100 border border-rose-300 text-left rounded disabled:opacity-40">欣然恩准（好感+8～12，依事件支付銀兩）</button>
-                      <button disabled={gameState.treasury < ({giftWish:60,festival:40,charity:60}[gameState.pendingPalaceEvent.type]||0)} onClick={()=>decidePalaceEvent('modest')} className="w-full p-3 bg-amber-100 border text-left rounded disabled:opacity-40">從簡辦理（好感+4～5，減少開支）</button>
+                      <button disabled={!canAffordSilver(gameState,({homeVisit:100,giftWish:180,familyLetter:80,festival:160,charity:200,illnessCare:0}[gameState.pendingPalaceEvent.type]||0))} onClick={()=>decidePalaceEvent('approve')} className="w-full p-3 bg-rose-100 border border-rose-300 text-left rounded disabled:opacity-40">欣然恩准（好感+8～12，依事件支付銀兩）</button>
+                      <button disabled={!canAffordSilver(gameState,({giftWish:60,festival:40,charity:60}[gameState.pendingPalaceEvent.type]||0))} onClick={()=>decidePalaceEvent('modest')} className="w-full p-3 bg-amber-100 border text-left rounded disabled:opacity-40">從簡辦理（好感+4～5，減少開支）</button>
                       <button onClick={()=>decidePalaceEvent('refuse')} className="w-full p-3 bg-stone-200 border text-left rounded">婉言推辭（好感下降）</button>
                   </>}
                   {gameState.pendingPalaceEvent.step==='ordinary' && <>
@@ -942,6 +943,10 @@
                       {['food','poison','heirDanger','pregnancy','blood'].includes(gameState.pendingPalaceEvent.type) && <button onClick={()=>decidePalaceEvent('execute')} className="w-full p-3 bg-red-900 text-white text-left rounded border">賜死（重大罪行確證・需二次確認）</button>}
                       <button onClick={()=>decidePalaceEvent('forgive')} className="w-full p-3 bg-stone-200 text-left rounded border">從輕赦免</button>
                   </>}
+                  {!['peaceful','ordinary','rescue','investigation','rescueResult','investigationResult','decisionResult','sentence'].includes(gameState.pendingPalaceEvent.step)&&
+                    <button onClick={()=>setGameState(prev=>finishPalaceYear(appendStateLog({...prev,pendingPalaceEvent:null,
+                        stability:Math.max(0,(Number(prev.stability)||0)-2)},'【事件保底】無法辨識的宮廷待決已暫緩處理，民心-2。')))}
+                      className="w-full p-3 bg-stone-700 text-white text-left rounded border">資源或事件資料異常，暫緩處理（免費、民心-2）</button>}
               </div>
           </div>
       </div>}

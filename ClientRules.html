@@ -646,7 +646,7 @@
           const item=(state.palaceCases||[]).find(c=>String(c.id)===String(id));
           if (!item || item.status==='closed'||item.status==='sentence') return state;
           const cost=mode==='full'?200:0, energy=mode==='full'?applyChallengeEnergyCost(10,state):0;
-          if ((state.treasury||0)<cost||(state.energy||0)<energy) return state;
+          if (!canAffordSilver(state,cost)||(energy>0&&(state.energy||0)<energy)) return state;
           if (Number(item.lastInvestigatedYear)===Number(state.dynastyYear)) return state;
           const rates=getPalaceInvestigationRates(state,item);
           const success=Math.random()<((mode==='full'?rates.full:rates.simple)/100);
@@ -688,7 +688,7 @@
                   charity:{approve:[12,-200],modest:[5,-60],refuse:[-5,0]},
                   illnessCare:{approve:[8,0],modest:[4,0],refuse:[-3,0]}};
               const [affection,silver]=changes[event.type]?.[action]||[0,0];
-              if(next.treasury+silver<0)return state;
+              if(silver<0&&!canAffordSilver(next,-silver))return state;
               next.treasury+=silver;
               next.consorts=next.consorts.map(c=>String(c.id)===String(current.id)?
                   {...c,affection:Math.max(0,Math.min(100,Number(c.affection||0)+affection)),
@@ -749,7 +749,7 @@
           } else if (event.step==='rescue') {
               const idx=action==='rescueFull'?0:action==='rescueBasic'?1:2;
               const silver=idx===0?300:idx===1?100:0,energy=idx===0?applyChallengeEnergyCost(10,state):0;
-              if (next.treasury<silver||next.energy<energy) return state;
+              if (!canAffordSilver(next,silver)||(energy>0&&next.energy<energy)) return state;
               next.treasury-=silver;next.energy-=energy;
               let successRate=PALACE_FATAL_RATES[event.type]?.[idx]||.80;
               if (event.type==='pregnancy') {
@@ -940,11 +940,11 @@
                   }:null,
                   enemyDiplomacy:normalizeEnemyDiplomacy(saved.enemyDiplomacy),
                   royalMarriages:Array.isArray(saved.royalMarriages)?saved.royalMarriages:[],
-                  pendingBattleLines:normalizeBattleLines(Array.isArray(saved.pendingBattleLines)?saved.pendingBattleLines:
+                  pendingBattleLines:sanitizePendingBattleLines(Array.isArray(saved.pendingBattleLines)?saved.pendingBattleLines:
                       (saved.incomingInvasion?[{id:royalNewId('battle_line'),provinceId:saved.incomingInvasion.provinceId,
                           provinceName:saved.incomingInvasion.provinceName,attackers:[{enemyId:ENEMIES.find(e=>e.name===saved.incomingInvasion.name)?.id||'hui',
                               name:saved.incomingInvasion.name,strength:Number(saved.incomingInvasion.strength)||100}],
-                          assignedTroops:0,commanderId:null,viceId:null,strategistId:null,abandon:false}]:[]),saved.provinces),
+                          assignedTroops:0,commanderId:null,viceId:null,strategistId:null,abandon:false}]:[]),saved),
                   incomingInvasion:null,
                   academyRecords: saved.academyRecords && typeof saved.academyRecords==='object'?saved.academyRecords:{},
                   ministerTrainingRoster: (() => {

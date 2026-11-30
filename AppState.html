@@ -1315,7 +1315,12 @@
               setGameState(previous=>({...previous,pendingDeathCandidates:[...(previous.pendingDeathCandidates||[]),candidate]}));
               return;
           }
-          // 年度宮鬥與生產必須結算完畢，才可觸發駕崩、繼位或終局，避免案件人物跨皇帝錯置。
+          // 國家已達終局門檻時直接裁定，不再要求玩家先清完年度事件或邊疆待辦。
+          if (Number(gameState.treasury)<=0) { endGame('破產', '國庫耗盡，無力支付軍餉俸祿，大清亡了。'); return; }
+          if (Number(gameState.stability)<=0) { endGame('民變', '百姓揭竿而起，紫禁城被攻破。'); return; }
+          if (Number(gameState.population)<=0) { endGame('人口耗盡', '百姓流離、戶口斷絕，國家失去維繫根基而崩潰。'); return; }
+          if (!(gameState.provinces||[]).length) { endGame('亡國', '我大清疆土盡失。'); return; }
+          // 皇帝生死仍先完成還魂裁定；其他年度宮鬥與生產完成後再進入繼位，避免案件人物跨皇帝錯置。
           if ((gameState.pendingDeathCandidates||[]).length || gameState.pendingPalaceEvent || gameState.pendingBirthSettlement || gameState.pendingAnnualDraft ||
               (gameState.pendingBabyNames||[]).length || (gameState.pendingHaremNews||[]).length || (gameState.pendingConsortCrises||[]).length || (gameState.pendingConsortIllnesses||[]).length || getPendingRetirementMinisters(gameState).length ||
               gameState.pendingRetirementPlan || gameState.retirementPreparedYear) return;
@@ -1332,10 +1337,7 @@
                   if (designated) handleSuccession(designated, false);
                   else setShowHeirSelection(true);
               } else endGame('崩逝', '龍馭賓天，皇室並無符合資格的皇子或男性宗親，皇統中斷。');
-          } else if (gameState.stability <= 0) endGame('民變', '百姓揭竿而起，紫禁城被攻破。');
-          else if (gameState.treasury < 0) endGame('破產', '國庫耗盡，無力支付軍餉俸祿，大清亡了。');
-          else if (gameState.population <= 0) endGame('人口耗盡', '百姓流離、戶口斷絕，國家失去維繫根基而崩潰。');
-          else if (gameState.provinces.length === 0) endGame('亡國', '我大清疆土盡失。');
+          }
         }, [isGameStarted, gameState.health, gameState.stability, gameState.treasury, gameState.population, gameState.provinces, gameState.gameOver,
             gameState.gameWon, gameState.unificationGameId, gameState.lostProvinces, gameState.childrenList, gameState.royalFamily, gameState.conqueredEnemies,
             gameState.campaignProgress, gameState.pendingBattleLines,
@@ -1387,6 +1389,40 @@
             if(!isGameStarted || gameState.pendingRetirementPlan)return;
             setGameState(prev=>syncMinisterCareers(prev));
         },[isGameStarted,gameState.centralOfficials,gameState.provinces,gameState.warSetup,gameState.ministers.length]);
+
+        // 舊版逐人退休待決必須在讀檔後立即轉成現行總覽，不能讓停用的年結按鈕成為死路。
+        useEffect(()=>{
+            if(!isGameStarted||gameState.gameOver||gameState.pendingRetirementPlan||!(gameState.pendingRetirements||[]).length)return;
+            setGameState(prev=>{
+                if(prev.pendingRetirementPlan)return prev;
+                const due=getPendingRetirementMinisters(prev);
+                if(!due.length)return {...prev,pendingRetirements:[]};
+                const targetDynastyYear=Number(prev.dynastyYear||prev.year)+1;
+                const rolls=Object.fromEntries(ensureMinisterAges(prev).ministers.map(m=>[String(m.id),Math.random()<.5?1:0]));
+                return {...prev,pendingRetirements:[],pendingRetirementPlan:{targetDynastyYear,rolls,ids:due.map(m=>String(m.id)),decisions:{}}};
+            });
+        },[isGameStarted,gameState.gameOver,gameState.pendingRetirementPlan,gameState.pendingRetirements,gameState.ministers,gameState.dynastyYear]);
+
+        // 讀檔、領土異動或戰役進度回退後再驗證戰線；無效資料會自動解除，不要求玩家處理不存在的戰事。
+        useEffect(()=>{
+            if(!isGameStarted||gameState.gameOver)return;
+            const current=gameState.pendingBattleLines||[],safe=sanitizePendingBattleLines(current,gameState);
+            if(JSON.stringify(current)===JSON.stringify(safe))return;
+            setGameState(prev=>({...prev,pendingBattleLines:sanitizePendingBattleLines(prev.pendingBattleLines,prev)}));
+            showMessage(safe.length?'已修復重複或失效的戰線資料，請重新確認部署':'失效戰線已自動取消，可繼續治理','error');
+        },[isGameStarted,gameState.gameOver,gameState.pendingBattleLines,gameState.provinces,gameState.campaignProgress,gameState.campaignVersion]);
+
+        // 邊疆來犯是年度強制階段：除待領寶物整理與系統型彈窗外，不得改走其他玩法頁面。
+        useEffect(()=>{
+            if(!isGameStarted||gameState.gameOver||isTransitioning)return;
+            const hasLines=(gameState.pendingBattleLines||[]).length>0;
+            if(!hasLines){if(currentView==='DEFEND'&&!currentEvent)setCurrentView('THRONE');return;}
+            if(Number(gameState.treasury)<=0||Number(gameState.stability)<=0||Number(gameState.population)<=0||!(gameState.provinces||[]).length)return;
+            if(currentView==='MEMORIAL'&&currentEvent)return;
+            if(currentView==='TREASURY'&&(gameState.pendingItemRewards||[]).length)return;
+            if(currentView!=='DEFEND')setCurrentView('DEFEND');
+        },[isGameStarted,gameState.gameOver,isTransitioning,gameState.pendingBattleLines,gameState.pendingItemRewards,
+            gameState.treasury,gameState.stability,gameState.population,gameState.provinces,currentView,currentEvent]);
 
         // 偵測「原本有人任職，現在空缺」：逐出官員、撤職及其他異動會立即提示。
         // 初始空缺或剛讀取的舊存檔不跳彈窗，仍可在各介面查看完整待補清單。
@@ -2572,7 +2608,7 @@
             const patient=(gameState.consorts||[]).find(c=>String(c.id)===String(id));
             if(!patient){setGameState(prev=>({...prev,pendingConsortIllnesses:(prev.pendingConsortIllnesses||[]).slice(1)}));return;}
             const cost=choice==='imperial'?{silver:500,energy:applyChallengeEnergyCost(10,gameState)}:choice==='ordinary'?{silver:150,energy:applyChallengeEnergyCost(5,gameState)}:{silver:0,energy:0};
-            if(gameState.treasury<cost.silver||gameState.energy<cost.energy){showMessage('太醫救治所需銀兩或體力不足');return;}
+            if(!canAffordSilver(gameState,cost.silver)||(cost.energy>0&&gameState.energy<cost.energy)){showMessage('太醫救治所需銀兩或體力不足');return;}
             if(!await confirmLowEnergySpend(cost.energy,'救治病危妃嬪'))return;
             const saved=choice!=='none' && Math.random()<(choice==='imperial'?.90:.60);
             let next={...gameState,treasury:gameState.treasury-cost.silver,energy:gameState.energy-cost.energy,
@@ -2598,7 +2634,7 @@
             const person=gameState.consorts.find(c=>String(c.id)===String(id));
             if(!person){setGameState(prev=>({...prev,pendingConsortCrises:(prev.pendingConsortCrises||[]).slice(1)}));return;}
             const cost=option==='visit'?{silver:0,energy:applyChallengeEnergyCost(10,gameState)}:option==='care'?{silver:200,energy:0}:{silver:0,energy:0};
-            if(gameState.treasury<cost.silver||gameState.energy<cost.energy){showMessage('安撫資源不足');return;}
+            if(!canAffordSilver(gameState,cost.silver)||(cost.energy>0&&gameState.energy<cost.energy)){showMessage('安撫資源不足');return;}
             if(!await confirmLowEnergySpend(cost.energy,'安撫后妃'))return;
             let next={...gameState,treasury:gameState.treasury-cost.silver,energy:gameState.energy-cost.energy,
                 pendingConsortCrises:(gameState.pendingConsortCrises||[]).slice(1)};

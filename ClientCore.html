@@ -1,7 +1,7 @@
       const { useState, useEffect, useLayoutEffect, useRef } = React;
 
       // 遊戲對外顯示版本，未來更新只需要修改這一處。
-      const APP_VERSION = "v1.5.4";
+      const APP_VERSION = "v1.5.5";
       const QING_CLOUD_BINDING_KEY = 'qing_cloud_active_binding_v1';
       const QING_CLOUD_DRAFT_KEY = 'qing_cloud_new_game_draft';
       const readCloudNewGameDraft = () => {
@@ -684,6 +684,11 @@
           const pending = new Set((state.pendingRetirements || []).map(id => String(id)));
           return (state.ministers || []).filter(m => pending.has(String(m.id)) &&
               !m.retirementRetained && Number(m.age) >= MINISTER_RETIRE_AGE && Number(m.loyalty) > 0);
+      };
+      // 零成本選項在國庫為零或負數時仍必須可執行；只有實際支出才檢查餘額。
+      const canAffordSilver = (state,cost) => {
+          const required=Math.max(0,Number(cost)||0);
+          return required===0||Number(state?.treasury)>=required;
       };
       const rollMinisterAge = (minimum = 20, maximum = 45) =>
           minimum + Math.floor(Math.random() * (maximum - minimum + 1));

@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.5.4', 'package.json must be v1.5.4');
+assert(packageJson.version === '1.5.5', 'package.json must be v1.5.5');
 assert(manifest.version === 'v1.4.2' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.4.2');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.5.4"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.5.5"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -122,7 +122,7 @@ const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
   challengeEnemyPowerMultiplier:()=>1,challengePlayerPowerMultiplier:()=>1};
 vm.createContext(campaignRuleContext);
 vm.runInContext(`${campaignRuleSource}
-globalThis.__campaign={ENEMIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
+globalThis.__campaign={ENEMIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
 const campaign=campaignRuleContext.__campaign;
 assert(campaign.CAMPAIGN_TOTAL_STAGES===25,'campaign must contain exactly 25 stages');
 const freshCampaign=campaign.normalizeCampaignState({campaignVersion:1,campaignProgress:{},campaignStats:{},provinces:[],lostProvinces:[]});
@@ -176,6 +176,15 @@ const mergedPeaceLine=campaign.normalizeBattleLines([
 ],[peaceProvince])[0];
 assert(!mergedPeaceLine.peaceAttempted&&!mergedPeaceLine.peaceSucceeded&&mergedPeaceLine.peaceEnvoyId===null&&mergedPeaceLine.attackers.length===2,
   'repairing duplicate fronts must merge attackers and reset a stale peace resolution');
+const validFrontLine={id:'front',kind:'campaign',campaignEnemyId:'hui',campaignStageId:'hui_1',attackers:[{enemyId:'hui',strength:100}]};
+assert(campaign.sanitizePendingBattleLines([validFrontLine],frontState).length===1,
+  'latest campaign counterattack must survive battle-line sanitation');
+const advancedFrontState=structuredClone(frontState);
+advancedFrontState.campaignProgress.hui.cleared=['hui_1','hui_2'];
+assert(campaign.sanitizePendingBattleLines([validFrontLine],advancedFrontState).length===0,
+  'stale campaign counterattack must be removed instead of permanently blocking defense');
+assert(campaign.sanitizePendingBattleLines([oldBattleLine],{...classicAnnualBase,provinces:[]}).length===0,
+  'battle line targeting a missing province must be removed');
 const envoy={civil:90,loyalty:90};
 const normalPeaceState={enemyDiplomacy:{hui:{relation:50}},challengeConfig:{enemyPower:0}};
 assert(campaign.defensePeaceBreakdown(normalPeaceState,oldBattleLine,envoy,300).chance===55&&
@@ -648,6 +657,25 @@ assert(audioLicenses.includes('Hong Kong Music Miniatures')&&audioLicenses.inclu
   audioLicenses.includes('v1.5.4 響度與循環修整'),'audio source, license, or v1.5.4 edit record is incomplete');
 
 const state = read('AppState.html');
+const affordabilityMatch=coreSource.match(/      const canAffordSilver = \(state,cost\) => \{[\s\S]*?      \};/);
+assert(affordabilityMatch,'could not isolate zero-cost affordability guard');
+const affordabilityContext={globalThis:{},Math,Number};affordabilityContext.globalThis=affordabilityContext;
+vm.runInNewContext(`${affordabilityMatch[0]}\nglobalThis.__canAffordSilver=canAffordSilver;`,affordabilityContext);
+assert(affordabilityContext.__canAffordSilver({treasury:-500},0)&&!affordabilityContext.__canAffordSilver({treasury:0},1)&&
+  affordabilityContext.__canAffordSilver({treasury:100},100),'zero-cost options must work even with a negative treasury');
+assert(state.includes("if (Number(gameState.treasury)<=0) { endGame('破產'")&&
+  state.indexOf("if (Number(gameState.treasury)<=0) { endGame('破產'")<state.indexOf('if ((gameState.pendingDeathCandidates||[]).length'),
+  'bankruptcy at zero must take priority over blocking annual events');
+assert(state.includes('pendingRetirements:[],pendingRetirementPlan:{targetDynastyYear')&&
+  state.includes("if(currentView!=='DEFEND')setCurrentView('DEFEND')"),
+  'legacy retirement migration or mandatory defense routing is missing');
+assert(read('AppWarAndMain.html').includes('sanitizePendingBattleLines(prev.pendingBattleLines,prev)')&&
+  read('AppWarAndMain.html').includes('邊疆告急為年度強制階段')&&
+  read('AppWarAndMain.html').includes('資源或事件資料異常，暫緩處理'),
+  'defense recovery UI or palace fallback is missing');
+assert(read('ClientRules.html').includes('silver<0&&!canAffordSilver(next,-silver)')&&
+  state.includes('!canAffordSilver(gameState,cost.silver)'),
+  'free palace, illness, or consort-crisis choices can still be blocked by negative treasury');
 assert(state.includes('betaPortraitAssignments:latest.betaPortraitAssignments||{}'), 'cloud sync omits portrait assignments');
 assert(state.includes('setBetaPortraitAssignments(normalized.betaPortraitAssignments||{})'), 'cloud load omits portrait assignments');
 assert(!state.includes('圖片測試版已停用排行榜連線'), 'beta leaderboard guard remains');
@@ -803,4 +831,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.5.4, defensive peace talks, prominent structured war reports, loudness-balanced low-latency exclusive palace audio, precompiled GAS build, non-blocking guest boot, selectable 25-stage and classic war rules, responsive start screen, challenge mode, JSX syntax, automatic OAuth handoff, cloud save integrity, IME-safe prompts, legacy cloud recovery, responsive recruit cards, player preferences and annual notices, 173 character IDs, 523 WebP assets, and 11 production audio assets.');
+console.log('Production verification passed: v1.5.5, mandatory recoverable annual defense, terminal-state priority, zero-cost event exits, legacy retirement migration, defensive peace talks, structured war reports, balanced palace audio, selectable 25-stage and classic war rules, cloud save integrity, 173 character IDs, 523 WebP assets, and 11 production audio assets.');
