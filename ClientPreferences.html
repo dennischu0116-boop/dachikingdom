@@ -53,13 +53,15 @@
       ].map(person=>({...person,key:rescuePersonKey(state,person.kind,person.id)}));
 
       const PALACE_AUDIO_BASE=String(globalThis.QING_AUDIO_ASSET_BASE || "https://dennischu0116-boop.github.io/dachikingdom/assets/audio/").replace(/\/?$/, "/");
-      const PALACE_AUDIO_REVISION='v1.5.3';
+      const PALACE_AUDIO_REVISION='v1.5.4';
       const palaceAudioUrl=asset=>`${PALACE_AUDIO_BASE}${asset}?v=${encodeURIComponent(PALACE_AUDIO_REVISION)}`;
       const PALACE_MUSIC=Object.freeze({
           title:'music/title-gorgeous-entrance.mp3',
           court:'music/court-contemplation.mp3',
           war:'music/war-dragon-dance-loop.mp3'
       });
+      // 各錄音的原始平均響度差距很大；以開始畫面配樂為基準校準，避免切到戰事時突然變大聲。
+      const PALACE_MUSIC_GAINS=Object.freeze({title:1,court:.74,war:.53});
       const PALACE_CUES=Object.freeze({
           button:'sfx/button-palace-knock.wav',
           enthrone:'sfx/enthrone-succession.mp3',succession:'sfx/enthrone-succession.mp3',
@@ -67,6 +69,14 @@
           loss:'sfx/loss-failure.mp3',draw:'sfx/draw.mp3',mixed:'sfx/mixed.mp3',
           eventSuccess:'sfx/recruit-success.mp3',eventFailure:'sfx/loss-failure.mp3'
       });
+      // 長提示音在預設設定下統一到約 -31 LUFS，按鈕仍維持短促、較低的觸感音量。
+      const PALACE_CUE_GAINS=Object.freeze({
+          button:.55,enthrone:.34,succession:.34,recruit:.42,report:.49,win:.43,
+          loss:.40,draw:.39,mixed:.41,eventSuccess:.42,eventFailure:.40
+      });
+      const PALACE_CUE_ATTACK_MS=100;
+      const PALACE_MUSIC_DUCK_GAIN=.45;
+      const PALACE_MUSIC_RESTORE_MS=300;
       const eventOutcomeCue = success => typeof success==='boolean'?(success?'eventSuccess':'eventFailure'):null;
       const defenseOutcomeCue = outcomes => {
           const victory=outcomes.includes('win'), defeat=outcomes.includes('loss');
@@ -74,7 +84,7 @@
       };
       const createPalaceAudio = AudioClass => {
           let visible=true,preferences=DEFAULT_PREFERENCES,scene='title',unlocked=false,track=null;
-          let activeCue=null,activeCueGain=1,lastButtonPlayedAt=-Infinity;
+          let activeCue=null,activeCueName=null,activeCueGain=1,lastButtonPlayedAt=-Infinity;
           const musicTracks=new Set(),preloadedCues=new Map(),fadeTimers=new Map();
           const makeAudio=(asset,loop=false)=>{
               const audio=new AudioClass(palaceAudioUrl(asset));
@@ -104,10 +114,11 @@
                   return result&&typeof result.then==='function'?result.then(()=>true).catch(()=>false):Promise.resolve(true);
               }catch(error){return Promise.resolve(false);}
           };
-          const stopCue=()=>{
+          const stopCue=(restoreMusic=true)=>{
               if(!activeCue)return;
-              const cue=activeCue;activeCue=null;activeCueGain=1;
+              const cue=activeCue;activeCue=null;activeCueName=null;activeCueGain=1;
               cue.onended=null;cue.onerror=null;clearFade(cue);cue.pause();try{cue.currentTime=0;}catch(error){}
+              if(restoreMusic&&track?.audio)fade(track.audio,musicVolume(),PALACE_MUSIC_RESTORE_MS);
           };
           const preloadCue=asset=>{
               if(preloadedCues.has(asset))return preloadedCues.get(asset);
@@ -116,12 +127,14 @@
           const preloadCues=()=>{
               [...new Set(Object.values(PALACE_CUES))].forEach(preloadCue);
           };
-          const musicVolume=()=>preferences.muted||!preferences.music?0:preferences.musicVolume/100;
+          const musicVolume=()=>preferences.muted||!preferences.music?0:
+              (preferences.musicVolume/100)*(PALACE_MUSIC_GAINS[scene]??1);
+          const musicTarget=()=>musicVolume()*(activeCueName&&activeCueName!=='button'?PALACE_MUSIC_DUCK_GAIN:1);
           const syncTrack=()=>{
               if(!unlocked||!visible||preferences.muted||!preferences.music||!preferences.musicVolume){
                   musicTracks.forEach(audio=>audio.pause());return Promise.resolve(false);
               }
-              const target=musicVolume();
+              const target=musicTarget();
               if(track?.scene===scene){
                   fade(track.audio,target,160);return safePlay(track.audio);
               }
@@ -153,12 +166,14 @@
                       (template?.cloneNode?template.cloneNode(true):makeAudio(asset));
                   if(name==='button'&&typeof cue.readyState==='number'&&cue.readyState<3)return;
                   if(name==='button')lastButtonPlayedAt=now;
-                  stopCue();
-                  activeCueGain=name==='button'?.55:1;
-                  cue.volume=(preferences.effectsVolume/100)*activeCueGain;cue.loop=false;activeCue=cue;
-                  const cleanup=()=>{cue.onended=null;cue.onerror=null;clearFade(cue);cue.pause();if(activeCue===cue){activeCue=null;activeCueGain=1;}};
+                  stopCue(false);
+                  activeCueGain=PALACE_CUE_GAINS[name]??.55;
+                  const targetVolume=(preferences.effectsVolume/100)*activeCueGain;
+                  cue.volume=name==='button'?targetVolume:0;cue.loop=false;activeCue=cue;activeCueName=name;
+                  if(track?.audio)fade(track.audio,musicTarget(),name==='button'?PALACE_MUSIC_RESTORE_MS:PALACE_CUE_ATTACK_MS);
+                  const cleanup=()=>{cue.onended=null;cue.onerror=null;clearFade(cue);cue.pause();if(activeCue===cue){activeCue=null;activeCueName=null;activeCueGain=1;if(track?.audio)fade(track.audio,musicVolume(),PALACE_MUSIC_RESTORE_MS);}};
                   cue.onended=cleanup;cue.onerror=cleanup;
-                  safePlay(cue).then(started=>{if(!started)cleanup();});
+                  safePlay(cue).then(started=>{if(!started)cleanup();else if(name!=='button')fade(cue,targetVolume,PALACE_CUE_ATTACK_MS);});
               },
               dispose:()=>{
                   unlocked=false;stopCue();

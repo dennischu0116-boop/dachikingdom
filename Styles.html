@@ -327,6 +327,12 @@
           .consort-visit-panel { animation-duration:.01ms; }
         }
 
+        @keyframes warResultReveal {
+          from { opacity:0; transform:translateY(12px) scale(.96); }
+          to { opacity:1; transform:none; }
+        }
+        .war-result-reveal { animation:warResultReveal .38s cubic-bezier(.2,.8,.2,1) both; }
+
         /* 個人化顯示：依瀏覽器偏好套用於朝堂與所有彈窗。 */
         :root { font-size:calc(100% * var(--palace-text-scale,1)); }
         #root [class~="text-[10px]"] { font-size:.625rem; }

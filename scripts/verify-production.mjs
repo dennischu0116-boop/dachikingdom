@@ -14,14 +14,18 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.5.3', 'package.json must be v1.5.3');
+assert(packageJson.version === '1.5.4', 'package.json must be v1.5.4');
 assert(manifest.version === 'v1.4.2' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.4.2');
-assert(audioManifest.version === 'v1.5.3' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.3');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.5.3"'), 'ClientCore version mismatch');
+assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.5.4"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
 assert(read('ClientPreferences.html').includes('const PALACE_AUDIO_BASE=String(globalThis.QING_AUDIO_ASSET_BASE || "https://'), 'production audio base must use the GAS-safe single-line literal');
+assert(read('ClientPreferences.html').includes("const PALACE_AUDIO_REVISION='v1.5.4'")&&
+  read('ClientPreferences.html').includes('const PALACE_MUSIC_DUCK_GAIN=.45')&&
+  read('ClientPreferences.html').includes('const PALACE_CUE_ATTACK_MS=100'),
+  'production audio revision, ducking, or cue attack is missing');
 assert(read('scripts/build-beta-preview.mjs').includes('window.QING_AUDIO_ASSET_BASE="/assets/audio/"'), 'beta preview must use local audio assets');
 assert(!read('AppWarAndMain.html').includes("bg-[url('https://"), 'external background URLs must not be embedded in JSX utility classes');
 assert(read('AppWarAndMain.html').includes('className="game-main-surface ') && read('Styles.html').includes('.game-main-surface {'), 'main background must use the GAS-safe CSS class');
@@ -113,10 +117,12 @@ assert(campaignRuleSource.includes("makeCampaignStages('america',['太平洋航�
 const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
   royalNewId:()=> 'test-id',enemyActualStrength:enemy=>enemy.strength,
   activeSpecialConsort:()=>false,emperorPolicyBonus:()=>0,
+  challengeValue:(state,key)=>Number(state?.challengeDebuffs?.[key]||0),
+  challengeRank:(state,key)=>Number(state?.challengeConfig?.[key]||0),
   challengeEnemyPowerMultiplier:()=>1,challengePlayerPowerMultiplier:()=>1};
 vm.createContext(campaignRuleContext);
 vm.runInContext(`${campaignRuleSource}
-globalThis.__campaign={ENEMIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,usesCampaignRules,hasConqueredAllEnemies};`,campaignRuleContext);
+globalThis.__campaign={ENEMIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
 const campaign=campaignRuleContext.__campaign;
 assert(campaign.CAMPAIGN_TOTAL_STAGES===25,'campaign must contain exactly 25 stages');
 const freshCampaign=campaign.normalizeCampaignState({campaignVersion:1,campaignProgress:{},campaignStats:{},provinces:[],lostProvinces:[]});
@@ -157,6 +163,32 @@ const classicQuietAnnual=campaign.prepareAnnualInvasions(classicAnnualBase,1,()=
 assert(classicQuietAnnual.enemyDiplomacy.hui.relation===45,'classic annual relationship decay must remain 5');
 const classicAggressiveAnnual=campaign.prepareAnnualInvasions({...classicAnnualBase,provinces:[{id:'capital',name:'京師',officials:[null,null]}]},1,()=>0);
 assert(classicAggressiveAnnual.pendingBattleLines.every(line=>line.kind!=='campaign'),'classic rules must never create campaign-front counterattacks');
+const peaceProvince={id:'capital',name:'京師',officials:[null,null]};
+const oldBattleLine=campaign.normalizeBattleLines([{id:'old',provinceId:'capital',provinceName:'京師',attackers:[{enemyId:'hui',strength:100}]}],[peaceProvince])[0];
+assert(!oldBattleLine.peaceAttempted&&!oldBattleLine.peaceSucceeded&&oldBattleLine.peaceEnvoyId===null&&oldBattleLine.peaceSilver===300,
+  'old battle-line saves must default to an unused peace attempt');
+const savedPeaceLine=campaign.normalizeBattleLines([{...oldBattleLine,peaceAttempted:true,peaceSucceeded:true,peaceEnvoyId:7,peaceEnvoyName:'張使臣',peaceSilver:600,peaceChance:65,assignedTroops:30,commanderId:8}],[peaceProvince])[0];
+assert(savedPeaceLine.peaceSucceeded&&savedPeaceLine.peaceEnvoyId===7&&savedPeaceLine.peaceSilver===600&&savedPeaceLine.peaceChance===65&&savedPeaceLine.assignedTroops===0&&savedPeaceLine.commanderId===null,
+  'successful peace state must persist while clearing the battle deployment');
+const mergedPeaceLine=campaign.normalizeBattleLines([
+  {...oldBattleLine,peaceAttempted:true,peaceSucceeded:true,peaceEnvoyId:7},
+  {...oldBattleLine,id:'duplicate',attackers:[{enemyId:'japan',strength:90}]}
+],[peaceProvince])[0];
+assert(!mergedPeaceLine.peaceAttempted&&!mergedPeaceLine.peaceSucceeded&&mergedPeaceLine.peaceEnvoyId===null&&mergedPeaceLine.attackers.length===2,
+  'repairing duplicate fronts must merge attackers and reset a stale peace resolution');
+const envoy={civil:90,loyalty:90};
+const normalPeaceState={enemyDiplomacy:{hui:{relation:50}},challengeConfig:{enemyPower:0}};
+assert(campaign.defensePeaceBreakdown(normalPeaceState,oldBattleLine,envoy,300).chance===55&&
+  campaign.defensePeaceBreakdown(normalPeaceState,oldBattleLine,envoy,600).chance===65&&
+  campaign.defensePeaceBreakdown(normalPeaceState,oldBattleLine,envoy,1000).chance===80,
+  'peace offers must use the confirmed civil, loyalty and silver bonuses');
+const hardestPeace=campaign.defensePeaceBreakdown({gameMode:'challenge',enemyDiplomacy:{hui:{relation:0},japan:{relation:0},russia:{relation:0}},challengeConfig:{enemyPower:3}},
+  {...oldBattleLine,attackers:[{enemyId:'hui'},{enemyId:'japan'},{enemyId:'russia'}]},{civil:0,loyalty:0},300);
+assert(campaign.defensePeaceBreakdown({enemyDiplomacy:{hui:{relation:100}}},oldBattleLine,{civil:100,loyalty:100},1000).chance===90&&
+  hardestPeace.challengePenalty===15&&hardestPeace.chance===10,
+  'peace chance must clamp to 10–90 after relationship, coalition and challenge modifiers');
+assert(campaign.warResultPresentation('glorious').headline==='大獲全勝'&&campaign.warResultPresentation('mixed').headline==='勝敗互見'&&
+  campaign.warResultPresentation('peace').headline==='談和息兵','war-result headline mapping is incomplete');
 const classicUnified={...classicAnnualBase,conqueredEnemies:campaign.ENEMIES.map((_,index)=>index),
   provinces:campaign.ENEMIES.map((enemy,index)=>({id:`homeland-${index}`,name:`${enemy.name}舊地`,officials:[null,null]})),pendingBattleLines:[]};
 assert(campaign.hasConqueredAllEnemies(classicUnified),'classic victory must require all ten conquered homelands');
@@ -410,6 +442,10 @@ const flushAudioFades=()=>{
     [...liveAudioIntervals.values()].forEach(callback=>callback());
   }
 };
+const flushAudioStarts=async()=>{
+  for(let round=0;round<4;round++)await Promise.resolve();
+  flushAudioFades();
+};
 const playerAudio=createPalaceAudio(TestAudio);
 playerAudio.update(settingsDefault,'title',true);
 assert(TestAudio.instances.length===0,'muted audio must not load any media');
@@ -425,13 +461,14 @@ assert(TestAudio.instances.filter(audio=>audio.loaded).length===8,'enabling audi
 playerAudio.update({...settingsDefault,muted:false},'war',true);
 flushAudioFades();
 const warAudio=TestAudio.instances.find(audio=>audio.src.includes('/music/war-dragon-dance-loop.mp3'));
-assert(warAudio?.playCalls===1&&warAudio.loop&&warAudio.volume===.3&&titleAudio.paused&&titleAudio.currentTime===0,
-  'scene change must crossfade to the selected war recording and retire the old track');
+assert(warAudio?.playCalls===1&&warAudio.loop&&Math.abs(warAudio.volume-.159)<1e-9&&titleAudio.paused&&titleAudio.currentTime===0,
+  'scene change must crossfade to the loudness-balanced war recording and retire the old track');
 const beforeRecruit=TestAudio.instances.length;
 playerAudio.play('recruit');
-await Promise.resolve();
+await flushAudioStarts();
 const recruitAudio=TestAudio.instances.slice(beforeRecruit).find(audio=>audio.src.includes('/sfx/recruit-success.mp3'));
-assert(recruitAudio?.playCalls===1&&recruitAudio.volume===.45,'recruit should play one complete recorded event cue');
+assert(recruitAudio?.playCalls===1&&Math.abs(recruitAudio.volume-.189)<1e-9&&Math.abs(warAudio.volume-.159*.45)<1e-9,
+  `recruit should fade to its calibrated level while ducking the score to 45% (${recruitAudio?.volume}/${warAudio.volume})`);
 const beforeButton=TestAudio.instances.length;
 preparedButton.readyState=2;
 playerAudio.play('button');
@@ -439,16 +476,17 @@ assert(preparedButton.playCalls===0&&TestAudio.instances.length===beforeButton,
   'an unready button cue must be skipped instead of playing after the interaction');
 preparedButton.readyState=4;
 playerAudio.play('button');
-await Promise.resolve();
+await Promise.resolve();flushAudioFades();
 playerAudio.play('button');
 assert(preparedButton.playCalls===1&&preparedButton.volume===.45*.55&&recruitAudio.paused&&recruitAudio.currentTime===0&&
-  TestAudio.instances.length===beforeButton,'button cue must reuse its preloaded player, replace the event cue, use 55% gain, and throttle rapid repeats');
+  Math.abs(warAudio.volume-.159)<1e-9&&TestAudio.instances.length===beforeButton,
+  'button cue must reuse its preloaded player, restore the score, replace the event cue, use 55% gain, and throttle rapid repeats');
 const beforePriorityCue=TestAudio.instances.length;
 playerAudio.play('win');
-await Promise.resolve();
+await flushAudioStarts();
 const priorityCue=TestAudio.instances.slice(beforePriorityCue).find(audio=>audio.src.includes('/sfx/victory.mp3'));
-assert(priorityCue?.playCalls===1&&preparedButton.paused&&preparedButton.currentTime===0,
-  'a new event cue must replace the button cue without overlapping');
+assert(priorityCue?.playCalls===1&&Math.abs(priorityCue.volume-.45*.43)<1e-9&&preparedButton.paused&&preparedButton.currentTime===0&&
+  Math.abs(warAudio.volume-.159*.45)<1e-9,'a calibrated event cue must replace the button cue and duck the score without overlapping');
 playerAudio.update({...settingsDefault,muted:false},'war',false);
 const beforeHiddenCue=TestAudio.instances.length;
 playerAudio.play('win');
@@ -457,9 +495,9 @@ assert(warAudio.paused&&recruitAudio.paused&&TestAudio.instances.length===before
 playerAudio.update({...settingsDefault,muted:false,music:false,effects:true},'court',true);
 const beforeReport=TestAudio.instances.length;
 playerAudio.play('report');
-await Promise.resolve();
+await flushAudioStarts();
 const reportAudio=TestAudio.instances.slice(beforeReport).find(audio=>audio.src.includes('/sfx/annual-report.mp3'));
-assert(reportAudio?.playCalls===1&&!TestAudio.instances.some(audio=>audio.src.includes('/music/court-contemplation.mp3')),
+assert(reportAudio?.playCalls===1&&Math.abs(reportAudio.volume-.45*.49)<1e-9&&!TestAudio.instances.some(audio=>audio.src.includes('/music/court-contemplation.mp3')),
   'event recordings must work with background music disabled');
 assert(preferenceSource.includes("document.addEventListener('pointerdown',buttonPointerDown,true)")&&
   preferenceSource.includes("document.addEventListener('click',buttonClicked,true)")&&preferenceSource.includes('event.detail!==0')&&
@@ -606,7 +644,8 @@ for(const directory of ['music','sfx']){
 assert(actualAudioPaths.length===11&&actualAudioPaths.every(file=>listedAudioPaths.has(file)),'unlisted production audio file found');
 assert(totalAudioBytes===audioManifest.totalBytes&&totalAudioBytes<6*1024*1024,'production audio total must match the manifest and stay below 6MB');
 const audioLicenses=read('assets/audio/LICENSES.md');
-assert(audioLicenses.includes('Hong Kong Music Miniatures')&&audioLicenses.includes('BiteMe Games')&&audioLicenses.includes('CC0'),'audio source and license record is incomplete');
+assert(audioLicenses.includes('Hong Kong Music Miniatures')&&audioLicenses.includes('BiteMe Games')&&audioLicenses.includes('CC0')&&
+  audioLicenses.includes('v1.5.4 響度與循環修整'),'audio source, license, or v1.5.4 edit record is incomplete');
 
 const state = read('AppState.html');
 assert(state.includes('betaPortraitAssignments:latest.betaPortraitAssignments||{}'), 'cloud sync omits portrait assignments');
@@ -764,4 +803,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.5.3, precompiled GAS build, non-blocking guest boot, selectable 25-stage and classic war rules, responsive start screen, challenge mode, JSX syntax, automatic OAuth handoff, cloud save integrity, IME-safe prompts, legacy cloud recovery, low-latency exclusive palace event and button cues, responsive recruit cards, player preferences and annual notices, 173 character IDs, 523 WebP assets, and 11 production audio assets.');
+console.log('Production verification passed: v1.5.4, defensive peace talks, prominent structured war reports, loudness-balanced low-latency exclusive palace audio, precompiled GAS build, non-blocking guest boot, selectable 25-stage and classic war rules, responsive start screen, challenge mode, JSX syntax, automatic OAuth handoff, cloud save integrity, IME-safe prompts, legacy cloud recovery, responsive recruit cards, player preferences and annual notices, 173 character IDs, 523 WebP assets, and 11 production audio assets.');

@@ -1,4 +1,17 @@
       const PALACE_RELEASE_NOTES = [
+          {version:'v1.5.4',title:'遣使談和・醒目戰果戰報',details:[
+              '敵軍入侵、聯軍防守及新版前線反攻新增戰前談和；主動出征仍可直接取消，不另外提供談和。每條戰線只能嘗試一次，聯軍視為同一條戰線。',
+              '談和可選銀300／600／1,000的薄禮、厚禮或重禮，成功率依使臣文治、忠誠、禮金、攻擊國平均邦交、聯軍數量及挑戰模式「強敵環伺」等級計算，最低10%、最高90%，畫面顯示完整加減項。',
+              '地方總督與巡撫不得離開駐地；已擔任軍職者不能出使，同一官員在一次多線危機中只能出使一條戰線。出使後直到本次危機結算前不能改任軍職。',
+              '談和成功時敵軍撤退，省份或前線保留，不損兵、不變動民心且不收防守費，各攻擊國邦交+5；失敗仍扣禮金且不能重試，必須迎戰或棄守。既有和親背盟仍須依原條件重新議和。',
+              '戰爭結果改用專屬大型戰報：大獲全勝、各級勝利、相持、戰敗、光復失土、談和及棄守以不同色彩與文字標籤顯示，並拆分勝率、兵力、傷亡、銀兩、民心、邦交、軍職及領土結果。',
+              '多線防守新增全線告捷、勝敗互見、全線失利、議和息兵及邊疆已定的整體結論，每條戰線另有獨立結果卡。手機採單欄、寬螢幕採雙欄；減少動態效果時停用戰報進場動畫。',
+              '談和成功與失敗沿用現有事件提示音，戰鬥勝敗與平手沿用既有戰果音效，不增加音訊素材。',
+              '以EBU R128重新校準三首配樂與全部八類提示音的實際響度；三首配樂在預設設定下約為-31.5～-32.1 LUFS，長提示音約為-31 LUFS，戰事、登基、上朝結果、科舉與戰果不再因原始母帶差異突然放大。',
+              '裁除開始畫面配樂約1.87秒及朝堂配樂約8.50秒的首尾近靜音空窗，重製平順循環點；非按鈕提示音加入100毫秒柔和起音，播放時配樂降至原音量45%，結束後以300毫秒恢復。按鈕聲維持立即回饋且不壓低配樂。',
+              '音效仍採單一互斥聲道，不會疊加或排隊；既有音訊開關、背景音樂／音效百分比及首次靜音設定完整保留。音訊素材manifest、檔案雜湊與剪輯紀錄同步更新為v1.5.4。',
+              '除新增談和外，不修改戰鬥勝率、九種戰果、傷亡率、戰利品、民心、敵軍強度、排行榜或人物數值。舊存檔缺少談和欄位時自動視為尚未嘗試。'
+          ]},
           {version:'v1.5.3',title:'古典宮廷配樂・真人演奏事件音效',details:[
               '修正按鈕聲在手機觸控及部分瀏覽器落後操作的問題：滑鼠與觸控改在按下時立即播放，鍵盤於正式啟用按鈕時播放，且同一次操作不會重複發聲。',
               '按鈕聲改用預載且重複使用的專用播放器，不再為每次操作建立新播放器；音檔移除前導靜音並改為無MP3編碼起點延遲的單聲道PCM WAV，尚未載妥時會略過而不延後補播。',
@@ -648,6 +661,11 @@
           {silver:500,relation:12,label:'厚禮'},
           {silver:1000,relation:20,label:'國禮'}
       ];
+      const DEFENSE_PEACE_OFFERS = Object.freeze([
+          {silver:300,bonus:5,label:'薄禮'},
+          {silver:600,bonus:15,label:'厚禮'},
+          {silver:1000,bonus:30,label:'重禮'}
+      ]);
       const COALITION_RATIOS=[1,.7,.5,.3];
       const normalizeBattleLines = (raw,provinces=null) => {
           const validProvinceMap=Array.isArray(provinces)
@@ -665,11 +683,16 @@
               return {...attacker,enemyId:enemy.id,name:attacker?.name||enemy.name,strength,ratio,contribution:Math.round(strength*ratio)};
           });
           if(!attackers.length)return;
+          const peaceAttempted=!!line?.peaceAttempted;
           const normalized={...line,kind:isCampaign?'campaign':'province',id:line?.id||royalNewId(`battle_line_${lineIndex}`),provinceId:isCampaign?null:provinceId,
               campaignEnemyId:isCampaign?campaignStage.enemyId:null,campaignStageId:isCampaign?campaignStage.id:null,attackers,
               coalitionStrength:Math.max(1,Math.round(attackers.reduce((sum,item)=>sum+item.strength*item.ratio,0))||Number(line?.coalitionStrength)||1),
               assignedTroops:Math.max(0,Number(line?.assignedTroops)||0),commanderId:line?.commanderId??null,
-              viceId:line?.viceId??null,strategistId:line?.strategistId??null,abandon:!!line?.abandon};
+              viceId:line?.viceId??null,strategistId:line?.strategistId??null,abandon:!!line?.abandon,
+              peaceAttempted,peaceSucceeded:peaceAttempted&&!!line?.peaceSucceeded,
+              peaceEnvoyId:line?.peaceEnvoyId??null,peaceEnvoyName:String(line?.peaceEnvoyName||''),
+              peaceSilver:DEFENSE_PEACE_OFFERS.some(offer=>offer.silver===Number(line?.peaceSilver))?Number(line.peaceSilver):300,
+              peaceChance:Math.max(0,Math.min(100,Math.round(Number(line?.peaceChance)||0)))};
           const key=isCampaign?`campaign:${campaignStage.enemyId}`:`province:${String(provinceId)}`,existing=grouped.get(key);
           if(!existing){grouped.set(key,{...normalized,_merged:false});return;}
           grouped.set(key,{...existing,_merged:true,attackers:[...existing.attackers,...normalized.attackers]});
@@ -688,10 +711,14 @@
               const province=line.kind==='campaign'?null:validProvinceMap?.get(String(line.provinceId));
               const merged=!!line._merged;
               const {_merged,...clean}=line;
+              const peaceSucceeded=!merged&&!!line.peaceSucceeded;
               return {...clean,provinceName:campaignStage?`前線・${campaignStage.name}`:(province?.name||line.provinceName),attackers,
                   coalitionStrength:Math.max(1,Math.round(attackers.reduce((sum,item)=>sum+item.contribution,0))),
-                  assignedTroops:merged?0:line.assignedTroops,commanderId:merged?null:line.commanderId,
-                  viceId:merged?null:line.viceId,strategistId:merged?null:line.strategistId,abandon:merged?false:line.abandon};
+                  assignedTroops:merged||peaceSucceeded?0:line.assignedTroops,commanderId:merged||peaceSucceeded?null:line.commanderId,
+                  viceId:merged||peaceSucceeded?null:line.viceId,strategistId:merged||peaceSucceeded?null:line.strategistId,
+                  abandon:merged||peaceSucceeded?false:line.abandon,peaceAttempted:merged?false:line.peaceAttempted,
+                  peaceSucceeded,peaceEnvoyId:merged?null:line.peaceEnvoyId,peaceEnvoyName:merged?'':line.peaceEnvoyName,
+                  peaceSilver:merged?300:line.peaceSilver,peaceChance:merged?0:line.peaceChance};
           });
       };
       const initialEnemyDiplomacy = () => Object.fromEntries(ENEMIES.map(enemy=>[enemy.id,{relation:50,lastGiftYear:null}]));
@@ -699,6 +726,38 @@
           const saved=raw&&raw[enemy.id]||{};
           return [enemy.id,{relation:Math.max(0,Math.min(100,Number.isFinite(Number(saved.relation))?Number(saved.relation):50)),lastGiftYear:saved.lastGiftYear??null}];
       }));
+      const defensePeaceBreakdown=(state,line,minister,offerSilver)=>{
+          const offer=DEFENSE_PEACE_OFFERS.find(item=>item.silver===Number(offerSilver))||DEFENSE_PEACE_OFFERS[0];
+          const civilBonus=Math.floor(Math.max(0,Number(minister?.civil)||0)*.35);
+          const loyaltyBonus=Math.floor(Math.max(0,Number(minister?.loyalty)||0)*.10);
+          const diplomacy=normalizeEnemyDiplomacy(state?.enemyDiplomacy);
+          const relations=(line?.attackers||[]).map(attacker=>Number(diplomacy[attacker.enemyId]?.relation??50));
+          const averageRelation=relations.length?Math.round(relations.reduce((sum,value)=>sum+value,0)/relations.length):50;
+          const relationBonus=Math.max(-10,Math.min(10,Math.round((averageRelation-50)/5)));
+          const coalitionPenalty=Math.max(0,((line?.attackers||[]).length-1)*10);
+          const challengePenalty=Math.max(0,challengeRank(state,'enemyPower')*5);
+          const chance=Math.max(10,Math.min(90,10+civilBonus+loyaltyBonus+offer.bonus+relationBonus-coalitionPenalty-challengePenalty));
+          return {chance,offer,civilBonus,loyaltyBonus,averageRelation,relationBonus,coalitionPenalty,challengePenalty};
+      };
+      const WAR_RESULT_PRESENTATIONS=Object.freeze({
+          glorious:{headline:'大獲全勝',badge:'勝利',icon:'🏆',panel:'from-amber-100 to-red-100 border-amber-500',accent:'text-red-900'},
+          major_win:{headline:'大勝敵軍',badge:'勝利',icon:'⚔️',panel:'from-emerald-100 to-amber-50 border-emerald-600',accent:'text-emerald-900'},
+          win:{headline:'勝利',badge:'勝利',icon:'✅',panel:'from-emerald-50 to-white border-emerald-500',accent:'text-emerald-900'},
+          narrow_win:{headline:'險勝',badge:'勝利',icon:'🛡️',panel:'from-amber-50 to-white border-amber-500',accent:'text-amber-900'},
+          costly_win:{headline:'慘勝',badge:'勝利',icon:'🩸',panel:'from-orange-50 to-red-50 border-orange-500',accent:'text-orange-900'},
+          draw:{headline:'兩軍相持',badge:'平手',icon:'⚖️',panel:'from-slate-100 to-blue-50 border-slate-500',accent:'text-slate-900'},
+          defeat:{headline:'戰敗',badge:'敗北',icon:'⚠️',panel:'from-red-50 to-white border-red-500',accent:'text-red-900'},
+          rout:{headline:'全軍潰敗',badge:'敗北',icon:'🏳️',panel:'from-red-100 to-stone-100 border-red-700',accent:'text-red-950'},
+          crushing_defeat:{headline:'慘敗',badge:'敗北',icon:'☠️',panel:'from-stone-200 to-red-100 border-stone-800',accent:'text-stone-950'},
+          recovery:{headline:'光復失土',badge:'勝利',icon:'🏯',panel:'from-emerald-100 to-amber-50 border-amber-600',accent:'text-emerald-950'},
+          peace:{headline:'談和息兵',badge:'談和',icon:'🤝',panel:'from-cyan-50 to-emerald-50 border-cyan-600',accent:'text-cyan-950'},
+          abandon:{headline:'主動棄守',badge:'棄守',icon:'🚪',panel:'from-stone-100 to-white border-stone-500',accent:'text-stone-900'},
+          mixed:{headline:'勝敗互見',badge:'多線戰報',icon:'📜',panel:'from-amber-50 to-red-50 border-amber-700',accent:'text-stone-950'},
+          all_win:{headline:'全線告捷',badge:'多線勝利',icon:'🏆',panel:'from-amber-100 to-emerald-50 border-amber-600',accent:'text-red-900'},
+          all_loss:{headline:'全線失利',badge:'多線敗北',icon:'🏳️',panel:'from-red-100 to-stone-100 border-red-800',accent:'text-red-950'},
+          secured:{headline:'邊疆已定',badge:'勝利／談和',icon:'🕊️',panel:'from-emerald-50 to-cyan-50 border-emerald-600',accent:'text-emerald-950'}
+      });
+      const warResultPresentation=(key,kind='draw')=>WAR_RESULT_PRESENTATIONS[key]||WAR_RESULT_PRESENTATIONS[kind==='win'?'win':kind==='loss'?'defeat':'draw'];
       const enemyById = id => ENEMIES.find(enemy=>enemy.id===id);
       const dynastyEnemyGrowth = year => {
           const y=Math.max(1,Math.floor(Number(year)||1));
@@ -1120,7 +1179,11 @@
           .replace('已征服且沒有佔領大清失土的敵國不再一般入侵。', '已征服敵國完全退出年度入侵判定，即使仍佔有大清失土也不會主動來犯；失土須由玩家主動出征收復。')
           .replace('所有戰線必須先分配兵力與不重複將領，或明確棄守，再一次統一結算。投入兵力總和不得超過全國兵力；預備兵不參戰也不承受傷亡。', '同年只有一個目標城市時，不論單國或多國聯軍都以單一戰線投入全軍，沿用上次保存的主將、副將與軍師，不需分兵。只有不同城市同時受襲才需分配兵力與不重複將領，或明確棄守，再一次統一結算；預備兵不參戰也不承受傷亡。')
           + '\n\n【技能標示】\n● 進攻與防守軍職選單都以★標示目前職位真正能觸發的專屬技能；防守部署另集中顯示本戰線已生效技能。';
+      TUTORIAL_CONTENT.WAR.desc += '\n\n【遣使談和】\n● 敵軍入侵、聯軍及新版前線反攻可在交戰前談和；主動出征不提供此選項。每條戰線只能嘗試一次，聯軍視為同一條戰線。\n● 禮金可選300兩（+5）、600兩（+15）或1,000兩（+30）。成功率＝10＋使臣文治×35%向下取整＋忠誠×10%向下取整＋禮金修正＋邦交修正－每名額外敵國10－「強敵環伺」每級5，最低10%、最高90%。邦交修正以攻擊國平均邦交計算，每偏離50點的5點修正1，範圍-10至+10。\n● 使臣必須是在朝且未任地方總督／巡撫或本次軍職的官員；同次危機每人只能出使一次，出使後到全部戰線結算前不能參戰。無論成敗都支付禮金；成功時敵軍撤退、領土保全、攻擊國邦交各+5，且不損兵、不改民心、不收200兩防守費；失敗不能重試，只能迎戰或棄守。\n\n【醒目戰果】\n● 結算會以大型標題直接顯示大獲全勝、各級勝敗、兩軍相持、光復失土、談和或棄守，並列出勝率、兵力、傷亡、銀兩、民心、邦交、軍職與領土變化。多線戰事另顯示全線告捷、勝敗互見、全線失利、議和息兵或邊疆已定。';
       TUTORIAL_CONTENT.DIPLOMACY.desc += '\n\n【征服後外交】\n● 國家被征服後，邦交值停止增減並只保留為歷史紀錄；不可再贈禮、和親或重新議和，也不再進行年度入侵判定。若仍佔有大清失土，必須由玩家主動出征收復。';
+      TUTORIAL_CONTENT.DIPLOMACY.desc += '\n\n【入侵談和】\n● 被入侵時可在兵部派官員攜禮金談和。成功率會受攻擊國平均邦交影響；成功後各攻擊國邦交+5。這不等同恢復背盟和親，已暫停的婚姻保障仍須符合原條件另行重新議和。';
+      TUTORIAL_CONTENT.CHALLENGE.desc += '\n● 挑戰條件「強敵環伺」除提高敵軍戰力外，每級也使防守談和成功率降低5點。';
+      TUTORIAL_CONTENT.BUREAU.desc += '\n● 三首配樂與全部提示音已依EBU R128整合響度個別校準，並裁除開始及朝堂配樂循環時的首尾近靜音空窗。非按鈕提示音會柔和起音，播放期間配樂暫降至原音量45%，結束後平順恢復；按鈕聲維持立即回饋。系統設定中的既有音量百分比仍照常套用。';
       TUTORIAL_CONTENT.SCHOOL.desc += '\n\n【多選與底部操作】\n● 皇嗣清單可多選，批量培養、入學與逐出宮廷按鈕固定在遊戲畫面底部。批量培養支援每人1、5、10次，銀兩或體力不足時整批不執行；最大可培養次數保留為單人操作。\n● 批量入學會依每人天賦分別自動分班，並按每人1,500兩一次扣款；若名單含未滿6歲、已滿16歲、已入學、已畢業、已故或已逐出者，會在同一通知依原因分組列名，整批不入學也不扣款。國庫不足時會列出所需、現有與不足銀兩。\n● 批量逐出只確認一次，同步撤銷官職、太子身分與皇家書院學籍；已有國內賜婚或外邦和親紀錄的公主不可逐出。';
       TUTORIAL_CONTENT.RECRUIT.desc += '\n\n【錄取通知】\n● 科舉單抽、文武十連、微服書院及上朝舉薦統一使用新官入朝視窗。單人招募顯示姓名、年齡、文治、武力、忠誠、資質與特殊技能；十連只顯示一份合併名單，不逐人跳出。詳細資料仍寫入起居注。';
       TUTORIAL_CONTENT.RECRUIT.desc += '\n\n【金榜翻牌】\n● 科舉名帖會自動縮合並展開人物卡；十連的十張名帖同時揭曉。按「跳過動畫」或啟用系統的減少動態效果時，會直接顯示結果。單抽揭曉後按「收入朝中」，十連揭曉後按「前往挑選人才」進入候選清單。\n● 翻牌只是揭曉已固定的抽取結果，不會重新抽取，也不改變銀兩、機率或共用保底；牌背不會提前透露稀有度。';

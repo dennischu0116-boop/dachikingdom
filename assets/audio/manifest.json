@@ -1,10 +1,10 @@
 {
-  "version": "v1.5.3",
+  "version": "v1.5.4",
   "status": "PRODUCTION",
-  "totalBytes": 4328101,
+  "totalBytes": 4162213,
   "files": {
-    "title": {"path": "music/title-gorgeous-entrance.mp3", "bytes": 970913, "durationSeconds": 60.648, "sha256": "01ff9982e9760ba3c8376545303b96de3174ed6901e066126f8eebe3cc4f416d", "source": "HKMM-3022"},
-    "court": {"path": "music/court-contemplation.mp3", "bytes": 1606348, "durationSeconds": 100.344, "sha256": "6e61f3c02eef07da35db96be8777eb05cb236d4ec806e8fef862712cc331414a", "source": "HKMM-3005-1"},
+    "title": {"path": "music/title-gorgeous-entrance.mp3", "bytes": 940961, "durationSeconds": 58.776, "sha256": "8887ff55d731961681a17df5e0932fd4ff537ae1d466ea6d2acee37c997f2dd8", "source": "HKMM-3022"},
+    "court": {"path": "music/court-contemplation.mp3", "bytes": 1470412, "durationSeconds": 91.848, "sha256": "65c43a6277eff563df578c0a8319a34a2c5bd9eb35aaac69ea08df207a9f00f4", "source": "HKMM-3005-1"},
     "war": {"path": "music/war-dragon-dance-loop.mp3", "bytes": 1098284, "durationSeconds": 68.616, "sha256": "64acc3600edd458c2faa1284b92a9b67f3cf927fb62f43ae624a5d0d859c1063", "source": "BITEME-DRAGON-DANCE"},
     "enthroneSuccession": {"path": "sfx/enthrone-succession.mp3", "bytes": 96929, "durationSeconds": 6.024, "sha256": "d9ee0eef398d7d5d503ea2bed8c8b2976acc12264a27a6df51c7e7cba319fce5", "source": "HKMM-3022"},
     "recruitSuccess": {"path": "sfx/recruit-success.mp3", "bytes": 73121, "durationSeconds": 4.536, "sha256": "56440709169b7874ad033d5d62cab3afe1140902ad027cdc31b6eba748b3cb10", "source": "HKMM-3023"},
