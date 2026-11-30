@@ -282,7 +282,7 @@
         const SchoolView = () => (
           <div className="h-full bg-indigo-50 flex flex-col overflow-hidden relative">
             <ResourceBar />
-            <div className="p-6 pb-36 flex-1 overflow-y-auto">
+            <div className="screen-fixed-actions-space p-6 flex-1 overflow-y-auto">
             <button onClick={() => setCurrentView('THRONE')} className="screen-page-return font-bold mb-4 text-indigo-900">← 返回</button>
             <h2 className="text-2xl text-center mb-3 font-serif text-indigo-900">上書房</h2>
             <div className="text-center bg-white border border-indigo-200 rounded-lg p-3 mb-3 text-sm font-bold text-indigo-900">皇子 {aliveRoyalChildren(gameState).filter(c => c.gender === 'male').length} 人　／　公主 {aliveRoyalChildren(gameState).filter(c => c.gender !== 'male').length} 人　／　在世子女 {aliveRoyalChildren(gameState).length} 人　／　妃嬪 {gameState.consorts.length} 人</div>

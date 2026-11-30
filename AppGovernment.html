@@ -187,7 +187,7 @@
             return (
           <div className="h-full bg-slate-50 flex flex-col overflow-hidden relative">
             <ResourceBar />
-            <div className={`p-4 flex-1 overflow-y-auto ${ministerTab==='OFFICERS'?'pb-36':''}`}>
+            <div className={`p-4 flex-1 overflow-y-auto ${ministerTab==='OFFICERS'?'screen-fixed-actions-space':''}`}>
               <button onClick={() => setCurrentView('THRONE')} className="screen-page-return font-bold mb-3 text-slate-700">← 返回</button>
               <h2 className="text-2xl text-center mb-2 font-serif">吏部 - 中央與百官</h2>
               <p className="text-xs text-center text-stone-600 mb-3">任命、官員資料、皇家書院與人才招募分頁管理。</p>

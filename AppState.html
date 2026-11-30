@@ -1822,6 +1822,27 @@
                 tech: techIncome, special: xiaoHeBonus, taxRate, rawTotal,challengeReduction,
                 challengeLoss:rawTotal-total,total };
         };
+        // 主畫面預算與正式年結共用同一套固定收支公式；隨機事件、戰爭與尚未裁決的退休不列入預估。
+        const calculateAnnualBudget = (currentState,specialState=currentState) => {
+            const state=currentState||gameState,benefitState=specialState||state;
+            const income=calculateYearlyIncome(state),bonuses=calculateTechBonuses(state);
+            const baseArmyCost=Math.max(0,Number(state.army)||0)*4;
+            const newArmyExtra=(state.unlockedTechs||[]).includes('new_army')?Math.floor(baseArmyCost*.3):0;
+            const army=Math.floor((baseArmyCost+newArmyExtra)*bonuses.armyMaintenanceMultiplier);
+            const rawPalace=150+((state.consorts||[]).filter(c=>!c.inColdPalace).length*30)+
+                ((state.childrenList||[]).length*20)+(activeSpecialConsort(benefitState,'yang_yuhuan')?50:0);
+            const palace=Math.floor(rawPalace*(activeSpecialConsort(benefitState,'wei_zifu')?0.9:1));
+            const salary=(state.ministers||[]).length*20;
+            const corruptionRate=normalizeCorruptionRate(state.corruptionRate,state);
+            const corruption=calculateAnnualCorruptionCost(income.total,corruptionRate);
+            const expenses={army,palace,salary,corruption,corruptionRate,tech:0,total:army+palace+salary+corruption};
+            const net=income.total-expenses.total,projectedTreasury=(Number(state.treasury)||0)+net;
+            const expenseItems=[{key:'army',label:'軍隊維持',amount:army},{key:'palace',label:'宮廷用度',amount:palace},
+                {key:'salary',label:'官員俸祿',amount:salary},{key:'corruption',label:'貪腐損耗',amount:corruption}];
+            const largestExpense=expenseItems.reduce((largest,item)=>item.amount>largest.amount?item:largest,{key:'none',label:'無',amount:0});
+            return {income,expenses,net,projectedTreasury,baseArmyCost,newArmyExtra,expenseItems,largestExpense,
+                largestExpenseShare:expenses.total>0?Math.round(largestExpense.amount/expenses.total*100):0};
+        };
         const calculateTaxAmount = () => improvePositive(Math.floor(calculateYearlyIncome({...gameState,annualTaxRate:3}).rawTotal / 3),gameState,'civil');
         const calculateRecruitment = state => {
             const population=Math.max(0,Number(state.population)||0);
@@ -1951,7 +1972,8 @@
               });
 
               const tempStateForIncome = {...activeAppointments, consorts: newConsorts};
-              const incomeData = calculateYearlyIncome(tempStateForIncome);
+              const annualBudget = calculateAnnualBudget(tempStateForIncome,gameState);
+              const incomeData = annualBudget.income;
               
               let totalMilitaryBonus = 0;
               activeAppointments.provinces.forEach(p => {
@@ -1959,24 +1981,18 @@
                    totalMilitaryBonus += insp.military / 2;
               });
 
-              const baseArmyCost = gameState.army * 4;
-              const newArmyExtra = (gameState.unlockedTechs || []).includes('new_army') ? Math.floor(baseArmyCost * 0.3) : 0;
-              const armyCost = Math.floor((baseArmyCost + newArmyExtra) * bonuses.armyMaintenanceMultiplier);
-              const rawPalaceCost = 150 + (newConsorts.filter(c => !c.inColdPalace).length * 30) +
-                  (gameState.childrenList.length * 20) + (activeSpecialConsort(gameState,'yang_yuhuan')?50:0);
-              const palaceCost = Math.floor(rawPalaceCost*(activeSpecialConsort(gameState,'wei_zifu') ? .9 : 1));
-              const salaryCost = newMinisters.length * 20; 
+              const armyCost=annualBudget.expenses.army,palaceCost=annualBudget.expenses.palace,salaryCost=annualBudget.expenses.salary;
               // 貪腐是本年度稅收漏損，不隨歷年積蓄放大；零貪腐率必須確實不扣款。
               const corruptionRate = normalizeCorruptionRate(gameState.corruptionRate,gameState);
               const nextCorruptionRate=(gameState.unlockedTechs||[]).includes('official_assessment')
                   ? normalizeCorruptionRate(corruptionRate-0.005,gameState) : corruptionRate;
               if(nextCorruptionRate<corruptionRate)newLogsAdd.push(`【考成法】年度百官考核完成，貪腐率由${formatCorruptionPercentage(corruptionRate)}降至${formatCorruptionPercentage(nextCorruptionRate)}。`);
-              const corruptionCost = calculateAnnualCorruptionCost(incomeData.total, corruptionRate);
+              const corruptionCost = annualBudget.expenses.corruption;
               // 個別官員贓款只是同一筆年度貪腐漏損的案件分帳，不另行扣除國庫。
               const corruptionAnnual = processAnnualCorruption(activeAppointments, incomeData.total, corruptionRate,
                   Number(gameState.dynastyYear||gameState.year)+1);
               newLogsAdd.push(...corruptionAnnual.logs);
-              const totalExpenses = armyCost + palaceCost + salaryCost + corruptionCost;
+              const totalExpenses = annualBudget.expenses.total;
 
               let newTreasury = gameState.treasury + incomeData.total - totalExpenses;
               let debtPenalty = newTreasury < 0 ? (5 + Math.floor(Math.abs(newTreasury) / 500)) : 0;

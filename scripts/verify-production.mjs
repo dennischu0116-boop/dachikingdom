@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.5.5', 'package.json must be v1.5.5');
+assert(packageJson.version === '1.5.6', 'package.json must be v1.5.6');
 assert(manifest.version === 'v1.4.2' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.4.2');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.5.5"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.5.6"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -45,6 +45,23 @@ assert(shellSource.includes('新版25關戰役制')&&shellSource.includes('經�
 assert(read('AppWarAndMain.html').includes("usesCampaignRules(gameState)?CampaignWarView():<WarView mode=\"ATTACK\" />"), 'war screen does not route by the locked rules version');
 assert(read('CodeSave.js').includes('campaignRulesVersion: qcsCampaignRulesVersion_(g)')&&read('CodeSave.js').includes('QCS_CAMPAIGN_RULES_INTRODUCED_AT_'), 'cloud slot summary does not apply the legacy dynasty war-rules migration');
 const stateSource=read('AppState.html'),warSource=read('AppWarAndMain.html');
+assert(stateSource.includes('const calculateAnnualBudget = (currentState,specialState=currentState) =>')&&
+  stateSource.includes('const annualBudget = calculateAnnualBudget(tempStateForIncome,gameState);')&&
+  stateSource.includes('const totalExpenses = annualBudget.expenses.total;'),
+  'annual projection and settlement must share one fixed-budget calculation');
+assert(warSource.includes('const budgetProjection=calculateAnnualBudget(gameState);')&&
+  warSource.includes('📊 下次年結預算')&&warSource.includes('結束本年將破產')&&
+  warSource.includes('隨機事件、戰爭、退休與臨時操作不計'),
+  'live annual budget summary, bankruptcy warning, or scope note is missing');
+assert(startStyles.includes('.game-app-shell { height:100dvh; min-height:0; overflow:hidden; }')&&
+  startStyles.includes('@media(min-width:1024px) and (max-height:900px)')&&
+  startStyles.includes('@media(min-width:768px) and (max-width:1099px)')&&
+  startStyles.includes('.screen-fixed-actions-space { padding-bottom:calc(min(34dvh,230px) + 1rem); }'),
+  'desktop viewport containment, compact-height mode, top-bar wrapping, or fixed-action clearance is missing');
+assert(warSource.includes('grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3')&&
+  warSource.includes('grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5')&&
+  startStyles.includes(':root[data-palace-layout="single"] .throne-columns'),
+  'responsive 3/2/1-column throne layout or resource layout is missing');
 const warRoleStart=stateSource.indexOf("        const WAR_ROLE_KEYS=['commanderId','viceId','strategistId'];");
 const warRoleEnd=stateSource.indexOf('        const isMinisterAvailable =',warRoleStart);
 assert(warRoleStart>=0&&warRoleEnd>warRoleStart, 'war-role collision guard is missing');
@@ -831,4 +848,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.5.5, mandatory recoverable annual defense, terminal-state priority, zero-cost event exits, legacy retirement migration, defensive peace talks, structured war reports, balanced palace audio, selectable 25-stage and classic war rules, cloud save integrity, 173 character IDs, 523 WebP assets, and 11 production audio assets.');
+console.log('Production verification passed: v1.5.6, responsive desktop layout, shared annual budget projection, mandatory recoverable annual defense, terminal-state priority, zero-cost event exits, legacy retirement migration, defensive peace talks, structured war reports, balanced palace audio, selectable 25-stage and classic war rules, cloud save integrity, 173 character IDs, 523 WebP assets, and 11 production audio assets.');
