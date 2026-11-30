@@ -67,9 +67,14 @@ const warRoleEnd=stateSource.indexOf('        const isMinisterAvailable =',warRo
 assert(warRoleStart>=0&&warRoleEnd>warRoleStart, 'war-role collision guard is missing');
 const warRoleContext={};
 vm.createContext(warRoleContext);
-vm.runInContext(`${stateSource.slice(warRoleStart,warRoleEnd)}\nglobalThis.__isAssigned=isMinisterAssignedToOtherWarRole;`,warRoleContext);
+vm.runInContext(`${stateSource.slice(warRoleStart,warRoleEnd)}\nglobalThis.__isAssigned=isMinisterAssignedToOtherWarRole;globalThis.__compareWarRoleCandidates=compareWarRoleCandidates;`,warRoleContext);
 assert(warRoleContext.__isAssigned({targetIndex:2,commanderId:null,viceId:null,strategistId:null},'commanderId',2)===false,'enemy target index must not hide a minister with the same numeric ID');
 assert(warRoleContext.__isAssigned({targetIndex:2,commanderId:null,viceId:'2',strategistId:null},'commanderId',2)===true,'another military role must still exclude the same minister');
+const strategistCandidates=[{name:'范文程',civil:'95',military:'20'},{name:'周培公',civil:'94',military:'88'},{name:'姚啟聖',civil:'89',military:'70'}]
+  .sort((a,b)=>warRoleContext.__compareWarRoleCandidates(a,b,'strategistId','civil'));
+assert(strategistCandidates.map(item=>item.name).join(',')==='周培公,姚啟聖,范文程','strategists must sort by numeric civil plus military score');
+assert((warSource.match(/compareWarRoleCandidates\(a,b,(?:key|roleKey),sortKey|compareWarRoleCandidates\(a,b,key,stat/g)||[]).length===3,
+  'defense, classic attack, and campaign attack must share the military-role comparator');
 assert((warSource.match(/isMinisterAssignedToOtherWarRole\(gameState\.warSetup,roleKey,m\.id\)/g)||[]).length===2&&!warSource.includes('Object.values(gameState.warSetup)'), 'both attack screens must use only the three military roles when filtering ministers');
 const modalSource=read('AppModals.html');
 const dialogSource=read('ClientShell.html').slice(read('ClientShell.html').indexOf('      const GameDialogModal ='));
