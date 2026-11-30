@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'assets/characters/**'
+      - 'assets/audio/**'
       - 'scripts/verify-production.mjs'
       - 'package.json'
       - 'package-lock.json'
@@ -37,13 +38,15 @@ jobs:
       - name: Install verification dependencies
         run: npm ci
 
-      - name: Verify production source and all 523 character images
+      - name: Verify production source, character images, and audio
         run: npm run verify:production
 
-      - name: Stage public character assets
+      - name: Stage public character and audio assets
         run: |
           mkdir -p _site/assets/characters
           cp -R assets/characters/portraits assets/characters/thumbs assets/characters/headshots assets/characters/emperors assets/characters/manifest.json _site/assets/characters/
+          mkdir -p _site/assets/audio
+          cp -R assets/audio/music assets/audio/sfx assets/audio/manifest.json assets/audio/LICENSES.md _site/assets/audio/
 
       - uses: actions/configure-pages@v5
         with:
@@ -62,7 +65,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy public character assets
+      - name: Deploy public character and audio assets
         id: deployment
         uses: actions/deploy-pages@v4
         with:

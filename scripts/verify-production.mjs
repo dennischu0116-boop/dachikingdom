@@ -13,12 +13,16 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
-assert(packageJson.version === '1.5.2', 'package.json must be v1.5.2');
+const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
+assert(packageJson.version === '1.5.3', 'package.json must be v1.5.3');
 assert(manifest.version === 'v1.4.2' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.4.2');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.5.2"'), 'ClientCore version mismatch');
+assert(audioManifest.version === 'v1.5.3' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.3');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.5.3"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
+assert(read('ClientPreferences.html').includes('const PALACE_AUDIO_BASE=String(globalThis.QING_AUDIO_ASSET_BASE || "https://'), 'production audio base must use the GAS-safe single-line literal');
+assert(read('scripts/build-beta-preview.mjs').includes('window.QING_AUDIO_ASSET_BASE="/assets/audio/"'), 'beta preview must use local audio assets');
 assert(!read('AppWarAndMain.html').includes("bg-[url('https://"), 'external background URLs must not be embedded in JSX utility classes');
 assert(read('AppWarAndMain.html').includes('className="game-main-surface ') && read('Styles.html').includes('.game-main-surface {'), 'main background must use the GAS-safe CSS class');
 assert(read('AppWarAndMain.html').includes("onClick={()=>setShowCloudPanel(true)}") && read('AppWarAndMain.html').includes("cloudSessionChecking?'雲端核對中…':currentSaveLocation"), 'in-game cloud slot button is missing');
@@ -356,8 +360,8 @@ assert(clientWrites[0][0]==='local'&&clientWrites[0][2].cloudBinding===null&&
 const preferenceSource=read('ClientPreferences.html');
 const audioContextMarker=preferenceSource.indexOf('      const usePlayerPreferences');
 assert(audioContextMarker>0,'missing player preferences hook');
-let intervalId=0,testsAudioContext;
-const liveAudioIntervals=new Set();
+let intervalId=0;
+const liveAudioIntervals=new Map();
 const storageForPreferences=new Map();
 const preferencesContext={
   localStorage:{getItem:key=>storageForPreferences.get(key)},
@@ -365,9 +369,8 @@ const preferencesContext={
   rulerIdOf:state=>state.currentEmperorId,
   royalIdOf:person=>person.royalId||person.id,
   royalConsortIdOf:(person,ruler)=>person.royalConsortId||ruler+'_'+person.id,
-  setInterval:()=>{liveAudioIntervals.add(++intervalId);return intervalId;},
-  clearInterval:id=>liveAudioIntervals.delete(id),
-  setTimeout:callback=>callback()
+  setInterval:callback=>{const id=++intervalId;liveAudioIntervals.set(id,callback);return id;},
+  clearInterval:id=>liveAudioIntervals.delete(id)
 };
 vm.createContext(preferencesContext);
 vm.runInContext(`${preferenceSource.slice(0,audioContextMarker)}
@@ -390,40 +393,56 @@ assert(rescueNeedsPopup(heir,{kind:'royal',personId:7},settings),'person excepti
 assert(!rescueNeedsPopup({...heir,dynastyId:'dynasty_b'},{kind:'royal',personId:7},settings),'person exception must belong to its dynasty');
 assert(!rescueNeedsPopup(heir,{kind:'consort',personId:8},settings)&&
   rescueNeedsPopup(heir,{kind:'emperor',personId:1},settings),'quiet candidates must be filtered, but emperor always announces');
-class TestAudioContext {
-  constructor(){this.state='suspended';this.currentTime=0;this.destination={};this.oscillators=[];testsAudioContext=this;}
-  parameter(){return {value:0,setValueAtTime(){},exponentialRampToValueAtTime(){},cancelScheduledValues(){},setTargetAtTime(){}};}
-  createGain(){return {gain:this.parameter(),connect(){},disconnect(){}};}
-  createOscillator(){
-    const node={frequency:this.parameter(),connect(){},disconnect(){},start(){},stops:[],stop(time){this.stops.push(time);}};
-    this.oscillators.push(node);
-    return node;
+class TestAudio {
+  static instances=[];
+  constructor(src=''){
+    this.src=src;this.volume=1;this.currentTime=0;this.loop=false;this.paused=true;this.playCalls=0;this.pauseCalls=0;
+    this.listeners=new Map();TestAudio.instances.push(this);
   }
-  async resume(){this.state='running';}
-  async suspend(){this.state='suspended';}
-  async close(){this.state='closed';}
+  load(){this.loaded=true;}
+  play(){this.paused=false;this.playCalls+=1;return Promise.resolve();}
+  pause(){this.paused=true;this.pauseCalls+=1;}
+  cloneNode(){return new TestAudio(this.src);}
+  addEventListener(name,callback){this.listeners.set(name,callback);}
 }
-const playerAudio=createPalaceAudio(TestAudioContext);
+const flushAudioFades=()=>{
+  for(let round=0;round<30&&liveAudioIntervals.size;round++){
+    [...liveAudioIntervals.values()].forEach(callback=>callback());
+  }
+};
+const playerAudio=createPalaceAudio(TestAudio);
 playerAudio.update(settingsDefault,'title',true);
-assert(testsAudioContext.oscillators.length===0,'muted audio must not schedule any notes');
-await playerAudio.resume();
-playerAudio.update({...settingsDefault,muted:false},'title',true);
-assert(liveAudioIntervals.size===1&&testsAudioContext.oscillators.length>0,'enabled score must start a single music scheduler');
-const titleNoteCount=testsAudioContext.oscillators.length;
+assert(TestAudio.instances.length===0,'muted audio must not load any media');
+const enabledSettings={...settingsDefault,muted:false};
+playerAudio.update(enabledSettings,'title',true);
+await playerAudio.resume();flushAudioFades();
+const titleAudio=TestAudio.instances.find(audio=>audio.src.includes('/music/title-gorgeous-entrance.mp3'));
+assert(titleAudio?.playCalls===1&&titleAudio.loop&&titleAudio.volume===.3,'title recording must loop at the saved music volume');
+assert(TestAudio.instances.filter(audio=>audio.loaded).length===7,'enabling audio must preload the seven unique event recordings');
 playerAudio.update({...settingsDefault,muted:false},'war',true);
-const warNoteCount=testsAudioContext.oscillators.length;
-assert(liveAudioIntervals.size===1&&warNoteCount>titleNoteCount,'scene change must replace the score scheduler');
+flushAudioFades();
+const warAudio=TestAudio.instances.find(audio=>audio.src.includes('/music/war-dragon-dance-loop.mp3'));
+assert(warAudio?.playCalls===1&&warAudio.loop&&warAudio.volume===.3&&titleAudio.paused&&titleAudio.currentTime===0,
+  'scene change must crossfade to the selected war recording and retire the old track');
+const beforeRecruit=TestAudio.instances.length;
 playerAudio.play('recruit');
-assert(testsAudioContext.oscillators.length===warNoteCount+3,'recruit should schedule one complete event cue');
+await Promise.resolve();
+const recruitAudio=TestAudio.instances.slice(beforeRecruit).find(audio=>audio.src.includes('/sfx/recruit-success.mp3'));
+assert(recruitAudio?.playCalls===1&&recruitAudio.volume===.45,'recruit should play one complete recorded event cue');
 playerAudio.update({...settingsDefault,muted:false},'war',false);
+const beforeHiddenCue=TestAudio.instances.length;
 playerAudio.play('win');
-assert(liveAudioIntervals.size===0&&testsAudioContext.state==='suspended'&&testsAudioContext.oscillators.length===warNoteCount+3,
-  'background tab must stop scheduling score and event cues');
-await playerAudio.resume();
+assert(warAudio.paused&&recruitAudio.paused&&TestAudio.instances.length===beforeHiddenCue,
+  'background tab must pause the score and suppress event cues');
 playerAudio.update({...settingsDefault,muted:false,music:false,effects:true},'court',true);
+const beforeReport=TestAudio.instances.length;
 playerAudio.play('report');
-assert(liveAudioIntervals.size===0&&testsAudioContext.oscillators.length===warNoteCount+5,'event cues must work with background music disabled');
+await Promise.resolve();
+const reportAudio=TestAudio.instances.slice(beforeReport).find(audio=>audio.src.includes('/sfx/annual-report.mp3'));
+assert(reportAudio?.playCalls===1&&!TestAudio.instances.some(audio=>audio.src.includes('/music/court-contemplation.mp3')),
+  'event recordings must work with background music disabled');
 playerAudio.dispose();
+assert(liveAudioIntervals.size===0&&TestAudio.instances.every(audio=>audio.paused),'disposing audio must stop tracks, cues, and fades');
 
 const deathSource=cloudClient.slice(cloudClient.indexOf('        const resolvePendingDeaths ='),cloudClient.indexOf('        const handleAdventure ='));
 const deaths=[{id:'death_1',kind:'emperor',personId:'emperor_a',name:'皇帝'},
@@ -532,6 +551,33 @@ for(const [id,relative] of emperorEntries){
   assert(width===256&&height===256,`${relative} must be 256x256`);
   assert(buffer.length<=96*1024,`${relative} exceeds 96KB`);
 }
+
+const audioFiles=Object.values(audioManifest.files||{});
+assert(audioFiles.length===10,'expected three music tracks and seven event cues');
+const listedAudioPaths=new Set(),actualAudioPaths=[];
+let totalAudioBytes=0;
+for(const entry of audioFiles){
+  assert(/^((music|sfx)\/[a-z0-9-]+\.mp3)$/.test(entry.path),`unexpected audio path ${entry.path}`);
+  assert(!listedAudioPaths.has(entry.path),`duplicate audio path ${entry.path}`);
+  listedAudioPaths.add(entry.path);
+  const fullPath=path.join(root,'assets/audio',entry.path);
+  assert(fs.existsSync(fullPath),`missing audio ${entry.path}`);
+  const buffer=fs.readFileSync(fullPath),hash=createHash('sha256').update(buffer).digest('hex');
+  assert(buffer.length===entry.bytes,`${entry.path} byte size changed`);
+  assert(hash===entry.sha256,`${entry.path} hash changed`);
+  assert(buffer.toString('ascii',0,3)==='ID3'||(buffer[0]===0xff&&(buffer[1]&0xe0)===0xe0),`${entry.path} is not MP3 audio`);
+  assert(entry.durationSeconds>=4&&entry.durationSeconds<=105,`${entry.path} duration metadata is out of bounds`);
+  totalAudioBytes+=buffer.length;
+}
+for(const directory of ['music','sfx']){
+  for(const file of fs.readdirSync(path.join(root,'assets/audio',directory))){
+    if(file.endsWith('.mp3'))actualAudioPaths.push(`${directory}/${file}`);
+  }
+}
+assert(actualAudioPaths.length===10&&actualAudioPaths.every(file=>listedAudioPaths.has(file)),'unlisted production audio file found');
+assert(totalAudioBytes===audioManifest.totalBytes&&totalAudioBytes<6*1024*1024,'production audio total must match the manifest and stay below 6MB');
+const audioLicenses=read('assets/audio/LICENSES.md');
+assert(audioLicenses.includes('Hong Kong Music Miniatures')&&audioLicenses.includes('BiteMe Games')&&audioLicenses.includes('CC0'),'audio source and license record is incomplete');
 
 const state = read('AppState.html');
 assert(state.includes('betaPortraitAssignments:latest.betaPortraitAssignments||{}'), 'cloud sync omits portrait assignments');
@@ -689,4 +735,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.5.2, precompiled GAS build, non-blocking guest boot, selectable 25-stage and classic war rules, responsive start screen, challenge mode, JSX syntax, automatic OAuth handoff, cloud save integrity, IME-safe prompts, legacy cloud recovery, event and battle cues, responsive recruit cards, player preferences and annual notices, 173 character IDs and 523 WebP assets.');
+console.log('Production verification passed: v1.5.3, precompiled GAS build, non-blocking guest boot, selectable 25-stage and classic war rules, responsive start screen, challenge mode, JSX syntax, automatic OAuth handoff, cloud save integrity, IME-safe prompts, legacy cloud recovery, recorded palace music and event cues, responsive recruit cards, player preferences and annual notices, 173 character IDs, 523 WebP assets, and 10 production MP3 assets.');

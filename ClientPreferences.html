@@ -52,120 +52,108 @@
               ({kind:'retired',name:person.name,id:person.id}))
       ].map(person=>({...person,key:rescuePersonKey(state,person.kind,person.id)}));
 
-      // Original court-inspired motifs. Each row is a measure of MIDI notes; 0 is a rest.
-      const PALACE_SCORES = {
-          title:{beat:.70,root:50,voice:'sine',bars:[
-              [62,69,71,0,74,71,69,0],[67,66,62,0,66,69,71,0],[74,78,76,74,71,0,69,0],
-              [66,69,67,64,62,0,0,0],[69,71,74,0,76,74,71,0],[67,69,66,0,62,64,66,0],
-              [71,74,78,0,76,74,69,0],[66,64,62,0,59,0,62,0]]},
-          court:{beat:.58,root:48,voice:'triangle',bars:[
-              [60,64,67,0,69,67,64,0],[62,64,67,69,72,0,67,0],[69,72,76,72,69,67,64,0],
-              [62,0,64,67,60,0,62,0],[64,67,69,0,74,72,69,0],[67,64,62,64,67,0,72,0],
-              [76,74,72,69,67,0,64,0],[62,64,67,64,60,0,0,0]]},
-          war:{beat:.43,root:45,voice:'triangle',bars:[
-              [57,0,60,62,64,0,62,0],[57,57,60,0,67,64,60,0],[62,0,64,67,69,0,67,64],
-              [60,62,64,60,57,0,57,0],[57,0,64,0,67,69,72,0],[69,67,64,62,60,0,62,0],
-              [64,0,67,69,74,72,69,0],[67,64,60,62,57,57,0,0]]}
-      };
-      const PALACE_CUES = {
-          enthrone:[0,62,69,74], succession:[0,59,66,71], recruit:[-1,0,76],
-          report:[67,72], win:[0,0,60,67,72], loss:[0,50,0,43], draw:[62,65,62],
-          mixed:[0,60,67,0,55], eventSuccess:[72,76,79], eventFailure:[62,57,53]
-      };
+      const PALACE_AUDIO_BASE=String(globalThis.QING_AUDIO_ASSET_BASE || "https://dennischu0116-boop.github.io/dachikingdom/assets/audio/").replace(/\/?$/, "/");
+      const PALACE_AUDIO_REVISION='v1.5.3';
+      const palaceAudioUrl=asset=>`${PALACE_AUDIO_BASE}${asset}?v=${encodeURIComponent(PALACE_AUDIO_REVISION)}`;
+      const PALACE_MUSIC=Object.freeze({
+          title:'music/title-gorgeous-entrance.mp3',
+          court:'music/court-contemplation.mp3',
+          war:'music/war-dragon-dance-loop.mp3'
+      });
+      const PALACE_CUES=Object.freeze({
+          enthrone:'sfx/enthrone-succession.mp3',succession:'sfx/enthrone-succession.mp3',
+          recruit:'sfx/recruit-success.mp3',report:'sfx/annual-report.mp3',win:'sfx/victory.mp3',
+          loss:'sfx/loss-failure.mp3',draw:'sfx/draw.mp3',mixed:'sfx/mixed.mp3',
+          eventSuccess:'sfx/recruit-success.mp3',eventFailure:'sfx/loss-failure.mp3'
+      });
       const eventOutcomeCue = success => typeof success==='boolean'?(success?'eventSuccess':'eventFailure'):null;
       const defenseOutcomeCue = outcomes => {
           const victory=outcomes.includes('win'), defeat=outcomes.includes('loss');
           return victory&&defeat?'mixed':victory?'win':defeat?'loss':'draw';
       };
-      const createPalaceAudio = AudioContextClass => {
-          const context=new AudioContextClass();
-          const music=context.createGain(),effects=context.createGain();
-          music.gain.value=0;effects.gain.value=0;
-          music.connect(context.destination);effects.connect(context.destination);
-          let interval=null,track=null,visible=true,preferences=DEFAULT_PREFERENCES;
-          const activeCues=new Set();
-          const ramp=(param,value,seconds=.35)=>{
-              const time=context.currentTime;
-              param.cancelScheduledValues(time);
-              param.setTargetAtTime(value,time,seconds/4);
+      const createPalaceAudio = AudioClass => {
+          let visible=true,preferences=DEFAULT_PREFERENCES,scene='title',unlocked=false,track=null;
+          const activeCues=new Set(),musicTracks=new Set(),preloadedCues=new Map(),fadeTimers=new Map();
+          const makeAudio=(asset,loop=false)=>{
+              const audio=new AudioClass(palaceAudioUrl(asset));
+              if(!audio.src)audio.src=palaceAudioUrl(asset);
+              audio.preload='auto';audio.loop=loop;audio.playsInline=true;audio.crossOrigin='anonymous';
+              return audio;
           };
-          const note=(output,midi,time,length,level,voice='sine',onEnd)=>{
-              const oscillator=context.createOscillator(), envelope=context.createGain();
-              oscillator.type=voice;
-              oscillator.frequency.setValueAtTime(midi>0?440*2**((midi-69)/12):midi===0?83:480,time);
-              if(midi<=0)oscillator.frequency.exponentialRampToValueAtTime(midi===0?40:120,time+length*.65);
-              envelope.gain.setValueAtTime(.0001,time);
-              envelope.gain.exponentialRampToValueAtTime(level,time+.015);
-              envelope.gain.exponentialRampToValueAtTime(.0001,time+length);
-              oscillator.connect(envelope);envelope.connect(output);
-              oscillator.onended=()=>{oscillator.disconnect();envelope.disconnect();onEnd?.(oscillator);};
-              oscillator.start(time);oscillator.stop(time+length+.02);
-              return oscillator;
+          const clearFade=audio=>{
+              const id=fadeTimers.get(audio);
+              if(id!==undefined){clearInterval(id);fadeTimers.delete(audio);}
           };
-          const tick=()=>{
-              if(!track||context.state!=='running')return;
-              const {score,output}=track;
-              const stepTime=score.beat/2;
-              const now=context.currentTime;
-              if(track.time<now-.25)track.time=now+.03;
-              while(track.time<now+.16){
-                  const position=track.step%8,bar=Math.floor(track.step/8)%score.bars.length;
-                  const midi=score.bars[bar][position], time=track.time;
-                  if(midi)note(output,midi,time,stepTime*2.4,.105,score.voice);
-                  if(position===0||position===4){
-                      const chordRoot=score.root+(bar%4===2?7:0)+(position===4?12:0);
-                      note(output,chordRoot,time,score.beat*1.9,.063,'triangle');
-                      if(position===0&&score!==PALACE_SCORES.war)note(output,chordRoot+19,time,score.beat*2.6,.028);
-                  }
-                  if(score===PALACE_SCORES.war&&(position===0||position===3||position===4||position===6))note(output,0,time,.27,.11);
-                  track.step+=1;track.time+=stepTime;
-              }
+          const fade=(audio,target,duration=800,onDone)=>{
+              if(!audio)return;
+              clearFade(audio);
+              const from=Number(audio.volume)||0,to=Math.max(0,Math.min(1,target)),steps=Math.max(1,Math.round(duration/40));
+              if(!duration){audio.volume=to;onDone?.();return;}
+              let step=0;
+              const id=setInterval(()=>{
+                  step+=1;audio.volume=from+(to-from)*(step/steps);
+                  if(step>=steps){clearFade(audio);audio.volume=to;onDone?.();}
+              },Math.max(25,Math.round(duration/steps)));
+              fadeTimers.set(audio,id);
           };
-          const stopTrack=()=>{
-              clearInterval(interval);interval=null;
-              if(!track)return;
-              const outgoing=track.output;
-              ramp(outgoing.gain,0,.36);
-              setTimeout(()=>outgoing.disconnect(),450);
-              track=null;
+          const safePlay=audio=>{
+              try{
+                  const result=audio.play();
+                  return result&&typeof result.then==='function'?result.then(()=>true).catch(()=>false):Promise.resolve(true);
+              }catch(error){return Promise.resolve(false);}
           };
-          const update=(next,scene,isVisible)=>{
-              preferences=next;visible=isVisible;
-              ramp(music.gain,!next.muted&&next.music?next.musicVolume/100:0,.16);
-              ramp(effects.gain,!next.muted&&next.effects?next.effectsVolume/100:0,.12);
-              if(!visible||next.muted||!next.effects||!next.effectsVolume){
-                  activeCues.forEach(cue=>cue.stop(context.currentTime));
-                  activeCues.clear();
+          const stopCues=()=>{
+              activeCues.forEach(cue=>{clearFade(cue);cue.pause();try{cue.currentTime=0;}catch(error){}});
+              activeCues.clear();
+          };
+          const preloadCues=()=>{
+              [...new Set(Object.values(PALACE_CUES))].forEach(asset=>{
+                  if(preloadedCues.has(asset))return;
+                  const audio=makeAudio(asset);preloadedCues.set(asset,audio);audio.load?.();
+              });
+          };
+          const musicVolume=()=>preferences.muted||!preferences.music?0:preferences.musicVolume/100;
+          const syncTrack=()=>{
+              if(!unlocked||!visible||preferences.muted||!preferences.music||!preferences.musicVolume){
+                  musicTracks.forEach(audio=>audio.pause());return Promise.resolve(false);
               }
-              if(!visible||next.muted){
-                  clearInterval(interval);interval=null;
-                  if(context.state==='running')context.suspend().catch(()=>{});
-                  return;
+              const target=musicVolume();
+              if(track?.scene===scene){
+                  fade(track.audio,target,160);return safePlay(track.audio);
               }
-              if(context.state!=='running')return;
-              if(!next.music||!next.musicVolume){stopTrack();return;}
-              if(track?.scene!==scene){
-                  stopTrack();
-                  const output=context.createGain();
-                  output.gain.value=0;output.connect(music);ramp(output.gain,1,.42);
-                  track={scene,score:PALACE_SCORES[scene],output,time:context.currentTime+.05,step:0};
-              }
-              if(interval===null){tick();interval=setInterval(tick,75);}
+              const outgoing=track?.audio||null,audio=makeAudio(PALACE_MUSIC[scene],true);
+              audio.volume=0;track={scene,audio};musicTracks.add(audio);
+              if(outgoing)fade(outgoing,0,800,()=>{
+                  outgoing.pause();musicTracks.delete(outgoing);try{outgoing.currentTime=0;}catch(error){}
+              });
+              const started=safePlay(audio);fade(audio,target,800);return started;
+          };
+          const update=(next,nextScene,isVisible)=>{
+              preferences=next;scene=PALACE_MUSIC[nextScene]?nextScene:'court';visible=isVisible;
+              if(!visible||next.muted||!next.effects||!next.effectsVolume)stopCues();
+              else activeCues.forEach(cue=>{cue.volume=next.effectsVolume/100;});
+              if(!visible||next.muted){musicTracks.forEach(audio=>audio.pause());return;}
+              if(unlocked){preloadCues();syncTrack();}
           };
           return {
-              get running(){return context.state==='running';},
-              resume:()=>context.resume(), update,
+              get running(){return unlocked;},
+              resume:()=>{unlocked=true;preloadCues();return syncTrack();},
+              update,
               play:name=>{
-                  if(!visible||preferences.muted||!preferences.effects||!preferences.effectsVolume||context.state!=='running')return;
-                  const horn=name==='win'||name==='mixed';
-                  PALACE_CUES[name]?.forEach((midi,index)=>{
-                      const voice=midi===-1||(horn&&midi>0)?'triangle':'sine';
-                      const cue=note(effects,midi,context.currentTime+.025+index*.115,midi===-1?.09:.46,
-                          midi===0?.22:.13,voice,ended=>activeCues.delete(ended));
-                      activeCues.add(cue);
-                  });
+                  const asset=PALACE_CUES[name];
+                  if(!asset||!unlocked||!visible||preferences.muted||!preferences.effects||!preferences.effectsVolume)return;
+                  const template=preloadedCues.get(asset),cue=template?.cloneNode?template.cloneNode(true):makeAudio(asset);
+                  cue.volume=preferences.effectsVolume/100;cue.loop=false;
+                  const cleanup=()=>{clearFade(cue);cue.pause();activeCues.delete(cue);};
+                  cue.addEventListener?.('ended',cleanup,{once:true});cue.addEventListener?.('error',cleanup,{once:true});
+                  activeCues.add(cue);safePlay(cue).then(started=>{if(!started)cleanup();});
               },
-              dispose:()=>{stopTrack();context.close().catch(()=>{});}
+              dispose:()=>{
+                  unlocked=false;stopCues();
+                  fadeTimers.forEach(id=>clearInterval(id));fadeTimers.clear();
+                  musicTracks.forEach(audio=>audio.pause());musicTracks.clear();track=null;
+                  preloadedCues.forEach(audio=>audio.pause());preloadedCues.clear();
+              }
           };
       };
 
@@ -184,10 +172,12 @@
           const unlock=()=>{
               if(latest.current.preferences.muted||document.hidden)return;
               try{
-                  const Audio=window.AudioContext||window.webkitAudioContext;
+                  const Audio=window.Audio;
                   if(!Audio)return;
                   engine.current=engine.current||createPalaceAudio(Audio);
-                  engine.current.resume().then(sync).catch(()=>{});
+                  const current=latest.current;
+                  engine.current.update(current.preferences,current.scene,!document.hidden);
+                  if(!engine.current.running)engine.current.resume().catch(()=>{});
               }catch(error){ /* 受限的瀏覽器仍可使用遊戲。 */ }
           };
           const change=patch=>{
@@ -263,6 +253,7 @@
               </fieldset>
               <fieldset className="rounded-lg border border-stone-300 p-3 space-y-2">
                   <legend className="font-bold px-2">音訊</legend>
+                  <p className="text-xs text-stone-600">古典宮廷錄音配樂；開始畫面、朝堂與戰事會自動切換。素材來源與授權詳見更新說明。</p>
                   <label className="flex gap-2 items-center"><input type="checkbox" checked={!preferences.muted} onChange={event=>setPreferences({muted:!event.target.checked})}/>開啟音訊</label>
                   {[['music','背景音樂'],['effects','事件音效']].map(([key,label])=><div key={key} className="space-y-1">
                       <label className="flex gap-2 items-center"><input type="checkbox" checked={preferences[key]} onChange={event=>setPreferences({[key]:event.target.checked})}/>{label}</label>
