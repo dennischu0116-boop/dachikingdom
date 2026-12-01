@@ -80,7 +80,8 @@
         // 皇帝對妃嬪的冊封，以及中央／地方官員任命共用聖旨展示。
         const [imperialEdict, setImperialEdict] = useState(null);
         const [bulkAppointmentDraft, setBulkAppointmentDraft] = useState(null);
-        const [logExpanded, setLogExpanded] = useState(false); 
+        const [logExpanded, setLogExpanded] = useState(false);
+        const [vacantPostsExpanded,setVacantPostsExpanded]=useState(false);
         const [provinceAppointmentTarget, setProvinceAppointmentTarget] = useState(null);
         const provinceAppointmentHandledRef = useRef(null);
         const [feedbackMessage, setFeedbackMessage] = useState(null);
@@ -117,6 +118,10 @@
             setYearReport({...gameState.annualSummary.report,schoolNames:gameState.annualSummary.schoolNames||[]});
             playPalaceCue('report');
         };
+        const openGovernmentPostCount=getOpenGovernmentPosts(gameState).length;
+        useEffect(()=>{
+            if(currentView!=='THRONE'||openGovernmentPostCount===0)setVacantPostsExpanded(false);
+        },[currentView,openGovernmentPostCount]);
         const [deathEvent, setDeathEvent] = useState(null); 
         const [retireEvent, setRetireEvent] = useState(null); 
         const [isTransitioning, setIsTransitioning] = useState(false); 

@@ -681,10 +681,12 @@
         },[provinceAppointmentTarget]);
 
         // 常駐官職空缺提示：依目前存檔即時計算，不依賴彈窗，任命後會自動消失。
-        const VacantPostsBanner = ({kind = 'all'}) => {
+        const VacantPostsBanner = ({kind = 'all',collapsed = false,onToggle = null,className = ''}) => {
             const allPosts = getOpenGovernmentPosts(gameState);
             const posts = kind === 'all' ? allPosts : allPosts.filter(post => post.kind === kind);
             if (!posts.length) return null;
+            const isCollapsible=typeof onToggle==='function';
+            if(isCollapsible&&collapsed)return <button type="button" className={`throne-notice-icon ${className}`} onClick={onToggle} aria-label={`展開官職待任通知，共 ${posts.length} 處空缺`} aria-expanded="false" aria-controls="throne-vacant-posts-panel" title={`官職待任：${posts.length} 處空缺`}><span aria-hidden="true">🔔</span></button>;
             const names = posts.slice(0, 8).map(post => post.label).join('、');
             const hasCentral = posts.some(post => post.kind === 'central');
             const hasProvinces = posts.some(post => post.kind === 'province');
@@ -695,9 +697,12 @@
                 return groups;
             },new Map()).values()];
             return (
-                <div className="bg-amber-50 border-l-4 border-amber-500 p-3 rounded shadow-sm mb-4 text-stone-800">
-                    <div className="font-bold text-amber-900 flex items-center gap-2 mb-1">
-                        <AlertTriangle/><span>官職待任命（{posts.length} 處）</span>
+                <div id={isCollapsible?'throne-vacant-posts-panel':undefined} className={`bg-amber-50 border-l-4 border-amber-500 p-3 rounded shadow-sm text-stone-800 ${isCollapsible?'':'mb-4'} ${className}`}>
+                    <div className="flex items-start justify-between gap-3 mb-1">
+                      <div className="font-bold text-amber-900 flex items-center gap-2">
+                          <AlertTriangle/><span>官職待任命（{posts.length} 處）</span>
+                      </div>
+                      {isCollapsible&&<button type="button" onClick={onToggle} className="shrink-0 rounded border border-amber-300 bg-white px-2 py-1 text-xs font-bold text-amber-900 hover:bg-amber-100" aria-label="收合官職待任通知" aria-expanded="true" aria-controls="throne-vacant-posts-panel">收合</button>}
                     </div>
                     <div className="text-sm leading-relaxed">{names}{posts.length > 8 ? `……等 ${posts.length} 處` : ''}</div>
                     {posts.length > 8 && <details className="mt-1 text-xs">

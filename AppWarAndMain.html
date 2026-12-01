@@ -1104,11 +1104,11 @@
         <main className="game-main-surface flex-1 relative bg-amber-50 border-4 border-double border-stone-300 rounded-xl shadow-xl overflow-hidden">
            {currentView === 'THRONE' && (
              <div className="throne-columns grid gap-4 p-3 md:p-4">
-                {(rescueCandidates.length>0||gameState.annualSummary?.report)&&<div className="col-span-full flex flex-wrap gap-2">
+                {(rescueCandidates.length>0||gameState.annualSummary?.report)&&<div className="throne-summary-actions col-span-full flex flex-wrap gap-2">
                     {rescueCandidates.length>0&&<button onClick={()=>setFullRescueBatch(rescueBatch)} className="rounded bg-red-900 px-3 py-2 text-sm font-bold text-white">生死待決（{rescueCandidates.length}）</button>}
                     {gameState.annualSummary?.report&&<button onClick={openAnnualSummary} className="rounded bg-stone-700 px-3 py-2 text-sm font-bold text-white">本年摘要</button>}
                 </div>}
-                {getOpenGovernmentPosts(gameState).length > 0 && <div className="col-span-full"><VacantPostsBanner /></div>}
+                {openGovernmentPostCount>0&&<VacantPostsBanner className="throne-vacancy-item col-span-full" collapsed={!vacantPostsExpanded} onToggle={()=>setVacantPostsExpanded(value=>!value)} />}
                 {(gameState.pendingBattleLines||[]).length > 0 && <div className="col-span-full bg-red-100 border-l-4 border-red-700 p-4 rounded shadow-sm">
                     <div className="flex flex-wrap items-center justify-between gap-3"><div><b className="text-red-900">⚔️ 邊疆有 {(gameState.pendingBattleLines||[]).length} 條戰線待部署</b><p className="text-xs text-red-800 mt-1">必須完成分兵、指派將領或明確棄守，才能繼續下一年。</p></div><button onClick={()=>setCurrentView('DEFEND')} className="bg-red-900 text-white rounded px-4 py-2 font-bold">前往兵部部署</button></div>
                 </div>}

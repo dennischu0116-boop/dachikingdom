@@ -57,8 +57,14 @@
         .game-topbar { position:sticky; top:0; z-index:40; padding:0; }
         .game-topbar-inner,.game-content-shell { width:min(100%,90rem); max-width:90rem; }
         .game-topbar-inner { padding:8px 16px; }
-        .throne-columns { grid-template-columns:minmax(0,1fr); align-items:stretch; min-height:100%; overflow:visible; overscroll-behavior:contain; scroll-padding-block:8px; }
+        .throne-columns { grid-template-columns:minmax(0,1fr); align-items:stretch; align-content:start; min-height:100%; overflow:visible; overscroll-behavior:contain; scroll-padding-block:8px; }
         .game-main-surface { background-image:url("https://www.transparenttextures.com/patterns/cream-paper.png"); }
+        .throne-summary-actions { align-self:start; align-items:flex-start; min-height:0; }
+        .throne-vacancy-item { align-self:start; }
+        .throne-summary-actions button { display:inline-flex; min-height:40px; align-items:center; }
+        .throne-notice-icon { display:inline-flex; width:44px; height:44px; align-items:center; justify-content:center; border:1px solid #f59e0b; border-radius:999px; background:#fffbeb; color:#92400e; box-shadow:0 2px 6px rgba(120,53,15,.18); font-size:1.25rem; line-height:1; }
+        .throne-notice-icon:hover { background:#fef3c7; }
+        .throne-notice-icon:focus-visible { outline:3px solid rgba(245,158,11,.45); outline-offset:2px; }
         .throne-column { min-width:0; display:flex; flex-direction:column; gap:12px; padding:12px; border:1px solid #e7d8bd; border-radius:12px; background:rgba(255,251,235,.42); }
         .throne-column > div { min-width:0; }
         .throne-log-panel { height:clamp(260px,42dvh,520px); min-height:260px; flex:1 1 260px; overflow:hidden; }

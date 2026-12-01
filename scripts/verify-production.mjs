@@ -65,10 +65,14 @@ assert(warSource.includes('className="throne-columns grid gap-4 p-3 md:p-4"')&&
   startStyles.includes('.throne-columns { grid-template-columns:repeat(2,minmax(0,1fr)); }')&&
   startStyles.includes('.throne-columns { grid-template-columns:repeat(3,minmax(0,1fr)); height:100%; overflow-y:auto; scrollbar-gutter:stable; }')&&
   startStyles.includes('.throne-log-panel { height:clamp(260px,42dvh,520px); min-height:260px; flex:1 1 260px; overflow:hidden; }')&&
+  startStyles.includes('align-content:start')&&startStyles.includes('.throne-summary-actions button { display:inline-flex; min-height:40px; align-items:center; }')&&
+  warSource.includes('throne-summary-actions col-span-full')&&warSource.includes('collapsed={!vacantPostsExpanded}')&&
+  stateSource.includes('const [vacantPostsExpanded,setVacantPostsExpanded]=useState(false)')&&
+  read('AppModals.html').includes('className={`throne-notice-icon ${className}`}')&&read('AppModals.html').includes('aria-controls="throne-vacant-posts-panel"')&&
   !warSource.includes('annual-budget-card mb-2 rounded border p-2 ${budgetTone}`} open')&&
   warSource.includes('grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5')&&
   startStyles.includes(':root[data-palace-layout="single"] .throne-columns'),
-  'responsive 3/2/1-column throne layout, visible chronicle, collapsed budget, or resource layout is missing');
+  'responsive throne layout, compact alerts, stable summary actions, visible chronicle, collapsed budget, or resource layout is missing');
 const warRoleStart=stateSource.indexOf("        const WAR_ROLE_KEYS=['commanderId','viceId','strategistId'];");
 const warRoleEnd=stateSource.indexOf('        const isMinisterAvailable =',warRoleStart);
 assert(warRoleStart>=0&&warRoleEnd>warRoleStart, 'war-role collision guard is missing');
