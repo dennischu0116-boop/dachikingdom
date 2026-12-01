@@ -23,10 +23,14 @@ const QING_CAMPAIGN_HEADERS = [
   'campaignFrontLosses', 'campaignCasualties', 'dynastyWinYears'
 ];
 const QING_HEADERS = [...QING_BASE_HEADERS, ...QING_CAMPAIGN_HEADERS];
-// 挑戰榜既有的 challenge 欄位必須留在原本位置，戰役欄只追加在最右側。
+const QING_CHALLENGE_PERFORMANCE_HEADERS = [
+  'challengeProgress', 'challengeMaxPopulation', 'challengeMaxArmy',
+  'challengeMaxStability', 'challengeMaxTechCount'
+];
+// 挑戰榜既有欄位必須留在原本位置；治績欄只追加在既有戰役欄右側。
 const QING_CHALLENGE_HEADERS = [
   ...QING_BASE_HEADERS, 'challengePoints', 'challengeTier', 'challengeConfig',
-  ...QING_CAMPAIGN_HEADERS
+  ...QING_CAMPAIGN_HEADERS, ...QING_CHALLENGE_PERFORMANCE_HEADERS
 ];
 const QING_CHALLENGE_POINTS = {
   recruitment:[1,2,3], income:[1,2,3], playerPower:[2,4,6], enemyPower:[2,4,6],
@@ -304,11 +308,54 @@ function challengeTier_(points) {
   return '艱難';
 }
 
+function roundChallengeScore_(value) {
+  return Math.round((Number(value)||0)*10)/10;
+}
+
+function challengePerformance_(record) {
+  const points=Math.max(0,Math.min(27,Number(record.challengePoints)||0));
+  const totalStages=Number(record.campaignRulesVersion)===1?25:10;
+  const legacyProgress=Number(record.campaignRulesVersion)===1?Number(record.campaignCompletedStages)||0:0;
+  const progress=Math.max(0,Math.min(totalStages,record.gameWon?totalStages:Math.max(Number(record.challengeProgress)||0,legacyProgress)));
+  const progressScore=roundChallengeScore_(progress/totalStages*100);
+  const years=Math.max(0,Number(record.years)||0);
+  const survivalScore=roundChallengeScore_(Math.min(years,10)*2+Math.min(Math.max(years-10,0),20));
+  const treasury=Math.max(0,Number(record.maxTreasury)||0);
+  const treasuryScore=roundChallengeScore_(treasury<=1000?0:Math.min(15,Math.log(treasury/1000)/Math.log(20)*15));
+  const population=Math.max(0,Number(record.challengeMaxPopulation)||0);
+  const populationScore=roundChallengeScore_(Math.max(0,Math.min(15,(population-3000)/3000*15)));
+  const army=Math.max(0,Number(record.challengeMaxArmy)||0);
+  const armyScore=roundChallengeScore_(Math.max(0,Math.min(15,(army-50)/250*15)));
+  const stability=Math.max(0,Math.min(100,Number(record.challengeMaxStability)||0));
+  const techCount=Math.max(0,Math.min(11,Number(record.challengeMaxTechCount)||0));
+  const governanceScore=roundChallengeScore_(Math.max(0,(stability-70)/30*10)+techCount/11*5);
+  const developmentScore=roundChallengeScore_(treasuryScore+populationScore+armyScore+governanceScore);
+  const victoryBonus=record.gameWon?20:0;
+  const multiplier=Math.round((1+points/27)*100)/100;
+  const totalScore=Math.round((progressScore+survivalScore+developmentScore+victoryBonus)*(1+points/27));
+  return {challengeTotalStages:totalStages,challengeProgress:progress,challengeProgressScore:progressScore,
+    challengeSurvivalScore:survivalScore,challengeTreasuryScore:treasuryScore,
+    challengePopulationScore:populationScore,challengeArmyScore:armyScore,
+    challengeGovernanceScore:governanceScore,challengeDevelopmentScore:developmentScore,
+    challengeVictoryBonus:victoryBonus,challengeMultiplier:multiplier,challengeTotalScore:totalScore};
+}
+
+function withChallengePerformance_(record) {
+  return {...record,...challengePerformance_(record)};
+}
+
 function normalizeChallengeScore_(input) {
   const record=normalizeScore_(input),config=normalizeChallengeConfig_(input&&input.challengeConfig);
   const points=challengePoints_(config);
   if(points<1)throw new Error('挑戰模式至少需要一項有效條件');
-  return {...record,challengePoints:points,challengeTier:challengeTier_(points),challengeConfig:config};
+  const totalStages=record.campaignRulesVersion===1?25:10;
+  const normalized={...record,challengePoints:points,challengeTier:challengeTier_(points),challengeConfig:config,
+    challengeProgress:Math.max(record.gameWon?totalStages:0,safeNumber_(input&&input.challengeProgress,totalStages)),
+    challengeMaxPopulation:safeNumber_(input&&input.challengeMaxPopulation,1000000000),
+    challengeMaxArmy:safeNumber_(input&&input.challengeMaxArmy,1000000000),
+    challengeMaxStability:safeNumber_(input&&input.challengeMaxStability,100),
+    challengeMaxTechCount:safeNumber_(input&&input.challengeMaxTechCount,11)};
+  return withChallengePerformance_(normalized);
 }
 
 function challengeRowToObject_(row) {
@@ -320,14 +367,18 @@ function challengeRowToObject_(row) {
   record.challengeConfig=normalizeChallengeConfig_(row[baseWidth+2]);
   record.challengePoints=challengePoints_(record.challengeConfig);
   record.challengeTier=challengeTier_(record.challengePoints);
-  return record;
+  const performanceStart=campaignStart+QING_CAMPAIGN_HEADERS.length;
+  QING_CHALLENGE_PERFORMANCE_HEADERS.forEach((key,index)=>{record[key]=safeNumber_(row[performanceStart+index],
+    key==='challengeMaxPopulation'||key==='challengeMaxArmy'?1000000000:key==='challengeProgress'?25:key==='challengeMaxTechCount'?11:100);});
+  return withChallengePerformance_(record);
 }
 
 function challengeScoreToRow_(record) {
   return [
     ...QING_BASE_HEADERS.map(key=>record[key]),
     record.challengePoints,record.challengeTier,JSON.stringify(record.challengeConfig),
-    ...QING_CAMPAIGN_HEADERS.map(key=>record[key])
+    ...QING_CAMPAIGN_HEADERS.map(key=>record[key]),
+    ...QING_CHALLENGE_PERFORMANCE_HEADERS.map(key=>record[key])
   ];
 }
 
@@ -447,6 +498,9 @@ function mergeComparableLeaderboardRecords_(left,right) {
   const merged=mergeLeaderboardScore_(older,{...newer})||{...newer};
   if(left.challengeConfig&&!merged.challengeConfig)merged.challengeConfig=left.challengeConfig;
   if(right.challengeConfig&&!merged.challengeConfig)merged.challengeConfig=right.challengeConfig;
+  QING_CHALLENGE_PERFORMANCE_HEADERS.forEach(key=>{
+    merged[key]=Math.max(Number(left[key])||0,Number(right[key])||0);
+  });
   return normalizeCampaignRecord_(merged);
 }
 
@@ -537,7 +591,7 @@ function submitChallengeLeaderboardScore_(input) {
   }finally{if(locked)lock.releaseLock();}
 }
 
-/** 回傳七種排行榜的前 20 名集合，並附上指定本局在各榜的完整名次。 */
+/** 回傳各排行榜的前 20 名集合，並附上指定本局在各榜的完整名次。 */
 function getLeaderboard(playerGameId) {
   const gameMode=arguments.length>1?arguments[1]:'standard';
   const rulesVersion=Number(arguments.length>2?arguments[2]:1)===0?0:1;
@@ -590,13 +644,16 @@ function getChallengeLeaderboard_(playerGameId,requestedRulesVersion) {
     if(last<=1)return {ok:true,data:[],mine:{}};
     const values=sheet.getRange(2,1,last-1,QING_CHALLENGE_HEADERS.length).getValues();
     const rulesVersion=Number(requestedRulesVersion)===0?0:1;
-    const all=collapseLeaderboardRecords_(values.map(challengeRowToObject_)).filter(record=>record.gameId&&record.campaignRulesVersion===rulesVersion);
+    const all=collapseLeaderboardRecords_(values.map(challengeRowToObject_)).filter(record=>record.gameId&&record.campaignRulesVersion===rulesVersion).map(withChallengePerformance_);
     const pointsTie=(a,b)=>(b.challengePoints||0)-(a.challengePoints||0)||a.timestamp-b.timestamp;
     const worldYears=record=>record.campaignRulesVersion===1
       ?(record.dynastyWinYears>0?record.dynastyWinYears:9999)
       :(record.winYears>0?record.winYears:(record.years||9999));
     const rankings={
-      MERIT:all.filter(record=>record.gameWon).sort((a,b)=>(b.challengePoints||0)-(a.challengePoints||0)||worldYears(a)-worldYears(b)||a.timestamp-b.timestamp),
+      MERIT:all.filter(record=>record.challengePoints>0&&record.challengeTotalScore>0).sort((a,b)=>
+        b.challengeTotalScore-a.challengeTotalScore||b.challengeProgress-a.challengeProgress||
+        b.challengeDevelopmentScore-a.challengeDevelopmentScore||b.challengePoints-a.challengePoints||
+        a.years-b.years||a.timestamp-b.timestamp),
       WORLD:all.filter(record=>record.gameWon).sort((a,b)=>worldYears(a)-worldYears(b)||pointsTie(a,b)),
       MINISTER:all.filter(record=>record.maxMinisterScore>0).sort((a,b)=>b.maxMinisterScore-a.maxMinisterScore||pointsTie(a,b)),
       CHILD:all.filter(record=>record.maxChildScore>0).sort((a,b)=>b.maxChildScore-a.maxChildScore||pointsTie(a,b)),

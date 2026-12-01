@@ -1108,6 +1108,13 @@
                     challengeConfig:stateToSave.gameMode==='challenge'?normalizeChallengeConfig(stateToSave.challengeConfig):emptyChallengeConfig(),
                     challengePoints:stateToSave.gameMode==='challenge'?calculateChallengePoints(stateToSave.challengeConfig):0,
                     challengeTier:stateToSave.gameMode==='challenge'?challengeTierOf(calculateChallengePoints(stateToSave.challengeConfig)).label:'',
+                    challengeProgress:stateToSave.gameMode==='challenge'
+                        ?(Number(stateToSave.campaignVersion)===CAMPAIGN_RULES_VERSION
+                            ?campaignCompletedStageCount(stateToSave):(stateToSave.conqueredEnemies||[]).length):0,
+                    challengeMaxPopulation:stateToSave.gameMode==='challenge'?Math.max(0,Number(stateToSave.population)||0):0,
+                    challengeMaxArmy:stateToSave.gameMode==='challenge'?Math.max(0,Number(stateToSave.army)||0):0,
+                    challengeMaxStability:stateToSave.gameMode==='challenge'?Math.max(0,Number(stateToSave.stability)||0):0,
+                    challengeMaxTechCount:stateToSave.gameMode==='challenge'?(stateToSave.unlockedTechs||[]).length:0,
                     ...emperorLeaderboardAvatarPayload(stateToSave),
                     ...peaks
                 };

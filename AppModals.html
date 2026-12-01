@@ -184,7 +184,7 @@
 
         const LeaderboardModal = () => {
             const tabs = [
-                ...(leaderboardMode==='challenge'?[{id:'MERIT',label:'挑戰功勳',active:'bg-red-800 text-white'}]:[]),
+                ...(leaderboardMode==='challenge'?[{id:'MERIT',label:'挑戰總榜',active:'bg-red-800 text-white'}]:[]),
                 {id:'WORLD', label:'萬世一統', active:'bg-yellow-600 text-white'},
                 {id:'MINISTER', label:'國士無雙', active:'bg-blue-600 text-white'},
                 {id:'CHILD', label:'龍子龍孫', active:'bg-pink-600 text-white'},
@@ -194,7 +194,7 @@
                 {id:'REIGN', label:'在位最久', active:'bg-stone-700 text-white'}
             ];
             const sortedData = leaderboardData.filter(entry => {
-                if (leaderboardTab === 'MERIT') return entry.gameWon&&Number(entry.challengePoints||0)>0;
+                if (leaderboardTab === 'MERIT') return Number(entry.challengePoints||0)>0&&Number(entry.challengeTotalScore||0)>0;
                 if (leaderboardTab === 'WORLD') return entry.gameWon;
                 if (leaderboardTab === 'MINISTER') return Number(entry.maxMinisterScore || 0) > 0 && !isRoyalChildMinister({name: entry.maxMinisterName});
                 if (leaderboardTab === 'CHILD') return Number(entry.maxChildScore || 0) > 0;
@@ -206,7 +206,11 @@
                 const unifiedYears=entry=>leaderboardRulesVersion===CAMPAIGN_RULES_VERSION
                     ?(entry.dynastyWinYears||9999):(entry.winYears||entry.years||9999);
                 const challengeTie=leaderboardMode==='challenge'?((b.challengePoints||0)-(a.challengePoints||0)):0;
-                if (leaderboardTab === 'MERIT') return (b.challengePoints||0)-(a.challengePoints||0) || unifiedYears(a)-unifiedYears(b) || a.timestamp-b.timestamp;
+                if (leaderboardTab === 'MERIT') return (b.challengeTotalScore||0)-(a.challengeTotalScore||0) ||
+                    (b.challengeProgress||0)-(a.challengeProgress||0) ||
+                    (b.challengeDevelopmentScore||0)-(a.challengeDevelopmentScore||0) ||
+                    (b.challengePoints||0)-(a.challengePoints||0) ||
+                    (a.years||0)-(b.years||0) || a.timestamp-b.timestamp;
                 if (leaderboardTab === 'MINISTER') return (b.maxMinisterScore || 0) - (a.maxMinisterScore || 0) || challengeTie || a.timestamp-b.timestamp;
                 if (leaderboardTab === 'CHILD') return (b.maxChildScore || 0) - (a.maxChildScore || 0) || challengeTie || a.timestamp-b.timestamp;
                 if (leaderboardTab === 'MONEY') return (b.maxTreasury || 0) - (a.maxTreasury || 0) || challengeTie || a.timestamp - b.timestamp;
@@ -219,13 +223,14 @@
                 return challengeTie || a.timestamp - b.timestamp;
             }).slice(0, 20);
             const columnLabel = {
-                MERIT:'挑戰功勳',
+                MERIT:'挑戰總分',
                 WORLD:'統一年數', MINISTER:'最強臣子', CHILD:'最強皇子',
                 MONEY:'最高國庫', CONSORT:'最多嬪妃', DESCENDANT:'最多子女', REIGN:'在位年數'
             }[leaderboardTab];
+            const formatScorePart=value=>Number(value||0).toLocaleString('zh-TW',{maximumFractionDigits:1});
             const renderValue = entry => {
                 const winYears=leaderboardRulesVersion===CAMPAIGN_RULES_VERSION?(entry.dynastyWinYears||entry.years):(entry.winYears||entry.years);
-                if (leaderboardTab === 'MERIT') return `${entry.challengeTier||challengeTierOf(entry.challengePoints).label}・${entry.challengePoints||0}分・${winYears}年統一`;
+                if (leaderboardTab === 'MERIT') return `${entry.challengeTotalScore||0}分・${entry.challengeProgress||0}/${entry.challengeTotalStages||(leaderboardRulesVersion===CAMPAIGN_RULES_VERSION?25:10)}關・${entry.years||0}年`;
                 if (leaderboardTab === 'WORLD') return `${winYears}年`;
                 if (leaderboardTab === 'MINISTER') return `${entry.maxMinisterName || '?'}(${entry.maxMinisterScore || 0})`;
                 if (leaderboardTab === 'CHILD') return `${entry.maxChildName || '?'}(${entry.maxChildScore || 0})`;
@@ -237,10 +242,19 @@
             const myStanding = leaderboardMine?.[leaderboardTab] || null;
 
             const allScoreSummary=entry=>[
-                ...(leaderboardMode==='challenge'?[`挑戰：${entry.challengeTier||challengeTierOf(entry.challengePoints).label}（${entry.challengePoints||0}分）`]:[]),
+                ...(leaderboardMode==='challenge'?[
+                    `挑戰總分：${entry.challengeTotalScore||0}（難度×${Number(entry.challengeMultiplier||1).toFixed(2)}）`,
+                    `挑戰：${entry.challengeTier||challengeTierOf(entry.challengePoints).label}（${entry.challengePoints||0}分）`,
+                    `進度：${entry.challengeProgress||0}/${entry.challengeTotalStages||(leaderboardRulesVersion===CAMPAIGN_RULES_VERSION?25:10)}關（${formatScorePart(entry.challengeProgressScore)}分）`,
+                    `生存：${entry.years||0}年（${formatScorePart(entry.challengeSurvivalScore)}分，30年封頂）`,
+                    `發展：${formatScorePart(entry.challengeDevelopmentScore)}/60分`,
+                    `發展分項：國庫${formatScorePart(entry.challengeTreasuryScore)}・人口${formatScorePart(entry.challengePopulationScore)}・軍力${formatScorePart(entry.challengeArmyScore)}・治理${formatScorePart(entry.challengeGovernanceScore)}`,
+                    `發展峰值：人口${formatPopulation(entry.challengeMaxPopulation||0)}萬・軍力${Number(entry.challengeMaxArmy||0).toLocaleString()}千・民心${entry.challengeMaxStability||0}・科技${entry.challengeMaxTechCount||0}/11`,
+                    `統一獎勵：${entry.challengeVictoryBonus||0}分`
+                ]:[]),
                 `統一：${entry.gameWon?`${leaderboardRulesVersion===CAMPAIGN_RULES_VERSION?(entry.dynastyWinYears||entry.years):(entry.winYears||entry.years)}年`:'未統一'}`,
                 ...(leaderboardRulesVersion===CAMPAIGN_RULES_VERSION?[
-                    `戰役進度：${entry.campaignCompletedStages||0}/${CAMPAIGN_TOTAL_STAGES}`,
+                    ...(leaderboardMode==='challenge'?[]:[`戰役進度：${entry.campaignCompletedStages||0}/${CAMPAIGN_TOTAL_STAGES}`]),
                     `主動戰果：${entry.campaignAttackWins||0}勝／${entry.campaignDraws||0}和／${entry.campaignAttackLosses||0}敗`,
                     `前線防守：${entry.campaignDefenseWins||0}勝／退守${entry.campaignFrontLosses||0}次`,
                     `戰役傷亡：${Number(entry.campaignCasualties||0).toLocaleString()}千`
@@ -277,7 +291,7 @@
                         </div>
                         <div className="grid grid-cols-2 gap-2 max-w-sm mx-auto mb-3"><button onClick={()=>{setLeaderboardTab('WORLD');fetchLeaderboard('standard');}} className={`rounded py-2 text-xs font-bold ${leaderboardMode==='standard'?'bg-blue-800 text-white':'bg-stone-200'}`}>一般排行榜</button><button onClick={()=>{setLeaderboardTab('MERIT');fetchLeaderboard('challenge');}} className={`rounded py-2 text-xs font-bold ${leaderboardMode==='challenge'?'bg-red-800 text-white':'bg-stone-200'}`}>挑戰排行榜</button></div>
                         <div className="grid grid-cols-2 gap-2 max-w-sm mx-auto mb-3"><button onClick={()=>fetchLeaderboard(leaderboardMode,CAMPAIGN_RULES_VERSION)} className={`rounded py-2 text-xs font-bold ${leaderboardRulesVersion===CAMPAIGN_RULES_VERSION?'bg-amber-700 text-white':'bg-stone-200'}`}>新版25關戰役制</button><button onClick={()=>fetchLeaderboard(leaderboardMode,0)} className={`rounded py-2 text-xs font-bold ${leaderboardRulesVersion===0?'bg-stone-700 text-white':'bg-stone-200'}`}>經典10國單戰制</button></div>
-                        <p className="text-xs text-center text-stone-500 mb-3">{leaderboardRulesVersion===CAMPAIGN_RULES_VERSION?'新版與經典制紀錄分開；統一年數使用王朝累計年份。':leaderboardMode==='challenge'?'經典制挑戰成績與一般模式分開。':'經典制排行榜不與25關戰役制混排。'}</p>
+                        <p className="text-xs text-center text-stone-500 mb-3">{leaderboardMode==='challenge'?'挑戰總分＝（進度＋生存＋發展＋統一獎勵）×難度倍率；生存分30年封頂。新版與經典制分開排名。':leaderboardRulesVersion===CAMPAIGN_RULES_VERSION?'新版與經典制紀錄分開；統一年數使用王朝累計年份。':'經典制排行榜不與25關戰役制混排。'}</p>
                         <div className="flex gap-2 overflow-x-auto justify-start sm:justify-center pb-1">
                             {tabs.map(tab => <button key={tab.id} onClick={()=>setLeaderboardTab(tab.id)}
                                 className={`px-3 py-2 text-xs rounded whitespace-nowrap ${leaderboardTab===tab.id?tab.active:'bg-gray-200'}`}>{tab.label}</button>)}

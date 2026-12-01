@@ -73,6 +73,41 @@ assert(warSource.includes('className="throne-columns grid gap-4 p-3 md:p-4"')&&
   warSource.includes('grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5')&&
   startStyles.includes(':root[data-palace-layout="single"] .throne-columns'),
   'responsive throne layout, compact alerts, stable summary actions, visible chronicle, collapsed budget, or resource layout is missing');
+const actionsColumnIndex=warSource.indexOf('throne-column throne-column-actions');
+const annualSummaryIndex=warSource.indexOf('throne-annual-summary-button');
+assert(actionsColumnIndex>=0&&annualSummaryIndex>actionsColumnIndex&&
+  (warSource.match(/openAnnualSummary/g)||[]).length===1&&
+  startStyles.includes('.throne-annual-summary-button { position:relative; z-index:1; min-height:40px;'),
+  'annual summary must stay inside the action column and out of the finance grid row');
+const serverSource=read('程式碼.js');
+assert(serverSource.includes("'challengeProgress', 'challengeMaxPopulation', 'challengeMaxArmy'")&&
+  serverSource.includes('b.challengeTotalScore-a.challengeTotalScore')&&
+  stateSource.includes('challengeMaxTechCount:stateToSave.gameMode'),
+  'challenge progress, development peaks, or total-score ranking is missing');
+const challengePerformanceStart=serverSource.indexOf('function roundChallengeScore_');
+const challengePerformanceEnd=serverSource.indexOf('function normalizeChallengeScore_',challengePerformanceStart);
+assert(challengePerformanceStart>=0&&challengePerformanceEnd>challengePerformanceStart,'challenge performance calculator is missing');
+const challengeScoreContext={};
+vm.createContext(challengeScoreContext);
+vm.runInContext(`${serverSource.slice(challengePerformanceStart,challengePerformanceEnd)}\nglobalThis.__performance=challengePerformance_;`,challengeScoreContext);
+const maxChallenge={challengePoints:27,campaignRulesVersion:1,challengeProgress:25,years:30,gameWon:true,
+  maxTreasury:20000,challengeMaxPopulation:6000,challengeMaxArmy:300,challengeMaxStability:100,challengeMaxTechCount:11};
+const maxPerformance=challengeScoreContext.__performance(maxChallenge);
+assert(maxPerformance.challengeProgressScore===100&&maxPerformance.challengeSurvivalScore===40&&
+  maxPerformance.challengeDevelopmentScore===60&&maxPerformance.challengeVictoryBonus===20&&
+  maxPerformance.challengeMultiplier===2&&maxPerformance.challengeTotalScore===440,
+  'maximum challenge score must be 440 with the confirmed component caps');
+const cappedSurvival=challengeScoreContext.__performance({...maxChallenge,gameWon:false,challengeProgress:0,years:80,
+  maxTreasury:1000,challengeMaxPopulation:3000,challengeMaxArmy:50,challengeMaxStability:70,challengeMaxTechCount:0});
+assert(cappedSurvival.challengeSurvivalScore===40&&cappedSurvival.challengeTotalScore===80,
+  'challenge survival score must stop increasing after 30 years');
+const partialChallenge=challengeScoreContext.__performance({...maxChallenge,gameWon:false,challengeProgress:10,years:20,
+  maxTreasury:1000,challengeMaxPopulation:3000,challengeMaxArmy:50,challengeMaxStability:70,challengeMaxTechCount:0});
+assert(partialChallenge.challengeProgressScore===40&&partialChallenge.challengeSurvivalScore===30&&partialChallenge.challengeTotalScore===140,
+  'partial 27-point challenge runs must receive progress and survival credit without unification');
+assert(read('AppModals.html').includes("label:'挑戰總榜'")&&read('AppModals.html').includes('生存分30年封頂')&&
+  read('ClientContent.html').includes('挑戰總分＝（進度分＋生存分＋發展分＋統一獎勵）×難度倍率'),
+  'challenge total-board UI or full gameplay documentation is missing');
 const warRoleStart=stateSource.indexOf("        const WAR_ROLE_KEYS=['commanderId','viceId','strategistId'];");
 const warRoleEnd=stateSource.indexOf('        const isMinisterAvailable =',warRoleStart);
 assert(warRoleStart>=0&&warRoleEnd>warRoleStart, 'war-role collision guard is missing');
@@ -864,4 +899,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.5.6, responsive desktop layout, shared annual budget projection, mandatory recoverable annual defense, terminal-state priority, zero-cost event exits, legacy retirement migration, defensive peace talks, structured war reports, balanced palace audio, selectable 25-stage and classic war rules, cloud save integrity, 173 character IDs, 523 WebP assets, and 11 production audio assets.');
+console.log('Production verification passed: v1.5.6, responsive desktop layout, challenge total-score ranking, shared annual budget projection, mandatory recoverable annual defense, terminal-state priority, zero-cost event exits, legacy retirement migration, defensive peace talks, structured war reports, balanced palace audio, selectable 25-stage and classic war rules, cloud save integrity, 173 character IDs, 523 WebP assets, and 11 production audio assets.');
