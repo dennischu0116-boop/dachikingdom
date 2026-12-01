@@ -1068,8 +1068,8 @@
       {gameDialog&&<GameDialogModal key={gameDialog.id} dialog={gameDialog} onResolve={resolveGameDialog} />}
       <FeedbackMsg />
       
-      <div className="game-topbar bg-stone-900 text-amber-50 p-2 shadow-md sticky top-0 z-40">
-         <div className="game-topbar-inner max-w-6xl mx-auto flex flex-wrap justify-between items-center gap-2">
+      <div className="game-topbar bg-stone-900 text-amber-50 shadow-md">
+         <div className="game-topbar-inner mx-auto flex flex-wrap justify-between items-center gap-2">
             <div className="game-topbar-primary flex min-w-0 flex-wrap items-center gap-2 font-serif text-lg">
                <EmperorAvatar avatar={gameState.emperorAvatar} assets={gameState.emperorAvatarAssets} label={`${gameState.playerName||'皇帝'}頭像`} className="w-10 h-10 rounded-full border-2 border-amber-400 shrink-0" />
                <span className="bg-red-800 px-2 rounded border border-yellow-600">{gameState.eraName}{gameState.year}年</span>
@@ -1090,7 +1090,7 @@
          </div>
       </div>
 
-      <div className="game-content-shell flex-1 max-w-6xl mx-auto w-full p-2 md:p-4 flex flex-col">
+      <div className="game-content-shell flex-1 mx-auto w-full p-2 md:p-4 flex flex-col">
         {currentView === 'THRONE' && (
           <div className="throne-resource-grid grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2 mb-4 text-xs md:text-sm">
             <div className="bg-yellow-50 p-2 rounded border border-yellow-200 flex items-center gap-2 overflow-hidden" title={`國庫 ${Number(gameState.treasury||0).toLocaleString()}兩`}><Coins/> <span className="min-w-0 font-bold break-words">國庫 {Number(gameState.treasury||0).toLocaleString()}</span></div>
@@ -1103,17 +1103,17 @@
 
         <main className="game-main-surface flex-1 relative bg-amber-50 border-4 border-double border-stone-300 rounded-xl shadow-xl overflow-hidden">
            {currentView === 'THRONE' && (
-             <div className="throne-columns grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 p-3 md:p-4 h-full overflow-y-auto">
+             <div className="throne-columns grid gap-4 p-3 md:p-4">
                 {(rescueCandidates.length>0||gameState.annualSummary?.report)&&<div className="col-span-full flex flex-wrap gap-2">
                     {rescueCandidates.length>0&&<button onClick={()=>setFullRescueBatch(rescueBatch)} className="rounded bg-red-900 px-3 py-2 text-sm font-bold text-white">生死待決（{rescueCandidates.length}）</button>}
                     {gameState.annualSummary?.report&&<button onClick={openAnnualSummary} className="rounded bg-stone-700 px-3 py-2 text-sm font-bold text-white">本年摘要</button>}
                 </div>}
-                {getOpenGovernmentPosts(gameState).length > 0 && <div className="col-span-1 md:col-span-2 xl:col-span-3"><VacantPostsBanner /></div>}
-                {(gameState.pendingBattleLines||[]).length > 0 && <div className="col-span-1 md:col-span-2 xl:col-span-3 bg-red-100 border-l-4 border-red-700 p-4 rounded shadow-sm">
+                {getOpenGovernmentPosts(gameState).length > 0 && <div className="col-span-full"><VacantPostsBanner /></div>}
+                {(gameState.pendingBattleLines||[]).length > 0 && <div className="col-span-full bg-red-100 border-l-4 border-red-700 p-4 rounded shadow-sm">
                     <div className="flex flex-wrap items-center justify-between gap-3"><div><b className="text-red-900">⚔️ 邊疆有 {(gameState.pendingBattleLines||[]).length} 條戰線待部署</b><p className="text-xs text-red-800 mt-1">必須完成分兵、指派將領或明確棄守，才能繼續下一年。</p></div><button onClick={()=>setCurrentView('DEFEND')} className="bg-red-900 text-white rounded px-4 py-2 font-bold">前往兵部部署</button></div>
                 </div>}
                 {(dangerousMinisters.length > 0 || dangerousConsorts.length > 0) && (
-                   <div className="col-span-1 md:col-span-2 xl:col-span-3 bg-red-100 border-l-4 border-red-500 p-4 rounded shadow-sm mb-2">
+                   <div className="col-span-full bg-red-100 border-l-4 border-red-500 p-4 rounded shadow-sm mb-2">
                        <div className="flex items-center gap-2 font-bold text-red-800 mb-2"><AlertTriangle/> <span>危機預警</span></div>
                        <div className="space-y-1 text-sm text-red-700">
                            {dangerousMinisters.length > 0 && <div><span className="font-bold">官員忠誠告急：</span>{dangerousMinisters.map(m => `${m.name}(${Math.round(Number(m.loyalty) || 0)})`).join('、')}</div>}
@@ -1122,7 +1122,7 @@
                    </div>
                 )}
 
-                <div className="throne-column">
+                <div className="throne-column throne-column-finance">
                    <div className="bg-white/60 p-3 rounded border border-amber-100">
                       <h3 className="font-bold text-amber-900 mb-2 flex items-center gap-2"><Coins/> 戶部</h3>
                       <div className={`mb-2 rounded border p-2 ${gameState.annualTaxRate>=8?'bg-red-50 border-red-300':gameState.annualTaxRate>=6?'bg-amber-50 border-amber-300':'bg-white border-amber-200'}`}>
@@ -1130,7 +1130,7 @@
                         <div className="mt-1 text-[11px] leading-5">預估人口稅 <b>{calculateYearlyIncome(gameState).pop}</b>兩・年度民心 <b>{signedNumber(getAnnualTaxPolicy(gameState.annualTaxRate).stability)}</b>・人口成長 <b>{signedNumber(getAnnualTaxPolicy(gameState.annualTaxRate).populationGrowth)}%</b></div>
                         {gameState.annualTaxRate>=6&&<div className={`text-[11px] font-bold ${gameState.annualTaxRate>=8?'text-red-700':'text-amber-700'}`}>{gameState.annualTaxRate>=8?'嚴重苛稅：民心與人口將大幅下降':'苛稅：將降低民心與人口成長'}</div>}
                       </div>
-                      <details className={`annual-budget-card mb-2 rounded border p-2 ${budgetTone}`} open>
+                      <details className={`annual-budget-card mb-2 rounded border p-2 ${budgetTone}`}>
                         <summary className="cursor-pointer list-none"><div className="flex flex-wrap items-center justify-between gap-2"><b>📊 下次年結預算</b><span className={`font-bold ${budgetProjection.net>=0?'text-emerald-800':'text-red-800'}`}>{signedSilver(budgetProjection.net)}</span></div>
                           <div className="mt-1 grid grid-cols-2 gap-1 text-[11px]"><span>收入 <b className="text-emerald-800">+{budgetProjection.income.total.toLocaleString()}兩</b></span><span>支出 <b className="text-red-800">-{budgetProjection.expenses.total.toLocaleString()}兩</b></span><span className="col-span-2">結算後國庫 <b>{budgetProjection.projectedTreasury.toLocaleString()}兩</b></span></div></summary>
                         {budgetProjection.projectedTreasury<=0&&<div className="mt-2 rounded bg-red-700 p-2 text-center text-xs font-bold text-white">⚠️ 依目前固定收支，結束本年將破產</div>}
@@ -1157,7 +1157,7 @@
                    </div>
                 </div>
 
-                <div className="throne-column">
+                <div className="throne-column throne-column-court">
                    <div className="bg-white/60 p-3 rounded border border-stone-100">
                       <h3 className="font-bold text-stone-900 mb-2 flex items-center gap-2"><Sword/> 兵部</h3>
                       <button onClick={() => { const recruitment=calculateRecruitment(gameState); if(recruitment.actual<=0){showMessage('人口不足，無法募兵','error');return;} handleAction(10, 200, "募兵", s => { const result=calculateRecruitment(s); return {...s, treasury:s.treasury-200,army:s.army+result.actual,population:roundPopulation(s.population-result.populationCost)}; }); }} className="w-full bg-white border p-2 rounded mb-2 text-left hover:bg-gray-50 flex justify-between items-center gap-2"><span>招兵買馬{calculateRecruitment(gameState).challengeReduction>0&&<small className="block text-red-700">挑戰修正 -{calculateRecruitment(gameState).challengeReduction}%（原{calculateRecruitment(gameState).standardActual}千）</small>}</span><span className="text-[10px] text-gray-500 text-right">軍+{calculateRecruitment(gameState).actual}千・人口-{formatPopulation(calculateRecruitment(gameState).populationCost)}萬・銀-200 (體{val(10)})</span></button>
@@ -1180,7 +1180,7 @@
                    
                 </div>
 
-                <div className="throne-column">
+                <div className="throne-column throne-column-actions">
                    <div className="compact-actions">
                        <button onClick={handleCourt} className="w-full py-2.5 px-2 bg-amber-700 text-white rounded font-bold text-sm shadow hover:bg-amber-600"><Crown/> 上朝聽政 <span className="text-xs">（體-{val(10)}）</span></button>
                       <button onClick={handleAdventure} className="w-full py-2.5 px-2 bg-teal-700 text-white rounded font-bold text-sm shadow hover:bg-teal-600"><Compass/> 微服私訪 <span className="text-xs">（體-{Math.max(0,val(15)-(activeSpecialConsort(gameState,'xi_shi')?2:0))}）</span></button>
@@ -1193,7 +1193,7 @@
                    </div>
                    <button onClick={()=>setCurrentView('TREASURY')} className="w-full py-2 bg-amber-800 text-white rounded font-bold text-sm shadow">🎒 皇家寶庫（{inventoryUsedSlots(gameState.inventory)}/{INVENTORY_CAPACITY}）</button>
                    
-                    <div className="throne-log-panel bg-white/80 border rounded p-2 flex flex-col flex-1 transition-all duration-300">
+                    <div className="throne-log-panel bg-white/80 border rounded p-2 flex flex-col transition-all duration-300">
                       <div className="flex justify-between items-center mb-1 cursor-pointer" onClick={() => setLogExpanded(!logExpanded)}><div className="text-xs font-bold text-gray-400 uppercase tracking-wider">起居注</div>{logExpanded ? <ChevronDown/> : <ChevronUp/>}</div>
                       <div ref={logScrollRef} data-scroll-key="throne-log" onScroll={event=>{const element=event.currentTarget;logWasAtBottomRef.current=element.scrollHeight-element.scrollTop-element.clientHeight<12;}} className="flex-1 text-sm space-y-1 font-serif overflow-y-auto">{(logExpanded ? logs : logs.slice(-100)).map((log, i) => <div key={`${logExpanded?'all':'recent'}-${i}`} className="border-b border-dashed border-gray-100 pb-1">{log}</div>)}<div /></div>
                    </div>

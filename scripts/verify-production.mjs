@@ -53,15 +53,22 @@ assert(warSource.includes('const budgetProjection=calculateAnnualBudget(gameStat
   warSource.includes('📊 下次年結預算')&&warSource.includes('結束本年將破產')&&
   warSource.includes('隨機事件、戰爭、退休與臨時操作不計'),
   'live annual budget summary, bankruptcy warning, or scope note is missing');
-assert(startStyles.includes('.game-app-shell { height:100dvh; min-height:0; overflow:hidden; }')&&
+assert(startStyles.includes('@media(min-width:1280px)')&&
+  startStyles.includes('.game-app-shell { height:100dvh; min-height:0; overflow:hidden; }')&&
+  startStyles.includes('.game-topbar-inner,.game-content-shell { width:min(100%,90rem); max-width:90rem; }')&&
   startStyles.includes('@media(min-width:1024px) and (max-height:900px)')&&
   startStyles.includes('@media(min-width:768px) and (max-width:1099px)')&&
   startStyles.includes('.screen-fixed-actions-space { padding-bottom:calc(min(34dvh,230px) + 1rem); }'),
-  'desktop viewport containment, compact-height mode, top-bar wrapping, or fixed-action clearance is missing');
-assert(warSource.includes('grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3')&&
+  'wide desktop containment, shared width, compact-height mode, top-bar wrapping, or fixed-action clearance is missing');
+assert(warSource.includes('className="throne-columns grid gap-4 p-3 md:p-4"')&&
+  warSource.includes('throne-column throne-column-actions')&&
+  startStyles.includes('.throne-columns { grid-template-columns:repeat(2,minmax(0,1fr)); }')&&
+  startStyles.includes('.throne-columns { grid-template-columns:repeat(3,minmax(0,1fr)); height:100%; overflow-y:auto; scrollbar-gutter:stable; }')&&
+  startStyles.includes('.throne-log-panel { height:clamp(260px,42dvh,520px); min-height:260px; flex:1 1 260px; overflow:hidden; }')&&
+  !warSource.includes('annual-budget-card mb-2 rounded border p-2 ${budgetTone}`} open')&&
   warSource.includes('grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5')&&
   startStyles.includes(':root[data-palace-layout="single"] .throne-columns'),
-  'responsive 3/2/1-column throne layout or resource layout is missing');
+  'responsive 3/2/1-column throne layout, visible chronicle, collapsed budget, or resource layout is missing');
 const warRoleStart=stateSource.indexOf("        const WAR_ROLE_KEYS=['commanderId','viceId','strategistId'];");
 const warRoleEnd=stateSource.indexOf('        const isMinisterAvailable =',warRoleStart);
 assert(warRoleStart>=0&&warRoleEnd>warRoleStart, 'war-role collision guard is missing');
