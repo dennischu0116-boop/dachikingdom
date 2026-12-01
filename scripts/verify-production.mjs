@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.5.6', 'package.json must be v1.5.6');
+assert(packageJson.version === '1.5.7', 'package.json must be v1.5.7');
 assert(manifest.version === 'v1.4.2' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.4.2');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.5.6"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.5.7"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -180,6 +180,18 @@ assert(territoryRuleContext.__enemyHomelandOccupation({provinces:[{id:'owned-a',
 assert(territoryRuleContext.__enemyHomelandOccupation({provinces:[],lostProvinces:[{id:'former-a',name:'甲國舊地',occupier:'甲國'}]},'甲國')===null, 'enemy reclaiming its own homeland must remain an actionable occupier');
 
 const contentSource=read('ClientContent.html');
+assert(contentSource.includes("const armyBasePowerMultiplier=state=>(state?.unlockedTechs||[]).includes('western_movement')?1.5:1")&&
+  (warSource.match(/armyBasePowerMultiplier\(gameState\)/g)||[]).length===3,
+  'Western Movement must multiply base army power in defense, classic attack, and campaign attack');
+assert(contentSource.includes('pendingAnnualAffairs: []')&&read('ClientRules.html').includes('pendingAnnualAffairs:(Array.isArray(saved.pendingAnnualAffairs)')&&
+  stateSource.includes('prepareAnnualAffair(nextState,nextState.dynastyYear)')&&stateSource.includes('annualAffairToEvent(gameState,affair)'),
+  'persistent annual-affair defaults, migration, preparation, or reload delivery are missing');
+assert(contentSource.includes("{text:`令各地自救（免費；${summary(base)}）`")&&contentSource.includes("random()<.12")&&
+  contentSource.includes("Number(state.lastDisasterYear)!==year-1"),
+  'annual disasters must be non-consecutive at 12% and retain a free exit');
+assert(contentSource.includes("drawInventoryItem(['imperial_silk','imperial_gold','jade_ruyi','night_pearl'])")&&
+  contentSource.includes('lastTributeYear:affair.year')&&contentSource.includes('lastForeignTributeYear:affair.year'),
+  'tribute rewards or persistence markers are missing');
 const campaignRuleSource=contentSource.slice(contentSource.indexOf('      const ENEMIES ='),contentSource.indexOf('      const TECHNOLOGIES ='));
 assert(campaignRuleSource.includes("makeCampaignStages('america',['太平洋航線','西部要塞','華盛頓'])"), 'campaign stage definitions are incomplete');
 const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
@@ -190,7 +202,7 @@ const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
   challengeEnemyPowerMultiplier:()=>1,challengePlayerPowerMultiplier:()=>1};
 vm.createContext(campaignRuleContext);
 vm.runInContext(`${campaignRuleSource}
-globalThis.__campaign={ENEMIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
+globalThis.__campaign={ENEMIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,prepareAnnualAffair,diplomacyRelationTier,diplomacyAnnualDecay,enemyInvasionBreakdown,invasionPowerModifier,tributeChanceForRelation,annualDisasterCost,disasterLocalChance,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
 const campaign=campaignRuleContext.__campaign;
 assert(campaign.CAMPAIGN_TOTAL_STAGES===25,'campaign must contain exactly 25 stages');
 const freshCampaign=campaign.normalizeCampaignState({campaignVersion:1,campaignProgress:{},campaignStats:{},provinces:[],lostProvinces:[]});
@@ -221,16 +233,30 @@ assert(contentSource.includes('【舊王朝相容】')&&contentSource.includes('
   'war manual does not explain legacy dynasty classification');
 const annualBase=campaign.normalizeCampaignState({campaignVersion:1,campaignProgress:{},campaignStats:{},provinces:[],lostProvinces:[],enemyDiplomacy:{},royalMarriages:[],unlockedTechs:[],ministers:[],army:50});
 const quietAnnual=campaign.prepareAnnualInvasions(annualBase,1,()=>1);
-assert(quietAnnual.enemyDiplomacy.hui.relation===47,'normal annual relationship decay must be 3');
+assert(quietAnnual.enemyDiplomacy.hui.relation===48,'campaign annual relationship decay must be 2');
 const frontState=structuredClone(annualBase);
 frontState.campaignProgress.hui.cleared=['hui_1'];
-const frontAnnual=campaign.prepareAnnualInvasions(frontState,1,()=>0);
+const frontAnnual=campaign.prepareAnnualInvasions(frontState,3,()=>0);
 assert(frontAnnual.pendingBattleLines.length===1&&frontAnnual.pendingBattleLines[0].kind==='campaign'&&frontAnnual.pendingBattleLines[0].campaignStageId==='hui_1','front counterattack must target only the latest cleared stage');
 const classicAnnualBase=campaign.normalizeCampaignState({campaignVersion:0,provinces:[],lostProvinces:[],conqueredEnemies:[],enemyDiplomacy:{},royalMarriages:[],unlockedTechs:[],ministers:[],army:50});
 const classicQuietAnnual=campaign.prepareAnnualInvasions(classicAnnualBase,1,()=>1);
-assert(classicQuietAnnual.enemyDiplomacy.hui.relation===45,'classic annual relationship decay must remain 5');
-const classicAggressiveAnnual=campaign.prepareAnnualInvasions({...classicAnnualBase,provinces:[{id:'capital',name:'京師',officials:[null,null]}]},1,()=>0);
+assert(classicQuietAnnual.enemyDiplomacy.hui.relation===47,'classic annual relationship decay must be 3');
+const classicAggressiveAnnual=campaign.prepareAnnualInvasions({...classicAnnualBase,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]},3,()=>0);
 assert(classicAggressiveAnnual.pendingBattleLines.every(line=>line.kind!=='campaign'),'classic rules must never create campaign-front counterattacks');
+assert(classicAggressiveAnnual.pendingBattleLines.flatMap(line=>line.attackers).length<=2,'annual invasion must cap attacking countries at two');
+const openingProtected=campaign.prepareAnnualInvasions({...classicAnnualBase,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]},2,()=>0);
+assert(openingProtected.pendingBattleLines.length===0,'dynasty years one and two must be protected from invasion');
+const nationalTruce=campaign.prepareAnnualInvasions({...classicAnnualBase,lastNationalInvasionYear:3,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]},4,()=>0);
+assert(nationalTruce.pendingBattleLines.length===0,'the full year after an invasion must be a national truce');
+assert(campaign.invasionPowerModifier(1.25)===1&&campaign.invasionPowerModifier(1.5)===.8&&campaign.invasionPowerModifier(1.76)===.6,'invasion power bands are incorrect');
+const baseOddsState={...classicAnnualBase,dynastyYear:3,enemyDiplomacy:Object.fromEntries(campaign.ENEMIES.map(enemy=>[enemy.id,{relation:50,lastInvasionYear:null}])),provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]};
+const noInvasionProduct=campaign.ENEMIES.reduce((product,enemy)=>product*(1-campaign.enemyInvasionBreakdown(enemy,baseOddsState,campaign.ENEMIES,3,baseOddsState.provinces[0]).rawChance),1);
+assert(Math.abs((1-noInvasionProduct)-.28)<1e-9,'relation-50 eligible enemies must combine to a 28% raw annual invasion chance');
+assert(campaign.diplomacyRelationTier(19)==='敵對'&&campaign.diplomacyRelationTier(80)==='親善'&&campaign.diplomacyRelationTier(100)==='至交','diplomacy relationship tiers are incorrect');
+assert(campaign.tributeChanceForRelation(80)===.25&&campaign.tributeChanceForRelation(90)===.4&&campaign.tributeChanceForRelation(100)===.6,'tribute relationship chances are incorrect');
+assert(campaign.annualDisasterCost(1)===620&&campaign.annualDisasterCost(100)===2000,'disaster relief cost curve is incorrect');
+const disasterAffair=campaign.prepareAnnualAffair({...classicAnnualBase,dynastyYear:3,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}],pendingBattleLines:[]},3,()=>0);
+assert(disasterAffair?.kind==='disaster'&&disasterAffair.disasterId==='flood','eligible annual disaster must persist as a serializable affair');
 const peaceProvince={id:'capital',name:'京師',officials:[null,null]};
 const oldBattleLine=campaign.normalizeBattleLines([{id:'old',provinceId:'capital',provinceName:'京師',attackers:[{enemyId:'hui',strength:100}]}],[peaceProvince])[0];
 assert(!oldBattleLine.peaceAttempted&&!oldBattleLine.peaceSucceeded&&oldBattleLine.peaceEnvoyId===null&&oldBattleLine.peaceSilver===300,
@@ -899,4 +925,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.5.6, responsive desktop layout, challenge total-score ranking, shared annual budget projection, mandatory recoverable annual defense, terminal-state priority, zero-cost event exits, legacy retirement migration, defensive peace talks, structured war reports, balanced palace audio, selectable 25-stage and classic war rules, cloud save integrity, 173 character IDs, 523 WebP assets, and 11 production audio assets.');
+console.log('Production verification passed: v1.5.7, paced power-aware invasions, diplomatic tribute, annual disasters, persistent annual affairs, corrected Western Movement combat power, responsive desktop layout, challenge total-score ranking, shared annual budget projection, mandatory recoverable annual defense, terminal-state priority, defensive peace talks, structured war reports, balanced palace audio, selectable 25-stage and classic war rules, cloud save integrity, 173 character IDs, 523 WebP assets, and 11 production audio assets.');

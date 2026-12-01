@@ -1907,6 +1907,11 @@
         const nextYear = () => {
           if(rescueCandidates.length){setFullRescueBatch(rescueBatch);return;}
           if((gameState.pendingBattleLines||[]).length){showMessage('請先完成兵部多線防守部署與結算');setCurrentView('DEFEND');return;}
+          if((gameState.pendingAnnualAffairs||[]).length){
+              const affairEvent=annualAffairToEvent(gameState,gameState.pendingAnnualAffairs[0]);
+              if(affairEvent){setCurrentEvent(affairEvent);setCurrentView('MEMORIAL');}
+              showMessage('請先處理本年度天災或邦交進貢');return;
+          }
           if(gameState.pendingRetirementPlan){showMessage('請先完成老臣告老總覽裁決');return;}
           if (gameState.pendingPalaceEvent || gameState.pendingBirthSettlement || gameState.pendingAnnualDraft ||
               (gameState.pendingBabyNames||[]).length || (gameState.pendingHaremNews||[]).length ||
@@ -2200,6 +2205,8 @@
               const annualWar=prepareAnnualInvasions(nextState,nextState.dynastyYear);
               nextState={...nextState,...annualWar};
               annualWar.pendingBattleLines.forEach(line=>addLog(`【邊疆告急】${line.attackers.map(a=>a.name).join('、')}進犯${line.provinceName}，聯軍戰力${line.coalitionStrength}。`));
+              const annualAffair=annualWar.pendingBattleLines.length?null:prepareAnnualAffair(nextState,nextState.dynastyYear);
+              if(annualAffair)nextState={...nextState,pendingAnnualAffairs:[...(nextState.pendingAnnualAffairs||[]),annualAffair]};
               const achievementUpdate = checkAchievements(nextState);
               if (achievementUpdate) nextState = { ...nextState, ...achievementUpdate };
 
@@ -2244,6 +2251,8 @@
                       options: [{ text: "前往兵部部署所有戰線", effect: s => s }]
                   });
                   setCurrentView('MEMORIAL'); 
+              } else if (annualAffair) {
+                  setCurrentEvent(annualAffairToEvent(nextState,annualAffair));setCurrentView('MEMORIAL');
               } else if (!draftOffer) {
                   // 國家事件在沒有選秀／入侵時才抽取，不覆蓋排隊的選秀。
                   // 根據設計，在國家事件發生率下調，提升日常事件機率
@@ -2260,6 +2269,14 @@
                 nextYear();
             }
         },[isGameStarted,gameState.retirementPreparedYear,gameState.pendingRetirementPlan,gameState.dynastyYear]);
+
+        useEffect(()=>{
+            if(!isGameStarted||gameState.gameOver||isTransitioning||currentEvent||(gameState.pendingBattleLines||[]).length)return;
+            const affair=(gameState.pendingAnnualAffairs||[])[0];
+            if(!affair)return;
+            const event=annualAffairToEvent(gameState,affair);
+            if(event){setCurrentEvent(event);setCurrentView('MEMORIAL');}
+        },[isGameStarted,gameState.gameOver,gameState.pendingAnnualAffairs,gameState.pendingBattleLines,isTransitioning,currentEvent]);
 
         const princessMarriageOf = princessId => (gameState.royalMarriages||[]).find(m=>String(m.princessId)===String(princessId));
         const eligiblePrincesses = () => (gameState.royalFamily||[]).filter(person=>person.gender==='female'&&person.alive!==false&&!person.expelled&&Number(person.age)>=16&&!princessMarriageOf(person.id));

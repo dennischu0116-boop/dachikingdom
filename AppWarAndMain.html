@@ -38,7 +38,7 @@
               const cmd=getOfficialStats(line.commanderId),vice=getOfficialStats(line.viceId),strat=getOfficialStats(line.strategistId);
               const weight=strat.specialId==='li_jing'?.75:strat.specialId==='han_xin'?.65:.5;
               const raw=(cmd.military||0)*1.2+(vice.military||0)*.8+((strat.civil||0)+(strat.military||0))*weight;
-              const base=battleTroops(line)*(1+raw/100),regular=(cmd.specialId==='lu_bu'?1.15:1)*(vice.specialId==='wu_qi'?1.12:1);
+              const base=battleTroops(line)*armyBasePowerMultiplier(gameState)*(1+raw/100),regular=(cmd.specialId==='lu_bu'?1.15:1)*(vice.specialId==='wu_qi'?1.12:1);
               const province=gameState.provinces.find(p=>String(p.id)===String(line.provinceId)),defenseBonus=Math.min(.3,(Number(province?.development)||0)/400);
               const rawPowerBeforeLastStand=Math.floor(base*regular*(1+defenseBonus));
               const enemyMultiplier=(vice.specialId==='zhang_fei'?.9:1)*(strat.specialId==='sun_wu'?.9:1);
@@ -189,7 +189,7 @@
           const strategistWeight=strat.specialId==='li_jing'?0.75:strat.specialId==='han_xin'?0.65:0.5;
           const rawPower = (cmd.military || 0) * 1.2 + (vice.military || 0) * 0.8 + ((strat.civil || 0) + (strat.military || 0)) * strategistWeight;
           const leaderBonus = rawPower / 100;
-          const baseFinalPower = Math.floor(gameState.army * (1 + leaderBonus));
+          const baseFinalPower = Math.floor(gameState.army * armyBasePowerMultiplier(gameState) * (1 + leaderBonus));
           const regularPowerMultiplier=(cmd.specialId==='lu_bu'?1.15:1)*(vice.specialId==='wu_qi'?1.12:1)*(mode==='ATTACK'&&strat.specialId==='zhou_yu'?1.10:1);
           const rawPowerBeforeLastStand=Math.floor(baseFinalPower*regularPowerMultiplier);
           const enemyPowerMultiplier=(vice.specialId==='zhang_fei'?0.9:1)*(strat.specialId==='sun_wu'?0.9:1)*(mode==='ATTACK'&&cmd.specialId==='bai_qi'?0.85:1)*(mode==='ATTACK'&&vice.specialId==='xu_da'?0.92:1);
@@ -316,10 +316,15 @@
                                       lostProvinces:newLostProvinces,conqueredEnemies});
                                   const firstUnification = isWin && hasConqueredAllEnemies(territories) &&
                                       !p.unificationGameId && !p.unificationAttributionUnknown && !p.gameWon;
+                                  const diplomacy=normalizeEnemyDiplomacy(p.enemyDiplomacy),oldDiplomacy=diplomacy[target.id];
+                                  if(oldDiplomacy)diplomacy[target.id]={...oldDiplomacy,relation:Math.max(0,Number(oldDiplomacy.relation||0)-20)};
+                                  const royalMarriages=(p.royalMarriages||[]).map(marriage=>marriage.kind==='foreign'&&marriage.enemyId===target.id&&marriage.status==='active'&&!marriage.protectionSuspended?
+                                      {...marriage,status:'suspended',protectionSuspended:true,breachedAtDynastyYear:p.dynastyYear}:marriage);
                                   return { ...p, treasury: p.treasury - 500 + (isWin?lootAmount:0),
                                       energy: p.energy - val(20), army: Math.max(0, p.army - damage),
                                       provinces: territories.provinces, lostProvinces: territories.lostProvinces,
                                       stability: p.stability + (isWin||isDraw?-5:-10),
+                                      enemyDiplomacy:diplomacy,royalMarriages,
                                       conqueredEnemies: territories.conqueredEnemies,
                                       unificationGameId: firstUnification ? p.gameId : p.unificationGameId,
                                       unificationYear: firstUnification ? p.year : p.unificationYear
@@ -379,7 +384,7 @@
       const strategistWeight=strat.specialId==='li_jing'?.75:strat.specialId==='han_xin'?.65:.5;
       const rawPower=(cmd.military||0)*1.2+(vice.military||0)*.8+((strat.civil||0)+(strat.military||0))*strategistWeight;
       const leaderBonus=rawPower/100;
-      const baseFinalPower=Math.floor(gameState.army*(1+leaderBonus));
+      const baseFinalPower=Math.floor(gameState.army*armyBasePowerMultiplier(gameState)*(1+leaderBonus));
       const regularPowerMultiplier=(cmd.specialId==='lu_bu'?1.15:1)*(vice.specialId==='wu_qi'?1.12:1)*(strat.specialId==='zhou_yu'?1.10:1);
       const rawPowerBeforeLastStand=Math.floor(baseFinalPower*regularPowerMultiplier);
       const enemyPowerMultiplier=(vice.specialId==='zhang_fei'?.9:1)*(strat.specialId==='sun_wu'?.9:1)*(cmd.specialId==='bai_qi'?.85:1)*(vice.specialId==='xu_da'?.92:1);
@@ -1108,6 +1113,9 @@
                     {rescueCandidates.length>0&&<button onClick={()=>setFullRescueBatch(rescueBatch)} className="rounded bg-red-900 px-3 py-2 text-sm font-bold text-white">生死待決（{rescueCandidates.length}）</button>}
                 </div>}
                 {openGovernmentPostCount>0&&<VacantPostsBanner className="throne-vacancy-item col-span-full" collapsed={!vacantPostsExpanded} onToggle={()=>setVacantPostsExpanded(value=>!value)} />}
+                {gameState.lastNationalInvasionYear!=null&&Number(gameState.dynastyYear)===Number(gameState.lastNationalInvasionYear)+1&&<div className="col-span-full bg-cyan-50 border-l-4 border-cyan-700 p-3 rounded shadow-sm"><b className="text-cyan-950">🕊️ 本年全國休兵</b><p className="text-xs text-cyan-800 mt-1">去年遭到入侵，本年不會再觸發城市入侵或戰役反攻；仍可由玩家主動出征。</p></div>}
+                {gameState.lastNationalInvasionYear!=null&&Number(gameState.dynastyYear)===Number(gameState.lastNationalInvasionYear)&&<div className="col-span-full bg-cyan-50 border-l-4 border-cyan-700 p-3 rounded shadow-sm"><b className="text-cyan-950">🕊️ 下年度全國休兵</b><p className="text-xs text-cyan-800 mt-1">本年已遭到入侵，下一個完整王朝年度不會再觸發敵軍進攻。</p></div>}
+                {(gameState.pendingAnnualAffairs||[]).length>0&&<div className="col-span-full bg-amber-50 border-l-4 border-amber-700 p-3 rounded shadow-sm"><b className="text-amber-950">📜 年度要務待裁定</b><p className="text-xs text-amber-800 mt-1">天災或邦交進貢尚未處理，完成後才能結束本年。</p></div>}
                 {(gameState.pendingBattleLines||[]).length > 0 && <div className="col-span-full bg-red-100 border-l-4 border-red-700 p-4 rounded shadow-sm">
                     <div className="flex flex-wrap items-center justify-between gap-3"><div><b className="text-red-900">⚔️ 邊疆有 {(gameState.pendingBattleLines||[]).length} 條戰線待部署</b><p className="text-xs text-red-800 mt-1">必須完成分兵、指派將領或明確棄守，才能繼續下一年。</p></div><button onClick={()=>setCurrentView('DEFEND')} className="bg-red-900 text-white rounded px-4 py-2 font-bold">前往兵部部署</button></div>
                 </div>}

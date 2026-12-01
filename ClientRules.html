@@ -940,6 +940,16 @@
                   }:null,
                   enemyDiplomacy:normalizeEnemyDiplomacy(saved.enemyDiplomacy),
                   royalMarriages:Array.isArray(saved.royalMarriages)?saved.royalMarriages:[],
+                  pendingAnnualAffairs:(Array.isArray(saved.pendingAnnualAffairs)?saved.pendingAnnualAffairs:[]).filter(item=>
+                      item&&typeof item.id==='string'&&['disaster','tribute'].includes(item.kind)).map(item=>({
+                          id:item.id,kind:item.kind,year:Math.max(1,Number(item.year)||Number(saved.dynastyYear)||1),
+                          ...(item.kind==='disaster'?{disasterId:ANNUAL_DISASTERS.some(disaster=>disaster.id===item.disasterId)?item.disasterId:'flood',
+                              provinceId:item.provinceId,provinceName:String(item.provinceName||'地方')}:
+                              {enemyId:ENEMIES.some(enemy=>enemy.id===item.enemyId)?item.enemyId:ENEMIES[0].id,enemyName:String(item.enemyName||enemyById(item.enemyId)?.name||'藩邦')})
+                      })).slice(0,3),
+                  lastNationalInvasionYear:saved.lastNationalInvasionYear!=null&&Number.isFinite(Number(saved.lastNationalInvasionYear))?Number(saved.lastNationalInvasionYear):null,
+                  lastDisasterYear:saved.lastDisasterYear!=null&&Number.isFinite(Number(saved.lastDisasterYear))?Number(saved.lastDisasterYear):null,
+                  lastForeignTributeYear:saved.lastForeignTributeYear!=null&&Number.isFinite(Number(saved.lastForeignTributeYear))?Number(saved.lastForeignTributeYear):null,
                   pendingBattleLines:sanitizePendingBattleLines(Array.isArray(saved.pendingBattleLines)?saved.pendingBattleLines:
                       (saved.incomingInvasion?[{id:royalNewId('battle_line'),provinceId:saved.incomingInvasion.provinceId,
                           provinceName:saved.incomingInvasion.provinceName,attackers:[{enemyId:ENEMIES.find(e=>e.name===saved.incomingInvasion.name)?.id||'hui',

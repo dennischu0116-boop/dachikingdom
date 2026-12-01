@@ -1,4 +1,16 @@
       const PALACE_RELEASE_NOTES = [
+          {version:'v1.5.7',title:'天災進貢・邊疆節奏與戰力修正',details:[
+              '王朝前兩年免受主動入侵；每次入侵後下一個完整年度全國休兵，同一敵國另有兩個完整年度冷卻。每年最多兩國進攻，可聯軍或分線。',
+              '邦交50時符合資格各國合計基礎入侵率28%。敵軍／估計防衛戰力比不高於1.25、1.26～1.75、高於1.75時，機率倍率為100%、80%、60%；弱國不另降機率。',
+              '估計防衛戰力採軍隊、最佳可用三軍職、目標省發展、洋務運動與挑戰修正，不預算條件式武將技能；洋務運動現於所有攻守與戰役實際把軍隊基礎戰力乘以1.5。',
+              '邦交新增七級名稱；新版戰役制一般年衰退2、經典制3，有效和親均為1，同文館與王昭君各再減1。兩種制度主動出征均邦交-20。',
+              '敵國入侵一般邦交-15；有效和親背盟合計-25並暫停保障。防守談和成功仍+5；已征服國家凍結外交。',
+              '邦交80以上的合資格國家可能主動進貢，每年最多一國；親善、親密、至交在抽中後分別有25%、40%、60%機率，可選歲幣、珍寶或與民同賀。',
+              '新增水災、旱災、蝗災、地震、疫病；前兩年不發生、無入侵時以12%判定、不連續兩年且每年最多一場。賑濟提供全力、地方辦理與永久可用的免費自救選項。',
+              '年度事件改用可存檔佇列，依入侵、天災、進貢、一般事件順序處理；重新載入不遺失或互相覆蓋。',
+              '禮部顯示邦交等級、下年入侵率、威脅比、倍率、休兵／冷卻、進貢資格及最近紀錄；朝堂顯示休兵與待辦。',
+              '舊存檔缺少新欄位時自動補為無紀錄；既有邦交、婚姻、戰線、城池、兵力、物品及人物完整保留。'
+          ]},
           {version:'v1.5.6',title:'桌面自適應・挑戰總榜・年度收支預估',details:[
               '桌面版主畫面會依瀏覽器視窗的寬度、高度、縮放比例及文字大小自動調整；1280px以上固定為對齊的三欄，中等寬度改為兩欄，玩家既有的單欄朝堂偏好仍優先保留。',
               '頂端、資源列與朝堂共用同一個加寬容器；寬螢幕由中央朝堂獨立捲動，平板與手機改用完整頁面捲動，避免下方功能被裁切。',
@@ -755,11 +767,19 @@
           const latest=campaignLastClearedStage(state,line.campaignEnemyId);
           return !!latest&&latest.id===line.campaignStageId;
       });
-      const initialEnemyDiplomacy = () => Object.fromEntries(ENEMIES.map(enemy=>[enemy.id,{relation:50,lastGiftYear:null}]));
+      const initialEnemyDiplomacy = () => Object.fromEntries(ENEMIES.map(enemy=>[enemy.id,{relation:50,lastGiftYear:null,lastInvasionYear:null,lastTributeYear:null}]));
       const normalizeEnemyDiplomacy = raw => Object.fromEntries(ENEMIES.map(enemy=>{
           const saved=raw&&raw[enemy.id]||{};
-          return [enemy.id,{relation:Math.max(0,Math.min(100,Number.isFinite(Number(saved.relation))?Number(saved.relation):50)),lastGiftYear:saved.lastGiftYear??null}];
+          const yearOrNull=value=>value!=null&&Number.isFinite(Number(value))?Number(value):null;
+          return [enemy.id,{relation:Math.max(0,Math.min(100,Number.isFinite(Number(saved.relation))?Number(saved.relation):50)),
+              lastGiftYear:yearOrNull(saved.lastGiftYear),lastInvasionYear:yearOrNull(saved.lastInvasionYear),lastTributeYear:yearOrNull(saved.lastTributeYear)}];
       }));
+      const diplomacyRelationTier=relation=>{const value=Math.max(0,Math.min(100,Number(relation)||0));return value>=100?'至交':value>=90?'親密':value>=80?'親善':value>=60?'友好':value>=40?'普通':value>=20?'緊張':'敵對';};
+      const diplomacyAnnualDecay=(state,marriageProtected=false)=>{
+          const base=marriageProtected?1:(usesCampaignRules(state)?2:3);
+          const reduction=((state.unlockedTechs||[]).includes('translation_school')?1:0)+(activeSpecialConsort(state,'wang_zhaojun')?1:0);
+          return Math.max(0,base-reduction);
+      };
       const defensePeaceBreakdown=(state,line,minister,offerSilver)=>{
           const offer=DEFENSE_PEACE_OFFERS.find(item=>item.silver===Number(offerSilver))||DEFENSE_PEACE_OFFERS[0];
           const civilBonus=Math.floor(Math.max(0,Number(minister?.civil)||0)*.35);
@@ -806,15 +826,43 @@
           return Math.max(-.15,Math.min(.15,(armyRatio*.5+landRatio*.35+moneyRatio*.15-1)*.15));
       };
       const enemyActualStrength = (enemy,state,year) => Math.max(1,Math.round((enemy.strength+dynastyEnemyGrowth(year))*(1+playerResourceModifier(state,year))));
+      const armyBasePowerMultiplier=state=>(state?.unlockedTechs||[]).includes('western_movement')?1.5:1;
+      const estimatedDefensePower=(state,province=null)=>{
+          const localIds=new Set((state?.provinces||[]).flatMap(item=>(item.officials||[]).filter(Boolean).map(String)));
+          const available=(state?.ministers||[]).filter(minister=>!localIds.has(String(minister.id)));
+          const takeBest=(list,score)=>list.slice().sort((a,b)=>score(b)-score(a))[0]||{id:null,civil:0,military:0};
+          const commander=takeBest(available,item=>Number(item.military)||0);
+          const afterCommander=available.filter(item=>String(item.id)!==String(commander.id));
+          const vice=takeBest(afterCommander,item=>Number(item.military)||0);
+          const afterVice=afterCommander.filter(item=>String(item.id)!==String(vice.id));
+          const strategist=takeBest(afterVice,item=>(Number(item.civil)||0)+(Number(item.military)||0));
+          const raw=(Number(commander.military)||0)*1.2+(Number(vice.military)||0)*.8+
+              ((Number(strategist.civil)||0)+(Number(strategist.military)||0))*.5;
+          const fallbackDevelopment=(state?.provinces||[]).length?(state.provinces.reduce((sum,item)=>sum+(Number(item.development)||0),0)/state.provinces.length):0;
+          const development=Number(province?.development??fallbackDevelopment)||0;
+          const defenseBonus=Math.min(.3,Math.max(0,development)/400);
+          const power=Math.floor(Math.max(0,Number(state?.army)||0)*armyBasePowerMultiplier(state)*(1+raw/100)*(1+defenseBonus)*challengePlayerPowerMultiplier(state));
+          return {power,raw,defenseBonus,commander,vice,strategist};
+      };
+      const invasionPowerModifier=ratio=>ratio>1.75?.6:ratio>1.25?.8:1;
       const relationMultiplier = relation => Math.pow(Math.max(0,(100-Math.max(0,Math.min(100,Number(relation)||0)))/50),1.064);
-      const enemyInvasionChance = (enemy,state,eligibleEnemies) => {
+      const enemyInvasionBreakdown = (enemy,state,eligibleEnemies,targetYear=state?.dynastyYear,province=null) => {
+          const year=Math.max(1,Number(targetYear)||1);
           const diplomacy=normalizeEnemyDiplomacy(state.enemyDiplomacy)[enemy.id];
           const marriage=(state.royalMarriages||[]).find(m=>m.kind==='foreign'&&m.enemyId===enemy.id&&m.status==='active');
           const totalWeight=Math.max(1,(eligibleEnemies||[]).reduce((sum,item)=>sum+(Number(item.aggression)||1),0));
           const marriageMultiplier=marriage&&!marriage.protectionSuspended ? .5 : 1;
           const exponent=(Number(enemy.aggression)||1)*relationMultiplier(diplomacy.relation)*marriageMultiplier/totalWeight;
-          return Math.max(0,Math.min(.95,1-Math.pow(1-.35,exponent)));
+          const rawChance=Math.max(0,Math.min(.95,1-Math.pow(1-.28,exponent)));
+          const baseEnemyPower=enemyActualStrength(enemy,state,year),enemyPower=baseEnemyPower*challengeEnemyPowerMultiplier(state),defense=estimatedDefensePower(state,province);
+          const threatRatio=enemyPower/Math.max(1,defense.power),powerModifier=invasionPowerModifier(threatRatio);
+          const openingProtection=year<=2;
+          const nationalTruce=state.lastNationalInvasionYear!=null&&year<=Number(state.lastNationalInvasionYear)+1;
+          const enemyCooldown=diplomacy.lastInvasionYear!=null&&year<=Number(diplomacy.lastInvasionYear)+2;
+          const chance=openingProtection||nationalTruce||enemyCooldown?0:Math.max(0,Math.min(.95,rawChance*powerModifier));
+          return {chance,rawChance,powerModifier,threatRatio,enemyPower,baseEnemyPower,defensePower:defense.power,openingProtection,nationalTruce,enemyCooldown,marriageMultiplier};
       };
+      const enemyInvasionChance = (enemy,state,eligibleEnemies,targetYear=state?.dynastyYear,province=null) => enemyInvasionBreakdown(enemy,state,eligibleEnemies,targetYear,province).chance;
       const battleOutcome = (winRate,random=Math.random) => {
           const rate=Math.max(0,Math.min(95,Number(winRate)||0));
           if(random()*100<rate){
@@ -844,27 +892,32 @@
           ENEMIES.forEach((enemy,index)=>{
               if(warEnemyDefeated(campaignState,enemy,index))return;
               const protectedMarriage=marriages.find(m=>m.kind==='foreign'&&m.enemyId===enemy.id&&m.status==='active'&&!m.protectionSuspended);
-              const decayReduction=((sourceState.unlockedTechs||[]).includes('translation_school')?1:0)+
-                  (activeSpecialConsort(sourceState,'wang_zhaojun')?1:0);
-              const baseDecay=campaignMode?(protectedMarriage?1:3):(protectedMarriage?2:5);
-              diplomacy[enemy.id]={...diplomacy[enemy.id],relation:Math.max(0,diplomacy[enemy.id].relation-Math.max(0,baseDecay-decayReduction))};
+              const decay=diplomacyAnnualDecay(sourceState,!!protectedMarriage);
+              diplomacy[enemy.id]={...diplomacy[enemy.id],relation:Math.max(0,diplomacy[enemy.id].relation-decay)};
           });
           const threshold=150+targetYear*40;
           const eligible=ENEMIES.filter((enemy,index)=>enemy.strength<=threshold&&!warEnemyDefeated(campaignState,enemy,index));
+          const chanceEligible=eligible.filter(enemy=>diplomacy[enemy.id].lastInvasionYear==null||targetYear>Number(diplomacy[enemy.id].lastInvasionYear)+2);
           const temp=normalizeCampaignState({...sourceState,enemyDiplomacy:diplomacy,royalMarriages:marriages});
           const attacks=[];
-          if((sourceState.provinces||[]).length)eligible.forEach(enemy=>{
-              const chance=enemyInvasionChance(enemy,temp,eligible);
-              if(random()>=chance)return;
-              const province=sourceState.provinces[Math.floor(random()*sourceState.provinces.length)];
-              const strength=enemyActualStrength(enemy,temp,targetYear);
-              attacks.push({enemyId:enemy.id,name:enemy.name,strength,chance,provinceId:province.id,provinceName:province.name});
+          const recordInvasion=enemy=>{
               const marriage=marriages.find(m=>m.kind==='foreign'&&m.enemyId===enemy.id&&m.status==='active'&&!m.protectionSuspended);
               if(marriage){
                   marriages=marriages.map(m=>m.id===marriage.id?{...m,status:'suspended',protectionSuspended:true,breachedAtDynastyYear:targetYear}:m);
-                  diplomacy[enemy.id]={...diplomacy[enemy.id],relation:Math.max(0,diplomacy[enemy.id].relation-25)};
-              }
-          });
+                  diplomacy[enemy.id]={...diplomacy[enemy.id],relation:Math.max(0,diplomacy[enemy.id].relation-25),lastInvasionYear:targetYear};
+              }else diplomacy[enemy.id]={...diplomacy[enemy.id],relation:Math.max(0,diplomacy[enemy.id].relation-15),lastInvasionYear:targetYear};
+          };
+          const shuffled=chanceEligible.slice();
+          for(let index=shuffled.length-1;index>0;index--){const swap=Math.floor(random()*(index+1));[shuffled[index],shuffled[swap]]=[shuffled[swap],shuffled[index]];}
+          if((sourceState.provinces||[]).length)for(const enemy of shuffled){
+              if(attacks.length>=2)break;
+              const province=sourceState.provinces[Math.floor(random()*sourceState.provinces.length)];
+              const detail=enemyInvasionBreakdown(enemy,temp,chanceEligible,targetYear,province);
+              if(random()>=detail.chance)continue;
+              attacks.push({enemyId:enemy.id,name:enemy.name,strength:detail.baseEnemyPower,chance:detail.chance,
+                  threatRatio:detail.threatRatio,powerModifier:detail.powerModifier,provinceId:province.id,provinceName:province.name});
+              recordInvasion(enemy);
+          }
           const grouped=new Map();
           attacks.forEach(attack=>{const key=String(attack.provinceId);if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(attack);});
           const lines=[...grouped.values()].map((items,index)=>{
@@ -876,25 +929,22 @@
           });
           // 城市入侵優先；若本年沒有城市戰線，最多產生一場原敵國收復最前線據點的反攻。
           if(campaignMode&&!lines.length){
-              const frontCandidates=eligible.filter(enemy=>{
+              const frontCandidates=chanceEligible.filter(enemy=>{
                   const progress=campaignEnemyProgress(temp,enemy);
                   return progress.cleared.length>0&&!campaignEnemyComplete(temp,enemy);
               });
               for(const enemy of frontCandidates){
-                  const chance=enemyInvasionChance(enemy,temp,eligible);
-                  if(random()>=chance)continue;
                   const stage=campaignLastClearedStage(temp,enemy);
                   if(!stage)continue;
+                  const detail=enemyInvasionBreakdown(enemy,temp,chanceEligible,targetYear,null);
+                  if(random()>=detail.chance)continue;
                   const strength=campaignStageStrength(enemy,stage,temp,targetYear);
                   lines.push({id:`campaign_${targetYear}_${enemy.id}`,kind:'campaign',provinceId:null,
                       provinceName:`前線・${stage.name}`,campaignEnemyId:enemy.id,campaignStageId:stage.id,
-                      attackers:[{enemyId:enemy.id,name:enemy.name,strength,ratio:1,contribution:strength}],
+                      attackers:[{enemyId:enemy.id,name:enemy.name,strength,ratio:1,contribution:strength,chance:detail.chance,
+                          threatRatio:detail.threatRatio,powerModifier:detail.powerModifier}],
                       coalitionStrength:strength,assignedTroops:0,commanderId:null,viceId:null,strategistId:null,abandon:false});
-                  const marriage=marriages.find(m=>m.kind==='foreign'&&m.enemyId===enemy.id&&m.status==='active'&&!m.protectionSuspended);
-                  if(marriage){
-                      marriages=marriages.map(m=>m.id===marriage.id?{...m,status:'suspended',protectionSuspended:true,breachedAtDynastyYear:targetYear}:m);
-                      diplomacy[enemy.id]={...diplomacy[enemy.id],relation:Math.max(0,diplomacy[enemy.id].relation-25)};
-                  }
+                  recordInvasion(enemy);
                   break;
               }
           }
@@ -909,7 +959,97 @@
               });
               lines[0]={...lines[0],...savedRoles,assignedTroops:lines.length===1?Math.max(0,Number(sourceState.army)||0):0};
           }
-          return {enemyDiplomacy:diplomacy,royalMarriages:marriages,pendingBattleLines:lines};
+          return {enemyDiplomacy:diplomacy,royalMarriages:marriages,pendingBattleLines:lines,
+              lastNationalInvasionYear:lines.length?targetYear:(sourceState.lastNationalInvasionYear??null)};
+      };
+
+      const ANNUAL_DISASTERS=Object.freeze([
+          {id:'flood',name:'水災',icon:'🌊',development:10,populationRate:.0015,stability:6},
+          {id:'drought',name:'旱災',icon:'☀️',development:6,populationRate:.0025,stability:6},
+          {id:'locust',name:'蝗災',icon:'🦗',development:4,populationRate:.0030,stability:7},
+          {id:'earthquake',name:'地震',icon:'🌋',development:12,populationRate:.0020,stability:5},
+          {id:'epidemic',name:'疫病',icon:'🦠',development:2,populationRate:.0040,stability:8}
+      ]);
+      const disasterById=id=>ANNUAL_DISASTERS.find(item=>item.id===id)||ANNUAL_DISASTERS[0];
+      const annualDisasterCost=year=>Math.min(2000,600+Math.max(1,Number(year)||1)*20);
+      const disasterLocalChance=(state,province,disasterId)=>{
+          const governor=(state.ministers||[]).find(item=>String(item.id)===String(province?.officials?.[0]));
+          const inspector=(state.ministers||[]).find(item=>String(item.id)===String(province?.officials?.[1]));
+          const technologyBonus=((state.unlockedTechs||[]).includes('waterworks')&&['flood','drought'].includes(disasterId)?10:0)+
+              ((state.unlockedTechs||[]).includes('grain_transport')&&['drought','locust'].includes(disasterId)?10:0);
+          return Math.min(90,45+Math.floor((Number(state.civil)||0)*.10)+Math.floor((Number(governor?.civil)||0)*.20)+
+              Math.floor((Number(inspector?.civil)||0)*.10)+technologyBonus);
+      };
+      const disasterLosses=(state,affair,factor=1)=>{
+          const disaster=disasterById(affair.disasterId),province=(state.provinces||[]).find(item=>String(item.id)===String(affair.provinceId));
+          let development=disaster.development,populationRate=disaster.populationRate,stability=disaster.stability;
+          if((state.unlockedTechs||[]).includes('waterworks')&&['flood','drought'].includes(disaster.id)){
+              development*=.7;populationRate*=.7;stability*=.7;
+          }
+          if((state.unlockedTechs||[]).includes('grain_transport')&&['drought','locust'].includes(disaster.id))populationRate*=.75;
+          return {province,development:Math.max(0,Math.round(development*factor)),
+              population:Math.max(0,Math.round((Number(state.population)||0)*populationRate*factor*10)/10),
+              stability:Math.max(0,Math.round(stability*factor))};
+      };
+      const tributeChanceForRelation=relation=>Number(relation)>=100?.60:Number(relation)>=90?.40:Number(relation)>=80?.25:0;
+      const prepareAnnualAffair=(state,targetYear,random=Math.random)=>{
+          const year=Math.max(1,Number(targetYear)||1);
+          if(year<=2||(state.pendingBattleLines||[]).length)return null;
+          if(Number(state.lastDisasterYear)!==year-1&&random()<.12&&(state.provinces||[]).length){
+              const disaster=ANNUAL_DISASTERS[Math.floor(random()*ANNUAL_DISASTERS.length)];
+              const province=state.provinces[Math.floor(random()*state.provinces.length)];
+              return {id:`annual_disaster_${year}`,kind:'disaster',year,disasterId:disaster.id,provinceId:province.id,provinceName:province.name};
+          }
+          const diplomacy=normalizeEnemyDiplomacy(state.enemyDiplomacy);
+          const eligible=ENEMIES.filter((enemy,index)=>!warEnemyDefeated(state,enemy,index)&&diplomacy[enemy.id].relation>=80&&
+              (diplomacy[enemy.id].lastInvasionYear==null||year>Number(diplomacy[enemy.id].lastInvasionYear)+2)&&
+              !(state.pendingBattleLines||[]).some(line=>(line.attackers||[]).some(attacker=>attacker.enemyId===enemy.id))&&
+              Number(diplomacy[enemy.id].lastTributeYear)!==year-1);
+          if(!eligible.length)return null;
+          const total=eligible.reduce((sum,enemy)=>sum+Math.max(1,diplomacy[enemy.id].relation),0);
+          let roll=random()*total,chosen=eligible[eligible.length-1];
+          for(const enemy of eligible){roll-=Math.max(1,diplomacy[enemy.id].relation);if(roll<=0){chosen=enemy;break;}}
+          if(random()>=tributeChanceForRelation(diplomacy[chosen.id].relation))return null;
+          return {id:`annual_tribute_${year}_${chosen.id}`,kind:'tribute',year,enemyId:chosen.id,enemyName:chosen.name};
+      };
+      const completeAnnualAffair=(state,id)=>({...state,pendingAnnualAffairs:(state.pendingAnnualAffairs||[]).filter(item=>item.id!==id)});
+      const applyAnnualDisasterChoice=(state,affair,choice,random=Math.random)=>{
+          const fullCost=annualDisasterCost(affair.year),localCost=Math.floor(fullCost/2);
+          const localChance=disasterLocalChance(state,(state.provinces||[]).find(item=>String(item.id)===String(affair.provinceId)),affair.disasterId);
+          const success=choice!=='local'||random()*100<localChance;
+          const factor=choice==='full'?.25:choice==='local'&&success?.5:1;
+          const cost=choice==='full'?fullCost:choice==='local'?localCost:0,loss=disasterLosses(state,affair,factor);
+          const disaster=disasterById(affair.disasterId);
+          const next=completeAnnualAffair({...state,treasury:(Number(state.treasury)||0)-cost,
+              provinces:(state.provinces||[]).map(item=>String(item.id)===String(affair.provinceId)?{...item,development:Math.max(0,(Number(item.development)||0)-loss.development)}:item),
+              population:roundPopulation((Number(state.population)||0)-loss.population),stability:(Number(state.stability)||0)-loss.stability,
+              lastDisasterYear:affair.year},affair.id);
+          const method=choice==='full'?'朝廷全力賑濟':choice==='local'?(success?'地方官辦理成功':'地方官辦理失敗'):'各地自救';
+          return {...next,logsAdd:`【${disaster.name}】${affair.provinceName}${method}，銀-${cost}、發展-${loss.development}、人口-${formatPopulation(loss.population)}萬、民心-${loss.stability}。`};
+      };
+      const annualAffairToEvent=(state,affair)=>{
+          if(!affair)return null;
+          if(affair.kind==='tribute'){
+              const relation=normalizeEnemyDiplomacy(state.enemyDiplomacy)[affair.enemyId]?.relation??50;
+              const silver=600+Math.max(0,relation-80)*10;
+              const finish=(source,gain,patch)=>{const diplomacy=normalizeEnemyDiplomacy(source.enemyDiplomacy),old=diplomacy[affair.enemyId];
+                  diplomacy[affair.enemyId]={...old,relation:Math.min(100,old.relation+gain),lastTributeYear:affair.year};
+                  return completeAnnualAffair({...source,...patch,enemyDiplomacy:diplomacy,lastForeignTributeYear:affair.year},affair.id);};
+              return {id:affair.id,title:`🎁 ${affair.enemyName}遣使進貢`,description:`${affair.enemyName}因邦交深厚，遣使入京進貢。\n目前邦交 ${Math.round(relation)}（${diplomacyRelationTier(relation)}），請決定如何接納。`,options:[
+                  {text:`收納歲幣（銀+${silver}、邦交+2）`,effect:s=>({...finish(s,2,{treasury:(Number(s.treasury)||0)+silver}),logsAdd:`【邦交進貢】${affair.enemyName}進獻歲幣${silver}兩，邦交+2。`})},
+                  {text:'收納珍寶（隨機貢品、邦交+3）',effect:s=>{const item=drawInventoryItem(['imperial_silk','imperial_gold','jade_ruyi','night_pearl']);return {...grantInventoryItem(finish(s,3,{}),item,`${affair.enemyName}進貢`),logsAdd:`【邦交進貢】${affair.enemyName}進獻珍寶，邦交+3。`};}},
+                  {text:'厚加撫慰、與民同賀（民心+6、邦交+6）',effect:s=>({...finish(s,6,{stability:(Number(s.stability)||0)+6}),logsAdd:`【邦交進貢】厚加撫慰${affair.enemyName}使團，民心+6、邦交+6。`})}
+              ]};
+          }
+          const disaster=disasterById(affair.disasterId),fullCost=annualDisasterCost(affair.year),localCost=Math.floor(fullCost/2);
+          const province=(state.provinces||[]).find(item=>String(item.id)===String(affair.provinceId));
+          const chance=disasterLocalChance(state,province,affair.disasterId),full=disasterLosses(state,affair,.25),local=disasterLosses(state,affair,.5),base=disasterLosses(state,affair,1);
+          const summary=loss=>`發展-${loss.development}、人口-${formatPopulation(loss.population)}萬、民心-${loss.stability}`;
+          return {id:affair.id,title:`${disaster.icon} ${affair.provinceName}${disaster.name}`,description:`${affair.provinceName}急報${disaster.name}，必須立即裁定賑濟方式。\n完整損失：${summary(base)}`,options:[
+              {text:`朝廷全力賑濟（銀-${fullCost}；${summary(full)}）`,disabled:Number(state.treasury)<fullCost,effect:s=>applyAnnualDisasterChoice(s,affair,'full')},
+              {text:`交地方官辦理（銀-${localCost}；成功率${chance}%；成功時${summary(local)}）`,disabled:Number(state.treasury)<localCost,effect:s=>applyAnnualDisasterChoice(s,affair,'local')},
+              {text:`令各地自救（免費；${summary(base)}）`,effect:s=>applyAnnualDisasterChoice(s,affair,'self')}
+          ]};
       };
 
       // === 戰爭領土保護 ===
@@ -1126,6 +1266,10 @@
         enemyDiplomacy: initialEnemyDiplomacy(),
         royalMarriages: [],
         pendingBattleLines: [],
+        pendingAnnualAffairs: [],
+        lastNationalInvasionYear: null,
+        lastDisasterYear: null,
+        lastForeignTributeYear: null,
         campaignVersion: CAMPAIGN_RULES_VERSION,
         campaignProgress: {},
         campaignStats: emptyCampaignStats(),
@@ -1260,6 +1404,13 @@
       TUTORIAL_CONTENT.WAR.desc += '\n\n【年度邊疆強制處理】\n● 年度入侵告急後必須完成所有戰線，才能返回朝堂或前往其他玩法；重新讀取本機或雲端存檔仍會自動回到兵部。設定、音量、玩法說明及存檔功能仍可使用。\n● 每條戰線可迎戰、談和或免費棄守。零兵力、無官員或銀兩不足時仍可棄守完成；讀檔與結算前會自動移除不存在省份、重複敵軍及已失效的前線反攻。';
       TUTORIAL_CONTENT.HAREM.desc += '\n\n【強制事件資源保底】\n● 妃嬪省親、病危、失寵危機與宮鬥裁決都保留0兩處置；即使國庫已是負數，免費選項仍可執行。無法辨識的舊版宮廷待決可免費暫緩並扣民心2點。';
       TUTORIAL_CONTENT.MINISTERS.desc += '\n● 舊存檔若仍有逐人退休待決，讀取後會自動轉成現行老臣告老總覽；准退免費，不會因年結按鈕停用而卡住。';
+      TUTORIAL_CONTENT.DIPLOMACY.desc = TUTORIAL_CONTENT.DIPLOMACY.desc
+          .replace('一般每年自然下降5；有效和親期間每年只下降2。','新版戰役制一般每年自然下降2、經典制下降3；有效和親期間均下降1。')
+          .replace('新版25關戰役制的一般邦交每年下降3、有效和親下降1；','新版25關戰役制的一般邦交每年下降2、有效和親下降1；')
+          .replace('經典10國單戰制保留原規則：一般邦交每年下降5、有效和親下降2；主動出征本身不另外扣除邦交。','經典10國單戰制一般邦交每年下降3、有效和親下降1；主動出征同樣使目標國邦交-20並暫停有效和親保障。');
+      TUTORIAL_CONTENT.WAR.desc += '\n\n【入侵節奏與戰力】\n● 王朝第1、2年不會遭主動入侵；發生入侵後下一個完整王朝年度全國休兵，同一敵國再多冷卻一個完整年度。每年最多兩國進攻，玩家仍可在休兵期間主動出征。\n● 邦交50時，符合資格各國合計基礎入侵率為28%。敵軍／我國估計防衛戰力比不高於1.25、介於1.26～1.75、高於1.75時，機率倍率依序為1、0.8、0.6；弱國不另減機率。估計防衛戰力使用軍隊、最佳可用三軍職、目標省發展、洋務運動與挑戰修正，不計條件式武將技能。\n● 洋務運動把攻擊、防守與前線戰役的軍隊基礎戰力乘以1.5，不改兵力人數、傷亡或維持費。';
+      TUTORIAL_CONTENT.DIPLOMACY.desc += '\n\n【邦交等級、入侵與進貢】\n● 0～19敵對、20～39緊張、40～59普通、60～79友好、80～89親善、90～99親密、100至交。敵國入侵一般邦交-15；有效和親背盟合計-25，不重複加扣。\n● 禮部顯示下年入侵率、威脅比、機率倍率、冷卻、進貢資格與最近紀錄。未征服國家邦交80以上、近兩個完整年度未入侵、前一年未進貢且沒有待處理戰線時可成為候選。\n● 按邦交加權抽一國後，親善25%、親密40%、至交60%觸發，每年最多一次。三種免費選擇分別獲得歲幣與邦交+2、隨機珍寶與邦交+3，或民心+6與邦交+6。';
+      TUTORIAL_CONTENT.PROVINCES.desc += '\n\n【年度天災】\n● 王朝前兩年不發生；只有當年沒有入侵時以12%判定，不連續兩年、每年最多一省一場。\n● 全力賑濟費用為600＋王朝年×20、最高2,000兩，損失減少75%；交地方官辦理付一半，成功時損失減少50%、失敗承受全額；令各地自救免費且永遠可選。成功率＝45＋皇帝文治10%＋總督文治20%＋巡撫文治10%＋科技，最高90%。\n● 河工水利使水災、旱災損失減少30%並使地方成功率+10；漕運整頓使旱災、蝗災人口損失減少25%並使成功率+10。';
 
       const generateName = (isBoy, existingNames = []) => {
         const n = isBoy ? ['弘', '永', '綿', '奕', '載', '胤', '福', '玄', '岳'] : ['固倫', '和碩', '榮壽', '莊靜'];
