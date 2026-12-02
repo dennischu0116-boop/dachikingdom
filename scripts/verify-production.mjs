@@ -210,7 +210,8 @@ assert(courtSource.includes('pendingEvent:null')&&courtSource.includes("status:'
   'court event persistence, explicit abandonment, or court routing is missing');
 assert(stateSource.includes('setCourtResolution({event:result.event')&&
   read('AppGovernment.html').includes("courtResolution.kind==='check'?(courtResolution.success?'✓ 處理成功':'✕ 處理未成功')")&&
-  read('AppGovernment.html').includes('御前處理結果')&&read('AppGovernment.html').includes('本次數值變化'),
+  read('AppGovernment.html').includes('御前處理結果')&&read('AppGovernment.html').includes('本次數值變化')&&
+  read('AppGovernment.html').includes('onClick={()=>setCourtResolution(null)}')&&read('AppGovernment.html').includes('返回上朝政務總覽'),
   'court decisions must remain on a structured result card until the player returns to court');
 assert(courtSource.includes('agriculture:Math.min(.3')&&courtSource.includes('commerce:Math.min(.3')&&
   courtSource.includes('Number(income.total||0)*.4')&&courtSource.includes('Math.max(0,15-totalStabilityLoss)')&&
