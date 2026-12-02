@@ -60,6 +60,24 @@ assert(read('ClientContent.html').includes("version:'v1.6.0'")&&
   'v1.6.0 release notes or court manual updates are missing');
 assert(read('CodeSave.js').includes('campaignRulesVersion: qcsCampaignRulesVersion_(g)')&&read('CodeSave.js').includes('QCS_CAMPAIGN_RULES_INTRODUCED_AT_'), 'cloud slot summary does not apply the legacy dynasty war-rules migration');
 const stateSource=read('AppState.html'),warSource=read('AppWarAndMain.html');
+const rulesSource=read('ClientRules.html');
+const grainReliefRule=rulesSource.match(/const calculateGrainReliefCost = population => [^\n]+;/)?.[0];
+assert(grainReliefRule,'population-scaled grain-relief cost rule is missing');
+const grainReliefContext={globalThis:{}};
+grainReliefContext.globalThis=grainReliefContext;
+vm.runInNewContext(`${grainReliefRule}\nglobalThis.__calculateGrainReliefCost=calculateGrainReliefCost;`,grainReliefContext);
+assert(grainReliefContext.__calculateGrainReliefCost(3000)===600&&
+  grainReliefContext.__calculateGrainReliefCost(6000)===900&&
+  grainReliefContext.__calculateGrainReliefCost(10000)===1300&&
+  grainReliefContext.__calculateGrainReliefCost(30000)===3300&&
+  grainReliefContext.__calculateGrainReliefCost(60000)===6300&&
+  grainReliefContext.__calculateGrainReliefCost(60383.4)===6340,
+  'population-scaled grain-relief cost calculation is incorrect');
+assert(warSource.includes('handleAction(8, calculateGrainReliefCost(gameState.population), "賑糧"')&&
+  warSource.includes('treasury: s.treasury-calculateGrainReliefCost(s.population)')&&
+  warSource.includes('銀-{calculateGrainReliefCost(gameState.population)}')&&
+  read('ClientContent.html').includes('銀兩消耗＝300＋目前人口×0.1，再向上取整至10兩'),
+  'grain-relief action, live cost display, or gameplay manual is out of sync');
 assert(stateSource.includes('const calculateAnnualBudget = (currentState,specialState=currentState) =>')&&
   stateSource.includes('const annualBudget = calculateAnnualBudget(tempStateForIncome,gameState);')&&
   stateSource.includes('const totalExpenses = annualBudget.expenses.total;'),

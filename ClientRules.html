@@ -290,6 +290,7 @@
       };
       const emperorPolicyBonus = (state, stat) => Math.min(20,Math.floor(Math.max(0, Number(state?.[stat])||0)/10));
       const improvePositive = (amount, state, stat) => Math.round(Math.max(0,Number(amount)||0)*(1+emperorPolicyBonus(state,stat)/100));
+      const calculateGrainReliefCost = population => Math.ceil((300+Math.max(0,Number(population)||0)*.1)/10)*10;
       const getAcademyKey = (state,child) => String(child?.royalId || royalIdOf(child,state));
       const getAcademyRecord = (state, royalId) => (state.academyRecords||{})[String(royalId)] || null;
       const royalAcademyEligibilityIssue = (state, child) => {
