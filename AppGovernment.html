@@ -562,8 +562,18 @@
         };
         const CorruptionView = () => {
             const cases=(gameState.corruptionCases||[]).slice().sort((a,b)=>Number(b.dynastyYear||0)-Number(a.dynastyYear||0));
-            const openCases=cases.filter(c=>['uninvestigated','investigating','evidence'].includes(c.status));
-            const selected=cases.find(c=>String(c.id)===String(selectedCorruptionCaseId))||openCases[0]||cases[0]||null;
+            const investigationCases=cases.filter(c=>['uninvestigated','investigating'].includes(c.status));
+            const judgmentCases=cases.filter(c=>c.status==='evidence');
+            const completedStatuses=['lenient','convicted','convicted_no_rate','wrongful','cleared'];
+            const completedCases=cases.filter(c=>completedStatuses.includes(c.status));
+            const caseTabs=[
+                {id:'investigation',label:'待調查',cases:investigationCases},
+                {id:'judgment',label:'待裁決',cases:judgmentCases},
+                {id:'completed',label:'已完成',cases:completedCases}
+            ];
+            const visibleCases=caseTabs.find(tab=>tab.id===corruptionCaseTab)?.cases||investigationCases;
+            const selected=visibleCases.find(c=>String(c.id)===String(selectedCorruptionCaseId))||visibleCases[0]||null;
+            const statusLabel=c=>c.status==='uninvestigated'?'尚未調查':c.status==='investigating'?'調查中':c.status==='evidence'?(c.falseAccusationExposed?'待裁決・已查明誣告':'待裁決・確切罪證'):c.status==='lenient'?'從寬結案':c.status==='convicted'?'正式定罪':c.status==='convicted_no_rate'?'強行判刑（未減率）':c.status==='wrongful'?'冤案':c.status==='cleared'?'昭雪／結案':c.status;
             const selectedCurrentMinister=selected?(gameState.ministers||[]).find(m=>String(m.id)===String(selected.officialId)):null;
             const selectedArchivedMinister=selected?(gameState.retiredMinisters||[]).find(m=>String(m.id)===String(selected.officialId)):null;
             const selectedOfficialSnapshot=selected?.officialSnapshot||selectedCurrentMinister||selectedArchivedMinister||null;
@@ -582,7 +592,6 @@
             const decay=Math.floor(oldYears/5)*5*(hasBaoZheng?0.5:1);
             const simpleChance=Math.max(10,Math.min(95,45-decay+(hasDiRenjie?10:0)));
             const fullChance=Math.max(45,Math.min(95,70-decay+(hasDiRenjie?10:0)));
-            const canDecide=selected&&['evidence','investigating','uninvestigated'].includes(selected.status);
             return <div className="h-full bg-stone-100 flex flex-col overflow-hidden relative"><ResourceBar/><div className="p-4 flex-1 overflow-y-auto">
                 <button onClick={()=>setCurrentView('THRONE')} className="screen-page-return font-bold mb-4 text-stone-800">← 返回朝堂</button>
                 <h2 className="text-2xl text-center font-serif text-red-950 mb-2">軍機處・密查貪官</h2>
@@ -595,14 +604,18 @@
                 </div>
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
                     <div className="lg:col-span-1 bg-white border rounded-lg p-3">
-                        <div className="flex justify-between items-center mb-2"><h3 className="font-bold text-red-950">密奏與案件</h3><span className="text-xs text-slate-500">待查 {openCases.length} 件</span></div>
+                        <div className="flex justify-between items-center mb-2"><h3 className="font-bold text-red-950">密奏與案件</h3><span className="text-xs text-slate-500">共 {cases.length} 件</span></div>
+                        <div className="grid grid-cols-3 gap-1 mb-3" role="tablist" aria-label="貪腐案件分類">
+                            {caseTabs.map(tab=><button key={tab.id} type="button" role="tab" aria-selected={corruptionCaseTab===tab.id} onClick={()=>setCorruptionCaseTab(tab.id)} className={`rounded px-2 py-2 text-xs font-bold ${corruptionCaseTab===tab.id?'bg-red-900 text-white':'bg-stone-100 text-stone-700 hover:bg-stone-200'}`}>{tab.label}<span className={`ml-1 rounded-full px-1.5 py-0.5 ${corruptionCaseTab===tab.id?'bg-white/20':'bg-white'}`}>{tab.cases.length}</span></button>)}
+                        </div>
                         <div className="space-y-2 max-h-[55vh] overflow-y-auto">
                             {cases.length===0&&<div className="text-sm text-slate-500 p-3">目前尚無貪官案件。年度結算時，任職官員可能發生貪污或收到誣告密奏。</div>}
-                            {cases.map(c=><button key={c.id} onClick={()=>setSelectedCorruptionCaseId(c.id)} className={`w-full text-left rounded border p-2 ${String(selected?.id)===String(c.id)?'border-red-700 bg-red-50':'border-stone-200 bg-stone-50'}`}>
+                            {cases.length>0&&visibleCases.length===0&&<div className="text-sm text-slate-500 p-3 text-center">此分類目前沒有案件。</div>}
+                            {visibleCases.map(c=><button key={c.id} onClick={()=>setSelectedCorruptionCaseId(c.id)} className={`w-full text-left rounded border p-2 ${String(selected?.id)===String(c.id)?'border-red-700 bg-red-50':'border-stone-200 bg-stone-50'}`}>
                                 <div className="flex justify-between gap-2"><b>{c.officialName}</b><span className="text-[11px] text-slate-500">{getCorruptionScaleName(getEffectiveCorruptionScale(c))}</span></div>
                                 <div className="text-xs text-slate-600">{c.isFalseAccusation?'匿名密奏／待查':'個別貪污'}｜{c.dynastyYear}年｜涉案 {Number(c.amount||0).toLocaleString()}兩</div>
                                 <div className="text-[10px] text-slate-500 mt-1">職位：{(c.postLabels||[]).join('、')||'職務資料未保存'}</div>
-                                <div className="text-[11px] text-red-800 mt-1">{c.status==='uninvestigated'?'尚未調查':c.status==='investigating'?'調查中':c.status==='evidence'?'已有線索／證據':c.status==='lenient'?'從寬結案':c.status==='convicted'?'正式定罪':c.status==='convicted_no_rate'?'強行判刑（未減率）':c.status==='wrongful'?'冤案':c.status==='cleared'?'昭雪／結案':c.status}</div>
+                                <div className="text-[11px] text-red-800 mt-1">{statusLabel(c)}</div>
                             </button>)}
                         </div>
                     </div>

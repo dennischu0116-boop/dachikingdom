@@ -150,6 +150,7 @@
         const [ministerDetailId,setMinisterDetailId] = useState(null);
         const [marriageDialog,setMarriageDialog] = useState(null);
         const [selectedCorruptionCaseId,setSelectedCorruptionCaseId] = useState(null);
+        const [corruptionCaseTab,setCorruptionCaseTab] = useState('investigation');
         const [academyBatchOpen,setAcademyBatchOpen]=useState(false);
         const [academyBatchIds,setAcademyBatchIds]=useState([]);
         const [showBeautyRegistry,setShowBeautyRegistry]=useState(false);
@@ -189,6 +190,7 @@
         const [cloudRevision, setCloudRevision] = useState(0);
         const [cloudName, setCloudName] = useState('');
         const [cloudBusy, setCloudBusy] = useState(false);
+        const [manualCloudSyncing, setManualCloudSyncing] = useState(false);
         const [cloudStatus, setCloudStatus] = useState('遊客模式');
         const [cloudSavedAt, setCloudSavedAt] = useState('');
         const [cloudOperation, setCloudOperation] = useState('');
@@ -891,6 +893,18 @@
             return succeeded;
         };
         cloudSyncRef.current=cloudSync;
+        const syncCloudNow = async () => {
+            if(cloudActionRef.current||cloudWritingRef.current||manualCloudSyncing)return;
+            setManualCloudSyncing(true);
+            beginCloudAction(`正在同步雲端槽位 ${cloudSlot}…`);
+            try{
+                const ok=await cloudSync(true);
+                if(ok)showMessage(`雲端槽位 ${cloudSlot} 同步完成`,'success');
+            }finally{
+                setManualCloudSyncing(false);
+                endCloudAction();
+            }
+        };
         const retryCloudGuard = async () => {
             if(!cloudToken){setShowCloudPanel(true);return;}
             if(cloudActionRef.current||cloudWritingRef.current)return;

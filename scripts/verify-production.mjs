@@ -43,6 +43,21 @@ assert(startStyles.includes('@media(max-width:1023px)')&&startStyles.includes('.
 assert(startStyles.includes('.start-screen-fieldset { min-height:0; flex:1 1 auto; overflow:auto')&&startStyles.includes('.start-challenge-panel { max-height:clamp('), 'start screen overflow containment is missing');
 assert(shellSource.includes('新版25關戰役制')&&shellSource.includes('經典10國單戰制')&&shellSource.includes('campaignVersion})'), 'new-game war rules selector is missing');
 assert(read('AppWarAndMain.html').includes("usesCampaignRules(gameState)?CampaignWarView():<WarView mode=\"ATTACK\" />"), 'war screen does not route by the locked rules version');
+assert(read('AppState.html').includes("const syncCloudNow = async () =>")&&
+  read('AppState.html').includes("showMessage(`雲端槽位 ${cloudSlot} 同步完成`,'success')")&&
+  read('AppModals.html').includes("onClick={syncCloudNow}")&&read('AppModals.html').includes("manualCloudSyncing?'同步中…':'立即同步'"),
+  'manual cloud sync progress or success feedback is missing');
+assert(read('AppGovernment.html').includes("{id:'investigation',label:'待調查',cases:investigationCases}")&&
+  read('AppGovernment.html').includes("{id:'judgment',label:'待裁決',cases:judgmentCases}")&&
+  read('AppGovernment.html').includes("{id:'completed',label:'已完成',cases:completedCases}")&&
+  read('AppGovernment.html').includes("const completedStatuses=['lenient','convicted','convicted_no_rate','wrongful','cleared']"),
+  'corruption case classification tabs or final statuses are missing');
+assert(read('AppWarAndMain.html').includes('待調查 {(gameState.corruptionCases||[])')&&
+  read('AppWarAndMain.html').includes("待裁決 {(gameState.corruptionCases||[]).filter(c=>c.status==='evidence').length}"),
+  'throne corruption counts are not separated');
+assert(read('ClientContent.html').includes("version:'v1.5.7'")&&
+  read('ClientContent.html').includes('【立即同步】')&&read('ClientContent.html').includes('【案件分類】'),
+  'v1.5.7 release notes or manual updates are missing');
 assert(read('CodeSave.js').includes('campaignRulesVersion: qcsCampaignRulesVersion_(g)')&&read('CodeSave.js').includes('QCS_CAMPAIGN_RULES_INTRODUCED_AT_'), 'cloud slot summary does not apply the legacy dynasty war-rules migration');
 const stateSource=read('AppState.html'),warSource=read('AppWarAndMain.html');
 assert(stateSource.includes('const calculateAnnualBudget = (currentState,specialState=currentState) =>')&&
@@ -925,4 +940,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.5.7, paced power-aware invasions, diplomatic tribute, annual disasters, persistent annual affairs, corrected Western Movement combat power, responsive desktop layout, challenge total-score ranking, shared annual budget projection, mandatory recoverable annual defense, terminal-state priority, defensive peace talks, structured war reports, balanced palace audio, selectable 25-stage and classic war rules, cloud save integrity, 173 character IDs, 523 WebP assets, and 11 production audio assets.');
+console.log('Production verification passed: v1.5.7, paced power-aware invasions, diplomatic tribute, annual disasters, persistent annual affairs, corrected Western Movement combat power, manual cloud sync feedback, classified corruption cases, responsive desktop layout, challenge total-score ranking, shared annual budget projection, mandatory recoverable annual defense, terminal-state priority, zero-cost event exits, legacy retirement migration, defensive peace talks, structured war reports, balanced palace audio, selectable 25-stage and classic war rules, cloud save integrity, 173 character IDs, 523 WebP assets, and 11 production audio assets.');

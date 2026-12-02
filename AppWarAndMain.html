@@ -1160,7 +1160,7 @@
                    <div className="bg-white/60 p-3 rounded border border-blue-100">
                       <h3 className="font-bold text-blue-900 mb-2 flex items-center gap-2"><Briefcase/> 吏部</h3>
                       <button onClick={() => setCurrentView('MINISTERS')} className="w-full bg-blue-100 border-blue-200 border p-2 rounded text-left text-blue-900">中央與百官 (任命/科舉)</button>
-                      <button onClick={() => setCurrentView('CORRUPTION')} className="w-full bg-red-100 border-red-300 border p-2 rounded text-left text-red-900 mt-2">🏮 軍機處・貪官密查 ({(gameState.corruptionCases||[]).filter(c=>['uninvestigated','investigating','evidence'].includes(c.status)).length} 件待查)</button>
+                      <button onClick={() => setCurrentView('CORRUPTION')} className="w-full bg-red-100 border-red-300 border p-2 rounded text-left text-red-900 mt-2">🏮 軍機處・貪官密查（待調查 {(gameState.corruptionCases||[]).filter(c=>['uninvestigated','investigating'].includes(c.status)).length}・待裁決 {(gameState.corruptionCases||[]).filter(c=>c.status==='evidence').length}）</button>
                    </div>
                 </div>
 
