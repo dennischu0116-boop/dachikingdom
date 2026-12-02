@@ -1115,7 +1115,7 @@
                 {openGovernmentPostCount>0&&<VacantPostsBanner className="throne-vacancy-item col-span-full" collapsed={!vacantPostsExpanded} onToggle={()=>setVacantPostsExpanded(value=>!value)} />}
                 {gameState.lastNationalInvasionYear!=null&&Number(gameState.dynastyYear)===Number(gameState.lastNationalInvasionYear)+1&&<div className="col-span-full bg-cyan-50 border-l-4 border-cyan-700 p-3 rounded shadow-sm"><b className="text-cyan-950">🕊️ 本年全國休兵</b><p className="text-xs text-cyan-800 mt-1">去年遭到入侵，本年不會再觸發城市入侵或戰役反攻；仍可由玩家主動出征。</p></div>}
                 {gameState.lastNationalInvasionYear!=null&&Number(gameState.dynastyYear)===Number(gameState.lastNationalInvasionYear)&&<div className="col-span-full bg-cyan-50 border-l-4 border-cyan-700 p-3 rounded shadow-sm"><b className="text-cyan-950">🕊️ 下年度全國休兵</b><p className="text-xs text-cyan-800 mt-1">本年已遭到入侵，下一個完整王朝年度不會再觸發敵軍進攻。</p></div>}
-                {(gameState.pendingAnnualAffairs||[]).length>0&&<div className="col-span-full bg-amber-50 border-l-4 border-amber-700 p-3 rounded shadow-sm"><b className="text-amber-950">📜 年度要務待裁定</b><p className="text-xs text-amber-800 mt-1">天災或邦交進貢尚未處理，完成後才能結束本年。</p></div>}
+                {(gameState.pendingAnnualAffairs||[]).length>0&&<div className="col-span-full bg-amber-50 border-l-4 border-amber-700 p-3 rounded shadow-sm"><b className="text-amber-950">📜 邦交進貢待裁定</b><p className="text-xs text-amber-800 mt-1">外邦使節仍在候旨，完成裁定後才能結束本年。</p></div>}
                 {(gameState.pendingBattleLines||[]).length > 0 && <div className="col-span-full bg-red-100 border-l-4 border-red-700 p-4 rounded shadow-sm">
                     <div className="flex flex-wrap items-center justify-between gap-3"><div><b className="text-red-900">⚔️ 邊疆有 {(gameState.pendingBattleLines||[]).length} 條戰線待部署</b><p className="text-xs text-red-800 mt-1">必須完成分兵、指派將領或明確棄守，才能繼續下一年。</p></div><button onClick={()=>setCurrentView('DEFEND')} className="bg-red-900 text-white rounded px-4 py-2 font-bold">前往兵部部署</button></div>
                 </div>}
@@ -1189,7 +1189,7 @@
 
                 <div className="throne-column throne-column-actions">
                    <div className="compact-actions">
-                       <button onClick={handleCourt} className="w-full py-2.5 px-2 bg-amber-700 text-white rounded font-bold text-sm shadow hover:bg-amber-600"><Crown/> 上朝聽政 <span className="text-xs">（體-{val(10)}）</span></button>
+                       <button onClick={handleCourt} className="w-full py-2.5 px-2 bg-amber-700 text-white rounded font-bold text-sm shadow hover:bg-amber-600"><Crown/> 上朝政務 <span className="text-xs">（瀏覽免費）</span></button>
                       <button onClick={handleAdventure} className="w-full py-2.5 px-2 bg-teal-700 text-white rounded font-bold text-sm shadow hover:bg-teal-600"><Compass/> 微服私訪 <span className="text-xs">（體-{Math.max(0,val(15)-(activeSpecialConsort(gameState,'xi_shi')?2:0))}）</span></button>
                    </div>
                    <button onClick={nextYear} disabled={!!gameState.pendingRetirementPlan || getPendingRetirementMinisters(gameState).length>0}
@@ -1299,6 +1299,7 @@
            )}
 
            {currentView === 'MINISTERS' && MinisterView()}
+           {currentView === 'COURT' && CourtView()}
            {/* RecruitView 不作為動態內層元件掛載，避免每次勾選候選人時整頁卸載並重建圖片。 */}
            {currentView === 'RECRUIT' && RecruitView()}
            {currentView === 'CORRUPTION' && <CorruptionView />}

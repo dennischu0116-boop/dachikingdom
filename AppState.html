@@ -1319,6 +1319,7 @@
             else if (currentView === 'WORKS') tutorialKey = 'WORKS';
             else if (currentView === 'ADVENTURE') tutorialKey = 'ADVENTURE';
             else if (currentView === 'TREASURY') tutorialKey = 'TREASURY';
+            else if (currentView === 'COURT') tutorialKey = 'COURT';
 
             if (tutorialKey && !viewedTutorials.includes(tutorialKey)) {
                 setActiveTutorial(tutorialKey);
@@ -1849,9 +1850,9 @@
             const rawTotal = subtotal + xiaoHeBonus;
             const challengeReduction=challengeValue(state,'income');
             const total = Math.floor(rawTotal*(1-challengeReduction/100));
-            return { base: baseIncome, pop: popTax, basePopulationTax, prov: provIncome, ministry: ministryIncome,
+            return applyDisasterIncomePenalty({ base: baseIncome, pop: popTax, basePopulationTax, prov: provIncome, ministry: ministryIncome,
                 tech: techIncome, special: xiaoHeBonus, taxRate, rawTotal,challengeReduction,
-                challengeLoss:rawTotal-total,total };
+                challengeLoss:rawTotal-total,total },state);
         };
         // 主畫面預算與正式年結共用同一套固定收支公式；隨機事件、戰爭與尚未裁決的退休不列入預估。
         const calculateAnnualBudget = (currentState,specialState=currentState) => {
@@ -1921,10 +1922,11 @@
         const nextYear = () => {
           if(rescueCandidates.length){setFullRescueBatch(rescueBatch);return;}
           if((gameState.pendingBattleLines||[]).length){showMessage('請先完成兵部多線防守部署與結算');setCurrentView('DEFEND');return;}
+          if(gameState.courtAnnual?.pendingEvent){showMessage('尚有已呈上的奏摺，請先處理或明確放棄');setCurrentView('COURT');return;}
           if((gameState.pendingAnnualAffairs||[]).length){
               const affairEvent=annualAffairToEvent(gameState,gameState.pendingAnnualAffairs[0]);
               if(affairEvent){setCurrentEvent(affairEvent);setCurrentView('MEMORIAL');}
-              showMessage('請先處理本年度天災或邦交進貢');return;
+              showMessage('請先處理本年度邦交進貢');return;
           }
           if(gameState.pendingRetirementPlan){showMessage('請先完成老臣告老總覽裁決');return;}
           if (gameState.pendingPalaceEvent || gameState.pendingBirthSettlement || gameState.pendingAnnualDraft ||
@@ -2040,7 +2042,11 @@
               const populationStart=roundPopulation(gameState.population);
               const populationBaseGrowthRate=Math.min(3,1+(gameState.provinces||[]).length*.5);
               const populationTotalGrowthRate=populationBaseGrowthRate+taxPolicy.populationGrowth;
-              const populationEnd=roundPopulation(populationStart*(1+populationTotalGrowthRate/100));
+              let populationEnd=roundPopulation(populationStart*(1+populationTotalGrowthRate/100));
+              const disasterSettlement=settleDisasterYearlyLoss({...gameState,population:populationEnd,stability:newStability},targetDynastyYear);
+              populationEnd=disasterSettlement.state.population;
+              newStability=disasterSettlement.state.stability;
+              if(disasterSettlement.populationLoss||disasterSettlement.stabilityLoss)newLogsAdd.push(`【緊急政務】未解除危機本年造成民心-${disasterSettlement.stabilityLoss}、人口-${formatPopulation(disasterSettlement.populationLoss)}。`);
               
               let newHealth = gameState.health;
               let healthDecay = gameState.age > 50 ? 3 : 1;
@@ -2212,6 +2218,7 @@
                 pendingDeathCandidates:[...(gameState.pendingDeathCandidates||[]),...pendingNaturalDeaths],
                 beautyPity:draftCandidate?draftCandidate.nextBeautyPity:gameState.beautyPity,
                 statsHistory: newStatsHistory,
+                activeDisasters:disasterSettlement.state.activeDisasters,
               };
 
               // 同步解除已亡宗室官職，避免中央與地方繼續引用已故官員。
@@ -2221,6 +2228,11 @@
               annualWar.pendingBattleLines.forEach(line=>addLog(`【邊疆告急】${line.attackers.map(a=>a.name).join('、')}進犯${line.provinceName}，聯軍戰力${line.coalitionStrength}。`));
               const annualAffair=annualWar.pendingBattleLines.length?null:prepareAnnualAffair(nextState,nextState.dynastyYear);
               if(annualAffair)nextState={...nextState,pendingAnnualAffairs:[...(nextState.pendingAnnualAffairs||[]),annualAffair]};
+              const disasterGeneration=generateAnnualDisaster(nextState,nextState.dynastyYear);
+              nextState=disasterGeneration.state;
+              if(disasterGeneration.disaster){const def=COURT_DISASTER_MAP[disasterGeneration.disaster.type];addLog(`【緊急政務】${disasterGeneration.disaster.severity}${def.title}發生，初始損失已立即生效。`);}
+              const baselineRevenue=calculateYearlyIncome({...nextState,activeDisasters:[]}).total;
+              nextState={...nextState,courtAnnual:generateAnnualCourtEvents(nextState,nextState.dynastyYear,Math.random,baselineRevenue)};
               const achievementUpdate = checkAchievements(nextState);
               if (achievementUpdate) nextState = { ...nextState, ...achievementUpdate };
 
@@ -2476,7 +2488,7 @@
           setCurrentView('MEMORIAL');
         };
 
-        const handleCourt = async () => {
+        const handleLegacyCourt = async () => {
             const cost = val(10);
             if (gameState.energy < cost) { showMessage("體力不足以早朝", 'error'); return; }
             if(!await confirmLowEnergySpend(cost,'上朝聽政'))return;
@@ -2663,6 +2675,49 @@
             const statSummary = `\n\n御前能力：文治 ${gameState.civil}（政務判定加成 +${emperorPolicyBonus(gameState,'civil')}%）；武力 ${gameState.military}（軍務判定加成 +${emperorPolicyBonus(gameState,'military')}%）。判定成功率會依相應能力提高，最高95%。`;
             setCurrentEvent({id:Date.now(),eventType:'COURT',title:event.title,description:event.description+statSummary,options:event.options,result:null});
             setCurrentView('MEMORIAL');
+        };
+
+        const ensureCurrentCourtAnnual = state => {
+            const year=Number(state.dynastyYear||state.year)||1;
+            if(state.courtAnnual&&Number(state.courtAnnual.yearKey)===year&&Number(state.courtAnnual.baseline?.revenue)>0)return state;
+            const baselineState={...state,activeDisasters:[]};
+            const baselineRevenue=calculateYearlyIncome(baselineState).total;
+            return {...state,courtAnnual:generateAnnualCourtEvents(state,year,Math.random,baselineRevenue)};
+        };
+        const handleCourt = () => {
+            setGameState(previous=>ensureCurrentCourtAnnual(previous));
+            setCurrentView('COURT');
+        };
+        const handleCourtCategory = category => {
+            const prepared=ensureCurrentCourtAnnual(gameState),cost=val(10);
+            const opened=courtOpenNext(prepared,category,cost);
+            if(opened.error){showMessage(opened.error,'error');return;}
+            setGameState(opened.state);
+            playPalaceCue('report');
+        };
+        const handleCourtResolution = optionIndex => {
+            const result=resolveCourtEvent(gameState,optionIndex);
+            if(result.error){showMessage(result.error,'error');return;}
+            setGameState(result.state);
+            if(result.recruits?.length)setExamResult({source:'event',title:`${result.event.title}・新官入朝`,results:result.recruits});
+            addLog(`【上朝・${result.event.title}】${result.detail}`);
+            playEventOutcome(result.success);
+            showMessage(result.detail,result.success===false?'warning':'success');
+        };
+        const handleCourtAbandon = async () => {
+            if(!gameState.courtAnnual?.pendingEvent)return;
+            if(!await requestGameConfirm('放棄這份已呈上的奏摺？已扣除的上朝體力不會退還。',{title:'放棄奏摺'}))return;
+            const instance=courtFindInstance(gameState.courtAnnual,gameState.courtAnnual.pendingEvent.instanceId);
+            const event=instance&&COURT_EVENT_MAP[instance.eventId];
+            setGameState(previous=>abandonPendingCourtEvent(previous));
+            addLog(`【上朝】${event?.title||'奏摺'}未予施行，本年結案。`);
+        };
+        const handleDisasterGovernance = (disasterId,mode) => {
+            const result=resolveDisasterAttempt(gameState,disasterId,mode,val(10));
+            if(result.error){showMessage(result.error,'error');return;}
+            if(mode!=='pause')setGameState(result.state);
+            addLog(`【緊急政務】${result.detail}`);
+            showMessage(result.detail,result.completed?'success':'info');
         };
 
         // 高齡病危由玩家御前裁決。重症並非必死，但救活者生育力永久下降。

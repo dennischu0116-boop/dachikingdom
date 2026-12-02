@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.5.7', 'package.json must be v1.5.7');
+assert(packageJson.version === '1.6.0', 'package.json must be v1.6.0');
 assert(manifest.version === 'v1.4.2' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.4.2');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.5.7"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.0"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -55,9 +55,9 @@ assert(read('AppGovernment.html').includes("{id:'investigation',label:'待調查
 assert(read('AppWarAndMain.html').includes('待調查 {(gameState.corruptionCases||[])')&&
   read('AppWarAndMain.html').includes("待裁決 {(gameState.corruptionCases||[]).filter(c=>c.status==='evidence').length}"),
   'throne corruption counts are not separated');
-assert(read('ClientContent.html').includes("version:'v1.5.7'")&&
-  read('ClientContent.html').includes('【立即同步】')&&read('ClientContent.html').includes('【案件分類】'),
-  'v1.5.7 release notes or manual updates are missing');
+assert(read('ClientContent.html').includes("version:'v1.6.0'")&&
+  read('ClientContent.html').includes('上朝政務全面改版')&&read('ClientContent.html').includes('【緊急政務】'),
+  'v1.6.0 release notes or court manual updates are missing');
 assert(read('CodeSave.js').includes('campaignRulesVersion: qcsCampaignRulesVersion_(g)')&&read('CodeSave.js').includes('QCS_CAMPAIGN_RULES_INTRODUCED_AT_'), 'cloud slot summary does not apply the legacy dynasty war-rules migration');
 const stateSource=read('AppState.html'),warSource=read('AppWarAndMain.html');
 assert(stateSource.includes('const calculateAnnualBudget = (currentState,specialState=currentState) =>')&&
@@ -201,9 +201,41 @@ assert(contentSource.includes("const armyBasePowerMultiplier=state=>(state?.unlo
 assert(contentSource.includes('pendingAnnualAffairs: []')&&read('ClientRules.html').includes('pendingAnnualAffairs:(Array.isArray(saved.pendingAnnualAffairs)')&&
   stateSource.includes('prepareAnnualAffair(nextState,nextState.dynastyYear)')&&stateSource.includes('annualAffairToEvent(gameState,affair)'),
   'persistent annual-affair defaults, migration, preparation, or reload delivery are missing');
-assert(contentSource.includes("{text:`令各地自救（免費；${summary(base)}）`")&&contentSource.includes("random()<.12")&&
-  contentSource.includes("Number(state.lastDisasterYear)!==year-1"),
-  'annual disasters must be non-consecutive at 12% and retain a free exit');
+const courtSource=read('ClientCourt.html');
+assert((courtSource.match(/courtEvent\('[FMPOST]\d\d'/g)||[]).length===60&&
+  courtSource.includes("const COURT_DISASTERS=[")&&courtSource.includes("if(year<=2||active.length>=3||random()>=.12)"),
+  'v1.6.0 must define sixty regular court events and the capped 12% emergency system');
+assert(courtSource.includes('pendingEvent:null')&&courtSource.includes("status:'hidden'")&&
+  courtSource.includes('abandonPendingCourtEvent')&&stateSource.includes("setCurrentView('COURT')"),
+  'court event persistence, explicit abandonment, or court routing is missing');
+assert(courtSource.includes('agriculture:Math.min(.3')&&courtSource.includes('commerce:Math.min(.3')&&
+  courtSource.includes('Number(income.total||0)*.4')&&courtSource.includes('Math.max(0,15-totalStabilityLoss)')&&
+  courtSource.includes('capPopulation=population*.01'),
+  'emergency income, stability, or population caps are missing');
+const courtContext={console,Math,Number,String,Object,Array,Set,Map,Date,
+  roundPopulation:value=>Math.round(Number(value||0)*10)/10,formatPopulation:value=>String(value),
+  emperorPolicyBonus:()=>0,activeSpecialConsort:()=>false,challengeValue:()=>0,improvePositive:value=>Math.round(value),
+  normalizeCorruptionRate:value=>Number(value)||.1,MIN_CORRUPTION_RATE:0,TECHNOLOGIES:[],
+  royalNewId:prefix=>`${prefix}_test`,generateName:()=> '測試官',getGenericAvatar:()=>'',
+  grantInventoryItem:(state,itemId)=>({...state,inventory:{...(state.inventory||{}),[itemId]:1}})};
+vm.createContext(courtContext);
+vm.runInContext(`${courtSource}\nglobalThis.__court={COURT_EVENTS,COURT_DISASTERS,generateAnnualCourtEvents,courtOpenNext,resolveCourtEvent,generateAnnualDisaster,applyDisasterIncomePenalty,settleDisasterYearlyLoss};`,courtContext);
+const court=courtContext.__court;
+assert(court.COURT_EVENTS.length===60&&court.COURT_DISASTERS.length===10,'court event tables must contain 60 regular and 10 emergency definitions');
+const courtBase={dynastyYear:3,year:3,army:100,population:3000,energy:100,treasury:10000,stability:70,civil:60,military:60,ministers:[{id:1,name:'老臣',age:60,loyalty:70}],centralOfficials:{warMinister:1},unlockedTechs:[],techProgress:{},inventory:{}};
+const annualCourt=court.generateAnnualCourtEvents(courtBase,3,()=>.5,5000);
+assert(Object.values(annualCourt.pools).flat().length===13,'deterministic annual court allocation must produce the expected average 13 petitions');
+assert(new Set(Object.values(annualCourt.pools).flat().map(item=>item.eventId)).size===13,'annual court allocation must not duplicate an event');
+const forcedAnnual={yearKey:3,baseline:{revenue:5000,army:100,population:3000},pools:{finance:[{instanceId:'i1',eventId:'F01',status:'hidden',energyPaid:false}],military:[],livelihood:[],governance:[],talent:[],tribute:[]},pendingEvent:null};
+const openedCourt=court.courtOpenNext({...courtBase,courtAnnual:forcedAnnual},'finance',10);
+assert(openedCourt.state.energy===90&&openedCourt.state.courtAnnual.pendingEvent?.instanceId==='i1','presenting a petition must deduct energy once and persist the pending event');
+const resolvedCourt=court.resolveCourtEvent(openedCourt.state,1,()=>0);
+assert(!resolvedCourt.error&&resolvedCourt.state.courtAnnual.pendingEvent===null&&resolvedCourt.state.courtAnnual.pools.finance[0].status==='resolved','court resolution must be atomic and clear the pending event');
+const disasterRolls=[0,0,0,0];
+const generatedDisaster=court.generateAnnualDisaster(courtBase,3,()=>disasterRolls.shift()??0);
+assert(generatedDisaster.disaster?.type==='E01'&&generatedDisaster.state.activeDisasters.length===1&&generatedDisaster.state.population<courtBase.population,'eligible emergency generation must persist one crisis and apply its initial loss');
+const penalizedIncome=court.applyDisasterIncomePenalty({total:1000,pop:300,prov:300},{activeDisasters:[{type:'E01',progress:0,severityMultiplier:10,affectedPopulationWan:100},{type:'E04',progress:0,severityMultiplier:10,affectedPopulationWan:100}]});
+assert(penalizedIncome.disasterLoss<=400&&penalizedIncome.total>=600,'combined emergency income loss must not exceed 40%');
 assert(contentSource.includes("drawInventoryItem(['imperial_silk','imperial_gold','jade_ruyi','night_pearl'])")&&
   contentSource.includes('lastTributeYear:affair.year')&&contentSource.includes('lastForeignTributeYear:affair.year'),
   'tribute rewards or persistence markers are missing');
@@ -271,7 +303,7 @@ assert(campaign.diplomacyRelationTier(19)==='敵對'&&campaign.diplomacyRelation
 assert(campaign.tributeChanceForRelation(80)===.25&&campaign.tributeChanceForRelation(90)===.4&&campaign.tributeChanceForRelation(100)===.6,'tribute relationship chances are incorrect');
 assert(campaign.annualDisasterCost(1)===620&&campaign.annualDisasterCost(100)===2000,'disaster relief cost curve is incorrect');
 const disasterAffair=campaign.prepareAnnualAffair({...classicAnnualBase,dynastyYear:3,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}],pendingBattleLines:[]},3,()=>0);
-assert(disasterAffair?.kind==='disaster'&&disasterAffair.disasterId==='flood','eligible annual disaster must persist as a serializable affair');
+assert(disasterAffair==null||disasterAffair.kind==='tribute','legacy annual-affair preparation must no longer create duplicate disasters');
 const peaceProvince={id:'capital',name:'京師',officials:[null,null]};
 const oldBattleLine=campaign.normalizeBattleLines([{id:'old',provinceId:'capital',provinceName:'京師',attackers:[{enemyId:'hui',strength:100}]}],[peaceProvince])[0];
 assert(!oldBattleLine.peaceAttempted&&!oldBattleLine.peaceSucceeded&&oldBattleLine.peaceEnvoyId===null&&oldBattleLine.peaceSilver===300,
@@ -940,4 +972,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.5.7, paced power-aware invasions, diplomatic tribute, annual disasters, persistent annual affairs, corrected Western Movement combat power, manual cloud sync feedback, classified corruption cases, responsive desktop layout, challenge total-score ranking, shared annual budget projection, mandatory recoverable annual defense, terminal-state priority, zero-cost event exits, legacy retirement migration, defensive peace talks, structured war reports, balanced palace audio, selectable 25-stage and classic war rules, cloud save integrity, 173 character IDs, 523 WebP assets, and 11 production audio assets.');
+console.log('Production verification passed: v1.6.0, sixty annual court events, category-first petitions, persistent emergency governance, disaster caps and migration, paced power-aware invasions, diplomatic tribute, cloud save integrity, 173 character IDs, 523 WebP assets, and 11 production audio assets.');

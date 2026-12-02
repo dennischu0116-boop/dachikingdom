@@ -878,7 +878,7 @@
               return [id,{...record,course,nextCourse:course}];
           }));
           return {
-              gameState: normalizeChallengeState(normalizeCampaignState(normalizeEmperorAvatarState(normalizeRoyalState({
+              gameState: normalizeCourtSystemState(normalizeChallengeState(normalizeCampaignState(normalizeEmperorAvatarState(normalizeRoyalState({
                   ...INITIAL_STATE, ...saved,
                   campaignVersion:campaignRulesVersionOf(saved),
                   // 相容 v1.0.3 舊存檔：進度保留，但體力不得高於目前健康允許的上限。
@@ -984,7 +984,7 @@
                   unlockedAchievements: saved.unlockedAchievements || [],
                   statsHistory: saved.statsHistory || INITIAL_STATE.statsHistory,
                   corruptionRate: normalizeCorruptionRate(saved.corruptionRate)
-              })))),
+              }))))),
               logs: Array.isArray(raw.logs) ? raw.logs : [],
               betaPortraitAssignments: raw.betaPortraitAssignments && typeof raw.betaPortraitAssignments==='object'
                   ? raw.betaPortraitAssignments
