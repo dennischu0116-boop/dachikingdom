@@ -70,6 +70,7 @@
             });
         });
         const [currentEvent, setCurrentEvent] = useState(null);
+        const [courtResolution,setCourtResolution]=useState(null);
         const [logs, setLogs] = useState(initialSave ? initialSave.logs : []);
         const logScrollRef = useRef(null);
         const logWasAtBottomRef = useRef(true);
@@ -2692,17 +2693,41 @@
             const prepared=ensureCurrentCourtAnnual(gameState),cost=val(10);
             const opened=courtOpenNext(prepared,category,cost);
             if(opened.error){showMessage(opened.error,'error');return;}
+            setCourtResolution(null);
             setGameState(opened.state);
             playPalaceCue('report');
         };
         const handleCourtResolution = optionIndex => {
             const result=resolveCourtEvent(gameState,optionIndex);
             if(result.error){showMessage(result.error,'error');return;}
+            const option=result.event.options[optionIndex];
+            const effects=[];
+            const addDelta=(label,before,after,unit='',positiveHigher=true,formatter=value=>Math.round(value).toLocaleString())=>{
+                const delta=Number(after||0)-Number(before||0);if(!delta)return;
+                effects.push({label,value:`${delta>0?'+':''}${formatter(delta)}${unit}`,positive:positiveHigher?delta>0:delta<0});
+            };
+            addDelta('國庫',gameState.treasury,result.state.treasury,'兩');
+            addDelta('民心',gameState.stability,result.state.stability,'點');
+            addDelta('軍力',gameState.army,result.state.army);
+            addDelta('人口',gameState.population,result.state.population,'人',true,value=>Math.round(value*10000).toLocaleString());
+            addDelta('皇帝文治',gameState.civil,result.state.civil);
+            addDelta('皇帝武力',gameState.military,result.state.military);
+            addDelta('貪腐率',Number(gameState.corruptionRate)*100,Number(result.state.corruptionRate)*100,'個百分點',false,value=>Math.round(value*100)/100);
+            const loyaltyTotal=state=>(state.ministers||[]).reduce((sum,minister)=>sum+(Number(minister.loyalty)||0),0);
+            addDelta('官員忠誠合計',loyaltyTotal(gameState),loyaltyTotal(result.state),'點');
+            const techTotal=state=>Object.values(state.techProgress||{}).reduce((sum,value)=>sum+(Number(value)||0),0);
+            addDelta('科技進度合計',techTotal(gameState),techTotal(result.state),'個百分點');
+            [...new Set([...Object.keys(gameState.inventory||{}),...Object.keys(result.state.inventory||{})])].forEach(itemId=>{
+                const delta=(Number(result.state.inventory?.[itemId])||0)-(Number(gameState.inventory?.[itemId])||0);
+                if(delta)effects.push({label:IMPERIAL_ITEM_MAP[itemId]?.name||'皇家寶物',value:`${delta>0?'+':''}${delta}件`,positive:delta>0});
+            });
+            if(result.recruits?.length)effects.push({label:'候任人才',value:`+${result.recruits.length}名`,positive:true});
+            setCourtResolution({event:result.event,optionLabel:option.label,kind:option.stat?'check':'direct',success:result.success,
+                chance:result.chance,statName:option.stat==='military'?'武力':'文治',detail:result.detail,effects});
             setGameState(result.state);
             if(result.recruits?.length)setExamResult({source:'event',title:`${result.event.title}・新官入朝`,results:result.recruits});
             addLog(`【上朝・${result.event.title}】${result.detail}`);
             playEventOutcome(result.success);
-            showMessage(result.detail,result.success===false?'warning':'success');
         };
         const handleCourtAbandon = async () => {
             if(!gameState.courtAnnual?.pendingEvent)return;

@@ -47,6 +47,20 @@
                 return parts.join('、')||'無額外變化';
             };
             const incomeMod=getActiveDisasterModifiers(gameState);
+            if(courtResolution){const failed=courtResolution.kind==='check'&&!courtResolution.success;return <div className="game-main-surface flex h-full items-center justify-center overflow-y-auto p-4 sm:p-8">
+                <div className="my-auto w-full max-w-xl rounded-xl border border-stone-200 border-t-4 border-t-red-800 bg-white p-5 shadow-2xl sm:p-7">
+                    <div className="border-b border-stone-200 pb-4 text-center"><div className="mb-1 text-xs font-bold tracking-[.25em] text-amber-700">{COURT_CATEGORIES[courtResolution.event.category].label}</div><h2 className="font-serif text-2xl font-bold text-red-900">{courtResolution.event.title}</h2></div>
+                    <div className="space-y-4 pt-5">
+                        <div className={`rounded-lg border p-5 text-center ${failed?'border-red-200 bg-red-50':'border-emerald-200 bg-emerald-50'}`}>
+                            <div className={`text-xl font-bold ${failed?'text-red-800':'text-emerald-800'}`}>{courtResolution.kind==='check'?(courtResolution.success?'✓ 處理成功':'✕ 處理未成功'):'✓ 已依聖旨處置'}</div>
+                            {courtResolution.kind==='check'&&<div className="mt-2 text-sm text-stone-600">{courtResolution.statName}判定成功率：{courtResolution.chance}%</div>}
+                        </div>
+                        <div className="rounded-lg border border-amber-300 bg-amber-50 p-4"><div className="mb-2 font-bold text-amber-950">御前處理結果</div><p className="text-sm leading-7 text-stone-800">{courtResolution.detail}</p></div>
+                        <div className="rounded-lg border border-stone-200 p-4"><div className="mb-3 font-bold text-stone-900">本次數值變化</div>{courtResolution.effects.length?<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{courtResolution.effects.map((effect,index)=><div key={`${effect.label}_${index}`} className="flex items-center justify-between gap-3 rounded bg-stone-50 px-3 py-2 text-sm"><span className="text-stone-600">{effect.label}</span><b className={effect.positive?'text-emerald-700':'text-red-700'}>{effect.value}</b></div>)}</div>:<p className="rounded bg-stone-50 p-3 text-sm text-stone-500">本次沒有立即數值變化。</p>}</div>
+                        <button onClick={()=>{setCourtResolution(null);setCurrentView('THRONE');}} className="w-full rounded-md bg-red-900 p-3 font-bold text-white shadow hover:bg-red-800">返回朝堂</button>
+                    </div>
+                </div>
+            </div>}
             if(event)return <div className="game-main-surface flex h-full items-center justify-center overflow-y-auto p-4 sm:p-8">
                 <div className="my-auto w-full max-w-xl rounded-xl border border-stone-200 border-t-4 border-t-red-800 bg-white p-5 shadow-2xl sm:p-7">
                     <div className="relative border-b border-stone-200 pb-4 text-center">
