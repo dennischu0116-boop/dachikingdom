@@ -41,6 +41,9 @@ assert(shellSource.includes('start-screen-layout')&&shellSource.includes('start-
 assert(startStyles.includes('grid-template-columns:minmax(0,1.15fr) minmax(340px,.85fr)')&&startStyles.includes('.start-screen-profile .emperor-avatar-options { grid-template-columns:repeat(2'), 'desktop start screen columns or 2x2 avatar grid are missing');
 assert(startStyles.includes('@media(max-width:1023px)')&&startStyles.includes('.start-screen-layout { grid-template-columns:1fr; }')&&startStyles.includes('@media(max-width:639px)'), 'tablet or mobile start screen fallback is missing');
 assert(startStyles.includes('.start-screen-fieldset { min-height:0; flex:1 1 auto; overflow:auto')&&startStyles.includes('.start-challenge-panel { max-height:clamp('), 'start screen overflow containment is missing');
+assert(startStyles.includes('scroll-padding-bottom:24px')&&startStyles.includes('background:#7f1d1d')&&
+  startStyles.includes('@media(min-width:1024px) and (max-height:900px)')&&startStyles.includes('max-width:140px'),
+  'start screen avatar upload must remain visible above the fixed action area');
 assert(shellSource.includes('新版25關戰役制')&&shellSource.includes('經典10國單戰制')&&shellSource.includes('campaignVersion})'), 'new-game war rules selector is missing');
 assert(read('AppWarAndMain.html').includes("usesCampaignRules(gameState)?CampaignWarView():<WarView mode=\"ATTACK\" />"), 'war screen does not route by the locked rules version');
 assert(read('AppState.html').includes("const syncCloudNow = async () =>")&&
@@ -226,6 +229,9 @@ assert((courtSource.match(/courtEvent\('[FMPOST]\d\d'/g)||[]).length===60&&
 assert(courtSource.includes('pendingEvent:null')&&courtSource.includes("status:'hidden'")&&
   courtSource.includes('abandonPendingCourtEvent')&&stateSource.includes("setCurrentView('COURT')"),
   'court event persistence, explicit abandonment, or court routing is missing');
+assert(courtSource.includes('courtEventStillUseful')&&courtSource.includes('courtTechnologyTarget(state,effect.techGroup)')&&
+  read('AppGovernment.html').includes('courtCategoryCounts(annual,category,gameState)'),
+  'court petitions must be checked for a usable reward before presentation');
 assert(stateSource.includes('setCourtResolution({event:result.event')&&
   read('AppGovernment.html').includes("courtResolution.kind==='check'?(courtResolution.success?'✓ 處理成功':'✕ 處理未成功')")&&
   read('AppGovernment.html').includes('御前處理結果')&&read('AppGovernment.html').includes('本次數值變化')&&
@@ -245,7 +251,7 @@ vm.createContext(courtContext);
 vm.runInContext(`${courtSource}\nglobalThis.__court={COURT_EVENTS,COURT_DISASTERS,generateAnnualCourtEvents,courtOpenNext,resolveCourtEvent,generateAnnualDisaster,applyDisasterIncomePenalty,settleDisasterYearlyLoss};`,courtContext);
 const court=courtContext.__court;
 assert(court.COURT_EVENTS.length===60&&court.COURT_DISASTERS.length===10,'court event tables must contain 60 regular and 10 emergency definitions');
-const courtBase={dynastyYear:3,year:3,army:100,population:3000,energy:100,treasury:10000,stability:70,civil:60,military:60,ministers:[{id:1,name:'老臣',age:60,loyalty:70}],centralOfficials:{warMinister:1},unlockedTechs:[],techProgress:{},inventory:{}};
+const courtBase={dynastyYear:3,year:3,army:100,population:3000,energy:100,treasury:10000,stability:70,civil:60,military:60,ministers:[{id:1,name:'老臣',age:60,loyalty:70,civil:40,military:35,aptitude:50}],centralOfficials:{warMinister:1},unlockedTechs:[],techProgress:{},inventory:{}};
 const annualCourt=court.generateAnnualCourtEvents(courtBase,3,()=>.5,5000);
 assert(Object.values(annualCourt.pools).flat().length===13,'deterministic annual court allocation must produce the expected average 13 petitions');
 assert(new Set(Object.values(annualCourt.pools).flat().map(item=>item.eventId)).size===13,'annual court allocation must not duplicate an event');
@@ -254,6 +260,13 @@ const openedCourt=court.courtOpenNext({...courtBase,courtAnnual:forcedAnnual},'f
 assert(openedCourt.state.energy===90&&openedCourt.state.courtAnnual.pendingEvent?.instanceId==='i1','presenting a petition must deduct energy once and persist the pending event');
 const resolvedCourt=court.resolveCourtEvent(openedCourt.state,1,()=>0);
 assert(!resolvedCourt.error&&resolvedCourt.state.courtAnnual.pendingEvent===null&&resolvedCourt.state.courtAnnual.pools.finance[0].status==='resolved','court resolution must be atomic and clear the pending event');
+const unusableTechAnnual={...forcedAnnual,pools:{...forcedAnnual.pools,finance:[],talent:[{instanceId:'tech1',eventId:'T02',status:'hidden',energyPaid:false}]}};
+const skippedTechCourt=court.courtOpenNext({...courtBase,courtAnnual:unusableTechAnnual},'talent',10);
+assert(skippedTechCourt.error&&skippedTechCourt.state.energy===100,'a technology petition with no unfinished technology must be skipped before charging energy');
+const trainingAnnual={...forcedAnnual,pools:{...forcedAnnual.pools,finance:[],talent:[{instanceId:'train1',eventId:'T06',status:'hidden',energyPaid:false,targetIds:['1']}]}};
+const openedTraining=court.courtOpenNext({...courtBase,courtAnnual:trainingAnnual},'talent',10);
+const resolvedTraining=court.resolveCourtEvent(openedTraining.state,1,()=>0);
+assert(resolvedTraining.detail.includes('老臣文治+2')&&resolvedTraining.state.ministers[0].civil===42,'official training results must name every official and show the exact civil gain');
 const disasterRolls=[0,0,0,0];
 const generatedDisaster=court.generateAnnualDisaster(courtBase,3,()=>disasterRolls.shift()??0);
 assert(generatedDisaster.disaster?.type==='E01'&&generatedDisaster.state.activeDisasters.length===1&&generatedDisaster.state.population<courtBase.population,'eligible emergency generation must persist one crisis and apply its initial loss');

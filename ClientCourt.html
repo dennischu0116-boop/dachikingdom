@@ -120,6 +120,18 @@
         if(event.requires==='elder')return courtAppointedMinisters(state).some(m=>Number(m.age)>=55);
         return true;
       };
+      const courtEffectHasAvailableBenefit=(effect,state)=>{
+        if(!effect)return false;
+        if(effect.tech&&!courtTechnologyTarget(state,effect.techGroup))return false;
+        if((effect.ministerCivilN||effect.ministerMilitaryN||effect.ministerAptitudeN||effect.ministerLoyaltyN)&&!courtAppointedMinisters(state).length)return false;
+        return !!(Number(effect.treasury)>0||Number(effect.stability)>0||Number(effect.army)>0||Number(effect.populationShare)>0||
+          Number(effect.loyaltyAll)>0||Number(effect.loyaltyCentral)>0||Number(effect.loyaltyTarget)>0||Number(effect.loyaltyWar)>0||
+          Number(effect.civil)>0||Number(effect.military)>0||Number(effect.corruption)<0||effect.dynamicSilver||effect.dynamicArmy||
+          effect.recruit||effect.tech||effect.itemPool||effect.itemWeighted||effect.ministerCivilN||effect.ministerMilitaryN||
+          effect.ministerAptitudeN||effect.ministerLoyaltyN);
+      };
+      const courtEventStillUseful=(event,state)=>event.options.some(option=>
+        courtEffectHasAvailableBenefit(option.effect||option.success,state));
       const courtTargetFor=(event,state,random=Math.random)=>{
         let list=[];
         if(event.requires==='warMinister')list=(state.ministers||[]).filter(m=>String(m.id)===String(state.centralOfficials?.warMinister));
@@ -130,7 +142,7 @@
       const generateAnnualCourtEvents=(state,year=Number(state.dynastyYear||state.year)||1,random=Math.random,baselineRevenue=null)=>{
         const pools={};
         COURT_CATEGORY_ORDER.forEach(category=>{
-          let available=COURT_EVENTS.filter(event=>event.category===category&&courtEventEligible(event,state));
+          let available=COURT_EVENTS.filter(event=>event.category===category&&courtEventEligible(event,state)&&courtEventStillUseful(event,state));
           const count=Math.min(available.length,COURT_CATEGORIES[category].count(random));
           const selected=[];
           for(let index=0;index<count;index++){
@@ -159,13 +171,15 @@
         const pending=raw.pendingEvent&&all.some(item=>item.instanceId===raw.pendingEvent.instanceId&&item.status==='open')?raw.pendingEvent:null;
         return {yearKey:year,baseline:{revenue:Math.max(0,Number(raw.baseline?.revenue)||0),army:Math.max(0,Number(raw.baseline?.army)||0),population:roundPopulation(raw.baseline?.population??state.population)},pools,pendingEvent:pending};
       };
-      const courtCategoryCounts=(annual,category)=>{
-        const pool=annual?.pools?.[category]||[];return {remaining:pool.filter(item=>item.status==='hidden').length,total:pool.length};
+      const courtCategoryCounts=(annual,category,state=null)=>{
+        const pool=annual?.pools?.[category]||[];
+        const visible=pool.filter(item=>item.status!=='hidden'||!state||courtEventStillUseful(COURT_EVENT_MAP[item.eventId],state));
+        return {remaining:visible.filter(item=>item.status==='hidden').length,total:visible.length};
       };
       const courtOpenNext=(state,category,energyCost)=>{
         const annual=normalizeCourtAnnual(state.courtAnnual,state);
         if(annual.pendingEvent)return {state,event:null,error:'尚有已呈上的奏摺待處理'};
-        const instance=(annual.pools[category]||[]).find(item=>item.status==='hidden');
+        const instance=(annual.pools[category]||[]).find(item=>item.status==='hidden'&&courtEventStillUseful(COURT_EVENT_MAP[item.eventId],state));
         if(!instance)return {state,event:null,error:'本年度此類政務已全部處理或沒有可用奏摺'};
         if(Number(state.energy)<energyCost)return {state,event:null,error:`體力不足，需要${energyCost}點體力`};
         const pools={...annual.pools,[category]:annual.pools[category].map(item=>item.instanceId===instance.instanceId?{...item,status:'open',energyPaid:true}:item)};
@@ -204,11 +218,11 @@
         if(effect.loyaltyCentral)updateMinisters(m=>centralIds.has(String(m.id))?{...m,loyalty:Math.max(0,Math.min(100,(Number(m.loyalty)||0)+effect.loyaltyCentral))}:m);
         if(effect.loyaltyWar){const id=String(next.centralOfficials?.warMinister||'');updateMinisters(m=>String(m.id)===id?{...m,loyalty:Math.max(0,Math.min(100,(Number(m.loyalty)||0)+effect.loyaltyWar))}:m);}
         if(effect.loyaltyTarget&&instance.targetId)updateMinisters(m=>String(m.id)===String(instance.targetId)?{...m,loyalty:Math.max(0,Math.min(100,(Number(m.loyalty)||0)+effect.loyaltyTarget))}:m);
-        const sampleMinisters=(count,field,amount)=>{const locked=(instance.targetIds||[]).filter(id=>(next.ministers||[]).some(m=>String(m.id)===String(id))).slice(0,count);const ids=locked.length?locked:courtAppointedMinisters(next).slice(0,count).map(m=>String(m.id));updateMinisters(m=>ids.includes(String(m.id))?{...m,[field]:Math.min(100,(Number(m[field])||0)+amount)}:m);};
-        if(effect.ministerCivilN)sampleMinisters(effect.ministerCivilN[0],'civil',effect.ministerCivilN[1]);
-        if(effect.ministerMilitaryN)sampleMinisters(effect.ministerMilitaryN[0],'military',effect.ministerMilitaryN[1]);
-        if(effect.ministerAptitudeN)sampleMinisters(effect.ministerAptitudeN[0],'aptitude',effect.ministerAptitudeN[1]);
-        if(effect.ministerLoyaltyN)sampleMinisters(effect.ministerLoyaltyN[0],'loyalty',effect.ministerLoyaltyN[1]);
+        const sampleMinisters=(count,field,amount)=>{const locked=(instance.targetIds||[]).filter(id=>(next.ministers||[]).some(m=>String(m.id)===String(id))).slice(0,count);const ids=locked.length?locked:courtAppointedMinisters(next).slice(0,count).map(m=>String(m.id));const changes=(next.ministers||[]).filter(m=>ids.includes(String(m.id))).map(m=>({name:m.name,delta:Math.min(100,(Number(m[field])||0)+amount)-(Number(m[field])||0)})).filter(item=>item.delta);updateMinisters(m=>ids.includes(String(m.id))?{...m,[field]:Math.min(100,(Number(m[field])||0)+amount)}:m);return changes;};
+        if(effect.ministerCivilN){const changes=sampleMinisters(effect.ministerCivilN[0],'civil',effect.ministerCivilN[1]);if(changes.length)details.push(changes.map(item=>`${item.name}文治+${item.delta}`).join('、'));}
+        if(effect.ministerMilitaryN){const changes=sampleMinisters(effect.ministerMilitaryN[0],'military',effect.ministerMilitaryN[1]);if(changes.length)details.push(changes.map(item=>`${item.name}武力+${item.delta}`).join('、'));}
+        if(effect.ministerAptitudeN){const changes=sampleMinisters(effect.ministerAptitudeN[0],'aptitude',effect.ministerAptitudeN[1]);if(changes.length)details.push(changes.map(item=>`${item.name}資質+${item.delta}`).join('、'));}
+        if(effect.ministerLoyaltyN){const changes=sampleMinisters(effect.ministerLoyaltyN[0],'loyalty',effect.ministerLoyaltyN[1]);if(changes.length)details.push(changes.map(item=>`${item.name}忠誠+${item.delta}`).join('、'));}
         if(effect.civil)next.civil=Math.min(200,(Number(next.civil)||0)+effect.civil);
         if(effect.military)next.military=Math.min(200,(Number(next.military)||0)+effect.military);
         if(effect.corruption){const year=Number(next.dynastyYear||next.year)||1,used=Number(next.corruptionReductionYear)===year?(Number(next.corruptionReductionThisYear)||0):0;let requested=-effect.corruption;if(effect.weiZheng&&Object.values(next.centralOfficials||{}).some(id=>(next.ministers||[]).some(m=>String(m.id)===String(id)&&m.specialId==='wei_zheng'))){requested+=.005;next.stability=(Number(next.stability)||0)+2;}const reduction=Math.min(requested,Math.max(0,.03-used),Math.max(0,normalizeCorruptionRate(next.corruptionRate,next)-Math.max(MIN_CORRUPTION_RATE,challengeValue(next,'corruptionFloor')/100)));next.corruptionRate=normalizeCorruptionRate(normalizeCorruptionRate(next.corruptionRate,next)-reduction,next);next.corruptionReductionYear=year;next.corruptionReductionThisYear=used+reduction;}

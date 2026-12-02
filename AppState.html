@@ -2713,6 +2713,14 @@
             addDelta('皇帝文治',gameState.civil,result.state.civil);
             addDelta('皇帝武力',gameState.military,result.state.military);
             addDelta('貪腐率',Number(gameState.corruptionRate)*100,Number(result.state.corruptionRate)*100,'個百分點',false,value=>Math.round(value*100)/100);
+            const previousMinisters=new Map((gameState.ministers||[]).map(minister=>[String(minister.id),minister]));
+            (result.state.ministers||[]).forEach(minister=>{
+                const previous=previousMinisters.get(String(minister.id));
+                if(!previous)return;
+                addDelta(`${minister.name}・文治`,previous.civil,minister.civil);
+                addDelta(`${minister.name}・武力`,previous.military,minister.military);
+                addDelta(`${minister.name}・資質`,previous.aptitude,minister.aptitude);
+            });
             const loyaltyTotal=state=>(state.ministers||[]).reduce((sum,minister)=>sum+(Number(minister.loyalty)||0),0);
             addDelta('官員忠誠合計',loyaltyTotal(gameState),loyaltyTotal(result.state),'點');
             const techTotal=state=>Object.values(state.techProgress||{}).reduce((sum,value)=>sum+(Number(value)||0),0);
