@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.6.0', 'package.json must be v1.6.0');
+assert(packageJson.version === '1.6.1', 'package.json must be v1.6.1');
 assert(manifest.version === 'v1.4.2' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.4.2');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.0"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.1"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -58,9 +58,9 @@ assert(read('AppGovernment.html').includes("{id:'investigation',label:'待調查
 assert(read('AppWarAndMain.html').includes('待調查 {(gameState.corruptionCases||[])')&&
   read('AppWarAndMain.html').includes("待裁決 {(gameState.corruptionCases||[]).filter(c=>c.status==='evidence').length}"),
   'throne corruption counts are not separated');
-assert(read('ClientContent.html').includes("version:'v1.6.0'")&&
-  read('ClientContent.html').includes('上朝政務全面改版')&&read('ClientContent.html').includes('【緊急政務】'),
-  'v1.6.0 release notes or court manual updates are missing');
+assert(read('ClientContent.html').includes("version:'v1.6.1'")&&
+  read('ClientContent.html').includes('特殊人物專屬技能全面重製')&&read('ClientContent.html').includes('【新版特殊武將技能】'),
+  'v1.6.1 release notes or special-skill manual updates are missing');
 assert(read('CodeSave.js').includes('campaignRulesVersion: qcsCampaignRulesVersion_(g)')&&read('CodeSave.js').includes('QCS_CAMPAIGN_RULES_INTRODUCED_AT_'), 'cloud slot summary does not apply the legacy dynasty war-rules migration');
 const stateSource=read('AppState.html'),warSource=read('AppWarAndMain.html');
 const rulesSource=read('ClientRules.html');
@@ -216,6 +216,65 @@ assert(territoryRuleContext.__enemyHomelandOccupation({provinces:[{id:'owned-a',
 assert(territoryRuleContext.__enemyHomelandOccupation({provinces:[],lostProvinces:[{id:'former-a',name:'甲國舊地',occupier:'甲國'}]},'甲國')===null, 'enemy reclaiming its own homeland must remain an actionable occupier');
 
 const contentSource=read('ClientContent.html');
+const skillCoreSource=read('ClientCore.html');
+const remadeSkillNames=['威震華夏','天下無雙','精忠報國','不戰而屈人之兵','殺神降世','破釜沉舟','文武兼備','治軍有方','七進七出','當陽震喝','多多益善','封狼居胥','長平威烈','開國之將','戚家軍','赤壁奇謀','再造大唐','鞠躬盡瘁','運籌帷幄','國士無雙','以人為鏡','明察秋毫','鐵面無私','先憂後樂','富國強兵'];
+assert(remadeSkillNames.every(name=>skillCoreSource.includes(`skillName:'${name}'`)),'one or more of the 25 remade official skills is missing');
+const officialRuleSource=skillCoreSource.slice(skillCoreSource.indexOf('      const SPECIAL_PERSONS ='),skillCoreSource.indexOf('      // v1.1.9：'));
+const officialRuleContext={globalThis:{}};
+officialRuleContext.globalThis=officialRuleContext;
+vm.runInNewContext(`${officialRuleSource}\nglobalThis.__official={SPECIAL_PERSONS_ALL,hasSpecialSkillForPost};`,officialRuleContext);
+const official=officialRuleContext.__official;
+const officialActivePosts={
+  guan_yu:['commanderId','ATTACK'],lu_bu:['commanderId','ATTACK'],yue_fei:['commanderId','DEFEND'],sun_wu:['warMinister','ATTACK'],
+  bai_qi:['commanderId','ATTACK'],xiang_yu:['commanderId','DEFEND'],li_jing:['strategistId','ATTACK'],wu_qi:['warMinister','ATTACK'],
+  zhao_yun:['viceId','DEFEND'],zhang_fei:['viceId','ATTACK'],han_xin:['strategistId','DEFEND'],huo_qubing:['commanderId','ATTACK'],
+  wei_qing:['warMinister','ATTACK'],xu_da:['viceId','ATTACK'],qi_jiguang:['commanderId','DEFEND'],zhou_yu:['strategistId','ATTACK'],
+  guo_ziyi:['viceId','DEFEND'],zhuge_liang:['primeMinister','ATTACK'],zhang_liang:['primeMinister','ATTACK'],xiao_he:['revenueMinister','ATTACK'],
+  wei_zheng:['warMinister','ATTACK'],di_renjie:['primeMinister','ATTACK'],bao_zheng:['revenueMinister','ATTACK'],fan_zhongyan:['provinceGovernor','ATTACK'],
+  wang_an_shi:['warMinister','ATTACK']
+};
+assert(official.SPECIAL_PERSONS_ALL.length===25&&official.SPECIAL_PERSONS_ALL.every(person=>{
+  const [post,mode]=officialActivePosts[person.key]||[];
+  return post&&official.hasSpecialSkillForPost({specialId:person.key},post,mode)&&
+    !official.hasSpecialSkillForPost({specialId:person.key},'provinceMagistrate',mode);
+}),'each of the 25 official skills must expose an active role and reject an inactive role');
+assert(!official.hasSpecialSkillForPost({specialId:'bai_qi'},'commanderId','DEFEND')&&
+  !official.hasSpecialSkillForPost({specialId:'yue_fei'},'commanderId','ATTACK')&&
+  !official.hasSpecialSkillForPost({specialId:'xu_da'},'viceId','DEFEND')&&
+  !official.hasSpecialSkillForPost({specialId:'guo_ziyi'},'viceId','ATTACK'),
+  'mode-specific official skills must remain inactive in the opposite battle mode');
+const consortSkillNames=['傾國之謀','昭君出塞','沉魚之姿','盛世霓裳','洛神之裔','生死相隨','掌上飛燕','賢后輔政','輔佐三朝','恭儉仁德'];
+assert(consortSkillNames.every(name=>contentSource.includes(`skillName:'${name}'`)),'one or more of the 10 remade consort skills is missing');
+const consortRuleSource=contentSource.slice(contentSource.indexOf('      const SPECIAL_CONSORTS ='),contentSource.indexOf('      const drawConsortCandidate'));
+const consortRuleContext={globalThis:{},successionLoss:()=>20,appointedSpecialId:()=>null};
+consortRuleContext.globalThis=consortRuleContext;
+vm.runInNewContext(`${consortRuleSource}\nglobalThis.__consort={SPECIAL_CONSORTS,specialConsortMultiplier,scaledSpecialConsortValue,scaledSpecialConsortPercent,activeSpecialConsort};`,consortRuleContext);
+const consort=consortRuleContext.__consort,consortState=(affection,rank='貴妃')=>({consorts:[{specialConsortId:'xi_shi',alive:true,inColdPalace:false,affection,rank}]});
+assert(consort.specialConsortMultiplier(consortState(59),'xi_shi')===0&&consort.specialConsortMultiplier(consortState(60),'xi_shi')===.5&&
+  consort.specialConsortMultiplier(consortState(80),'xi_shi')===.75&&consort.specialConsortMultiplier(consortState(100),'xi_shi')===1&&
+  consort.specialConsortMultiplier(consortState(60,'皇后'),'xi_shi')===.75&&consort.specialConsortMultiplier(consortState(100,'皇后'),'xi_shi')===1.25,
+  'consort affection tiers or empress bonus are incorrect');
+assert(consort.scaledSpecialConsortValue(consortState(80),'xi_shi',2)===2&&consort.scaledSpecialConsortValue(consortState(100,'皇后'),'xi_shi',4)===5,
+  'consort fixed-value rounding is incorrect');
+assert(consort.SPECIAL_CONSORTS.length===10&&consort.SPECIAL_CONSORTS.every(person=>{
+  const activeState={consorts:[{specialConsortId:person.id,alive:true,inColdPalace:false,affection:60,rank:'貴妃'}]};
+  const inactiveState={consorts:[{specialConsortId:person.id,alive:true,inColdPalace:false,affection:59,rank:'貴妃'}]};
+  const coldPalaceState={consorts:[{specialConsortId:person.id,alive:true,inColdPalace:true,affection:100,rank:'皇后'}]};
+  return consort.activeSpecialConsort(activeState,person.id)&&!consort.activeSpecialConsort(inactiveState,person.id)&&
+    !consort.activeSpecialConsort(coldPalaceState,person.id);
+}),'each of the 10 consort skills must activate at 60 affection and remain inactive below 60 or in the cold palace');
+const battleRuleSource=contentSource.slice(contentSource.indexOf('      const armyBasePowerMultiplier='),contentSource.indexOf('      const estimatedDefensePower='));
+const battleRuleContext={globalThis:{},scaledSpecialConsortPercent:()=>20};
+battleRuleContext.globalThis=battleRuleContext;
+vm.runInNewContext(`${battleRuleSource}\nglobalThis.__battle={guanYuMoralePowerBonus,hanXinTroopPowerBonus,battlePlayerSpecialPowerBonus,battleEnemyPowerReduction,battleLossMultiplier,defenseMoraleWithSkills};`,battleRuleContext);
+const battle=battleRuleContext.__battle;
+assert([59,60,70,80,90,100].map(stability=>battle.guanYuMoralePowerBonus({stability})).join(',')==='0,2,4,6,8,10','Guan Yu morale tiers are incorrect');
+assert([99,100,150,200].map(ours=>battle.hanXinTroopPowerBonus(ours,100)).join(',')==='0,5,10,15','Han Xin troop-ratio boundaries are incorrect');
+assert(battle.battleEnemyPowerReduction('ATTACK',{specialId:'bai_qi'},{specialId:'zhang_fei'},{specialId:'zhou_yu'},50,100)===40,'battle enemy-power reductions must add');
+assert(battle.battleLossMultiplier('ATTACK','loss',{specialId:'zhao_yun'})===.75&&battle.battleLossMultiplier('ATTACK','win',{specialId:'xu_da'})===.85,'battle casualty reductions are incorrect');
+assert(stateSource.includes("amountBonus=specialId==='wu_qi'?15:specialId==='wei_qing'?8:0")&&stateSource.includes("silverDiscount=specialId==='li_jing'?15:specialId==='wei_qing'?8:0")&&
+  warSource.includes('recruitment.baseEnergyCost')&&read('AppRoyal.html').includes('getConstructionSilverCost(gameState,p)'),
+  'recruitment or construction skill integration is missing');
 assert(contentSource.includes("const armyBasePowerMultiplier=state=>(state?.unlockedTechs||[]).includes('western_movement')?1.5:1")&&
   (warSource.match(/armyBasePowerMultiplier\(gameState\)/g)||[]).length===3,
   'Western Movement must multiply base army power in defense, classic attack, and campaign attack');
@@ -225,7 +284,7 @@ assert(contentSource.includes('pendingAnnualAffairs: []')&&read('ClientRules.htm
 const courtSource=read('ClientCourt.html');
 assert((courtSource.match(/courtEvent\('[FMPOST]\d\d'/g)||[]).length===60&&
   courtSource.includes("const COURT_DISASTERS=[")&&courtSource.includes("if(year<=2||active.length>=3||random()>=.12)"),
-  'v1.6.0 must define sixty regular court events and the capped 12% emergency system');
+  'the current release must define sixty regular court events and the capped 12% emergency system');
 assert(courtSource.includes('pendingEvent:null')&&courtSource.includes("status:'hidden'")&&
   courtSource.includes('abandonPendingCourtEvent')&&stateSource.includes("setCurrentView('COURT')"),
   'court event persistence, explicit abandonment, or court routing is missing');
@@ -243,7 +302,7 @@ assert(courtSource.includes('agriculture:Math.min(.3')&&courtSource.includes('co
   'emergency income, stability, or population caps are missing');
 const courtContext={console,Math,Number,String,Object,Array,Set,Map,Date,
   roundPopulation:value=>Math.round(Number(value||0)*10)/10,formatPopulation:value=>String(value),
-  emperorPolicyBonus:()=>0,activeSpecialConsort:()=>false,challengeValue:()=>0,improvePositive:value=>Math.round(value),
+  emperorPolicyBonus:()=>0,courtSpecialChanceBonus:()=>0,activeSpecialConsort:()=>false,challengeValue:()=>0,improvePositive:value=>Math.round(value),
   normalizeCorruptionRate:value=>Number(value)||.1,MIN_CORRUPTION_RATE:0,TECHNOLOGIES:[],
   royalNewId:prefix=>`${prefix}_test`,generateName:()=> '測試官',getGenericAvatar:()=>'',
   grantInventoryItem:(state,itemId)=>({...state,inventory:{...(state.inventory||{}),[itemId]:1}})};
@@ -279,13 +338,13 @@ const campaignRuleSource=contentSource.slice(contentSource.indexOf('      const 
 assert(campaignRuleSource.includes("makeCampaignStages('america',['太平洋航線','西部要塞','華盛頓'])"), 'campaign stage definitions are incomplete');
 const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
   royalNewId:()=> 'test-id',enemyActualStrength:enemy=>enemy.strength,
-  activeSpecialConsort:()=>false,emperorPolicyBonus:()=>0,
+  activeSpecialConsort:()=>false,scaledSpecialConsortValue:()=>0,scaledSpecialConsortPercent:(state,id,base)=>state?.zhaojun&&id==='wang_zhaojun'?base:0,appointedSpecialId:(state,key)=>key==='warMinister'&&state?.sunWu?'sun_wu':null,emperorPolicyBonus:()=>0,
   challengeValue:(state,key)=>Number(state?.challengeDebuffs?.[key]||0),
   challengeRank:(state,key)=>Number(state?.challengeConfig?.[key]||0),
   challengeEnemyPowerMultiplier:()=>1,challengePlayerPowerMultiplier:()=>1};
 vm.createContext(campaignRuleContext);
 vm.runInContext(`${campaignRuleSource}
-globalThis.__campaign={ENEMIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,prepareAnnualAffair,diplomacyRelationTier,diplomacyAnnualDecay,enemyInvasionBreakdown,invasionPowerModifier,tributeChanceForRelation,annualDisasterCost,disasterLocalChance,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
+globalThis.__campaign={ENEMIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,prepareAnnualAffair,diplomacyRelationTier,diplomacyAnnualDecay,positiveDiplomacyGain,normalizeEnemyDiplomacy,enemyInvasionCooldownUntil,enemyInvasionBreakdown,invasionPowerModifier,tributeChanceForRelation,annualDisasterCost,disasterLocalChance,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
 const campaign=campaignRuleContext.__campaign;
 assert(campaign.CAMPAIGN_TOTAL_STAGES===25,'campaign must contain exactly 25 stages');
 const freshCampaign=campaign.normalizeCampaignState({campaignVersion:1,campaignProgress:{},campaignStats:{},provinces:[],lostProvinces:[]});
@@ -331,11 +390,25 @@ const openingProtected=campaign.prepareAnnualInvasions({...classicAnnualBase,pro
 assert(openingProtected.pendingBattleLines.length===0,'dynasty years one and two must be protected from invasion');
 const nationalTruce=campaign.prepareAnnualInvasions({...classicAnnualBase,lastNationalInvasionYear:3,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]},4,()=>0);
 assert(nationalTruce.pendingBattleLines.length===0,'the full year after an invasion must be a national truce');
+const deterredDiplomacy=campaign.normalizeEnemyDiplomacy(Object.fromEntries(campaign.ENEMIES.map(enemy=>[enemy.id,
+  enemy.id==='hui'?{relation:50,lastInvasionYear:3,invasionCooldownUntilYear:8,nextInvasionPowerReduction:.15}:{relation:50,invasionCooldownUntilYear:8}])));
+assert(campaign.enemyInvasionCooldownUntil(deterredDiplomacy.hui)===8&&deterredDiplomacy.hui.nextInvasionPowerReduction===.15,'saved Yue Fei or Qi Jiguang deterrence did not normalize');
+const deterredAnnual=campaign.prepareAnnualInvasions({...classicAnnualBase,enemyDiplomacy:deterredDiplomacy,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]},8,()=>0);
+assert(deterredAnnual.pendingBattleLines.length===0,'Yue Fei cooldown must block invasion through its stored final year');
+const weakenedDiplomacy=campaign.normalizeEnemyDiplomacy(Object.fromEntries(campaign.ENEMIES.map(enemy=>[enemy.id,enemy.id==='hui'?{relation:0,lastInvasionYear:null,nextInvasionPowerReduction:.15}:{relation:50,invasionCooldownUntilYear:3}])));
+const weakenedAnnual=campaign.prepareAnnualInvasions({...classicAnnualBase,enemyDiplomacy:weakenedDiplomacy,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]},3,()=>0);
+const weakenedAttacker=weakenedAnnual.pendingBattleLines.flatMap(line=>line.attackers).find(attacker=>attacker.enemyId==='hui');
+assert(weakenedAttacker?.invasionPowerMultiplier===.85&&weakenedAnnual.enemyDiplomacy.hui.nextInvasionPowerReduction===0,'Qi Jiguang deterrence must weaken and then clear on the next generated invasion');
 assert(campaign.invasionPowerModifier(1.25)===1&&campaign.invasionPowerModifier(1.5)===.8&&campaign.invasionPowerModifier(1.76)===.6,'invasion power bands are incorrect');
 const baseOddsState={...classicAnnualBase,dynastyYear:3,enemyDiplomacy:Object.fromEntries(campaign.ENEMIES.map(enemy=>[enemy.id,{relation:50,lastInvasionYear:null}])),provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]};
 const noInvasionProduct=campaign.ENEMIES.reduce((product,enemy)=>product*(1-campaign.enemyInvasionBreakdown(enemy,baseOddsState,campaign.ENEMIES,3,baseOddsState.provinces[0]).rawChance),1);
 assert(Math.abs((1-noInvasionProduct)-.28)<1e-9,'relation-50 eligible enemies must combine to a 28% raw annual invasion chance');
+const normalInvasion=campaign.enemyInvasionBreakdown(campaign.ENEMIES[0],baseOddsState,campaign.ENEMIES,3,baseOddsState.provinces[0]);
+const sunWuInvasion=campaign.enemyInvasionBreakdown(campaign.ENEMIES[0],{...baseOddsState,sunWu:true},campaign.ENEMIES,3,baseOddsState.provinces[0]);
+assert(Math.abs(sunWuInvasion.chance-normalInvasion.chance*.9)<1e-12&&sunWuInvasion.sunWuMultiplier===.9,'Sun Wu must multiply the final eligible invasion chance by 0.9');
 assert(campaign.diplomacyRelationTier(19)==='敵對'&&campaign.diplomacyRelationTier(80)==='親善'&&campaign.diplomacyRelationTier(100)==='至交','diplomacy relationship tiers are incorrect');
+assert(campaign.positiveDiplomacyGain({zhaojun:true},6)===7&&campaign.positiveDiplomacyGain({},6)===6,
+  'Wang Zhaojun must increase positive diplomacy gains by the active scaled percentage');
 assert(campaign.tributeChanceForRelation(80)===.25&&campaign.tributeChanceForRelation(90)===.4&&campaign.tributeChanceForRelation(100)===.6,'tribute relationship chances are incorrect');
 assert(campaign.annualDisasterCost(1)===620&&campaign.annualDisasterCost(100)===2000,'disaster relief cost curve is incorrect');
 const disasterAffair=campaign.prepareAnnualAffair({...classicAnnualBase,dynastyYear:3,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}],pendingBattleLines:[]},3,()=>0);
@@ -1008,4 +1081,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.6.0, sixty annual court events, category-first petitions, persistent emergency governance, disaster caps and migration, paced power-aware invasions, diplomatic tribute, cloud save integrity, 173 character IDs, 523 WebP assets, and 11 production audio assets.');
+console.log('Production verification passed: v1.6.1, 35 remade special-person skills, tiered consort scaling, persistent military deterrence, sixty annual court events, disaster governance, cloud save integrity, 173 character IDs, 523 WebP assets, and 11 production audio assets.');

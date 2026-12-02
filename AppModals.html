@@ -512,7 +512,7 @@
                                   <span>人口稅收: {yearReport.income.pop}</span>
                                   <span>地方上繳: {yearReport.income.prov}</span>
                                   <span>戶部加成: {yearReport.income.ministry}</span>
-                                  {yearReport.income.special > 0 && <span className="text-amber-700">蕭何「鎮撫後方」加成: {yearReport.income.special}</span>}
+                                  {yearReport.income.special > 0 && <span className="text-amber-700">蕭何「國士無雙」加成: {yearReport.income.special}</span>}
                                   {yearReport.income.tech > 0 && <span className="text-blue-600">科技加成: {yearReport.income.tech}</span>}
                                   {yearReport.challenge?.incomeLoss>0&&<span className="text-red-700 font-bold">挑戰・稅收不振: -{yearReport.challenge.incomeLoss}（-{yearReport.challenge.incomeReduction}%）</span>}
                               </div>
@@ -658,7 +658,7 @@
                 <div className="flex items-center gap-1 text-red-400">❤️ 民心: {gameState.stability}</div>
                 <div className="flex items-center gap-1 text-gray-300"><Sword/> 軍力: {gameState.army}</div>
                 <div className="flex items-center gap-1 text-green-400"><Activity/> 健康: {gameState.health}</div>
-                <div className="flex items-center gap-1 text-blue-400" title="健康越低，體力上限越低（最低80）"><Zap/> 體力: {gameState.energy}/{getMaxEnergy(gameState.health)}</div>
+                <div className="flex items-center gap-1 text-blue-400" title="健康越低，體力上限越低；西施技能可提高年度上限"><Zap/> 體力: {gameState.energy}/{getMaxEnergy(gameState.health,gameState)}</div>
             </div>
         );
 

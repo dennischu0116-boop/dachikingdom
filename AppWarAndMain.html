@@ -36,20 +36,22 @@
               lines.some(line=>!line.peaceSucceeded&&line.id===lineId&&['commanderId','viceId','strategistId'].some(key=>key!==roleKey&&String(line[key])===String(ministerId)));
           const preview=line=>{
               const cmd=getOfficialStats(line.commanderId),vice=getOfficialStats(line.viceId),strat=getOfficialStats(line.strategistId);
-              const weight=strat.specialId==='li_jing'?.75:strat.specialId==='han_xin'?.65:.5;
+              const weight=strat.specialId==='li_jing'?.75:.5;
               const raw=(cmd.military||0)*1.2+(vice.military||0)*.8+((strat.civil||0)+(strat.military||0))*weight;
-              const base=battleTroops(line)*armyBasePowerMultiplier(gameState)*(1+raw/100),regular=(cmd.specialId==='lu_bu'?1.15:1)*(vice.specialId==='wu_qi'?1.12:1);
+              const ourTroops=battleTroops(line),enemyTroops=battleLineEnemyTroops(line);
+              const base=ourTroops*armyBasePowerMultiplier(gameState)*(1+raw/100);
               const province=gameState.provinces.find(p=>String(p.id)===String(line.provinceId)),defenseBonus=Math.min(.3,(Number(province?.development)||0)/400);
-              const rawPowerBeforeLastStand=Math.floor(base*regular*(1+defenseBonus));
-              const enemyMultiplier=(vice.specialId==='zhang_fei'?.9:1)*(strat.specialId==='sun_wu'?.9:1);
-              const enemyPower=Math.max(1,line.coalitionStrength*enemyMultiplier*challengeEnemyPowerMultiplier(gameState));
+              const rawBasePower=Math.floor(base*(1+defenseBonus)),baseEnemyPower=Math.max(1,line.coalitionStrength*challengeEnemyPowerMultiplier(gameState));
+              const challengedBasePower=Math.floor(rawBasePower*challengePlayerPowerMultiplier(gameState));
+              const preliminaryWinRate=Math.min(95,Math.round(challengedBasePower/(baseEnemyPower*1.8)*100)+emperorPolicyBonus(gameState,'military'));
+              const playerBonus=Math.min(60,battlePlayerSpecialPowerBonus(gameState,cmd,strat,ourTroops,enemyTroops)+(cmd.specialId==='xiang_yu'&&preliminaryWinRate<50?25:0));
+              const enemyReduction=battleEnemyPowerReduction('DEFEND',cmd,vice,strat,ourTroops,enemyTroops);
+              const rawFinalPower=Math.floor(rawBasePower*(1+playerBonus/100));
+              const enemyPower=Math.max(1,line.coalitionStrength*(1-enemyReduction/100)*challengeEnemyPowerMultiplier(gameState));
               const bonus=(cmd.specialId==='guan_yu'?5:0)+(strat.specialId==='zhang_liang'?5:0);
-              const challengedPowerBeforeLastStand=Math.floor(rawPowerBeforeLastStand*challengePlayerPowerMultiplier(gameState));
-              const preliminaryWinRate=Math.min(95,Math.round(challengedPowerBeforeLastStand/(enemyPower*1.8)*100)+emperorPolicyBonus(gameState,'military')+bonus);
-              const rawFinalPower=Math.floor(rawPowerBeforeLastStand*(cmd.specialId==='xiang_yu'&&preliminaryWinRate<50?1.25:1));
               const finalPower=Math.floor(rawFinalPower*challengePlayerPowerMultiplier(gameState));
               const winRate=Math.min(95,Math.round(finalPower/(enemyPower*1.8)*100)+emperorPolicyBonus(gameState,'military')+bonus);
-              return {cmd,vice,strat,finalPower,enemyPower,defenseBonus,winRate};
+              return {cmd,vice,strat,ourTroops,enemyTroops,playerBonus,enemyReduction,preliminaryWinRate,finalPower,enemyPower,defenseBonus,winRate};
           };
           const attemptPeace=async line=>{
               if(line.peaceAttempted||line.peaceSucceeded||line.abandon||battleSettlementRef.current)return;
@@ -64,9 +66,10 @@
               if(!confirmed||battleSettlementRef.current)return;
               battleSettlementRef.current=true;
               const success=Math.random()*100<detail.chance;
+              const peaceRelationGain=positiveDiplomacyGain(gameState,5);
               setGameState(prev=>{
                   const diplomacy=normalizeEnemyDiplomacy(prev.enemyDiplomacy);
-                  if(success)(line.attackers||[]).forEach(attacker=>{const old=diplomacy[attacker.enemyId];if(old)diplomacy[attacker.enemyId]={...old,relation:Math.min(100,old.relation+5)};});
+                  if(success)(line.attackers||[]).forEach(attacker=>{const old=diplomacy[attacker.enemyId];if(old)diplomacy[attacker.enemyId]={...old,relation:Math.min(100,old.relation+positiveDiplomacyGain(prev,5))};});
                   const pendingBattleLines=(prev.pendingBattleLines||[]).map(item=>item.id===line.id?{...item,
                       peaceAttempted:true,peaceSucceeded:success,peaceEnvoyId:minister.id,peaceEnvoyName:minister.name,
                       peaceSilver:offer.silver,peaceChance:detail.chance,abandon:success?false:item.abandon,
@@ -74,7 +77,7 @@
                       viceId:success?null:item.viceId,strategistId:success?null:item.strategistId}:item);
                   return {...prev,treasury:Number(prev.treasury)-offer.silver,enemyDiplomacy:diplomacy,pendingBattleLines};
               });
-              addLog(`【遣使談和】${minister.name}攜${offer.label}${offer.silver}兩出使${line.attackers.map(item=>item.name).join('、')}，${success?'談和成功，敵軍撤退':'談和失敗，敵軍拒絕退兵'}（成功率${detail.chance}%）。`);
+              addLog(`【遣使談和】${minister.name}攜${offer.label}${offer.silver}兩出使${line.attackers.map(item=>item.name).join('、')}，${success?`談和成功，敵軍撤退，邦交+${peaceRelationGain}`:'談和失敗，敵軍拒絕退兵'}（成功率${detail.chance}%）。`);
               playEventOutcome(success);showMessage(success?'談和成功，敵軍已撤退':'談和失敗，請迎戰或棄守',success?'success':'error');
               setTimeout(()=>{battleSettlementRef.current=false;},300);
           };
@@ -102,20 +105,16 @@
               const results=lines.map(line=>{
                   const info=preview(line);
                   if(line.peaceSucceeded)return {line,info,outcome:{key:'peace',label:'談和息兵',kind:'peace',casualty:0,morale:0},damage:0,morale:0,cost:0};
-                  if(line.abandon){const year=Number(gameState.dynastyYear)||1,multiplier=year<=5?.5:year<=10?.75:1;const morale=Math.min(0,Math.round(-25*multiplier)+(activeSpecialConsort(gameState,'yu_ji')?3:0));return {line,info,outcome:{key:'abandon',label:'主動棄守',kind:'loss',casualty:0,morale:-25},damage:0,morale,cost:0};}
-                  const outcome=battleOutcome(info.winRate),lossMultiplier=info.cmd.specialId==='yue_fei'?.8:info.cmd.specialId==='qi_jiguang'?.8:1;
-                  const damage=Math.floor(battleTroops(line)*outcome.casualty*lossMultiplier);let morale=outcome.morale;
-                  if(outcome.kind==='loss'&&info.vice.specialId==='zhao_yun')morale=Math.min(0,morale+5);
-                  if(morale<0){const year=Number(gameState.dynastyYear)||1;morale=Math.round(morale*(year<=5?.5:year<=10?.75:1));}
-                  if(outcome.kind==='loss'&&activeSpecialConsort(gameState,'yu_ji'))morale=Math.min(0,morale+3);
-                  if(outcome.kind==='win'&&info.vice.specialId==='guo_ziyi')morale+=3;
+                  if(line.abandon){const morale=defenseMoraleWithSkills(gameState,-25,info.vice,{abandon:true});return {line,info,outcome:{key:'abandon',label:'主動棄守',kind:'loss',casualty:0,morale:-25},damage:0,morale,cost:0};}
+                  const outcome=battleOutcome(info.winRate),lossMultiplier=battleLossMultiplier('DEFEND',outcome.kind,info.vice);
+                  const damage=Math.floor(battleTroops(line)*outcome.casualty*lossMultiplier),morale=defenseMoraleWithSkills(gameState,outcome.morale,info.vice);
                   return {line,info,outcome,damage,morale,cost:200};
               });
               setGameState(prev=>{
-                  const campaignState=normalizeCampaignState(prev);let provinces=[...(campaignState.provinces||[])],lost=[...(campaignState.lostProvinces||[])],conquered=[...(campaignState.conqueredEnemies||[])];
+                  const campaignState=normalizeCampaignState(prev);let provinces=[...(campaignState.provinces||[])],lost=[...(campaignState.lostProvinces||[])],conquered=[...(campaignState.conqueredEnemies||[])],diplomacy=normalizeEnemyDiplomacy(prev.enemyDiplomacy);
                   const campaignProgress=Object.fromEntries(Object.entries(campaignState.campaignProgress||{}).map(([id,value])=>[id,{...value,cleared:[...(value.cleared||[])],intel:{...(value.intel||{})}}]));
                   const campaignStats={...emptyCampaignStats(),...(campaignState.campaignStats||{})};
-                  results.forEach(result=>{campaignStats.casualties+=result.damage;if(result.outcome.kind==='win')campaignStats.defenseWins++;if(result.outcome.kind!=='loss')return;
+                  results.forEach(result=>{campaignStats.casualties+=result.damage;if(result.outcome.kind==='win'){campaignStats.defenseWins++;(result.line.attackers||[]).forEach(attacker=>{const record=diplomacy[attacker.enemyId];if(!record)return;if(result.info.cmd.specialId==='yue_fei')record.invasionCooldownUntilYear=Math.max(Number(record.invasionCooldownUntilYear)||0,Number(prev.dynastyYear||prev.year)+5);if(result.info.cmd.specialId==='qi_jiguang')record.nextInvasionPowerReduction=Math.max(Number(record.nextInvasionPowerReduction)||0,.15);});}if(result.outcome.kind!=='loss')return;
                       if(result.line.kind==='campaign'){const front=campaignProgress[result.line.campaignEnemyId];if(front&&front.cleared[front.cleared.length-1]===result.line.campaignStageId){front.cleared.pop();front.intel[result.line.campaignStageId]=0;campaignStats.frontLosses++;}return;}
                       const province=provinces.find(p=>String(p.id)===String(result.line.provinceId));if(!province)return;const occupier=result.line.attackers.slice().sort((a,b)=>b.strength-a.strength)[0]?.name||'外敵';
                       if(!lost.some(p=>sameTerritory(p,province)))lost.push({...province,occupier});provinces=provinces.filter(p=>!sameTerritory(p,province));
@@ -126,7 +125,7 @@
                   const defenseSetup=rememberedLine?{commanderId:rememberedLine.commanderId||null,viceId:rememberedLine.viceId||null,strategistId:rememberedLine.strategistId||null}:(prev.defenseSetup||{commanderId:null,viceId:null,strategistId:null});
                   return normalizeCampaignState(normalizeTerritoryState({...campaignState,provinces,lostProvinces:lost,conqueredEnemies:conquered,campaignProgress,campaignStats,
                       army:Math.max(0,(Number(prev.army)||0)-results.reduce((sum,result)=>sum+result.damage,0)),treasury:(Number(prev.treasury)||0)-cost,
-                      stability:(Number(prev.stability)||0)+results.reduce((sum,result)=>sum+result.morale,0),defenseSetup,pendingBattleLines:[],incomingInvasion:null}));
+                      stability:(Number(prev.stability)||0)+results.reduce((sum,result)=>sum+result.morale,0),enemyDiplomacy:diplomacy,defenseSetup,pendingBattleLines:[],incomingInvasion:null}));
               });
               const totalDamage=results.reduce((sum,result)=>sum+result.damage,0),totalMorale=results.reduce((sum,result)=>sum+result.morale,0);
               const paid=Math.min(Math.max(0,Number(gameState.treasury)||0),results.reduce((sum,result)=>sum+result.cost,0));
@@ -140,10 +139,10 @@
                   enemy:result.line.attackers.map(item=>item.name).join('、'),summary:result.outcome.kind==='peace'?`${result.line.peaceEnvoyName}攜${result.line.peaceSilver}兩談和成功，敵軍撤退。`:
                       result.line.abandon?`未投入兵力，${result.line.kind==='campaign'?'前線倒退一關':'省份失守'}。`:
                       `${result.outcome.label}，${result.line.kind==='campaign'?(result.outcome.kind==='loss'?'前線倒退一關':'前線守住'):(result.outcome.kind==='loss'?'省份失守':'省份保全')}。`,
-                  metrics:result.outcome.kind==='peace'?[{label:'使臣',value:result.line.peaceEnvoyName},{label:'成功率',value:`${result.line.peaceChance}%`},{label:'禮金',value:`-${result.line.peaceSilver}兩`},{label:'邦交',value:'+5'},{label:'領土',value:'安全'}]:
+                  metrics:result.outcome.kind==='peace'?[{label:'使臣',value:result.line.peaceEnvoyName},{label:'成功率',value:`${result.line.peaceChance}%`},{label:'禮金',value:`-${result.line.peaceSilver}兩`},{label:'邦交',value:`+${positiveDiplomacyGain(gameState,5)}`},{label:'領土',value:'安全'}]:
                       result.line.abandon?[{label:'投入兵力',value:'0千'},{label:'損兵',value:'0千'},{label:'民心',value:`${result.morale}`},{label:'領土',value:result.line.kind==='campaign'?'前線倒退':'省份失守'}]:
                       [{label:'戰前勝率',value:`${result.info.winRate}%`},{label:'投入兵力',value:`${battleTroops(result.line)}千`},{label:'損兵',value:`-${result.damage}千`},{label:'民心',value:`${result.morale>=0?'+':''}${result.morale}`},{label:'防守費',value:'-200兩'},{label:'領土',value:result.line.kind==='campaign'?(result.outcome.kind==='loss'?'前線倒退':'前線守住'):(result.outcome.kind==='loss'?'省份失守':'省份保全')},{label:'軍職',value:`${result.info.cmd.name}／${result.info.vice.name}／${result.info.strat.name}`}]}));
-              const report=results.map(result=>`${result.line.provinceName}：${result.outcome.label}`).join('\n');
+              const report=results.map(result=>{const triggers=[];if(result.outcome.kind==='win'&&result.info.cmd.specialId==='yue_fei')triggers.push('岳飛延長敵國入侵冷卻');if(result.outcome.kind==='win'&&result.info.cmd.specialId==='qi_jiguang')triggers.push('戚繼光削弱敵國下次入侵戰力');return `${result.line.provinceName}：${result.outcome.label}${triggers.length?`（${triggers.join('、')}）`:''}`;}).join('\n');
               setCurrentEvent({id:'MULTI_WAR_REPORT',title:singleFront?'年度防守戰報':'年度多線防守總戰報',description:report,warResult:{key:overallKey,kind:losses?'loss':wins?'win':draws?'draw':'peace',label:warResultPresentation(overallKey).headline,
                   summary:singleFront?lineCards[0].summary:`${results.length}條戰線：勝${wins}、平${draws}、敗／棄守${losses}、談和${peaces}。`,
                   metrics:[{label:'總損兵',value:`-${totalDamage}千`},{label:'剩餘兵力',value:`${Math.max(0,Number(gameState.army)-totalDamage)}千`},{label:'民心',value:`${totalMorale>=0?'+':''}${totalMorale}`},{label:'防守支出',value:`-${paid}兩`},{label:'談和禮金',value:`-${peacePaid}兩`}],lines:lineCards},options:[{text:'返回朝堂',effect:state=>state}]});
@@ -166,7 +165,7 @@
                 {!line.abandon&&<>{singleFront?<div className="mt-3 bg-white rounded border p-3 text-sm flex justify-between"><b>投入兵力</b><span>全軍 {battleTroops(line)}千</span></div>:<div className="mt-3"><div className="flex justify-between text-sm"><b>投入兵力</b><span>{line.assignedTroops||0}千</span></div><input type="range" min="0" max={gameState.army} value={line.assignedTroops||0} onChange={event=>updateLine(line.id,{assignedTroops:Math.max(0,Number(event.target.value)||0)})} className="w-full"/><input type="number" min="0" max={gameState.army} value={line.assignedTroops||0} onChange={event=>updateLine(line.id,{assignedTroops:Math.max(0,Number(event.target.value)||0)})} className="w-full border rounded p-2 text-sm"/></div>}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3">{[['commanderId','主將','military'],['viceId','副將','military'],['strategistId','軍師（文＋武）','civil']].map(([key,label,stat])=>{const current=gameState.ministers.find(minister=>String(minister.id)===String(line[key]));return <label key={key} className="text-xs font-bold">{label}{current&&hasSpecialSkillForPost(current,key,'DEFEND')?' ★':''}<select value={line[key]||''} onChange={event=>{const id=resolveMinisterSelectId(event.target.value);if(id&&usedElsewhere(line.id,key,id)){showMessage('同一官員不可跨戰線、兼任軍職或在出使後參戰','error');return;}updateLine(line.id,{[key]:id});}} className="block w-full border rounded p-2 mt-1"><option value="">無</option>{gameState.ministers.filter(minister=>!localOfficialIds.has(String(minister.id))&&(!usedElsewhere(line.id,key,minister.id)||String(line[key])===String(minister.id))).sort((a,b)=>compareWarRoleCandidates(a,b,key,stat)).map(minister=><option key={minister.id} value={minister.id}>{minister.name}{hasSpecialSkillForPost(minister,key,'DEFEND')?' ★':''}（文{Math.round(Number(minister.civil)||0)}／武{Math.round(Number(minister.military)||0)}）</option>)}</select></label>})}</div>
                   <p className="text-[11px] text-stone-600 mt-2">★ 表示該武將在目前防守軍職可觸發專屬技能。</p>{activeSkills.length>0&&<div className="mt-2 bg-amber-50 border border-amber-200 rounded p-2 text-xs text-amber-900">{activeSkills.map(([,minister])=>`${minister.name}・${getMinisterSkillText(minister)}`).join('；')}</div>}
-                  <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs"><div className="bg-white p-2 rounded">守城加成<b className="block">{line.kind==='campaign'?'無':`+${Math.round(info.defenseBonus*1000)/10}%`}</b></div><div className="bg-white p-2 rounded">我軍戰力<b className="block">{info.finalPower}</b></div><div className="bg-white p-2 rounded">敵軍有效<b className="block">{Math.round(info.enemyPower)}</b></div><div className="bg-white p-2 rounded">預估勝率<b className="block text-red-800">{info.winRate}%</b></div></div>{gameState.gameMode==='challenge'&&(challengeValue(gameState,'playerPower')>0||challengeValue(gameState,'enemyPower')>0)&&<div className="mt-2 text-[11px] text-red-800 text-center">挑戰修正：我軍最終戰力 -{challengeValue(gameState,'playerPower')}%・敵軍有效戰力 +{challengeValue(gameState,'enemyPower')}%</div>}</>}
+                  <div className="mt-3 grid grid-cols-2 sm:grid-cols-6 gap-2 text-center text-xs"><div className="bg-white p-2 rounded">守城加成<b className="block">{line.kind==='campaign'?'無':`+${Math.round(info.defenseBonus*1000)/10}%`}</b></div><div className="bg-white p-2 rounded">技能戰力<b className="block">+{info.playerBonus}%</b></div><div className="bg-white p-2 rounded">敵軍削弱<b className="block">-{info.enemyReduction}%</b></div><div className="bg-white p-2 rounded">我軍戰力<b className="block">{info.finalPower}</b></div><div className="bg-white p-2 rounded">敵軍有效<b className="block">{Math.round(info.enemyPower)}</b></div><div className="bg-white p-2 rounded">預估勝率<b className="block text-red-800">{info.winRate}%</b></div></div>{gameState.gameMode==='challenge'&&(challengeValue(gameState,'playerPower')>0||challengeValue(gameState,'enemyPower')>0)&&<div className="mt-2 text-[11px] text-red-800 text-center">挑戰修正：我軍最終戰力 -{challengeValue(gameState,'playerPower')}%・敵軍有效戰力 +{challengeValue(gameState,'enemyPower')}%</div>}</>}
               </>}
             </section>})}</div>
             {!singleFront&&totalAssigned>gameState.army&&<p className="text-red-700 font-bold mt-3">兵力超額 {totalAssigned-gameState.army}千，無法確認。</p>}
@@ -186,19 +185,20 @@
           const cmd = getOfficialStats(commanderId);
           const vice = getOfficialStats(viceId);
           const strat = getOfficialStats(strategistId);
-          const strategistWeight=strat.specialId==='li_jing'?0.75:strat.specialId==='han_xin'?0.65:0.5;
+          const strategistWeight=strat.specialId==='li_jing'?0.75:0.5;
           const rawPower = (cmd.military || 0) * 1.2 + (vice.military || 0) * 0.8 + ((strat.civil || 0) + (strat.military || 0)) * strategistWeight;
           const leaderBonus = rawPower / 100;
           const baseFinalPower = Math.floor(gameState.army * armyBasePowerMultiplier(gameState) * (1 + leaderBonus));
-          const regularPowerMultiplier=(cmd.specialId==='lu_bu'?1.15:1)*(vice.specialId==='wu_qi'?1.12:1)*(mode==='ATTACK'&&strat.specialId==='zhou_yu'?1.10:1);
-          const rawPowerBeforeLastStand=Math.floor(baseFinalPower*regularPowerMultiplier);
-          const enemyPowerMultiplier=(vice.specialId==='zhang_fei'?0.9:1)*(strat.specialId==='sun_wu'?0.9:1)*(mode==='ATTACK'&&cmd.specialId==='bai_qi'?0.85:1)*(mode==='ATTACK'&&vice.specialId==='xu_da'?0.92:1);
-          const effectiveEnemyStrength=target?target.strength*enemyPowerMultiplier*challengeEnemyPowerMultiplier(gameState):0;
+          const enemyTroops=Math.max(0,Number(target?.strength)||0),ourTroops=Math.max(0,Number(gameState.army)||0);
+          const baseEnemyStrength=target?target.strength*challengeEnemyPowerMultiplier(gameState):0;
+          const challengedBasePower=Math.floor(baseFinalPower*challengePlayerPowerMultiplier(gameState));
+          const preliminaryWinRate=target?Math.min(95,Math.round((challengedBasePower/(baseEnemyStrength*1.8))*100)+emperorPolicyBonus(gameState,'military')):0;
+          const playerBonus=Math.min(60,battlePlayerSpecialPowerBonus(gameState,cmd,strat,ourTroops,enemyTroops)+(cmd.specialId==='xiang_yu'&&preliminaryWinRate<50?25:0));
+          const enemyReduction=battleEnemyPowerReduction(mode,cmd,vice,strat,ourTroops,enemyTroops);
+          const rawFinalPower=Math.floor(baseFinalPower*(1+playerBonus/100));
+          const effectiveEnemyStrength=target?target.strength*(1-enemyReduction/100)*challengeEnemyPowerMultiplier(gameState):0;
           const specialWinBonus=(cmd.specialId==='guan_yu'?5:0)+(strat.specialId==='zhang_liang'?5:0);
-          const challengedPowerBeforeLastStand=Math.floor(rawPowerBeforeLastStand*challengePlayerPowerMultiplier(gameState));
-          const preliminaryWinRate=target?Math.min(95,Math.round((challengedPowerBeforeLastStand/(effectiveEnemyStrength*1.8))*100)+emperorPolicyBonus(gameState,'military')+specialWinBonus):0;
           const lastStandActive=cmd.specialId==='xiang_yu'&&preliminaryWinRate<50;
-          const rawFinalPower=Math.floor(rawPowerBeforeLastStand*(lastStandActive?1.25:1));
           const finalPower=Math.floor(rawFinalPower*challengePlayerPowerMultiplier(gameState));
           const baseWinRate=target?(finalPower / (effectiveEnemyStrength * 1.8))*100:0;
           const winRate=target?Math.min(95,Math.round(baseWinRate)+emperorPolicyBonus(gameState,'military')+specialWinBonus):0;
@@ -242,7 +242,7 @@
                   <div className="grid grid-cols-3 gap-2 mb-4">{renderSelect('commanderId', '主將 (武)', 'military')}{renderSelect('viceId', '副將 (武)', 'military')}{renderSelect('strategistId', '軍師 (文+武)', 'civil')}</div>
                   <div className="text-xs text-gray-500 mb-4 text-center">* 註：中央官員可親自領兵出征，地方官員不可離開駐地。　★ 表示該武將在目前進攻／防守模式與軍職可觸發專屬技能。</div>
                   <div className="bg-stone-200 p-4 rounded text-center">
-                  <div className="flex justify-around mb-4 text-sm"><div>我軍: {gameState.army}千</div><div>加成: +{(leaderBonus*100).toFixed(0)}%</div><div className="font-bold text-red-800">總戰力: {finalPower}</div></div>
+                  <div className="flex flex-wrap justify-around mb-4 text-sm"><div>我軍: {gameState.army}千</div><div>將領: +{(leaderBonus*100).toFixed(0)}%</div><div>技能戰力: +{playerBonus}%</div><div>敵軍削弱: -{enemyReduction}%</div><div className="font-bold text-red-800">總戰力: {finalPower}</div></div>
                   <div className="text-xs text-emerald-800 mb-2">皇帝武力 {gameState.military}：成功率 +{emperorPolicyBonus(gameState,'military')} 個百分點（最高95%）</div>
                   {gameState.gameMode==='challenge'&&(challengeValue(gameState,'playerPower')>0||challengeValue(gameState,'enemyPower')>0)&&<div className="text-xs text-red-800 mb-2">🔥 挑戰修正：我軍最終戰力 -{challengeValue(gameState,'playerPower')}%・敵軍有效戰力 +{challengeValue(gameState,'enemyPower')}%</div>}
                   <div className="text-[11px] text-amber-800 mb-2">{[cmd,vice,strat].filter(m=>m.specialId).map(m=>`${m.name}・${getMinisterSkillText(m)}`).join('；')}</div>
@@ -279,9 +279,9 @@
                           const outcome=battleOutcome(winRate);
                           const isWin=outcome.kind==='win',isDraw=outcome.kind==='draw';
                           let damage = Math.floor(gameState.army * outcome.casualty);
-                          const lossMultiplier=cmd.specialId==='yue_fei'?0.8:mode==='ATTACK'&&cmd.specialId==='wei_qing'?0.85:mode==='DEFEND'&&cmd.specialId==='qi_jiguang'?0.8:1;
+                          const lossMultiplier=battleLossMultiplier(mode,outcome.kind,vice);
                           damage=Math.floor(damage*lossMultiplier);
-                          const lootAmount=Math.floor(Number(target.loot||0)*outcome.loot*(cmd.specialId==='huo_qubing'?1.2:1));
+                          const lootAmount=Math.floor(Number(target.loot||0)*outcome.loot*(cmd.specialId==='huo_qubing'?1.25:1));
                           if (mode === 'ATTACK') {
                               // 收復與新征服分開處理：一個敵國的固有領土只能獲得一次。
                               // 一律從更新時的最新狀態計算，避免重複點擊產生相同地塊。
@@ -350,12 +350,10 @@
                                           newConquered = newConquered.filter(idx => Number(idx) !== territoryOwnerIndex);
                                   }
                               }
-                              const defenseStabilityLoss=Math.max(0,(!isWin&&vice.specialId==='zhao_yun'?15:20)-
-                                  (activeSpecialConsort(gameState,'yu_ji')?3:0));
-                              const defenseVictoryStability=isWin&&vice.specialId==='guo_ziyi'?8:5;
-                              setGameState(p => ({ ...p, ...normalizeTerritoryState({...p,provinces:newProvinces,lostProvinces:newLostProvinces,conqueredEnemies:newConquered}), army: Math.max(0, p.army - damage), treasury: p.treasury - 200, incomingInvasion: null, stability: p.stability + (isWin?defenseVictoryStability:-defenseStabilityLoss) }));
+                              const defenseMorale=defenseMoraleWithSkills(gameState,isWin?5:-20,vice);
+                              setGameState(p => {const diplomacy=normalizeEnemyDiplomacy(p.enemyDiplomacy),enemyId=ENEMIES.find(item=>item.name===target.name)?.id,record=enemyId?diplomacy[enemyId]:null;if(isWin&&record&&cmd.specialId==='yue_fei')record.invasionCooldownUntilYear=Math.max(Number(record.invasionCooldownUntilYear)||0,Number(p.dynastyYear||p.year)+5);if(isWin&&record&&cmd.specialId==='qi_jiguang')record.nextInvasionPowerReduction=Math.max(Number(record.nextInvasionPowerReduction)||0,.15);return ({ ...p, ...normalizeTerritoryState({...p,provinces:newProvinces,lostProvinces:newLostProvinces,conqueredEnemies:newConquered}), army: Math.max(0, p.army - damage), treasury: p.treasury - 200, incomingInvasion: null,enemyDiplomacy:diplomacy, stability: p.stability + defenseMorale });});
                               const defenseSummary=isWin?`擊退${target.name}，保住領土。`:`領土淪陷，${target.name}長驅直入。`;
-                              setCurrentEvent({ id: 'WAR_RESULT', title: isWin?"防禦成功！":"防禦失敗！", description: `${defenseSummary}\n損兵：${damage}千`, warResult:{key:outcome.key,kind:outcome.kind,label:outcome.label,summary:defenseSummary,metrics:[{label:'敵軍',value:target.name},{label:'戰前勝率',value:`${winRate}%`},{label:'投入兵力',value:`${gameState.army}千`},{label:'損兵',value:`-${damage}千`},{label:'防守支出',value:'-200兩'},{label:'民心',value:`${isWin?'+':''}${isWin?defenseVictoryStability:-defenseStabilityLoss}`},{label:'領土',value:isWin?'省份保全':'省份失守'},{label:'軍職',value:`${cmd.name}／${vice.name}／${strat.name}`}]}, options: [{ text: "朕知道了", effect: (s) => ({ ...s, logsAdd: isWin?"防禦成功":"防禦失敗" }) }] }); setCurrentView('MEMORIAL');
+                              setCurrentEvent({ id: 'WAR_RESULT', title: isWin?"防禦成功！":"防禦失敗！", description: `${defenseSummary}\n損兵：${damage}千`, warResult:{key:outcome.key,kind:outcome.kind,label:outcome.label,summary:defenseSummary,metrics:[{label:'敵軍',value:target.name},{label:'戰前勝率',value:`${winRate}%`},{label:'投入兵力',value:`${gameState.army}千`},{label:'損兵',value:`-${damage}千`},{label:'防守支出',value:'-200兩'},{label:'民心',value:`${defenseMorale>=0?'+':''}${defenseMorale}`},{label:'領土',value:isWin?'省份保全':'省份失守'},{label:'軍職',value:`${cmd.name}／${vice.name}／${strat.name}`}]}, options: [{ text: "朕知道了", effect: (s) => ({ ...s, logsAdd: isWin?"防禦成功":"防禦失敗" }) }] }); setCurrentView('MEMORIAL');
                           }
                           playPalaceCue(outcome.kind);
                   }} className="w-full py-3 bg-red-900 text-white font-bold rounded shadow hover:bg-red-800 active:scale-95 transform transition"><Sword/> {btnText}</button>
@@ -381,19 +379,20 @@
       const intelligenceBonus=!isRecovery&&stage?campaignStageIntelBonus(gameState,stage):0;
       const {commanderId,viceId,strategistId}=gameState.warSetup;
       const cmd=getOfficialStats(commanderId),vice=getOfficialStats(viceId),strat=getOfficialStats(strategistId);
-      const strategistWeight=strat.specialId==='li_jing'?.75:strat.specialId==='han_xin'?.65:.5;
+      const strategistWeight=strat.specialId==='li_jing'?.75:.5;
       const rawPower=(cmd.military||0)*1.2+(vice.military||0)*.8+((strat.civil||0)+(strat.military||0))*strategistWeight;
       const leaderBonus=rawPower/100;
       const baseFinalPower=Math.floor(gameState.army*armyBasePowerMultiplier(gameState)*(1+leaderBonus));
-      const regularPowerMultiplier=(cmd.specialId==='lu_bu'?1.15:1)*(vice.specialId==='wu_qi'?1.12:1)*(strat.specialId==='zhou_yu'?1.10:1);
-      const rawPowerBeforeLastStand=Math.floor(baseFinalPower*regularPowerMultiplier);
-      const enemyPowerMultiplier=(vice.specialId==='zhang_fei'?.9:1)*(strat.specialId==='sun_wu'?.9:1)*(cmd.specialId==='bai_qi'?.85:1)*(vice.specialId==='xu_da'?.92:1);
-      const effectiveEnemyStrength=target?target.strength*enemyPowerMultiplier*challengeEnemyPowerMultiplier(gameState):0;
+      const ourTroops=Math.max(0,Number(gameState.army)||0),enemyTroops=Math.max(0,Number(target?.strength)||0);
+      const baseEnemyStrength=target?target.strength*challengeEnemyPowerMultiplier(gameState):0;
+      const challengedBasePower=Math.floor(baseFinalPower*challengePlayerPowerMultiplier(gameState));
+      const preliminaryWinRate=target?Math.min(95,Math.round(challengedBasePower/(baseEnemyStrength*1.8)*100)+emperorPolicyBonus(gameState,'military')+intelligenceBonus):0;
+      const playerBonus=Math.min(60,battlePlayerSpecialPowerBonus(gameState,cmd,strat,ourTroops,enemyTroops)+(cmd.specialId==='xiang_yu'&&preliminaryWinRate<50?25:0));
+      const enemyReduction=battleEnemyPowerReduction('ATTACK',cmd,vice,strat,ourTroops,enemyTroops);
+      const rawFinalPower=Math.floor(baseFinalPower*(1+playerBonus/100));
+      const effectiveEnemyStrength=target?target.strength*(1-enemyReduction/100)*challengeEnemyPowerMultiplier(gameState):0;
       const specialWinBonus=(cmd.specialId==='guan_yu'?5:0)+(strat.specialId==='zhang_liang'?5:0);
-      const challengedPowerBeforeLastStand=Math.floor(rawPowerBeforeLastStand*challengePlayerPowerMultiplier(gameState));
-      const preliminaryWinRate=target?Math.min(95,Math.round(challengedPowerBeforeLastStand/(effectiveEnemyStrength*1.8)*100)+emperorPolicyBonus(gameState,'military')+specialWinBonus+intelligenceBonus):0;
       const lastStandActive=cmd.specialId==='xiang_yu'&&preliminaryWinRate<50;
-      const rawFinalPower=Math.floor(rawPowerBeforeLastStand*(lastStandActive?1.25:1));
       const finalPower=Math.floor(rawFinalPower*challengePlayerPowerMultiplier(gameState));
       const winRate=target?Math.min(95,Math.round(finalPower/(effectiveEnemyStrength*1.8)*100)+emperorPolicyBonus(gameState,'military')+specialWinBonus+intelligenceBonus):0;
       const relation=normalizeEnemyDiplomacy(gameState.enemyDiplomacy)[enemy.id]?.relation??50;
@@ -416,9 +415,9 @@
           if(battleSettlementRef.current)return;
           battleSettlementRef.current=true;setTimeout(()=>{battleSettlementRef.current=false;},500);
           const outcome=battleOutcome(winRate),isWin=outcome.kind==='win',isDraw=outcome.kind==='draw';
-          const lossMultiplier=cmd.specialId==='yue_fei'?.8:cmd.specialId==='wei_qing'?.85:1;
+          const lossMultiplier=battleLossMultiplier('ATTACK',outcome.kind,vice);
           const damage=Math.floor(gameState.army*outcome.casualty*stage.casualtyRate*lossMultiplier);
-          const lootAmount=isWin?Math.floor(target.loot*outcome.loot*(cmd.specialId==='huo_qubing'?1.2:1)):0;
+          const lootAmount=isWin?Math.floor(target.loot*outcome.loot*(cmd.specialId==='huo_qubing'?1.25:1)):0;
           const recoveredNames=isWin&&isRecovery?occupiedLand.map(province=>province.name):[];
           setGameState(previous=>{
               let state=normalizeCampaignState(previous),provinces=[...(state.provinces||[])],lostProvinces=[...(state.lostProvinces||[])];
@@ -457,7 +456,7 @@
       return <div className="h-full bg-stone-100 flex flex-col overflow-hidden relative"><ResourceBar/><div className="p-3 sm:p-6 flex-1 overflow-y-auto"><button onClick={()=>setCurrentView('THRONE')} className="screen-page-return font-bold mb-3">← 返回</button><h2 className="text-2xl text-center mb-2 font-serif font-bold">兵部・天下征伐</h2><p className="text-center text-xs text-stone-500 mb-4">新版25關戰役制・戰役進度 {campaignCompletedStageCount(gameState)} / {CAMPAIGN_TOTAL_STAGES}・中間據點不列入城市建設</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mb-4">{ENEMIES.map((item,index)=>{const itemProgress=campaignEnemyProgress(gameState,item),itemStages=campaignStagesForEnemy(item),itemOccupied=(gameState.lostProvinces||[]).filter(p=>p.occupier===item.name),itemComplete=campaignEnemyComplete(gameState,item),displaced=enemyHomelandOccupation(gameState,item.name),selected=index===targetIndex;return <button key={item.id} type="button" disabled={!itemOccupied.length&&(itemComplete||!!displaced)} onClick={()=>setGameState(previous=>({...previous,warSetup:{...previous.warSetup,targetIndex:index}}))} className={`rounded-lg border-2 p-3 text-left ${selected?'border-red-700 bg-red-50':'border-stone-300 bg-white'} disabled:opacity-55`}><div className="flex justify-between gap-2"><b>{item.name}</b><span className="text-xs">邦交 {normalizeEnemyDiplomacy(gameState.enemyDiplomacy)[item.id]?.relation??50}</span></div><div className="mt-2 flex gap-1">{itemStages.map(stageItem=><span key={stageItem.id} title={stageItem.name} className={`h-2 flex-1 rounded ${itemProgress.cleared.includes(stageItem.id)?'bg-emerald-600':'bg-stone-300'}`}/>)}</div><div className="mt-1 text-[11px] text-stone-600">{itemOccupied.length?`佔領我方${itemOccupied.length}城・可收復`:displaced?`舊地遭${displaced.occupier}佔領`:itemComplete?'戰役完成':`${itemProgress.cleared.length}/${itemStages.length}・下一關 ${itemStages[itemProgress.cleared.length]?.name}`}</div></button>;})}</div>
           {stage&&!unavailable?<section className="rounded-xl border-2 border-red-300 bg-amber-50 p-4 mb-4"><div className="flex flex-wrap justify-between gap-2"><div><h3 className="text-xl font-bold text-red-950">{isRecovery?'失土收復':`${enemy.name}・第${stage.index+1}關`}　{stage.name}</h3><p className="text-xs text-stone-600 mt-1">進度 {progress.cleared.length}/{campaignStagesForEnemy(enemy).length}・敵軍按當年實力的{Math.round(stage.strengthRate*100)}%・傷亡倍率{Math.round(stage.casualtyRate*100)}%</p></div><div className="text-right text-sm"><b className="block">敵軍 {actualStrength}</b><span>邦交 {relation}</span></div></div><div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 text-center text-xs"><div className="bg-white rounded p-2">銀兩<b className="block">{stage.silverCost}</b></div><div className="bg-white rounded p-2">體力<b className="block">{energyCost}</b></div><div className="bg-white rounded p-2">情報<b className="block text-blue-800">+{intelligenceBonus}%</b></div><div className="bg-white rounded p-2">預估勝率<b className="block text-red-800">{winRate}%</b></div></div></section>:<div className="rounded border p-4 mb-4 text-center bg-stone-200 text-stone-600">{displacedHomeland?`${enemy.name}舊地目前由${displacedHomeland.occupier}佔領，請選擇實際佔領者收復。`:`${enemy.name}戰役已全部完成。`}</div>}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3">{renderSelect('commanderId','主將（武）','military')}{renderSelect('viceId','副將（武）','military')}{renderSelect('strategistId','軍師（文＋武）','civil')}</div><div className="rounded bg-stone-200 p-4 text-center"><div className="grid grid-cols-3 gap-2 text-sm mb-2"><div>我軍<b className="block">{gameState.army}千</b></div><div>將領加成<b className="block">+{Math.round(leaderBonus*100)}%</b></div><div>我軍戰力<b className="block text-red-800">{finalPower}</b></div></div>{gameState.gameMode==='challenge'&&(challengeValue(gameState,'playerPower')>0||challengeValue(gameState,'enemyPower')>0)&&<p className="text-xs text-red-800 mb-2">挑戰修正：我軍-{challengeValue(gameState,'playerPower')}%・敵軍+{challengeValue(gameState,'enemyPower')}%</p>}<p className="text-xs text-stone-600 mb-3">主動出征不論結果都使{enemy.name}邦交-20；攻打和親國會暫停保障。</p><button onClick={attack} disabled={unavailable||!stage} className="w-full py-3 bg-red-900 text-white font-bold rounded disabled:opacity-40"><Sword/> {isRecovery?'出兵收復失土':stage?`進攻${stage.name}`:'戰役已完成'}</button></div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3">{renderSelect('commanderId','主將（武）','military')}{renderSelect('viceId','副將（武）','military')}{renderSelect('strategistId','軍師（文＋武）','civil')}</div><div className="rounded bg-stone-200 p-4 text-center"><div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-sm mb-2"><div>我軍<b className="block">{gameState.army}千</b></div><div>將領加成<b className="block">+{Math.round(leaderBonus*100)}%</b></div><div>技能戰力<b className="block">+{playerBonus}%</b></div><div>敵軍削弱<b className="block">-{enemyReduction}%</b></div><div>我軍戰力<b className="block text-red-800">{finalPower}</b></div></div>{gameState.gameMode==='challenge'&&(challengeValue(gameState,'playerPower')>0||challengeValue(gameState,'enemyPower')>0)&&<p className="text-xs text-red-800 mb-2">挑戰修正：我軍-{challengeValue(gameState,'playerPower')}%・敵軍+{challengeValue(gameState,'enemyPower')}%</p>}<p className="text-xs text-stone-600 mb-3">主動出征不論結果都使{enemy.name}邦交-20；攻打和親國會暫停保障。</p><button onClick={attack} disabled={unavailable||!stage} className="w-full py-3 bg-red-900 text-white font-bold rounded disabled:opacity-40"><Sword/> {isRecovery?'出兵收復失土':stage?`進攻${stage.name}`:'戰役已完成'}</button></div>
       </div></div>;
   };
 
@@ -469,16 +468,16 @@
                 <button onClick={() => setCurrentView('THRONE')} className="screen-page-return font-bold mb-4 text-slate-700">← 返回</button>
                 <h2 className="text-2xl text-center mb-4 font-serif text-slate-900">工部 - 改革變法</h2>
                 <div className="text-center text-xs text-slate-500 mb-2">* 科技需分 5 階段投入資源，研發完成後永久生效。</div>
-                {Object.values(gameState.centralOfficials||{}).some(id=>gameState.ministers.some(m=>String(m.id)===String(id)&&m.specialId==='wang_an_shi')) &&
-                  <div className="text-center text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded p-2 mb-4">王安石「變法圖強」生效：目前每階段科技研發銀兩成本降低10%，體力不變。</div>}
+                {hasCentralSpecial(gameState,'wang_an_shi')&&<div className="text-center text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded p-2 mb-2">王安石「富國強兵」生效：每階段科技研發銀兩成本降低15%。</div>}
+                {appointedSpecialId(gameState,'primeMinister')==='zhuge_liang'&&<div className="text-center text-xs text-sky-800 bg-sky-50 border border-sky-200 rounded p-2 mb-4">諸葛亮「鞠躬盡瘁」生效：科技研發體力消耗降低10%。</div>}
                 <div className="grid grid-cols-1 gap-4">
                     {TECHNOLOGIES.map(tech => {
                         const isUnlocked = (gameState.unlockedTechs || []).includes(tech.id);
                         const progress = (gameState.techProgress || {})[tech.id] || 0;
                         const baseStepSilver = tech.totalSilver / 5;
-                        const wangAnshiActive = Object.values(gameState.centralOfficials||{}).some(id=>gameState.ministers.some(m=>String(m.id)===String(id)&&m.specialId==='wang_an_shi'));
-                        const stepSilver = Math.floor(baseStepSilver*(wangAnshiActive?0.9:1));
-                        const stepBaseEnergy = Math.floor((tech.totalEnergy / 5)*getCostMultiplier());
+                        const wangAnshiActive=hasCentralSpecial(gameState,'wang_an_shi'),zhugeLiangActive=appointedSpecialId(gameState,'primeMinister')==='zhuge_liang';
+                        const stepSilver = Math.floor(baseStepSilver*(wangAnshiActive?0.85:1));
+                        const stepBaseEnergy = Math.max(1,Math.floor((tech.totalEnergy / 5)*getCostMultiplier()*(zhugeLiangActive?.9:1)));
                         const stepEnergy = val(stepBaseEnergy);
                         const canInvest = Number(gameState.dynastyYear||gameState.year) >= tech.reqYear && gameState.treasury >= stepSilver && gameState.energy >= stepEnergy;
                         
@@ -566,7 +565,7 @@
                     <div className="text-xs text-gray-600 mt-1">年齡：{getConsortAge(c)} 歲</div>
                     <div className="text-xs text-fuchsia-800 mt-1">生育能力：{c.fertilityKnown ? `${getFertility(c)} / 100` : c.fertilityCheckExpired ? '舊診脈結果已過期，請太醫重新診脈' : '尚未診脈（隱藏）'}</div>
                     <div className="text-xs text-purple-800 mt-1">性格：{c.personalityKnown ? c.personality : '尚未揭露（隱藏）'}</div>
-                    {c.specialConsortId&&<div className={`text-xs mt-2 rounded p-2 ${activeSpecialConsort(gameState,c.specialConsortId,{empressOnly:c.specialConsortId==='zhangsun'})?'bg-emerald-50 text-emerald-900':'bg-stone-100 text-stone-500'}`}><b>{SPECIAL_CONSORT_MAP[c.specialConsortId].skillName}</b>：{SPECIAL_CONSORT_MAP[c.specialConsortId].skillEffect}<br/>狀態：{activeSpecialConsort(gameState,c.specialConsortId,{empressOnly:c.specialConsortId==='zhangsun'})?'生效中':'未生效（需在世、非冷宮、好感60以上'+(c.specialConsortId==='zhangsun'?'且冊立皇后':'')+'）'}</div>}
+                    {c.specialConsortId&&<div className={`text-xs mt-2 rounded p-2 ${activeSpecialConsort(gameState,c.specialConsortId)?'bg-emerald-50 text-emerald-900':'bg-stone-100 text-stone-500'}`}><b>{SPECIAL_CONSORT_MAP[c.specialConsortId].skillName}</b>：{SPECIAL_CONSORT_MAP[c.specialConsortId].skillEffect}<br/>狀態：{activeSpecialConsort(gameState,c.specialConsortId)?`生效中・倍率${Math.round(specialConsortMultiplier(gameState,c.specialConsortId)*100)}%`:'未生效（需在世、非冷宮、好感60以上）'}</div>}
                     </div>
                 </div>
                 </div>
@@ -594,7 +593,7 @@
                                 const pregnancy=conception?{id:royalNewId('pregnancy'),conceivedDynastyYear:prev.dynastyYear,
                                     dueDynastyYear:prev.dynastyYear+1,fatherId:monarchId,fatherName:prev.playerName,
                                     motherId:royalConsortIdOf(current,monarchId),motherName:palacePersonLabel(current),care:false}:current.pregnancy;
-                                const affectionGain=activeSpecialConsort(prev,'zhao_feiyan')&&current.specialConsortId==='zhao_feiyan'?15:10;
+                                const affectionGain=10+scaledSpecialConsortValue(prev,'zhao_feiyan',2);
                                 let next={...prev,energy:prev.energy-cost,consorts:prev.consorts.map(con=>String(con.id)===String(c.id)?
                                     {...con,affection:Math.min(100,con.affection+affectionGain),pregnancy}:con)};
                                 if(!conception)return next; // 未受孕及探望孕妃均靜默，不彈通知。
@@ -623,14 +622,14 @@
                 }} className="w-full mt-2 py-2 bg-rose-100 text-rose-900 border border-rose-300 rounded font-bold text-sm">🩺 太醫安胎（銀-200，冷宮流產20%→5%）</button>}
                 {c.pregnancy && c.inColdPalace && c.pregnancy.care && <p className="text-xs text-green-700 my-2">✓ 已請太醫安胎，冷宮流產風險為5%</p>}
                 <button onClick={async () => {
-                    const cost=Math.max(0,val(5)-(c.specialConsortId==='zhao_feiyan'&&activeSpecialConsort(gameState,'zhao_feiyan')?1:0));
+                    const cost=val(Math.max(1,5-scaledSpecialConsortValue(gameState,'zhao_feiyan',1)));
                     if (gameState.energy < cost || gameState.treasury < 100) { showMessage(`請太醫需要 100 兩銀與 ${cost} 體力`); return; }
                     if(!await confirmLowEnergySpend(cost,'請太醫診脈'))return;
                     const fertility=getFertility(c);
                     setGameState(p=>({...p,energy:p.energy-cost,treasury:p.treasury-100,consorts:p.consorts.map(con=>con.id===c.id?{...con,fertility,fertilityKnown:true,fertilityCheckExpired:false}:con)}));
                     setNotifications(q=>[...q,{title:'🩺 太醫診脈',text:`太醫回奏：${c.title || ''}${c.rank}（${c.name}），年齡 ${getConsortAge(c)} 歲，當前生育能力為 ${fertility}/100。此數值逐年下降，往後須重新診脈確認。`}]);
                     addLog(`召太醫替${c.name}診脈，獲知生育能力，耗銀100。`);
-                }} className="w-full mt-2 py-2 bg-emerald-50 text-emerald-900 border border-emerald-200 rounded text-xs font-bold hover:bg-emerald-100">{c.fertilityCheckExpired ? '請太醫重新診脈' : '請太醫診脈'}（銀-100、體-{Math.max(0,val(5)-(c.specialConsortId==='zhao_feiyan'&&activeSpecialConsort(gameState,'zhao_feiyan')?1:0))}）</button>
+                }} className="w-full mt-2 py-2 bg-emerald-50 text-emerald-900 border border-emerald-200 rounded text-xs font-bold hover:bg-emerald-100">{c.fertilityCheckExpired ? '請太醫重新診脈' : '請太醫診脈'}（銀-100、體-{val(Math.max(1,5-scaledSpecialConsortValue(gameState,'zhao_feiyan',1)))}）</button>
             </div>
             ))}
         </div>
@@ -790,10 +789,10 @@
           <div className="bg-[#fff7ed] border-4 border-pink-700 rounded-xl max-w-3xl w-full max-h-[90dvh] flex flex-col p-4">
               <div className="screen-modal-header flex justify-between items-center gap-2"><h3 className="font-serif text-xl font-bold text-pink-950">🌸 佳人錄・已相遇 {acquiredSpecialConsortIds(gameState).size}/10</h3><button onClick={()=>setShowBeautyRegistry(false)} className="bg-stone-200 rounded px-3 py-2 font-bold">返回</button></div>
               <p className="text-xs text-stone-600 my-2">特殊佳人一旦納入便不會再次出現，身故後也不會回池；若相遇時未納入，未來仍可能再次相遇。技能需本人在世、仍在本朝後宮、未入冷宮且好感至少60才生效。</p>
-              <div className="overflow-y-auto flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 gap-3 pr-1">{SPECIAL_CONSORTS.map(special=>{const info=specialConsortStatus(gameState,special.id),known=info.status!=='unknown',active=activeSpecialConsort(gameState,special.id,{empressOnly:special.id==='zhangsun'});return <div key={special.id} className={`rounded-xl border-2 p-4 ${known?'bg-white '+(special.rarity==='legendary'?'border-purple-400':'border-amber-400'):'bg-stone-200 border-stone-400 text-stone-500'}`}>
+              <div className="overflow-y-auto flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 gap-3 pr-1">{SPECIAL_CONSORTS.map(special=>{const info=specialConsortStatus(gameState,special.id),known=info.status!=='unknown',active=activeSpecialConsort(gameState,special.id),multiplier=specialConsortMultiplier(gameState,special.id);return <div key={special.id} className={`rounded-xl border-2 p-4 ${known?'bg-white '+(special.rarity==='legendary'?'border-purple-400':'border-amber-400'):'bg-stone-200 border-stone-400 text-stone-500'}`}>
                   <div className="flex justify-between gap-2"><b className="text-lg">{known?`${special.avatar} ${special.name}`:'◼ 尚未相遇'}</b><span className="text-xs font-bold">{special.rarity==='legendary'?'傳奇':'歷史'}</span></div>
                   <p className="text-xs mt-1">狀態：{info.label}{known&&info.person?`・${info.person.title||''}${info.person.rank||''}`:''}</p>
-                  {known?<div className={`text-sm mt-2 rounded p-2 ${active?'bg-emerald-50 text-emerald-900':'bg-stone-100'}`}><b>{special.skillName}</b><br/>{special.skillEffect}<br/><small>{active?'● 效果生效中':'○ 目前未生效'}</small></div>:<p className="text-xs mt-2">能力與專屬效果將在相遇後揭露。</p>}
+                {known?<div className={`text-sm mt-2 rounded p-2 ${active?'bg-emerald-50 text-emerald-900':'bg-stone-100'}`}><b>{special.skillName}</b><br/>{special.skillEffect}<br/><small>{active?`● 效果生效中・倍率${Math.round(multiplier*100)}%`:'○ 目前未生效'}</small></div>:<p className="text-xs mt-2">能力與專屬效果將在相遇後揭露。</p>}
               </div>})}</div>
           </div>
       </div>}
@@ -1020,7 +1019,7 @@
           const person=(gameState.consorts||[]).find(c=>String(c.id)===String(betaConsortDetailId));
           if(!person)return null;
           const special=person.specialConsortId?SPECIAL_CONSORT_MAP[person.specialConsortId]:null;
-          const specialActive=!!special&&activeSpecialConsort(gameState,person.specialConsortId,{empressOnly:person.specialConsortId==='zhangsun'});
+          const specialActive=!!special&&activeSpecialConsort(gameState,person.specialConsortId),specialMultiplier=special?specialConsortMultiplier(gameState,person.specialConsortId):0;
           const injured=Number(person.injuredUntil||0)>Number(gameState.dynastyYear||gameState.year);
           const royalMotherId=royalConsortIdOf(person,rulerIdOf(gameState));
           const motherLabel=palacePersonLabel(person);
@@ -1060,7 +1059,7 @@
                         <div className="consort-profile-item"><small>生育紀錄</small><b>{childbirths.length?childbirths.slice(0,4).map(child=>child.name||'皇嗣').join('、'):'尚無皇嗣紀錄'}</b></div>
                       </div>
                       <div className="consort-story-panel"><b>人物背景</b><p>{person.bio||'宮中生平尚待記錄。'}</p></div>
-                      {special&&<div className={`consort-skill-panel ${specialActive?'is-active':'is-inactive'}`}><b>{special.skillName}</b><p>{special.skillEffect}</p><small>狀態：{specialActive?'生效中':'未生效（需在世、非冷宮、好感60以上'+(person.specialConsortId==='zhangsun'?'且冊立皇后':'')+'）'}</small></div>}
+                      {special&&<div className={`consort-skill-panel ${specialActive?'is-active':'is-inactive'}`}><b>{special.skillName}</b><p>{special.skillEffect}</p><small>狀態：{specialActive?`生效中・倍率${Math.round(specialMultiplier*100)}%`:'未生效（需在世、非冷宮、好感60以上）'}</small></div>}
                       <button className="consort-detail-action" onClick={()=>setBetaConsortDetailId(null)}>返回御花園</button>
                     </section>
                   </div>
@@ -1090,7 +1089,7 @@
             </div>
             <div className="game-topbar-vitals flex min-w-0 flex-wrap gap-x-4 gap-y-1 flex-1 justify-end text-sm">
                <div className="flex items-center gap-1"><Activity/> 健康 {gameState.health}</div>
-               <div className="flex items-center gap-1" title="體力上限隨健康下降，最低80"><Zap/> 體力 {gameState.energy}/{getMaxEnergy(gameState.health)}</div>
+               <div className="flex items-center gap-1" title="體力上限隨健康下降；西施技能可提高年度上限"><Zap/> 體力 {gameState.energy}/{getMaxEnergy(gameState.health,gameState)}</div>
             </div>
          </div>
       </div>
@@ -1167,7 +1166,7 @@
                 <div className="throne-column throne-column-court">
                    <div className="bg-white/60 p-3 rounded border border-stone-100">
                       <h3 className="font-bold text-stone-900 mb-2 flex items-center gap-2"><Sword/> 兵部</h3>
-                      <button onClick={() => { const recruitment=calculateRecruitment(gameState); if(recruitment.actual<=0){showMessage('人口不足，無法募兵','error');return;} handleAction(10, 200, "募兵", s => { const result=calculateRecruitment(s); return {...s, treasury:s.treasury-200,army:s.army+result.actual,population:roundPopulation(s.population-result.populationCost)}; }); }} className="w-full bg-white border p-2 rounded mb-2 text-left hover:bg-gray-50 flex justify-between items-center gap-2"><span>招兵買馬{calculateRecruitment(gameState).challengeReduction>0&&<small className="block text-red-700">挑戰修正 -{calculateRecruitment(gameState).challengeReduction}%（原{calculateRecruitment(gameState).standardActual}千）</small>}</span><span className="text-[10px] text-gray-500 text-right">軍+{calculateRecruitment(gameState).actual}千・人口-{formatPopulation(calculateRecruitment(gameState).populationCost)}萬・銀-200 (體{val(10)})</span></button>
+                      <button onClick={() => { const recruitment=calculateRecruitment(gameState); if(recruitment.actual<=0){showMessage('人口不足，無法募兵','error');return;} handleAction(recruitment.baseEnergyCost, recruitment.silverCost, "募兵", s => { const result=calculateRecruitment(s); return {...s, treasury:s.treasury-result.silverCost,army:s.army+result.actual,population:roundPopulation(s.population-result.populationCost)}; }); }} className="w-full bg-white border p-2 rounded mb-2 text-left hover:bg-gray-50 flex justify-between items-center gap-2"><span>招兵買馬{calculateRecruitment(gameState).amountBonus>0&&<small className="block text-emerald-700">專屬技能 +{calculateRecruitment(gameState).amountBonus}%（技能前{calculateRecruitment(gameState).requestedBase}千）</small>}{calculateRecruitment(gameState).challengeReduction>0&&<small className="block text-red-700">挑戰修正 -{calculateRecruitment(gameState).challengeReduction}%（原{calculateRecruitment(gameState).standardActual}千）</small>}</span><span className="text-[10px] text-gray-500 text-right">軍+{calculateRecruitment(gameState).actual}千・人口-{formatPopulation(calculateRecruitment(gameState).populationCost)}萬・銀-{calculateRecruitment(gameState).silverCost} (體{val(calculateRecruitment(gameState).baseEnergyCost)})</span></button>
                       <button onClick={() => { if (gameState.army <= 0) { showMessage("無兵可遣散", 'error'); return; } handleAction(5, 0, "遣散", s => {const dismissed=Math.min(10,Math.max(0,Number(s.army)||0));return {...s,army:s.army-dismissed,population:roundPopulation(s.population+dismissed/10)};}); }} className="w-full bg-gray-100 border border-gray-300 p-1 rounded mb-2 text-xs text-center text-gray-600 hover:bg-gray-200">遣散兵馬 (軍-{Math.min(10,Math.max(0,Number(gameState.army)||0))}千、人口+{formatPopulation(Math.min(10,Math.max(0,Number(gameState.army)||0))/10)}萬、體-{val(5)})</button>
                       <button onClick={() => setCurrentView('WAR')} className="w-full bg-stone-800 border-stone-900 border p-2 rounded text-left text-stone-50 shadow-md hover:bg-stone-700"><span className="block">御駕親征 (戰爭)</span><span className="text-[10px] text-stone-300">{campaignRulesLabel(gameState)}</span></button>
                    </div>
@@ -1190,7 +1189,7 @@
                 <div className="throne-column throne-column-actions">
                    <div className="compact-actions">
                        <button onClick={handleCourt} className="w-full py-2.5 px-2 bg-amber-700 text-white rounded font-bold text-sm shadow hover:bg-amber-600"><Crown/> 上朝政務 <span className="text-xs">（瀏覽免費）</span></button>
-                      <button onClick={handleAdventure} className="w-full py-2.5 px-2 bg-teal-700 text-white rounded font-bold text-sm shadow hover:bg-teal-600"><Compass/> 微服私訪 <span className="text-xs">（體-{Math.max(0,val(15)-(activeSpecialConsort(gameState,'xi_shi')?2:0))}）</span></button>
+                      <button onClick={handleAdventure} className="w-full py-2.5 px-2 bg-teal-700 text-white rounded font-bold text-sm shadow hover:bg-teal-600"><Compass/> 微服私訪 <span className="text-xs">（體-{val(Math.max(1,15-scaledSpecialConsortValue(gameState,'xi_shi',2)))}）</span></button>
                    </div>
                    <button onClick={nextYear} disabled={!!gameState.pendingRetirementPlan || getPendingRetirementMinisters(gameState).length>0}
                      className="w-full py-3 bg-red-900 text-white rounded font-bold text-xl shadow hover:bg-red-800 flex items-center justify-center gap-2 disabled:opacity-50"><RefreshCw/> {getPendingRetirementMinisters(gameState).length?'請先裁決老臣告老':'結束本年'}</button>

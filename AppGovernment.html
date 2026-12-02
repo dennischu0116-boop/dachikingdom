@@ -88,7 +88,7 @@
                     <div className="rounded-lg bg-violet-50 px-2 py-3"><div className="text-xs text-violet-800">👥 人口</div><b>{formatPopulation(gameState.population)}</b></div>
                     <div className="rounded-lg bg-rose-50 px-2 py-3"><div className="text-xs text-rose-800">💗 民心</div><b>{Math.round(gameState.stability)}</b></div>
                     <div className="rounded-lg bg-slate-100 px-2 py-3"><div className="text-xs text-slate-700">⚔️ 軍力</div><b>{Math.round(gameState.army)}千</b></div>
-                    <div className="col-span-2 rounded-lg bg-sky-50 px-2 py-3 sm:col-span-1"><div className="text-xs text-sky-800">⚡ 體力</div><b>{gameState.energy}/{getMaxEnergy(gameState.health)}</b></div>
+                    <div className="col-span-2 rounded-lg bg-sky-50 px-2 py-3 sm:col-span-1"><div className="text-xs text-sky-800">⚡ 體力</div><b>{gameState.energy}/{getMaxEnergy(gameState.health,gameState)}</b></div>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{COURT_CATEGORY_ORDER.map(category=>{const meta=COURT_CATEGORIES[category],counts=courtCategoryCounts(annual,category,gameState),disabled=!counts.remaining||gameState.energy<energyCost;return <button key={category} disabled={disabled} onClick={()=>handleCourtCategory(category)} className="rounded-xl border-2 border-amber-300 bg-white p-4 text-left shadow hover:-translate-y-0.5 hover:bg-amber-50 disabled:opacity-50"><div className="flex items-start justify-between"><div className="text-lg font-bold text-stone-900">{meta.icon} {meta.label}</div><span className="rounded-full bg-stone-100 px-2 py-1 text-xs">剩餘 {counts.remaining}/{counts.total}</span></div><p className="mt-2 text-sm text-stone-600">主要收益：{meta.benefit}</p><p className="mt-3 text-xs font-bold text-amber-800">正式呈上消耗體力 {energyCost}</p></button>})}</div>
                 <div className="rounded-xl border-2 border-red-300 bg-red-50 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-lg font-bold text-red-950">🚨 緊急政務</h3><p className="text-xs text-red-800">危機不占一般奏摺配額，可跨年；每次付費治理消耗體力 {energyCost}。</p></div><span className="rounded bg-red-900 px-3 py-1 text-sm font-bold text-white">{(gameState.activeDisasters||[]).length}/3 件</span></div>
@@ -381,7 +381,7 @@
                         <section className="minister-detail-info text-sm">
                             <div><p className="text-xs tracking-[.25em] text-amber-800 mb-2">能力評定</p><div className="minister-stat-grid"><div className="minister-stat civil">文治<b>{Math.round(Number(detailMinister.civil)||0)}</b></div><div className="minister-stat military">武力<b>{Math.round(Number(detailMinister.military)||0)}</b></div><div className="minister-stat loyalty">忠誠<b>{Math.round(Number(detailMinister.loyalty)||0)}</b></div><div className="minister-stat aptitude">資質<b>{Math.round(Number(detailMinister.aptitude)||0)}</b></div></div></div>
                             <div className="minister-profile-grid"><div className="minister-profile-item"><small>人才類型</small><b>{detailMinisterType.label}</b></div><div className="minister-profile-item"><small>年齡</small><b>{inferMinisterAge(detailMinister,gameState)}歲</b></div><div className="minister-profile-item"><small>官職／狀態</small><b>{detailMinisterJob.title}</b></div><div className="minister-profile-item"><small>進修預期</small><b>文武各+1～8・期望+{getMinisterStudyTier(detailMinister).expectedGain.toFixed(1)}</b></div></div>
-                            {detailMinister.specialId?<div className="minister-skill-panel"><p className="text-xs tracking-[.2em] text-amber-800">專屬能力</p><p className="mt-2 leading-6">{getMinisterSkillText(detailMinister)}</p></div>:<div className="minister-skill-panel opacity-70"><p className="text-xs tracking-[.2em] text-amber-800">人才特性</p><p className="mt-2">一般官員・無專屬能力</p></div>}
+                            {detailMinister.specialId?<div className="minister-skill-panel"><p className="text-xs tracking-[.2em] text-amber-800">專屬能力</p><p className="mt-2 leading-6">{getMinisterSkillText(detailMinister)}</p><p className="mt-2 text-xs text-emerald-800">目前職務：{getMinisterPostLabels(gameState,detailMinister.id).join('、')||'候任／未部署'}；技能只在所列官職、軍職或事件條件成立時生效。</p></div>:<div className="minister-skill-panel opacity-70"><p className="text-xs tracking-[.2em] text-amber-800">人才特性</p><p className="mt-2">一般官員・無專屬能力</p></div>}
                             <button onClick={()=>{toggleMinisterSelection(detailMinister.id,!selectedIdSet.has(String(detailMinister.id)));setMinisterDetailId(null);}} className="minister-detail-action">{selectedIdSet.has(String(detailMinister.id))?'取消批次選取':'加入批次選取'}</button>
                         </section>
                     </div>
@@ -505,16 +505,17 @@
             if(!target||!['uninvestigated','investigating','evidence'].includes(target.status)){showMessage('本案已結案或不存在');return;}
             if(Number(target.lastInvestigatedYear)===Number(gameState.dynastyYear||gameState.year)){showMessage('本案本年度已調查過');return;}
             const cost=mode==='full'?{silver:300,energy:5}:mode==='group'?{silver:200,energy:4}:{silver:100,energy:2};
-            if(gameState.treasury<cost.silver||gameState.energy<val(cost.energy)){showMessage(`調查需要銀${cost.silver}及體力${val(cost.energy)}`);return;}
-            if(!await confirmLowEnergySpend(val(cost.energy),'調查貪腐案件'))return;
+            const hasDiRenjie=hasCentralSpecial(gameState,'di_renjie'),baseEnergy=Math.max(1,Math.floor(cost.energy*(hasDiRenjie?.9:1))),energyCost=val(baseEnergy);
+            if(gameState.treasury<cost.silver||gameState.energy<energyCost){showMessage(`調查需要銀${cost.silver}及體力${energyCost}`);return;}
+            if(!await confirmLowEnergySpend(energyCost,'調查貪腐案件'))return;
             const currentYear=Number(gameState.dynastyYear||gameState.year);
             const oldYears=Math.max(0,currentYear-Number(target.dynastyYear||currentYear));
-            const hasDiRenjie=Object.values(gameState.centralOfficials||{}).some(id=>gameState.ministers.some(m=>String(m.id)===String(id)&&m.specialId==='di_renjie'));
-            const hasBaoZheng=Object.values(gameState.centralOfficials||{}).some(id=>gameState.ministers.some(m=>String(m.id)===String(id)&&m.specialId==='bao_zheng'));
+            const hasBaoZheng=hasCentralSpecial(gameState,'bao_zheng');
             const decay=Math.floor(oldYears/5)*5*(hasBaoZheng?0.5:1);
             const base=mode==='full'?70:mode==='group'?60:45;
             const chance=Math.max(mode==='full'?45:10,Math.min(95,base-decay+(hasDiRenjie?10:0)));
             const investigationRoll=Math.random()*100;
+            const projectedGain=mode==='full'?2:1,baoReward=hasBaoZheng&&!target.isFalseAccusation&&!target.baoZhengStabilityAwarded&&investigationRoll<chance&&((Number(target.evidenceScore)||0)+projectedGain>=2);
             watchInvestigationOutcome(`case:${caseId}`,state=>{
                 const entry=(state.corruptionCases||[]).find(item=>String(item.id)===String(caseId))?.investigationHistory?.slice(-1)[0];
                 return entry?.year===currentYear?entry.success:undefined;
@@ -527,7 +528,8 @@
                 if(!['uninvestigated','investigating','evidence'].includes(c.status)||Number(c.lastInvestigatedYear)===currentYear)return prev;
                 const success=investigationRoll<chance;
                 let updated={...c,lastInvestigatedYear:currentYear,investigationCount:(Number(c.investigationCount)||0)+1,
-                    investigationHistory:[...(c.investigationHistory||[]),{year:currentYear,mode,chance,success,investigatorSkill:hasDiRenjie?'狄仁傑神斷':''}]};
+                    investigationHistory:[...(c.investigationHistory||[]),{year:currentYear,mode,chance,success,investigatorSkill:hasDiRenjie?'狄仁傑明察秋毫':''}]};
+                let stability=Number(prev.stability)||0;
                 if(c.isFalseAccusation){
                     if(success){updated={...updated,status:'evidence',falseAccusationExposed:true,evidenceLevel:'strong',evidenceScore:2,
                         evidenceText:'查明密奏內容不實，未發現被告貪污事證。'};}
@@ -537,21 +539,22 @@
                     const score=(Number(c.evidenceScore)||0)+gained;
                     updated={...updated,evidenceScore:score,evidenceLevel:score>=2?'strong':'weak',
                         status:score>=2?'evidence':'investigating',evidenceText:score>=2?'已取得可供正式裁決的確切罪證。':'取得部分帳冊或證人線索，尚不足以定罪。'};
+                    if(score>=2&&hasBaoZheng&&!c.baoZhengStabilityAwarded){updated.baoZhengStabilityAwarded=true;stability+=1;}
                 }else updated={...updated,status:'investigating',evidenceText:'本次未取得足以確認案情的新證據。'};
                 cases[index]=updated;
                 let groups=[...(prev.corruptionGroups||[])];
                 if(success&&c.groupId){groups=groups.map(g=>String(g.id)===String(c.groupId)?{...g,revealed:true,revealedMembers:[...(g.members||[])],status:'revealed'}:g);}
-                return {...prev,treasury:prev.treasury-cost.silver,energy:prev.energy-val(cost.energy),corruptionCases:cases,corruptionGroups:groups};
+                return {...prev,stability,treasury:prev.treasury-cost.silver,energy:prev.energy-energyCost,corruptionCases:cases,corruptionGroups:groups};
             });
-            addLog(`【軍機密查】對${target.officialName}進行${mode==='full'?'徹查':mode==='group'?'同黨追查':'簡查'}，預估成功率${Math.round(chance)}%。`);
+            addLog(`【軍機密查】對${target.officialName}進行${mode==='full'?'徹查':mode==='group'?'同黨追查':'簡查'}，預估成功率${Math.round(chance)}%。${baoReward?'包拯「鐵面無私」查實貪腐，民心+1。':''}`);
         };
         const investigateCorruptionGroup = async groupId => {
             const group=(gameState.corruptionGroups||[]).find(g=>String(g.id)===String(groupId));
             if(!group||group.revealed){showMessage('此集團已揭露或不存在');return;}
             if(Number(group.lastInvestigatedYear)===Number(gameState.dynastyYear||gameState.year)){showMessage('本集團本年度已追查過');return;}
-            if(gameState.treasury<200||gameState.energy<val(4)){showMessage('追查同黨需要銀200及4體力');return;}
-            if(!await confirmLowEnergySpend(val(4),'追查貪腐集團'))return;
-            const hasDiRenjie=Object.values(gameState.centralOfficials||{}).some(id=>gameState.ministers.some(m=>String(m.id)===String(id)&&m.specialId==='di_renjie'));
+            const hasDiRenjie=hasCentralSpecial(gameState,'di_renjie'),baseEnergy=Math.max(1,Math.floor(4*(hasDiRenjie?.9:1))),energyCost=val(baseEnergy);
+            if(gameState.treasury<200||gameState.energy<energyCost){showMessage(`追查同黨需要銀200及${energyCost}體力`);return;}
+            if(!await confirmLowEnergySpend(energyCost,'追查貪腐集團'))return;
             const chance=Math.min(95,60+(hasDiRenjie?10:0));
             const success=Math.random()*100<chance;
             const year=Number(gameState.dynastyYear||gameState.year);
@@ -562,7 +565,7 @@
             setGameState(prev=>{
                 const latest=(prev.corruptionGroups||[]).find(g=>String(g.id)===String(groupId));
                 if(!latest||latest.revealed||Number(latest.lastInvestigatedYear)===Number(prev.dynastyYear||prev.year))return prev;
-                return {...prev,treasury:prev.treasury-200,energy:prev.energy-val(4),
+                return {...prev,treasury:prev.treasury-200,energy:prev.energy-energyCost,
                     corruptionGroups:(prev.corruptionGroups||[]).map(g=>String(g.id)===String(groupId)?{...g,revealed:success,
                         revealedMembers:success?[...(g.members||[])]:g.revealedMembers||[],status:success?'revealed':'suspected',
                         lastInvestigatedYear:Number(prev.dynastyYear||prev.year)}:g)};
@@ -687,9 +690,9 @@
             const groups=gameState.corruptionGroups||[];
             const personExists=selected&&(gameState.ministers||[]).some(m=>String(m.id)===String(selected.officialId));
             const selectedGroup=selected?.groupId?groups.find(g=>String(g.id)===String(selected.groupId)):null;
-            const hasDiRenjie=Object.values(gameState.centralOfficials||{}).some(id=>gameState.ministers.some(m=>String(m.id)===String(id)&&m.specialId==='di_renjie'));
+            const hasDiRenjie=hasCentralSpecial(gameState,'di_renjie');
             const oldYears=selected?Math.max(0,Number(gameState.dynastyYear||gameState.year)-Number(selected.dynastyYear||gameState.dynastyYear||gameState.year)):0;
-            const hasBaoZheng=Object.values(gameState.centralOfficials||{}).some(id=>gameState.ministers.some(m=>String(m.id)===String(id)&&m.specialId==='bao_zheng'));
+            const hasBaoZheng=hasCentralSpecial(gameState,'bao_zheng');
             const decay=Math.floor(oldYears/5)*5*(hasBaoZheng?0.5:1);
             const simpleChance=Math.max(10,Math.min(95,45-decay+(hasDiRenjie?10:0)));
             const fullChance=Math.max(45,Math.min(95,70-decay+(hasDiRenjie?10:0)));
@@ -737,9 +740,9 @@
                             </div>
                             <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3 text-sm"><div className="bg-stone-50 rounded p-2">涉案金額<br/><b>{Number(selected.amount||0).toLocaleString()}兩</b></div><div className="bg-stone-50 rounded p-2">已追回<br/><b>{Number(selected.recoveredAmount||0).toLocaleString()}兩</b></div><div className="bg-stone-50 rounded p-2">剩餘贓款<br/><b>{Math.max(0,Number(selected.amount||0)-Number(selected.recoveredAmount||0)).toLocaleString()}兩</b></div><div className="bg-stone-50 rounded p-2">累犯次數<br/><b>{Number(selected.repeatOffenseCount||0)}</b></div></div>
                             <div className="mt-3 rounded bg-amber-50 border border-amber-200 p-3 text-sm"><b>調查結果：</b>{selected.evidenceText||'尚無確切罪證。密奏與嫌疑不等於定罪。'}<div className="text-xs text-slate-600 mt-1">證據等級：{selected.falseAccusationExposed?'已證明誣告':selected.evidenceLevel==='strong'?'確切罪證':selected.evidenceLevel==='weak'?'部分線索':'尚無證據'}</div></div>
-                            {selectedGroup&&<div className="mt-3 rounded border border-indigo-200 bg-indigo-50 p-3 text-sm"><b>疑似貪腐集團：</b>{selectedGroup.members.length}人／每組上限3人。{selectedGroup.revealed?<div className="mt-1">已揭露成員：{selectedGroup.memberNames.join('、')}；每人仍須分別查證與裁決。</div>:<div className="mt-1">成員名單尚未揭露。</div>}<button onClick={()=>investigateCorruptionGroup(selectedGroup.id)} disabled={selectedGroup.revealed} className="mt-2 px-3 py-2 rounded bg-indigo-800 text-white text-xs disabled:opacity-40">追查同黨（銀-200、體-4）</button></div>}
+                            {selectedGroup&&<div className="mt-3 rounded border border-indigo-200 bg-indigo-50 p-3 text-sm"><b>疑似貪腐集團：</b>{selectedGroup.members.length}人／每組上限3人。{selectedGroup.revealed?<div className="mt-1">已揭露成員：{selectedGroup.memberNames.join('、')}；每人仍須分別查證與裁決。</div>:<div className="mt-1">成員名單尚未揭露。</div>}<button onClick={()=>investigateCorruptionGroup(selectedGroup.id)} disabled={selectedGroup.revealed} className="mt-2 px-3 py-2 rounded bg-indigo-800 text-white text-xs disabled:opacity-40">追查同黨（銀-200、體-{val(Math.max(1,Math.floor(4*(hasDiRenjie?.9:1))))}）</button></div>}
                             <div className="flex flex-wrap gap-2 mt-4">
-                                {['uninvestigated','investigating','evidence'].includes(selected.status)&&!selected.falseAccusationExposed&&<><button onClick={()=>investigateCorruptionCase(selected.id,'simple')} className="px-3 py-2 rounded bg-slate-700 text-white text-sm">簡查（銀-100、體-2）成功率約{simpleChance}%</button><button onClick={()=>investigateCorruptionCase(selected.id,'full')} className="px-3 py-2 rounded bg-red-900 text-white text-sm">徹查（銀-300、體-5）成功率約{fullChance}%</button><button onClick={()=>resolveCorruptionCase(selected.id,'lenient')} className="px-3 py-2 rounded bg-stone-200 text-stone-800 text-sm">從寬發落</button><button onClick={()=>resolveCorruptionCase(selected.id,'force')} className="px-3 py-2 rounded bg-orange-700 text-white text-sm">證據不足仍強行判刑</button></>}
+                                {['uninvestigated','investigating','evidence'].includes(selected.status)&&!selected.falseAccusationExposed&&<><button onClick={()=>investigateCorruptionCase(selected.id,'simple')} className="px-3 py-2 rounded bg-slate-700 text-white text-sm">簡查（銀-100、體-{val(Math.max(1,Math.floor(2*(hasDiRenjie?.9:1))))}）成功率約{simpleChance}%</button><button onClick={()=>investigateCorruptionCase(selected.id,'full')} className="px-3 py-2 rounded bg-red-900 text-white text-sm">徹查（銀-300、體-{val(Math.max(1,Math.floor(5*(hasDiRenjie?.9:1))))}）成功率約{fullChance}%</button><button onClick={()=>resolveCorruptionCase(selected.id,'lenient')} className="px-3 py-2 rounded bg-stone-200 text-stone-800 text-sm">從寬發落</button><button onClick={()=>resolveCorruptionCase(selected.id,'force')} className="px-3 py-2 rounded bg-orange-700 text-white text-sm">證據不足仍強行判刑</button></>}
                                 {selected.falseAccusationExposed&&['uninvestigated','investigating','evidence'].includes(selected.status)&&<button onClick={()=>resolveCorruptionCase(selected.id,'clear')} className="px-3 py-2 rounded bg-emerald-700 text-white text-sm">昭雪並處理誣告</button>}
                                 {selected.evidenceLevel==='strong'&&!selected.falseAccusationExposed&&selected.status==='evidence'&&<><button onClick={()=>resolveCorruptionCase(selected.id,'punish_keep')} className="px-3 py-2 rounded bg-amber-700 text-white text-sm">正式處罰・留任</button><button onClick={()=>resolveCorruptionCase(selected.id,'punish_dismiss')} className="px-3 py-2 rounded bg-red-800 text-white text-sm">正式處罰・革職</button></>}
                                 {selected.status==='convicted'&&selected.trueOffense&&Number(selected.amount)>Number(selected.recoveredAmount||0)&&<button onClick={()=>resolveCorruptionCase(selected.id,'recover')} className="px-3 py-2 rounded bg-emerald-800 text-white text-sm">追繳剩餘贓款（銀+{Math.max(0,Number(selected.amount)-Number(selected.recoveredAmount||0))}）</button>}

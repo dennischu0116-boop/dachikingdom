@@ -360,14 +360,14 @@
         }, [gameState.energy, isGameStarted]);
         // 健康可能在微服私訪、事件、年度結算中改變；上限縮減時立即修正剩餘體力。
         useEffect(() => {
-            const cap = getMaxEnergy(gameState.health);
+            const cap = getMaxEnergy(gameState.health,gameState);
             if (gameState.energy > cap) {
                 setGameState(prev => {
-                    const currentCap = getMaxEnergy(prev.health);
+                    const currentCap = getMaxEnergy(prev.health,prev);
                     return prev.energy > currentCap ? {...prev, energy: currentCap} : prev;
                 });
             }
-        }, [gameState.health, gameState.energy]);
+        }, [gameState.health, gameState.energy, gameState.consorts]);
         const dangerousMinisters = gameState.ministers.filter(m => m.loyalty < 20);
         const dangerousConsorts = gameState.consorts.filter(c => c.affection < 20 && !c.inColdPalace);
 
@@ -1625,7 +1625,7 @@
                 showMessage('這位宗室目前不符合繼位資格', 'error'); return;
             }
             successionInProgressRef.current = true;
-            const loyaltyLoss = Math.max(0,successionLoss(candidate)-(activeSpecialConsort(gameState,'xiaozhuang')?5:0));
+            const loyaltyLoss = successionLossForState(gameState,candidate);
             const newEra = generateName(true, []).substring(1);
             const newRunId = royalNewId('run');
             // 舊朝排行榜獨立結算，下一任皇帝使用新 gameId。
@@ -1814,7 +1814,7 @@
                 constructionBonus: techs.includes('waterworks') ? 1.25 : 1,
                 localIncomeBonus: techs.includes('grain_transport') ? 0.2 : 0,
                 armyMaintenanceMultiplier: techs.includes('military_farms') ? 0.8 : 1,
-                diplomacyGiftMultiplier: techs.includes('translation_school') ? 1.25 : 1,
+                diplomacyGiftMultiplier: (techs.includes('translation_school') ? 1.25 : 1)*(1+scaledSpecialConsortPercent(state,'wang_zhaojun',10)/100),
                 diplomacyDecayReduction: techs.includes('translation_school') ? 1 : 0,
             };
         };
@@ -1846,8 +1846,7 @@
             const ministryIncome = Math.floor(unchangedIncomeBase * revBonusRate);
             const techIncome = Math.floor(unchangedIncomeBase * bonuses.taxBonus);
             const subtotal = baseIncome + popTax + provIncome + ministryIncome + techIncome;
-            const xiaoHeBonus = revMinister.specialId==='xiao_he'
-                ? Math.floor((unchangedIncomeBase + ministryIncome + techIncome)*0.05) : 0;
+            const xiaoHeBonus = revMinister.specialId==='xiao_he' ? Math.floor(subtotal*.08) : 0;
             const rawTotal = subtotal + xiaoHeBonus;
             const challengeReduction=challengeValue(state,'income');
             const total = Math.floor(rawTotal*(1-challengeReduction/100));
@@ -1862,9 +1861,10 @@
             const baseArmyCost=Math.max(0,Number(state.army)||0)*4;
             const newArmyExtra=(state.unlockedTechs||[]).includes('new_army')?Math.floor(baseArmyCost*.3):0;
             const army=Math.floor((baseArmyCost+newArmyExtra)*bonuses.armyMaintenanceMultiplier);
-            const rawPalace=150+((state.consorts||[]).filter(c=>!c.inColdPalace).length*30)+
-                ((state.childrenList||[]).length*20)+(activeSpecialConsort(benefitState,'yang_yuhuan')?50:0);
-            const palace=Math.floor(rawPalace*(activeSpecialConsort(benefitState,'wei_zifu')?0.9:1));
+            const rawPalace=150+((state.consorts||[]).filter(c=>!c.inColdPalace).length*30)+((state.childrenList||[]).length*20);
+            const palaceDiscount=Math.min(50,scaledSpecialConsortPercent(benefitState,'wei_zifu',12));
+            const yangYuhuanCost=activeSpecialConsort(benefitState,'yang_yuhuan')?50:0;
+            const palace=Math.floor(rawPalace*(1-palaceDiscount/100))+yangYuhuanCost;
             const salary=(state.ministers||[]).length*20;
             const corruptionRate=normalizeCorruptionRate(state.corruptionRate,state);
             const corruption=calculateAnnualCorruptionCost(income.total,corruptionRate);
@@ -1873,7 +1873,7 @@
             const expenseItems=[{key:'army',label:'軍隊維持',amount:army},{key:'palace',label:'宮廷用度',amount:palace},
                 {key:'salary',label:'官員俸祿',amount:salary},{key:'corruption',label:'貪腐損耗',amount:corruption}];
             const largestExpense=expenseItems.reduce((largest,item)=>item.amount>largest.amount?item:largest,{key:'none',label:'無',amount:0});
-            return {income,expenses,net,projectedTreasury,baseArmyCost,newArmyExtra,expenseItems,largestExpense,
+            return {income,expenses,net,projectedTreasury,baseArmyCost,newArmyExtra,rawPalace,palaceDiscount,yangYuhuanCost,expenseItems,largestExpense,
                 largestExpenseShare:expenses.total>0?Math.round(largestExpense.amount/expenses.total*100):0};
         };
         const calculateTaxAmount = () => improvePositive(Math.floor(calculateYearlyIncome({...gameState,annualTaxRate:3}).rawTotal / 3),gameState,'civil');
@@ -1883,11 +1883,25 @@
             const warMinister=(state.ministers||[]).find(m=>String(m.id)===String(state.centralOfficials?.warMinister)) || {military:0};
             const ministerBonus=Math.floor((Number(warMinister.military)||0)/10);
             const techMultiplier=1+calculateTechBonuses(state).recruitBonus;
-            const requested=improvePositive(Math.round((base+ministerBonus)*techMultiplier),state,'military');
+            const specialId=warMinister.specialId||null;
+            const amountBonus=specialId==='wu_qi'?15:specialId==='wei_qing'?8:0;
+            const requestedBase=improvePositive(Math.round((base+ministerBonus)*techMultiplier),state,'military');
+            const requested=Math.floor(requestedBase*(1+amountBonus/100));
             const standardActual=Math.max(0,Math.min(requested,Math.floor(population*10)));
             const challengeReduction=challengeValue(state,'recruitment');
             const actual=Math.floor(standardActual*(1-challengeReduction/100));
-            return {base,ministerBonus,requested,standardActual,challengeReduction,actual,populationCost:roundPopulation(actual/10)};
+            const silverDiscount=specialId==='li_jing'?15:specialId==='wei_qing'?8:0;
+            const silverCost=Math.floor(200*(1-silverDiscount/100));
+            const baseEnergyCost=Math.max(1,Math.floor(10*(specialId==='wu_qi'?.9:1)));
+            return {base,ministerBonus,requestedBase,amountBonus,requested,standardActual,challengeReduction,actual,
+                populationCost:roundPopulation(actual/10),silverDiscount,silverCost,baseEnergyCost,specialId};
+        };
+        const getConstructionSilverCost=(state,province)=>{
+            const base=150+(Number(province?.development)||0)*3;
+            const revenueSpecial=appointedSpecialId(state,'revenueMinister');
+            const governor=(state?.ministers||[]).find(m=>String(m.id)===String(province?.officials?.[0]));
+            const discount=Math.min(50,(revenueSpecial==='xiao_he'?5:0)+(governor?.specialId==='fan_zhongyan'?5:0));
+            return {base,discount,actual:Math.floor(base*(1-discount/100))};
         };
 
         const checkAchievements = (state) => {
@@ -2023,9 +2037,10 @@
               const armyCost=annualBudget.expenses.army,palaceCost=annualBudget.expenses.palace,salaryCost=annualBudget.expenses.salary;
               // 貪腐是本年度稅收漏損，不隨歷年積蓄放大；零貪腐率必須確實不扣款。
               const corruptionRate = normalizeCorruptionRate(gameState.corruptionRate,gameState);
-              const nextCorruptionRate=(gameState.unlockedTechs||[]).includes('official_assessment')
-                  ? normalizeCorruptionRate(corruptionRate-0.005,gameState) : corruptionRate;
-              if(nextCorruptionRate<corruptionRate)newLogsAdd.push(`【考成法】年度百官考核完成，貪腐率由${formatCorruptionPercentage(corruptionRate)}降至${formatCorruptionPercentage(nextCorruptionRate)}。`);
+              const assessmentReduction=(gameState.unlockedTechs||[]).includes('official_assessment')?.005:0;
+              const weiZhengReduction=hasCentralSpecial(gameState,'wei_zheng')?.005:0;
+              const nextCorruptionRate=normalizeCorruptionRate(corruptionRate-assessmentReduction-weiZhengReduction,gameState);
+              if(nextCorruptionRate<corruptionRate)newLogsAdd.push(`【年度整飭】貪腐率由${formatCorruptionPercentage(corruptionRate)}降至${formatCorruptionPercentage(nextCorruptionRate)}${weiZhengReduction?'；魏徵「以人為鏡」生效':''}。`);
               const corruptionCost = annualBudget.expenses.corruption;
               // 個別官員贓款只是同一筆年度貪腐漏損的案件分帳，不另行扣除國庫。
               const corruptionAnnual = processAnnualCorruption(activeAppointments, incomeData.total, corruptionRate,
@@ -2039,7 +2054,11 @@
               const taxPolicy=getAnnualTaxPolicy(annualTaxRate);
               const challengeStabilityPenalty=challengeValue(gameState,'stabilityDrain');
               let newStability = gameState.stability + Math.floor(totalMilitaryBonus / 50) - debtPenalty - bonuses.stabilityPenalty +
-                  (activeSpecialConsort(gameState,'yang_yuhuan')?2:0) + taxPolicy.stability-challengeStabilityPenalty;
+                  scaledSpecialConsortValue(gameState,'yang_yuhuan',2)+scaledSpecialConsortValue(gameState,'zhangsun',1)+taxPolicy.stability-challengeStabilityPenalty;
+              const yangStability=scaledSpecialConsortValue(gameState,'yang_yuhuan',2),zhangsunStability=scaledSpecialConsortValue(gameState,'zhangsun',1);
+              if(yangStability)newLogsAdd.push(`【盛世霓裳】楊玉環年度民心+${yangStability}，固定宮廷費+50兩。`);
+              if(zhangsunStability)newLogsAdd.push(`【賢后輔政】長孫皇后年度民心+${zhangsunStability}。`);
+              if(annualBudget.palaceDiscount)newLogsAdd.push(`【恭儉仁德】衛子夫使后妃與皇嗣宮廷費降低${annualBudget.palaceDiscount}%。`);
               const populationStart=roundPopulation(gameState.population);
               const populationBaseGrowthRate=Math.min(3,1+(gameState.provinces||[]).length*.5);
               const populationTotalGrowthRate=populationBaseGrowthRate+taxPolicy.populationGrowth;
@@ -2196,7 +2215,7 @@
                 pendingConsortCrises:[...(gameState.pendingConsortCrises||[]),...newCrises],
                 year: gameState.year + 1,
                 age: gameState.age + 1,
-                energy: getMaxEnergy(newHealth),
+                energy: getMaxEnergy(newHealth,gameState),
                 health: newHealth,
                 treasury: newTreasury,
                 stability: newStability,
@@ -2420,7 +2439,7 @@
         };
 
         const handleAdventure = async () => {
-          const cost = Math.max(0,val(15)-(activeSpecialConsort(gameState,'xi_shi')?2:0));
+          const cost = val(Math.max(1,15-scaledSpecialConsortValue(gameState,'xi_shi',2)));
           if (gameState.energy < cost) { showMessage("體力不足以微服出巡", 'error'); return; }
           if(!await confirmLowEnergySpend(cost,'微服私訪'))return;
           const specialAdventure=Math.random()<.15;
@@ -2496,14 +2515,12 @@
             setGameState(prev => ({...prev, energy: prev.energy - cost}));
 
             const statName = stat => stat === 'civil' ? '文治' : '武力';
-            const chanceFor = (stat, base) => Math.min(95, Math.max(5, base + emperorPolicyBonus(gameState, stat)+
-                (activeSpecialConsort(gameState,'zhangsun',{empressOnly:true})?5:0)));
+            const chanceFor = (stat, base) => Math.min(95, Math.max(5, base + emperorPolicyBonus(gameState, stat)+courtSpecialChanceBonus(gameState)));
             const checkedOption = (label, stat, base, onSuccess, onFailure, disabled = false) => ({
                 text: `${label}（${statName(stat)}判定 ${chanceFor(stat, base)}%）`,
                 disabled,
                 effect: s => {
-                    const chance = Math.min(95, Math.max(5, base + emperorPolicyBonus(s, stat)+
-                        (activeSpecialConsort(s,'zhangsun',{empressOnly:true})?5:0)));
+                    const chance = Math.min(95, Math.max(5, base + emperorPolicyBonus(s, stat)+courtSpecialChanceBonus(s)));
                     const success = Math.random() * 100 < chance;
                     const result = (success ? onSuccess : onFailure)(s, chance);
                     return {
@@ -2563,12 +2580,11 @@
             courtEvents.push({title:'御史死諫',description:'御史大夫冒死進諫，痛陳朝中貪腐之風，請求皇上整飭吏治。文治越高，越能辨明奏疏要害。',options:[
                 checkedOption('虛心接受、命有司整飭吏治','civil',55,
                     s=>{
-                        const weiZhengActive=Object.values(s.centralOfficials||{}).some(id=>(s.ministers||[]).some(m=>String(m.id)===String(id)&&m.specialId==='wei_zheng'));
-                        const extraRate=weiZhengActive?0.005:0;
+                        const weiZhengActive=hasCentralSpecial(s,'wei_zheng');
                         const extraStability=weiZhengActive?2:0;
                         const year=Number(s.dynastyYear||s.year)||1;
                         const used=Number(s.corruptionReductionYear)===year?(Number(s.corruptionReductionThisYear)||0):0;
-                        const requested=0.02*(1+emperorPolicyBonus(s,'civil')/100)+extraRate;
+                        const requested=0.02*(1+emperorPolicyBonus(s,'civil')/100);
                         const currentRate=normalizeCorruptionRate(s.corruptionRate,s);
                         const challengeFloor=Math.max(MIN_CORRUPTION_RATE,challengeValue(s,'corruptionFloor')/100);
                         const reducible=Math.max(0,currentRate-challengeFloor);
@@ -2576,7 +2592,7 @@
                         return {...s,corruptionRate:normalizeCorruptionRate(currentRate-reduction,s),
                             corruptionReductionYear:year,corruptionReductionThisYear:used+reduction,
                             stability:addStability(s,improvePositive(5,s,'civil')+extraStability),
-                            logsAdd:`接納御史死諫，貪腐率降低${(reduction*100).toFixed(2)}個百分點，民心上升。${weiZhengActive?'魏徵犯顏直諫額外發揮效果。':''}`};
+                            logsAdd:`接納御史死諫，貪腐率降低${(reduction*100).toFixed(2)}個百分點，民心上升。${weiZhengActive?'魏徵「以人為鏡」使民心額外增加2點。':''}`};
                     },
                     s=>({...s,stability:addStability(s,1),logsAdd:'御史所陳尚待查證，皇上命軍機處留意，暫不據此定罪。'})),
                 directOption('廷杖御史（全體官員忠誠-10）',s=>({...s,ministers:s.ministers.map(m=>({...m,loyalty:Math.max(0,(Number(m.loyalty)||0)-10)})),logsAdd:'廷杖御史，群臣震驚，朝廷忠誠受損。'}))

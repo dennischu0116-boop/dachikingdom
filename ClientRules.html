@@ -535,8 +535,8 @@
           const royalId=royalNewId('royal'), childId=royalNewId('child');
           const specialMother=mother.specialConsortId==='zhen_mi' && activeSpecialConsort(state,'zhen_mi') &&
               (state.consorts||[]).some(c=>String(c.id)===String(mother.id));
-          const aptitude=Math.min(100,Math.round(20+fertility*.55+Math.random()*25)+(specialMother?5:0));
-          const civil=Math.round(5+fertility/9+Math.random()*5)+(specialMother?8:0);
+          const aptitude=Math.min(100,Math.round(20+fertility*.55+Math.random()*25)+(specialMother?scaledSpecialConsortValue(state,'zhen_mi',6):0));
+          const civil=Math.round(5+fertility/9+Math.random()*5)+(specialMother?scaledSpecialConsortValue(state,'zhen_mi',8):0);
           const military=Math.round(5+fertility/9+Math.random()*5);
           const educationTalent=rollNewChildEducationTalent(aptitude);
           const child={id:childId,royalId,fatherId:preg.fatherId,motherId:preg.motherId,
@@ -883,7 +883,7 @@
                   ...INITIAL_STATE, ...saved,
                   campaignVersion:campaignRulesVersionOf(saved),
                   // 相容 v1.0.3 舊存檔：進度保留，但體力不得高於目前健康允許的上限。
-                  energy: Math.max(0, Math.min(getMaxEnergy(saved.health ?? INITIAL_STATE.health),
+                  energy: Math.max(0, Math.min(getMaxEnergy(saved.health ?? INITIAL_STATE.health,saved),
                       Number.isFinite(Number(saved.energy)) ? Math.round(Number(saved.energy)) : INITIAL_STATE.energy)),
                   population: roundPopulation(saved.population != null && Number.isFinite(Number(saved.population))
                       ? saved.population : INITIAL_STATE.population),
