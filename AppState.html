@@ -14,6 +14,9 @@
             });
         },[gameState.gameId,gameState.ministers,gameState.consorts,gameState.retiredMinisters,gameState.deceasedConsorts,gameState.historicalConsorts,gameState.childrenList,gameState.royalFamily,gameState.pendingRecruitDraw,gameState.pendingAnnualDraft]);
         const [currentView, setCurrentView] = useState('THRONE');
+        const [technologyCategory,setTechnologyCategory]=useState('finance');
+        const [selectedTechnologyId,setSelectedTechnologyId]=useState('tax_reform');
+        const [technologyCompletion,setTechnologyCompletion]=useState(null);
         const [initialCloudDraft]=useState(readCloudNewGameDraft);
         const [pendingCloudNewGameSlot, setPendingCloudNewGameSlot] = useState(initialCloudDraft?.slot||null);
         const [pendingCloudReplace,setPendingCloudReplace]=useState(null);
@@ -553,6 +556,7 @@
             setLogs(saved.logs);
             setCurrentView('THRONE');
             setCurrentEvent(null);
+            setTechnologyCompletion(null);
             setShowVictoryModal(false);
             setShowHeirSelection(false);
             setShowSystemSettings(false);
@@ -802,7 +806,7 @@
             }
             setGameState(normalized.gameState);setBetaPortraitAssignments(normalized.betaPortraitAssignments||{});
             setLogs(normalized.logs);setIsGameStarted(true);setCurrentView('THRONE');
-            setCurrentEvent(null);setYearReport(null);setShowVictoryModal(false);setShowHeirSelection(false);
+            setCurrentEvent(null);setTechnologyCompletion(null);setYearReport(null);setShowVictoryModal(false);setShowHeirSelection(false);
             setRecruitReveal(null);setExamResult(null);setDeathEvent(null);setRetireEvent(null);
             cancelCloudNewGame();setShowCloudPanel(false);setShowSystemSettings(false);
             setTimeout(()=>{cloudPauseRef.current=false;},150);
@@ -1110,6 +1114,7 @@
                 setLogs(imported.logs);
                 setCurrentView('THRONE');
                 setCurrentEvent(null);
+                setTechnologyCompletion(null);
                 setYearReport(null);
                 setShowVictoryModal(false);
                 setShowHeirSelection(false);
@@ -1836,7 +1841,7 @@
                 };
                 return normalizeEmperorAvatarState(normalizeRoyalState(successor));
             });
-            setCurrentEvent(null); setYearReport(null); setShowVictoryModal(false);
+            setCurrentEvent(null); setTechnologyCompletion(null); setYearReport(null); setShowVictoryModal(false);
             setLogs([`${voluntary?'禪讓':'駕崩'}後，${candidate.relationshipLabel} ${candidate.name} 繼位，改元${newEra}。先帝后妃封存於歷史紀錄，先帝子女移入宗人府，原國土與官職保留；百官忠誠下降${loyaltyLoss}。`]);
             setShowHeirSelection(false); setCurrentView('THRONE');
             playPalaceCue('succession');
@@ -1865,7 +1870,7 @@
                 }
                 clearCloudSyncTimer();
                 setPendingCloudReplace(restartCloudRecord);setPendingCloudNewGameSlot(restartCloudRecord.slot);
-                saveCloudDraft(null);setShowRestartConfirm(false);setShowSystemSettings(false);setIsGameStarted(false);
+                saveCloudDraft(null);setTechnologyCompletion(null);setShowRestartConfirm(false);setShowSystemSettings(false);setIsGameStarted(false);
                 return;
             }
             try { localStorage.removeItem(QING_SAVE_KEY); } catch (err) { console.warn(err); }
@@ -1887,6 +1892,7 @@
             setGameState(INITIAL_STATE);
             setLogs([]);
             setCurrentEvent(null);
+            setTechnologyCompletion(null);
             setYearReport(null);
             setNotifications([]);
             setCurrentView('THRONE');
@@ -1927,6 +1933,18 @@
 
         const getCostMultiplier = () => (gameState.unlockedTechs || []).includes('grand_council') ? 0.8 : 1.0;
         const val = (v) => applyChallengeEnergyCost(Math.floor(v * getCostMultiplier()),gameState);
+        const getTechnologyResearchQuote=(state,technology)=>{
+            const progress=technologyProgressOf(state,technology?.id),gain=Math.max(0,Math.min(20,100-progress));
+            const wangAnshiActive=hasCentralSpecial(state,'wang_an_shi');
+            const zhugeLiangActive=appointedSpecialId(state,'primeMinister')==='zhuge_liang';
+            const grandCouncilActive=(state.unlockedTechs||[]).includes('grand_council');
+            const undiscountedSilver=technology?technology.totalSilver*gain/100:0;
+            const undiscountedEnergy=technology?technology.totalEnergy*gain/100:0;
+            const silver=gain?Math.max(1,Math.floor(undiscountedSilver*(wangAnshiActive?.85:1))):0;
+            const energyBeforeChallenge=gain?Math.max(1,Math.floor(undiscountedEnergy*(zhugeLiangActive?.9:1)*(grandCouncilActive?.8:1))):0;
+            const energy=applyChallengeEnergyCost(energyBeforeChallenge,state);
+            return {progress,gain,silver,energy,undiscountedSilver,undiscountedEnergy,wangAnshiActive,zhugeLiangActive,grandCouncilActive};
+        };
 
         const getAppointmentCost = () => {
             const pm = getOfficialStats(gameState.centralOfficials.primeMinister);
@@ -1955,7 +1973,7 @@
                 recruitBonus: techs.includes('new_army') ? 0.5 : 0,
                 devBonus: techs.includes('railway') ? 2 : 1, 
                 constructionBonus: techs.includes('waterworks') ? 1.25 : 1,
-                localIncomeBonus: techs.includes('grain_transport') ? 0.2 : 0,
+                localIncomeBonus: (techs.includes('commercial_tax_reform') ? 0.1 : 0)+(techs.includes('grain_transport') ? 0.2 : 0),
                 armyMaintenanceMultiplier: techs.includes('military_farms') ? 0.8 : 1,
                 diplomacyGiftMultiplier: (techs.includes('translation_school') ? 1.25 : 1)*(1+scaledSpecialConsortPercent(state,'wang_zhaojun',10)/100),
                 diplomacyDecayReduction: techs.includes('translation_school') ? 1 : 0,
@@ -1966,6 +1984,7 @@
             const governor=(state.ministers||[]).find(m=>String(m.id)===String(province?.officials?.[0]));
             return Math.round(5*bonuses.devBonus*bonuses.constructionBonus)+(governor?.specialId==='fan_zhongyan'?1:0);
         };
+        const getRecruitSilverCost=(state,count=1)=>Math.floor((count===10?3000:300)*((state?.unlockedTechs||[]).includes('imperial_exam_reform')?.9:1));
 
         const calculateYearlyIncome = (currentState) => {
             const state = currentState || gameState;
@@ -2043,7 +2062,7 @@
             const base=150+(Number(province?.development)||0)*3;
             const revenueSpecial=appointedSpecialId(state,'revenueMinister');
             const governor=(state?.ministers||[]).find(m=>String(m.id)===String(province?.officials?.[0]));
-            const discount=Math.min(50,(revenueSpecial==='xiao_he'?5:0)+(governor?.specialId==='fan_zhongyan'?5:0));
+            const discount=Math.min(60,((state?.unlockedTechs||[]).includes('commercial_tax_reform')?10:0)+(revenueSpecial==='xiao_he'?5:0)+(governor?.specialId==='fan_zhongyan'?5:0));
             return {base,discount,actual:Math.floor(base*(1-discount/100))};
         };
 
@@ -2061,6 +2080,13 @@
                 }
             });
             return achievedSomething ? { unlockedAchievements: newUnlocked, activeTitle: newTitle } : null;
+        };
+        const announceTechnologyCompletion=technologyId=>{
+            const technology=TECHNOLOGY_MAP[technologyId];if(!technology)return;
+            setTechnologyCompletion({technologyId,completedAt:Date.now()});
+            playEventOutcome(true);
+            showMessage(`${technology.name}研發完成，科技效果已永久生效。`,'success');
+            setGameState(previous=>{const achievementUpdate=checkAchievements(previous);return achievementUpdate?{...previous,...achievementUpdate}:previous;});
         };
 
         // 不再讀取 Google Drive 圖片；只使用內建 emoji 人物頭像。
@@ -2204,7 +2230,9 @@
               if(annualBudget.palaceDiscount)newLogsAdd.push(`【恭儉仁德】衛子夫使后妃與皇嗣宮廷費降低${annualBudget.palaceDiscount}%。`);
               const populationStart=roundPopulation(gameState.population);
               const populationBaseGrowthRate=Math.min(3,1+(gameState.provinces||[]).length*.5);
-              const populationTotalGrowthRate=populationBaseGrowthRate+taxPolicy.populationGrowth;
+              const agriculturalGrowthMultiplier=(gameState.unlockedTechs||[]).includes('agricultural_reform')?1.2:1;
+              const populationNaturalGrowthRate=populationBaseGrowthRate*agriculturalGrowthMultiplier;
+              const populationTotalGrowthRate=populationNaturalGrowthRate+taxPolicy.populationGrowth;
               let populationEnd=roundPopulation(populationStart*(1+populationTotalGrowthRate/100));
               const disasterSettlement=settleDisasterYearlyLoss({...gameState,population:populationEnd,stability:newStability},targetDynastyYear);
               populationEnd=disasterSettlement.state.population;
@@ -2289,7 +2317,7 @@
                       incomeLoss:incomeData.challengeLoss||0,incomeReduction:incomeData.challengeReduction||0,stabilityPenalty:challengeStabilityPenalty}:null,
                   population:{start:populationStart,end:populationEnd,change:Math.round((populationEnd-populationStart)*10)/10,
                       baseGrowthRate:populationBaseGrowthRate,taxGrowthAdjustment:taxPolicy.populationGrowth,
-                      totalGrowthRate:populationTotalGrowthRate,provinceCount:(gameState.provinces||[]).length}
+                      agriculturalGrowthMultiplier,totalGrowthRate:populationTotalGrowthRate,provinceCount:(gameState.provinces||[]).length}
               };
               if(preferences.report==='popup'){
                   setYearReport(annualReport);
@@ -2662,10 +2690,10 @@
             const checkedOption = (label, stat, base, onSuccess, onFailure, disabled = false) => ({
                 text: `${label}（${statName(stat)}判定 ${chanceFor(stat, base)}%）`,
                 disabled,
-                effect: s => {
+                effect: (s, technologyId) => {
                     const chance = Math.min(95, Math.max(5, base + emperorPolicyBonus(s, stat)+courtSpecialChanceBonus(s)));
                     const success = Math.random() * 100 < chance;
-                    const result = (success ? onSuccess : onFailure)(s, chance);
+                    const result = (success ? onSuccess : onFailure)(s, chance, technologyId);
                     return {
                         ...result,
                         logsAdd: result.logsAdd || `${label}：${success ? '處理成功' : '處理未盡如意'}（${statName(stat)}成功率${chance}%）。`,
@@ -2675,7 +2703,7 @@
             });
             const directOption = (text, effect, disabled = false) => ({
                 text, disabled,
-                effect: s => ({...effect(s), _courtOutcome: {kind:'direct', success:true, label:text.split('（')[0]}})
+                effect: (s, technologyId) => ({...effect(s, technologyId), _courtOutcome: {kind:'direct', success:true, label:text.split('（')[0]}})
             });
             const addStability = (s, amount) => Math.max(0,(Number(s.stability)||0)+amount);
             const addArmy = (s, amount) => Math.max(0, (Number(s.army) || 0) + amount);
@@ -2768,18 +2796,19 @@
             ]});
 
             // 8. 工匠獻策：文治影響研發判斷，成功可推進一項已開放科技。
-            courtEvents.push({title:'工部匠人獻策',description:'工部匠人呈上一份改良器械的圖樣，稱可用於農具、軍械或交通工程，請皇上裁定是否試製。',options:[
-                checkedOption('撥銀試製新器（銀-250）','civil',55,
-                    s=>{
-                        const tech=TECHNOLOGIES.find(t=>Number(s.dynastyYear||s.year||1)>=Number(t.reqYear||1)&&!(s.unlockedTechs||[]).includes(t.id));
-                        if(!tech)return {...s,treasury:s.treasury-250,stability:addStability(s,2),logsAdd:'試製成功，但現有科技均已完成，工部將圖樣封存備用。'};
+            const legacyCourtTechnologyOptions=TECHNOLOGIES.filter(technology=>technologyEligible(gameState,technology));
+            courtEvents.push({title:'工部匠人獻策',description:'工部匠人呈上一份改良器械的圖樣，稱可用於農具、軍械或交通工程，請皇上先選定一項已開放科技，再裁定是否試製。',technologyOptions:legacyCourtTechnologyOptions.map(technology=>technology.id),options:[
+                {...checkedOption('撥銀試製新器（銀-250）','civil',55,
+                    (s,_chance,technologyId)=>{
+                        const tech=TECHNOLOGY_MAP[technologyId];
+                        if(!technologyEligible(s,tech))return {...s,treasury:s.treasury-250,stability:addStability(s,-1),logsAdd:'選定的科技已無法推進，工部未能取得有效成果。'};
                         const old=Number((s.techProgress||{})[tech.id])||0;
                         const progress=Math.min(100,old+20);
                         const unlocked=progress>=100?[...new Set([...(s.unlockedTechs||[]),tech.id])]:[...(s.unlockedTechs||[])];
                         return {...s,treasury:s.treasury-250,techProgress:{...(s.techProgress||{}),[tech.id]:progress},unlockedTechs:unlocked,
-                            stability:addStability(s,2),logsAdd:`新器試製成功，${tech.name}研發進度增加20%。`};
+                            stability:addStability(s,2),logsAdd:`新器試製成功，${tech.name}研發進度增加${progress-old}%。`,_completedTechnologyId:progress>=100?tech.id:null};
                     },
-                    s=>({...s,treasury:s.treasury-250,stability:addStability(s,-1),logsAdd:'試製結果不如預期，銀兩已支出但未取得有效成果。'}),gameState.treasury<250),
+                    s=>({...s,treasury:s.treasury-250,stability:addStability(s,-1),logsAdd:'試製結果不如預期，銀兩已支出但未取得有效成果。'}),gameState.treasury<250),requiresTechnologyTarget:true},
                 directOption('命工部繼續研究，不立即撥款',s=>({...s,logsAdd:'命工部完善圖樣，待成本與用途明確後再行試製。'}))
             ]});
 
@@ -2833,7 +2862,8 @@
 
             const event = courtEvents[Math.floor(Math.random() * courtEvents.length)];
             const statSummary = `\n\n御前能力：文治 ${gameState.civil}（政務判定加成 +${emperorPolicyBonus(gameState,'civil')}%）；武力 ${gameState.military}（軍務判定加成 +${emperorPolicyBonus(gameState,'military')}%）。判定成功率會依相應能力提高，最高95%。`;
-            setCurrentEvent({id:Date.now(),eventType:'COURT',title:event.title,description:event.description+statSummary,options:event.options,result:null});
+            setCurrentEvent({id:Date.now(),eventType:'COURT',title:event.title,description:event.description+statSummary,options:event.options,
+                technologyOptions:event.technologyOptions||[],technologyTargetId:null,result:null});
             setCurrentView('MEMORIAL');
         };
 
@@ -2892,6 +2922,7 @@
             setCourtResolution({event:result.event,optionLabel:option.label,kind:option.stat?'check':'direct',success:result.success,
                 chance:result.chance,statName:option.stat==='military'?'武力':'文治',detail:result.detail,effects});
             setGameState(result.state);
+            if(result.completedTechnologyId)announceTechnologyCompletion(result.completedTechnologyId);
             if(result.recruits?.length)setExamResult({source:'event',title:`${result.event.title}・新官入朝`,results:result.recruits});
             addLog(`【上朝・${result.event.title}】${result.detail}`);
             playEventOutcome(result.success);

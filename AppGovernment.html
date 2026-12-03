@@ -4,6 +4,9 @@
             const instance=pending?courtFindInstance(annual,pending.instanceId):null;
             const event=instance?COURT_EVENT_MAP[instance.eventId]:null;
             const target=instance?.targetId?(gameState.ministers||[]).find(m=>String(m.id)===String(instance.targetId)):null;
+            const eventTechnologyEffect=event?.options.flatMap(option=>[option.effect,option.success,option.failure]).find(effect=>effect?.tech)||null;
+            const eventTechnologyOptions=eventTechnologyEffect?courtTechnologyOptions(gameState,eventTechnologyEffect.techGroup):[];
+            const selectedEventTechnology=eventTechnologyEffect?courtTechnologyTarget(gameState,eventTechnologyEffect.techGroup,instance?.techId):null;
             const energyCost=val(10);
             const optionCost=option=>{
                 if(option.populationCost)return Math.round(option.populationCost[0]+(Number(instance?.affectedPopulationWan)||Number(annual.baseline?.population)||0)*option.populationCost[1]);
@@ -13,8 +16,10 @@
             const optionDisabled=option=>{
                 const cost=optionCost(option);
                 if(cost>Number(gameState.treasury))return `國庫不足（需要${cost.toLocaleString()}兩）`;
+                const technologyEffect=[option.effect,option.success,option.failure].find(effect=>effect?.tech);
+                if(technologyEffect&&!courtTechnologyOptions(gameState,technologyEffect.techGroup).length)return '沒有符合條件的未完成科技';
+                if(technologyEffect&&!courtTechnologyTarget(gameState,technologyEffect.techGroup,instance?.techId))return '請先選擇研究目標';
                 const effect=option.effect||option.success||{};
-                if(effect.tech&&!courtTechnologyTarget(gameState,effect.techGroup))return '沒有符合條件的未完成科技';
                 if((effect.ministerCivilN||effect.ministerMilitaryN||effect.ministerAptitudeN||effect.ministerLoyaltyN)&&!courtAppointedMinisters(gameState).length)return '目前沒有可培養的在任官員';
                 return '';
             };
@@ -38,7 +43,7 @@
                 if(effect.corruption)parts.push(`貪腐率-${Math.abs(effect.corruption*100)}個百分點`);
                 if(effect.civil)parts.push(`皇帝文治+${effect.civil}`);if(effect.military)parts.push(`皇帝武力+${effect.military}`);
                 if(effect.recruit)parts.push('獲得1名候任人才');
-                if(effect.tech)parts.push(`${instance?.techId?(TECHNOLOGIES.find(t=>t.id===instance.techId)?.name||'指定科技'):'可用科技'}進度+${effect.tech}個百分點`);
+                if(effect.tech)parts.push(`${selectedEventTechnology?.name||'所選科技'}進度+${effect.tech}個百分點`);
                 if(effect.ministerCivilN)parts.push(`鎖定${effect.ministerCivilN[0]}名官員文治+${effect.ministerCivilN[1]}`);
                 if(effect.ministerMilitaryN)parts.push(`鎖定${effect.ministerMilitaryN[0]}名官員武力+${effect.ministerMilitaryN[1]}`);
                 if(effect.ministerAptitudeN)parts.push(`鎖定官員資質+${effect.ministerAptitudeN[1]}`);
@@ -73,6 +78,7 @@
                         <p className="text-sm font-bold text-slate-700">上朝成本：體力-{energyCost}（已於呈奏時扣除）</p>
                         {target&&<p className="border-l-4 border-blue-300 bg-blue-50 px-3 py-2 text-sm text-blue-950">本案官員：<b>{target.name}</b>（{target.age}歲・文{target.civil}／武{target.military}／忠{target.loyalty}）</p>}
                         {instance.affectedPopulationWan!=null&&<p className="border-l-4 border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-950">涉及約 <b>{Math.round(instance.affectedPopulationWan*10000).toLocaleString()}</b> 人；事件規模已鎖定。</p>}
+                        {eventTechnologyEffect&&<div className="rounded-lg border-2 border-violet-300 bg-violet-50 p-4"><label className="block text-sm font-bold text-violet-950" htmlFor="court-technology-target">選擇本案研究目標</label><select id="court-technology-target" value={selectedEventTechnology?.id||''} onChange={event=>setGameState(previous=>courtSelectTechnology(previous,instance.instanceId,event.target.value))} className="mt-2 w-full rounded border border-violet-300 bg-white p-3 text-sm"><option value="">請選擇符合年份的未完成科技</option>{eventTechnologyOptions.map(technology=><option key={technology.id} value={technology.id}>{TECHNOLOGY_CATEGORIES.find(item=>item.id===technology.category)?.name}・{technology.name}（目前 {technologyProgressOf(gameState,technology.id)}%）</option>)}</select><p className="mt-2 text-xs text-violet-800">目標由玩家決定；不會自動改投其他科技。若暫緩推行，無須選擇。</p></div>}
                         <div className="grid gap-3">{event.options.map((option,index)=>{const reason=optionDisabled(option);return <button key={index} disabled={!!reason} onClick={()=>handleCourtResolution(index)} className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-left font-bold text-slate-900 transition-colors hover:bg-amber-100 disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400"><span className="block text-base">{formatOption(option)}</span>{option.stat?<><span className="mt-2 block text-xs font-normal text-emerald-700">成功：{effectSummary(option.success,option)}</span><span className="block text-xs font-normal text-red-700">失敗：{effectSummary(option.failure,option)}</span></>:<span className="mt-2 block text-xs font-normal text-stone-700">結果：{effectSummary(option.effect,option)}</span>}{reason&&<span className="mt-1 block text-xs font-normal text-red-700">{reason}</span>}</button>})}</div>
                         <div className="grid gap-2 border-t border-stone-200 pt-4 sm:grid-cols-2">
                             <button onClick={()=>setCurrentView('THRONE')} className="rounded-md border border-stone-300 bg-white p-3 font-bold text-stone-700 hover:bg-stone-100">暫離，稍後處理</button>
@@ -93,7 +99,7 @@
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{COURT_CATEGORY_ORDER.map(category=>{const meta=COURT_CATEGORIES[category],counts=courtCategoryCounts(annual,category,gameState),disabled=!counts.remaining||gameState.energy<energyCost;return <button key={category} disabled={disabled} onClick={()=>handleCourtCategory(category)} className="rounded-xl border-2 border-amber-300 bg-white p-4 text-left shadow hover:-translate-y-0.5 hover:bg-amber-50 disabled:opacity-50"><div className="flex items-start justify-between"><div className="text-lg font-bold text-stone-900">{meta.icon} {meta.label}</div><span className="rounded-full bg-stone-100 px-2 py-1 text-xs">剩餘 {counts.remaining}/{counts.total}</span></div><p className="mt-2 text-sm text-stone-600">主要收益：{meta.benefit}</p><p className="mt-3 text-xs font-bold text-amber-800">正式呈上消耗體力 {energyCost}</p></button>})}</div>
                 <div className="rounded-xl border-2 border-red-300 bg-red-50 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-lg font-bold text-red-950">🚨 緊急政務</h3><p className="text-xs text-red-800">危機不占一般奏摺配額，可跨年；每次付費治理消耗體力 {energyCost}。</p></div><span className="rounded bg-red-900 px-3 py-1 text-sm font-bold text-white">{(gameState.activeDisasters||[]).length}/3 件</span></div>
                     {!!(gameState.activeDisasters||[]).length&&<p className="mt-2 text-xs text-red-700">目前收入減益：農業 {Math.round(incomeMod.agriculture*1000)/10}%・商業 {Math.round(incomeMod.commerce*1000)/10}%・一般財政 {Math.round(incomeMod.fiscal*1000)/10}%（總有效減益上限40%）</p>}
-                    <div className="mt-3 grid gap-3 lg:grid-cols-2">{(gameState.activeDisasters||[]).map(disaster=>{const def=COURT_DISASTER_MAP[disaster.type],checkCost=courtDisasterCost(disaster,'check'),directCost=courtDisasterCost(disaster,'direct'),chance=courtChance(gameState,{base:def.base,stat:'civil'}),effectiveIncomeRate=def.incomeRate*disaster.severityMultiplier*(1-disaster.progress);return <div key={disaster.id} className="rounded-lg border border-red-200 bg-white p-4"><div className="flex justify-between gap-2"><div><b>{Number(disaster.startYear)<Number(gameState.dynastyYear)?def.recoveryTitle:def.title}</b><div className="text-xs text-stone-500">{disaster.severity}・始於{disaster.startYear}年</div></div><b className="text-red-800">進度 {Math.round(disaster.progress*100)}%</b></div><div className="mt-2 grid grid-cols-2 gap-2 text-xs"><span>受影響人口<br/><b>{Math.round(disaster.affectedPopulationWan*10000).toLocaleString()}人</b></span><span>累計支出<br/><b>{Math.round(disaster.totalSpent||0).toLocaleString()}兩</b></span><span>下次人口損失<br/><b>{Math.round(disaster.affectedPopulationWan*def.annualPopulationRate*(1-disaster.progress)*10000).toLocaleString()}人</b></span><span>下次民心損失<br/><b>{Math.round(Math.abs(def.annualStability)*disaster.severityMultiplier*(1-disaster.progress))}點</b></span></div><p className="mt-2 rounded bg-red-50 p-2 text-xs text-red-800">持續收入影響：{def.incomeKind==='agriculture'?'農業收入':def.incomeKind==='commerce'?'商業收入':def.incomeKind==='fiscal'?'正常財政':'無'}{effectiveIncomeRate?` -${Math.round(effectiveIncomeRate*1000)/10}%`:''}</p><div className="mt-3 grid gap-2 sm:grid-cols-3"><button disabled={gameState.treasury<checkCost||gameState.energy<energyCost} onClick={()=>handleDisasterGovernance(disaster.id,'check')} className="rounded bg-red-800 p-2 text-xs font-bold text-white disabled:opacity-40">判定治理 {chance}%<br/>銀-{checkCost.toLocaleString()}</button><button disabled={gameState.treasury<directCost||gameState.energy<energyCost} onClick={()=>handleDisasterGovernance(disaster.id,'direct')} className="rounded bg-amber-700 p-2 text-xs font-bold text-white disabled:opacity-40">全面撥款<br/>銀-{directCost.toLocaleString()}</button><button onClick={()=>handleDisasterGovernance(disaster.id,'pause')} className="rounded bg-stone-500 p-2 text-xs font-bold text-white">暫緩<br/>不扣資源</button></div></div>})}{!(gameState.activeDisasters||[]).length&&<div className="rounded bg-white p-6 text-center text-stone-500 lg:col-span-2">目前沒有未解除危機。</div>}</div>
+                    <div className="mt-3 grid gap-3 lg:grid-cols-2">{(gameState.activeDisasters||[]).map(disaster=>{const def=COURT_DISASTER_MAP[disaster.type],checkCost=courtDisasterCost(disaster,'check'),directCost=courtDisasterCost(disaster,'direct'),chance=courtDisasterChance(gameState,def),lossMultipliers=courtDisasterLossMultipliers(gameState,disaster.type),effectiveIncomeRate=def.incomeRate*disaster.severityMultiplier*(1-disaster.progress);return <div key={disaster.id} className="rounded-lg border border-red-200 bg-white p-4"><div className="flex justify-between gap-2"><div><b>{Number(disaster.startYear)<Number(gameState.dynastyYear)?def.recoveryTitle:def.title}</b><div className="text-xs text-stone-500">{disaster.severity}・始於{disaster.startYear}年</div></div><b className="text-red-800">進度 {Math.round(disaster.progress*100)}%</b></div><div className="mt-2 grid grid-cols-2 gap-2 text-xs"><span>受影響人口<br/><b>{Math.round(disaster.affectedPopulationWan*10000).toLocaleString()}人</b></span><span>累計支出<br/><b>{Math.round(disaster.totalSpent||0).toLocaleString()}兩</b></span><span>下次人口損失<br/><b>{Math.round(disaster.affectedPopulationWan*def.annualPopulationRate*(1-disaster.progress)*lossMultipliers.population*10000).toLocaleString()}人</b></span><span>下次民心損失<br/><b>{Math.round(Math.abs(def.annualStability)*disaster.severityMultiplier*(1-disaster.progress)*lossMultipliers.stability)}點</b></span></div><p className="mt-2 rounded bg-red-50 p-2 text-xs text-red-800">持續收入影響：{def.incomeKind==='agriculture'?'農業收入':def.incomeKind==='commerce'?'商業收入':def.incomeKind==='fiscal'?'正常財政':'無'}{effectiveIncomeRate?` -${Math.round(effectiveIncomeRate*1000)/10}%`:''}</p><div className="mt-3 grid gap-2 sm:grid-cols-3"><button disabled={gameState.treasury<checkCost||gameState.energy<energyCost} onClick={()=>handleDisasterGovernance(disaster.id,'check')} className="rounded bg-red-800 p-2 text-xs font-bold text-white disabled:opacity-40">判定治理 {chance}%<br/>銀-{checkCost.toLocaleString()}</button><button disabled={gameState.treasury<directCost||gameState.energy<energyCost} onClick={()=>handleDisasterGovernance(disaster.id,'direct')} className="rounded bg-amber-700 p-2 text-xs font-bold text-white disabled:opacity-40">全面撥款<br/>銀-{directCost.toLocaleString()}</button><button onClick={()=>handleDisasterGovernance(disaster.id,'pause')} className="rounded bg-stone-500 p-2 text-xs font-bold text-white">暫緩<br/>不扣資源</button></div></div>})}{!(gameState.activeDisasters||[]).length&&<div className="rounded bg-white p-6 text-center text-stone-500 lg:col-span-2">目前沒有未解除危機。</div>}</div>
                 </div>
                 <div className="rounded border border-stone-300 bg-white p-3 text-xs text-stone-600">本年度鎖定基準：正常收入 {Math.round(annual.baseline.revenue||0).toLocaleString()}兩・軍力 {Math.round(annual.baseline.army||0)}・人口 {formatPopulation(annual.baseline.population||0)}。未開啟奏摺年底自動失效，不產生懲罰。</div>
             </div></div>;
@@ -361,7 +367,7 @@
               {ministerTab==='RECRUIT'&&<div className="bg-amber-50 border border-amber-300 rounded-lg p-4 shadow-sm">
                   <h3 className="font-bold text-red-950 text-lg mb-2">🎴 吏部招賢・科舉與特殊人才招募</h3>
                   <div className="rounded bg-white border p-3 mb-3 text-sm"><b>共用保底進度：{Math.max(0,Math.min(99,Number(gameState.recruitPity)||0))}/100</b><div className="h-2 bg-stone-200 rounded mt-2 overflow-hidden"><div className="h-full bg-amber-600" style={{width:`${Math.max(0,Math.min(99,Number(gameState.recruitPity)||0))}%`}}></div></div></div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><button onClick={handleSingleRecruit} disabled={gameState.treasury<300} className="px-4 py-4 rounded-lg bg-slate-800 text-white font-bold shadow disabled:opacity-40">科舉單抽<br/><span className="text-xs font-normal">銀-300・不耗體力</span></button><button onClick={()=>gameState.pendingRecruitDraw?setCurrentView('RECRUIT'):beginTenRecruit()} disabled={!gameState.pendingRecruitDraw&&gameState.treasury<3000} className="px-4 py-4 rounded-lg bg-red-900 text-amber-50 font-bold shadow disabled:opacity-40">{gameState.pendingRecruitDraw?'繼續處理十連候選人':'科舉十連'}<br/><span className="text-xs font-normal">{gameState.pendingRecruitDraw?'候選名單尚未結束':'銀-3,000・不耗體力'}</span></button></div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><button onClick={handleSingleRecruit} disabled={gameState.treasury<getRecruitSilverCost(gameState,1)} className="px-4 py-4 rounded-lg bg-slate-800 text-white font-bold shadow disabled:opacity-40">科舉單抽<br/><span className="text-xs font-normal">銀-{getRecruitSilverCost(gameState,1).toLocaleString()}・不耗體力</span></button><button onClick={()=>gameState.pendingRecruitDraw?setCurrentView('RECRUIT'):beginTenRecruit()} disabled={!gameState.pendingRecruitDraw&&gameState.treasury<getRecruitSilverCost(gameState,10)} className="px-4 py-4 rounded-lg bg-red-900 text-amber-50 font-bold shadow disabled:opacity-40">{gameState.pendingRecruitDraw?'繼續處理十連候選人':'科舉十連'}<br/><span className="text-xs font-normal">{gameState.pendingRecruitDraw?'候選名單尚未結束':`銀-${getRecruitSilverCost(gameState,10).toLocaleString()}・不耗體力`}</span></button></div>
                   <p className="text-xs text-slate-600 mt-3">單抽與十連共用傳奇1%、歷史9%、普通90%的招募池及100抽保底。退休後已故的特殊人才會重新加入招募池。</p>
               </div>}
             </div>
@@ -393,8 +399,8 @@
         // 文武合併十連與單抽共用同一池與100抽保底，逐抽結算，保底可在十連中途觸發。
         const beginTenRecruit = () => {
             if(gameState.pendingRecruitDraw){showMessage('請先完成目前這批十連招募的選人');return;}
-            const silverCost=3000;
-            if(Number(gameState.treasury)<silverCost){showMessage('十連招募需要3,000兩銀子');return;}
+            const silverCost=getRecruitSilverCost(gameState,10);
+            if(Number(gameState.treasury)<silverCost){showMessage(`十連招募需要${silverCost.toLocaleString()}兩銀子`);return;}
             let pity=Math.max(0,Math.min(99,Number(gameState.recruitPity)||0));
             const owned=getUnavailableSpecialIds(gameState);
             const usedInBatch=new Set();
@@ -414,7 +420,7 @@
                     pendingRecruitDraw:{type:'unified',createdAt:Date.now(),candidates,selectedIds:[],paid:silverCost}};
             });
             setRecruitReveal({source:'tenRecruit',title:'科舉十連・金榜揭曉',results:candidates});
-            addLog(`【吏部招賢】支付3,000兩完成文武綜合十連，十名候選人已封存；共用保底進度${pity}/100。`);
+            addLog(`【吏部招賢】支付${silverCost.toLocaleString()}兩完成文武綜合十連，十名候選人已封存；共用保底進度${pity}/100。`);
         };
         const toggleRecruitCandidate = candidateId => {
             setGameState(prev=>{
@@ -432,7 +438,7 @@
             const selected=new Set(requestedIds.map(String));
             if(selected.size>10){showMessage('最多選擇10名人才');return;}
             if(selected.size===0){
-                if(!await requestGameConfirm('確定不錄取本批任何人？\n已支付的3,000兩不退還，十次抽取仍已計入共用保底。',{title:'放棄本批人才'}))return;
+                if(!await requestGameConfirm(`確定不錄取本批任何人？\n已支付的${Number(pending.paid||getRecruitSilverCost(gameState,10)).toLocaleString()}兩不退還，十次抽取仍已計入共用保底。`,{title:'放棄本批人才'}))return;
                 setGameState(prev=>prev.pendingRecruitDraw?{...prev,pendingRecruitDraw:null}:prev);
                 addLog('【吏部招賢】本次文武綜合十連未錄取任何人；費用不退，十次抽取已計入共用保底。');
                 showMessage('本批候選人已全部放棄，保底進度保留。','success');
@@ -489,12 +495,12 @@
                     </div>
                     <div className="flex flex-wrap gap-2 mt-4"><button onClick={()=>finishTenRecruit(pending.candidates.map(c=>String(c.id)))} className="px-4 py-2 rounded bg-amber-600 text-white font-bold text-sm">一鍵全部收下（10人）</button><button onClick={()=>setGameState(prev=>({...prev,pendingRecruitDraw:{...prev.pendingRecruitDraw,selectedIds:prev.pendingRecruitDraw.candidates.map(c=>String(c.id))}}))} className="px-3 py-2 rounded bg-amber-100 text-amber-950 border border-amber-300 text-sm">全選10人</button><button onClick={()=>setGameState(prev=>({...prev,pendingRecruitDraw:{...prev.pendingRecruitDraw,selectedIds:[]}}))} className="px-3 py-2 rounded bg-stone-100 text-stone-700 border text-sm">清空選擇</button><button onClick={()=>finishTenRecruit()} className="ml-auto px-5 py-2 rounded bg-red-900 text-white font-bold">{(pending.selectedIds||[]).length===0?'全部放棄・錄取0人':`確認招募 ${(pending.selectedIds||[]).length} 人`}</button></div>
                 </div>:<div className="max-w-xl mx-auto bg-white border border-amber-300 rounded-xl p-4 shadow-sm">
-                    <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-bold text-amber-950">文武合併・綜合招賢池</h3><span className="text-xs bg-amber-100 text-amber-900 px-2 py-1 rounded">3,000兩／十連・不耗體力</span></div>
+                    <div className="flex items-center justify-between gap-2"><h3 className="text-lg font-bold text-amber-950">文武合併・綜合招賢池</h3><span className="text-xs bg-amber-100 text-amber-900 px-2 py-1 rounded">{getRecruitSilverCost(gameState,10).toLocaleString()}兩／十連・不耗體力</span></div>
                     <p className="text-sm text-slate-600 mt-2">一次抽取10人，文臣、武將與普通人才混合出現。十人全部展示後，可自由選擇招募0至10人；全部放棄不退費，十次抽取仍計入保底。</p>
                     <div className="grid grid-cols-3 gap-2 mt-4 text-center text-sm"><div className="bg-yellow-50 border border-yellow-200 rounded p-2"><b className="text-yellow-800">{availableLegend}</b><div className="text-xs text-slate-500">可招募傳奇</div></div><div className="bg-blue-50 border border-blue-200 rounded p-2"><b className="text-blue-800">{availableHistorical}</b><div className="text-xs text-slate-500">可招募歷史人才</div></div><div className="bg-stone-50 border rounded p-2"><b>{(gameState.recruitableSpecialIds||[]).length}</b><div className="text-xs text-slate-500">已故可再招募</div></div></div>
                     <div className="mt-4 h-2 bg-stone-200 rounded-full overflow-hidden"><div className="h-full bg-amber-600" style={{width:`${pity}%`}}/></div>
                     <div className="text-xs text-slate-600 mt-1">共用保底：{pity}/100 抽（目前保底目標：{pityName}）</div>
-                    <button onClick={beginTenRecruit} disabled={!!pending||gameState.treasury<3000} className="w-full mt-4 py-3 rounded-lg bg-red-900 text-amber-50 font-bold disabled:opacity-40">抽取十名文武人才（銀-3,000・不耗體力）</button>
+                    <button onClick={beginTenRecruit} disabled={!!pending||gameState.treasury<getRecruitSilverCost(gameState,10)} className="w-full mt-4 py-3 rounded-lg bg-red-900 text-amber-50 font-bold disabled:opacity-40">抽取十名文武人才（銀-{getRecruitSilverCost(gameState,10).toLocaleString()}・不耗體力）</button>
                 </div>}
                 <div className="max-w-xl mx-auto mt-4 bg-white/80 border border-amber-200 rounded-lg p-3 text-xs text-slate-700 leading-6">單抽與十連機率皆為傳奇1%、歷史9%、普通90%，並共用100抽保底；尚有可招募傳奇時保底傳奇，之後改保底可招募的歷史人才。十連逐抽結算，保底若在中途觸發，剩餘抽數會累積新一輪。特殊人物任職或在世離任期間不重複招募；退休後已故者會重新加入。暫無可招募特殊人物時保底進度不會消失；已抽出但未選擇的人物仍可在未來再次出現。</div>
             </div></div>;
@@ -505,7 +511,7 @@
             if(!target||!['uninvestigated','investigating','evidence'].includes(target.status)){showMessage('本案已結案或不存在');return;}
             if(Number(target.lastInvestigatedYear)===Number(gameState.dynastyYear||gameState.year)){showMessage('本案本年度已調查過');return;}
             const cost=mode==='full'?{silver:300,energy:5}:mode==='group'?{silver:200,energy:4}:{silver:100,energy:2};
-            const hasDiRenjie=hasCentralSpecial(gameState,'di_renjie'),baseEnergy=Math.max(1,Math.floor(cost.energy*(hasDiRenjie?.9:1))),energyCost=val(baseEnergy);
+            const hasDiRenjie=hasCentralSpecial(gameState,'di_renjie'),hasInspection=(gameState.unlockedTechs||[]).includes('inspection_system'),baseEnergy=Math.max(1,Math.floor(cost.energy*(hasDiRenjie?.9:1)*(hasInspection?.8:1))),energyCost=val(baseEnergy);
             if(gameState.treasury<cost.silver||gameState.energy<energyCost){showMessage(`調查需要銀${cost.silver}及體力${energyCost}`);return;}
             if(!await confirmLowEnergySpend(energyCost,'調查貪腐案件'))return;
             const currentYear=Number(gameState.dynastyYear||gameState.year);
@@ -513,7 +519,7 @@
             const hasBaoZheng=hasCentralSpecial(gameState,'bao_zheng');
             const decay=Math.floor(oldYears/5)*5*(hasBaoZheng?0.5:1);
             const base=mode==='full'?70:mode==='group'?60:45;
-            const chance=Math.max(mode==='full'?45:10,Math.min(95,base-decay+(hasDiRenjie?10:0)));
+            const chance=Math.max(mode==='full'?45:10,Math.min(95,base-decay+(hasDiRenjie?10:0)+(hasInspection?10:0)));
             const investigationRoll=Math.random()*100;
             const projectedGain=mode==='full'?2:1,baoReward=hasBaoZheng&&!target.isFalseAccusation&&!target.baoZhengStabilityAwarded&&investigationRoll<chance&&((Number(target.evidenceScore)||0)+projectedGain>=2);
             watchInvestigationOutcome(`case:${caseId}`,state=>{
@@ -552,10 +558,10 @@
             const group=(gameState.corruptionGroups||[]).find(g=>String(g.id)===String(groupId));
             if(!group||group.revealed){showMessage('此集團已揭露或不存在');return;}
             if(Number(group.lastInvestigatedYear)===Number(gameState.dynastyYear||gameState.year)){showMessage('本集團本年度已追查過');return;}
-            const hasDiRenjie=hasCentralSpecial(gameState,'di_renjie'),baseEnergy=Math.max(1,Math.floor(4*(hasDiRenjie?.9:1))),energyCost=val(baseEnergy);
+            const hasDiRenjie=hasCentralSpecial(gameState,'di_renjie'),hasInspection=(gameState.unlockedTechs||[]).includes('inspection_system'),baseEnergy=Math.max(1,Math.floor(4*(hasDiRenjie?.9:1)*(hasInspection?.8:1))),energyCost=val(baseEnergy);
             if(gameState.treasury<200||gameState.energy<energyCost){showMessage(`追查同黨需要銀200及${energyCost}體力`);return;}
             if(!await confirmLowEnergySpend(energyCost,'追查貪腐集團'))return;
-            const chance=Math.min(95,60+(hasDiRenjie?10:0));
+            const chance=Math.min(95,60+(hasDiRenjie?10:0)+(hasInspection?10:0));
             const success=Math.random()*100<chance;
             const year=Number(gameState.dynastyYear||gameState.year);
             watchInvestigationOutcome(`group:${groupId}`,state=>{
@@ -691,11 +697,12 @@
             const personExists=selected&&(gameState.ministers||[]).some(m=>String(m.id)===String(selected.officialId));
             const selectedGroup=selected?.groupId?groups.find(g=>String(g.id)===String(selected.groupId)):null;
             const hasDiRenjie=hasCentralSpecial(gameState,'di_renjie');
+            const hasInspection=(gameState.unlockedTechs||[]).includes('inspection_system');
             const oldYears=selected?Math.max(0,Number(gameState.dynastyYear||gameState.year)-Number(selected.dynastyYear||gameState.dynastyYear||gameState.year)):0;
             const hasBaoZheng=hasCentralSpecial(gameState,'bao_zheng');
             const decay=Math.floor(oldYears/5)*5*(hasBaoZheng?0.5:1);
-            const simpleChance=Math.max(10,Math.min(95,45-decay+(hasDiRenjie?10:0)));
-            const fullChance=Math.max(45,Math.min(95,70-decay+(hasDiRenjie?10:0)));
+            const simpleChance=Math.max(10,Math.min(95,45-decay+(hasDiRenjie?10:0)+(hasInspection?10:0)));
+            const fullChance=Math.max(45,Math.min(95,70-decay+(hasDiRenjie?10:0)+(hasInspection?10:0)));
             return <div className="h-full bg-stone-100 flex flex-col overflow-hidden relative"><ResourceBar/><div className="p-4 flex-1 overflow-y-auto">
                 <button onClick={()=>setCurrentView('THRONE')} className="screen-page-return font-bold mb-4 text-stone-800">← 返回朝堂</button>
                 <h2 className="text-2xl text-center font-serif text-red-950 mb-2">軍機處・密查貪官</h2>
@@ -740,9 +747,9 @@
                             </div>
                             <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3 text-sm"><div className="bg-stone-50 rounded p-2">涉案金額<br/><b>{Number(selected.amount||0).toLocaleString()}兩</b></div><div className="bg-stone-50 rounded p-2">已追回<br/><b>{Number(selected.recoveredAmount||0).toLocaleString()}兩</b></div><div className="bg-stone-50 rounded p-2">剩餘贓款<br/><b>{Math.max(0,Number(selected.amount||0)-Number(selected.recoveredAmount||0)).toLocaleString()}兩</b></div><div className="bg-stone-50 rounded p-2">累犯次數<br/><b>{Number(selected.repeatOffenseCount||0)}</b></div></div>
                             <div className="mt-3 rounded bg-amber-50 border border-amber-200 p-3 text-sm"><b>調查結果：</b>{selected.evidenceText||'尚無確切罪證。密奏與嫌疑不等於定罪。'}<div className="text-xs text-slate-600 mt-1">證據等級：{selected.falseAccusationExposed?'已證明誣告':selected.evidenceLevel==='strong'?'確切罪證':selected.evidenceLevel==='weak'?'部分線索':'尚無證據'}</div></div>
-                            {selectedGroup&&<div className="mt-3 rounded border border-indigo-200 bg-indigo-50 p-3 text-sm"><b>疑似貪腐集團：</b>{selectedGroup.members.length}人／每組上限3人。{selectedGroup.revealed?<div className="mt-1">已揭露成員：{selectedGroup.memberNames.join('、')}；每人仍須分別查證與裁決。</div>:<div className="mt-1">成員名單尚未揭露。</div>}<button onClick={()=>investigateCorruptionGroup(selectedGroup.id)} disabled={selectedGroup.revealed} className="mt-2 px-3 py-2 rounded bg-indigo-800 text-white text-xs disabled:opacity-40">追查同黨（銀-200、體-{val(Math.max(1,Math.floor(4*(hasDiRenjie?.9:1))))}）</button></div>}
+                            {selectedGroup&&<div className="mt-3 rounded border border-indigo-200 bg-indigo-50 p-3 text-sm"><b>疑似貪腐集團：</b>{selectedGroup.members.length}人／每組上限3人。{selectedGroup.revealed?<div className="mt-1">已揭露成員：{selectedGroup.memberNames.join('、')}；每人仍須分別查證與裁決。</div>:<div className="mt-1">成員名單尚未揭露。</div>}<button onClick={()=>investigateCorruptionGroup(selectedGroup.id)} disabled={selectedGroup.revealed} className="mt-2 px-3 py-2 rounded bg-indigo-800 text-white text-xs disabled:opacity-40">追查同黨（銀-200、體-{val(Math.max(1,Math.floor(4*(hasDiRenjie?.9:1)*(hasInspection?.8:1))))}）</button></div>}
                             <div className="flex flex-wrap gap-2 mt-4">
-                                {['uninvestigated','investigating','evidence'].includes(selected.status)&&!selected.falseAccusationExposed&&<><button onClick={()=>investigateCorruptionCase(selected.id,'simple')} className="px-3 py-2 rounded bg-slate-700 text-white text-sm">簡查（銀-100、體-{val(Math.max(1,Math.floor(2*(hasDiRenjie?.9:1))))}）成功率約{simpleChance}%</button><button onClick={()=>investigateCorruptionCase(selected.id,'full')} className="px-3 py-2 rounded bg-red-900 text-white text-sm">徹查（銀-300、體-{val(Math.max(1,Math.floor(5*(hasDiRenjie?.9:1))))}）成功率約{fullChance}%</button><button onClick={()=>resolveCorruptionCase(selected.id,'lenient')} className="px-3 py-2 rounded bg-stone-200 text-stone-800 text-sm">從寬發落</button><button onClick={()=>resolveCorruptionCase(selected.id,'force')} className="px-3 py-2 rounded bg-orange-700 text-white text-sm">證據不足仍強行判刑</button></>}
+                                {['uninvestigated','investigating','evidence'].includes(selected.status)&&!selected.falseAccusationExposed&&<><button onClick={()=>investigateCorruptionCase(selected.id,'simple')} className="px-3 py-2 rounded bg-slate-700 text-white text-sm">簡查（銀-100、體-{val(Math.max(1,Math.floor(2*(hasDiRenjie?.9:1)*(hasInspection?.8:1))))}）成功率約{simpleChance}%</button><button onClick={()=>investigateCorruptionCase(selected.id,'full')} className="px-3 py-2 rounded bg-red-900 text-white text-sm">徹查（銀-300、體-{val(Math.max(1,Math.floor(5*(hasDiRenjie?.9:1)*(hasInspection?.8:1))))}）成功率約{fullChance}%</button><button onClick={()=>resolveCorruptionCase(selected.id,'lenient')} className="px-3 py-2 rounded bg-stone-200 text-stone-800 text-sm">從寬發落</button><button onClick={()=>resolveCorruptionCase(selected.id,'force')} className="px-3 py-2 rounded bg-orange-700 text-white text-sm">證據不足仍強行判刑</button></>}
                                 {selected.falseAccusationExposed&&['uninvestigated','investigating','evidence'].includes(selected.status)&&<button onClick={()=>resolveCorruptionCase(selected.id,'clear')} className="px-3 py-2 rounded bg-emerald-700 text-white text-sm">昭雪並處理誣告</button>}
                                 {selected.evidenceLevel==='strong'&&!selected.falseAccusationExposed&&selected.status==='evidence'&&<><button onClick={()=>resolveCorruptionCase(selected.id,'punish_keep')} className="px-3 py-2 rounded bg-amber-700 text-white text-sm">正式處罰・留任</button><button onClick={()=>resolveCorruptionCase(selected.id,'punish_dismiss')} className="px-3 py-2 rounded bg-red-800 text-white text-sm">正式處罰・革職</button></>}
                                 {selected.status==='convicted'&&selected.trueOffense&&Number(selected.amount)>Number(selected.recoveredAmount||0)&&<button onClick={()=>resolveCorruptionCase(selected.id,'recover')} className="px-3 py-2 rounded bg-emerald-800 text-white text-sm">追繳剩餘贓款（銀+{Math.max(0,Number(selected.amount)-Number(selected.recoveredAmount||0))}）</button>}

@@ -327,8 +327,8 @@ function challengePerformance_(record) {
   const army=Math.max(0,Number(record.challengeMaxArmy)||0);
   const armyScore=roundChallengeScore_(Math.max(0,Math.min(15,(army-50)/250*15)));
   const stability=Math.max(0,Math.min(100,Number(record.challengeMaxStability)||0));
-  const techCount=Math.max(0,Math.min(11,Number(record.challengeMaxTechCount)||0));
-  const governanceScore=roundChallengeScore_(Math.max(0,(stability-70)/30*10)+techCount/11*5);
+  const techCount=Math.max(0,Math.min(17,Number(record.challengeMaxTechCount)||0));
+  const governanceScore=roundChallengeScore_(Math.max(0,(stability-70)/30*10)+techCount/17*5);
   const developmentScore=roundChallengeScore_(treasuryScore+populationScore+armyScore+governanceScore);
   const victoryBonus=record.gameWon?20:0;
   const multiplier=Math.round((1+points/27)*100)/100;
@@ -354,7 +354,7 @@ function normalizeChallengeScore_(input) {
     challengeMaxPopulation:safeNumber_(input&&input.challengeMaxPopulation,1000000000),
     challengeMaxArmy:safeNumber_(input&&input.challengeMaxArmy,1000000000),
     challengeMaxStability:safeNumber_(input&&input.challengeMaxStability,100),
-    challengeMaxTechCount:safeNumber_(input&&input.challengeMaxTechCount,11)};
+    challengeMaxTechCount:safeNumber_(input&&input.challengeMaxTechCount,17)};
   return withChallengePerformance_(normalized);
 }
 
@@ -369,7 +369,7 @@ function challengeRowToObject_(row) {
   record.challengeTier=challengeTier_(record.challengePoints);
   const performanceStart=campaignStart+QING_CAMPAIGN_HEADERS.length;
   QING_CHALLENGE_PERFORMANCE_HEADERS.forEach((key,index)=>{record[key]=safeNumber_(row[performanceStart+index],
-    key==='challengeMaxPopulation'||key==='challengeMaxArmy'?1000000000:key==='challengeProgress'?25:key==='challengeMaxTechCount'?11:100);});
+    key==='challengeMaxPopulation'||key==='challengeMaxArmy'?1000000000:key==='challengeProgress'?25:key==='challengeMaxTechCount'?17:100);});
   return withChallengePerformance_(record);
 }
 

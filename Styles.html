@@ -401,6 +401,12 @@
           to { opacity:1; transform:none; }
         }
         .war-result-reveal { animation:warResultReveal .38s cubic-bezier(.2,.8,.2,1) both; }
+        @keyframes technologyCompleteReveal {
+          0% { transform:translateY(24px) scale(.9); opacity:0; }
+          65% { transform:translateY(-4px) scale(1.02); opacity:1; }
+          100% { transform:none; opacity:1; }
+        }
+        .technology-complete-reveal { animation:technologyCompleteReveal .48s cubic-bezier(.2,.8,.2,1) both; }
 
         /* 個人化顯示：依瀏覽器偏好套用於朝堂與所有彈窗。 */
         :root { font-size:calc(100% * var(--palace-text-scale,1)); }

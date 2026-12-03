@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.6.1', 'package.json must be v1.6.1');
+assert(packageJson.version === '1.6.2', 'package.json must be v1.6.2');
 assert(manifest.version === 'v1.4.2' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.4.2');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.1"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.2"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -58,9 +58,10 @@ assert(read('AppGovernment.html').includes("{id:'investigation',label:'待調查
 assert(read('AppWarAndMain.html').includes('待調查 {(gameState.corruptionCases||[])')&&
   read('AppWarAndMain.html').includes("待裁決 {(gameState.corruptionCases||[]).filter(c=>c.status==='evidence').length}"),
   'throne corruption counts are not separated');
-assert(read('ClientContent.html').includes("version:'v1.6.1'")&&
-  read('ClientContent.html').includes('特殊人物專屬技能全面重製')&&read('ClientContent.html').includes('【新版特殊武將技能】'),
-  'v1.6.1 release notes or special-skill manual updates are missing');
+assert(read('ClientContent.html').includes("version:'v1.6.2'")&&
+  read('ClientContent.html').includes('五類科技樹全面重製')&&read('ClientContent.html').includes('工部 - 五類科技樹')&&
+  read('ClientContent.html').includes('【新版特殊武將技能】'),
+  'v1.6.2 release notes, technology manual, or special-skill manual updates are missing');
 assert(read('AppState.html').includes("synced:{label:'資料已同步'")&&
   read('AppModals.html').includes('以本機進度覆蓋雲端')&&read('AppModals.html').includes('下載本機備份＝選用匯出'),
   'cloud save status, overwrite action, or button explanation is missing');
@@ -159,7 +160,7 @@ const challengeScoreContext={};
 vm.createContext(challengeScoreContext);
 vm.runInContext(`${serverSource.slice(challengePerformanceStart,challengePerformanceEnd)}\nglobalThis.__performance=challengePerformance_;`,challengeScoreContext);
 const maxChallenge={challengePoints:27,campaignRulesVersion:1,challengeProgress:25,years:30,gameWon:true,
-  maxTreasury:20000,challengeMaxPopulation:6000,challengeMaxArmy:300,challengeMaxStability:100,challengeMaxTechCount:11};
+  maxTreasury:20000,challengeMaxPopulation:6000,challengeMaxArmy:300,challengeMaxStability:100,challengeMaxTechCount:17};
 const maxPerformance=challengeScoreContext.__performance(maxChallenge);
 assert(maxPerformance.challengeProgressScore===100&&maxPerformance.challengeSurvivalScore===40&&
   maxPerformance.challengeDevelopmentScore===60&&maxPerformance.challengeVictoryBonus===20&&
@@ -308,21 +309,27 @@ assert(stateSource.includes("amountBonus=specialId==='wu_qi'?15:specialId==='wei
   warSource.includes('recruitment.baseEnergyCost')&&read('AppRoyal.html').includes('getConstructionSilverCost(gameState,p)'),
   'recruitment or construction skill integration is missing');
 assert(contentSource.includes("const armyBasePowerMultiplier=state=>(state?.unlockedTechs||[]).includes('western_movement')?1.5:1")&&
-  (warSource.match(/armyBasePowerMultiplier\(gameState\)/g)||[]).length===3,
-  'Western Movement must multiply base army power in defense, classic attack, and campaign attack');
+  contentSource.includes("const armyDefensePowerMultiplier=state=>armyBasePowerMultiplier(state)*((state?.unlockedTechs||[]).includes('frontier_defense')?1.15:1)")&&
+  (warSource.match(/armyBasePowerMultiplier\(gameState\)/g)||[]).length===2&&
+  (warSource.match(/armyDefensePowerMultiplier\(gameState\)/g)||[]).length===2,
+  'Western Movement or Frontier Defense power integration is missing');
 assert(contentSource.includes('pendingAnnualAffairs: []')&&read('ClientRules.html').includes('pendingAnnualAffairs:(Array.isArray(saved.pendingAnnualAffairs)')&&
   stateSource.includes('prepareAnnualAffair(nextState,nextState.dynastyYear)')&&stateSource.includes('annualAffairToEvent(gameState,affair)'),
   'persistent annual-affair defaults, migration, preparation, or reload delivery are missing');
 const courtSource=read('ClientCourt.html');
-assert((courtSource.match(/courtEvent\('[FMPOST]\d\d'/g)||[]).length===60&&
+assert((courtSource.match(/courtEvent\('[FMPOST]\d\d'/g)||[]).length===66&&
   courtSource.includes("const COURT_DISASTERS=[")&&courtSource.includes("if(year<=2||active.length>=3||random()>=.12)"),
-  'the current release must define sixty regular court events and the capped 12% emergency system');
+  'the current release must define 62 current petitions, 4 preserved legacy petitions, and the capped 12% emergency system');
 assert(courtSource.includes('pendingEvent:null')&&courtSource.includes("status:'hidden'")&&
   courtSource.includes('abandonPendingCourtEvent')&&stateSource.includes("setCurrentView('COURT')"),
   'court event persistence, explicit abandonment, or court routing is missing');
-assert(courtSource.includes('courtEventStillUseful')&&courtSource.includes('courtTechnologyTarget(state,effect.techGroup)')&&
+assert(courtSource.includes('courtEventStillUseful')&&courtSource.includes('courtTechnologyOptions(state,effect.techGroup)')&&
+  courtSource.includes('courtSelectTechnology')&&
   read('AppGovernment.html').includes('courtCategoryCounts(annual,category,gameState)'),
-  'court petitions must be checked for a usable reward before presentation');
+  'court petitions must be checked for a usable reward and allow player-selected technology targets');
+assert(stateSource.includes('legacyCourtTechnologyOptions')&&stateSource.includes('requiresTechnologyTarget:true')&&
+  warSource.includes('currentEvent?.technologyOptions')&&warSource.includes('opt.effect(cleanState,currentEvent?.technologyTargetId)'),
+  'legacy court technology events must also require an explicit player-selected target');
 assert(stateSource.includes('setCourtResolution({event:result.event')&&
   read('AppGovernment.html').includes("courtResolution.kind==='check'?(courtResolution.success?'✓ 處理成功':'✕ 處理未成功')")&&
   read('AppGovernment.html').includes('御前處理結果')&&read('AppGovernment.html').includes('本次數值變化')&&
@@ -335,13 +342,23 @@ assert(courtSource.includes('agriculture:Math.min(.3')&&courtSource.includes('co
 const courtContext={console,Math,Number,String,Object,Array,Set,Map,Date,
   roundPopulation:value=>Math.round(Number(value||0)*10)/10,formatPopulation:value=>String(value),
   emperorPolicyBonus:()=>0,courtSpecialChanceBonus:()=>0,activeSpecialConsort:()=>false,challengeValue:()=>0,improvePositive:value=>Math.round(value),
-  normalizeCorruptionRate:value=>Number(value)||.1,MIN_CORRUPTION_RATE:0,TECHNOLOGIES:[],
+  normalizeCorruptionRate:value=>Number(value)||.1,MIN_CORRUPTION_RATE:0,
   royalNewId:prefix=>`${prefix}_test`,generateName:()=> '測試官',getGenericAvatar:()=>'',
   grantInventoryItem:(state,itemId)=>({...state,inventory:{...(state.inventory||{}),[itemId]:1}})};
 vm.createContext(courtContext);
-vm.runInContext(`${courtSource}\nglobalThis.__court={COURT_EVENTS,COURT_DISASTERS,generateAnnualCourtEvents,courtOpenNext,resolveCourtEvent,generateAnnualDisaster,applyDisasterIncomePenalty,settleDisasterYearlyLoss};`,courtContext);
+const technologySource=contentSource.slice(contentSource.indexOf('      const TECHNOLOGY_CATEGORIES ='),contentSource.indexOf('      const ACHIEVEMENTS ='));
+vm.runInContext(`${technologySource}\n${courtSource}\nglobalThis.__court={COURT_EVENTS,COURT_DISASTERS,generateAnnualCourtEvents,courtOpenNext,resolveCourtEvent,generateAnnualDisaster,applyDisasterIncomePenalty,settleDisasterYearlyLoss,TECHNOLOGIES,TECHNOLOGY_CATEGORIES,normalizeTechnologyState};`,courtContext);
 const court=courtContext.__court;
-assert(court.COURT_EVENTS.length===60&&court.COURT_DISASTERS.length===10,'court event tables must contain 60 regular and 10 emergency definitions');
+assert(court.COURT_EVENTS.length===66&&court.COURT_EVENTS.filter(event=>!event.legacyOnly).length===62&&court.COURT_DISASTERS.length===10,'court tables must contain 62 current petitions, 4 legacy petitions, and 10 emergency definitions');
+assert(court.TECHNOLOGIES.length===17&&court.TECHNOLOGY_CATEGORIES.length===5&&
+  court.TECHNOLOGIES.reduce((sum,technology)=>sum+technology.totalSilver,0)===80500&&
+  court.TECHNOLOGIES.reduce((sum,technology)=>sum+technology.totalEnergy,0)===2475&&
+  court.TECHNOLOGIES.every(technology=>!('prerequisite' in technology)&&!('requiresTech' in technology)),
+  'technology table must contain five categories, 17 prerequisite-free technologies, and the approved totals');
+const migratedTechnology=court.normalizeTechnologyState({unlockedTechs:['tax_reform','unknown'],techProgress:{tax_reform:20,waterworks:135,grand_council:-5}});
+assert(migratedTechnology.unlockedTechs.join(',')==='tax_reform'&&migratedTechnology.techProgress.tax_reform===100&&
+  migratedTechnology.techProgress.waterworks===100&&migratedTechnology.techProgress.grand_council===0&&
+  Object.keys(migratedTechnology.techProgress).length===17,'technology save migration must preserve completions, clamp progress, and add new technologies');
 const courtBase={dynastyYear:3,year:3,army:100,population:3000,energy:100,treasury:10000,stability:70,civil:60,military:60,ministers:[{id:1,name:'老臣',age:60,loyalty:70,civil:40,military:35,aptitude:50}],centralOfficials:{warMinister:1},unlockedTechs:[],techProgress:{},inventory:{}};
 const annualCourt=court.generateAnnualCourtEvents(courtBase,3,()=>.5,5000);
 assert(Object.values(annualCourt.pools).flat().length===13,'deterministic annual court allocation must produce the expected average 13 petitions');
@@ -351,8 +368,9 @@ const openedCourt=court.courtOpenNext({...courtBase,courtAnnual:forcedAnnual},'f
 assert(openedCourt.state.energy===90&&openedCourt.state.courtAnnual.pendingEvent?.instanceId==='i1','presenting a petition must deduct energy once and persist the pending event');
 const resolvedCourt=court.resolveCourtEvent(openedCourt.state,1,()=>0);
 assert(!resolvedCourt.error&&resolvedCourt.state.courtAnnual.pendingEvent===null&&resolvedCourt.state.courtAnnual.pools.finance[0].status==='resolved','court resolution must be atomic and clear the pending event');
-const unusableTechAnnual={...forcedAnnual,pools:{...forcedAnnual.pools,finance:[],talent:[{instanceId:'tech1',eventId:'T02',status:'hidden',energyPaid:false}]}};
-const skippedTechCourt=court.courtOpenNext({...courtBase,courtAnnual:unusableTechAnnual},'talent',10);
+const unusableTechAnnual={...forcedAnnual,pools:{...forcedAnnual.pools,finance:[],talent:[{instanceId:'tech1',eventId:'T11',status:'hidden',energyPaid:false}]}};
+const allTechnologyIds=court.TECHNOLOGIES.map(technology=>technology.id);
+const skippedTechCourt=court.courtOpenNext({...courtBase,unlockedTechs:allTechnologyIds,courtAnnual:unusableTechAnnual},'talent',10);
 assert(skippedTechCourt.error&&skippedTechCourt.state.energy===100,'a technology petition with no unfinished technology must be skipped before charging energy');
 const trainingAnnual={...forcedAnnual,pools:{...forcedAnnual.pools,finance:[],talent:[{instanceId:'train1',eventId:'T06',status:'hidden',energyPaid:false,targetIds:['1']}]}};
 const openedTraining=court.courtOpenNext({...courtBase,courtAnnual:trainingAnnual},'talent',10);
@@ -660,7 +678,7 @@ const cloudClientContext={
   setCloudSlot:slot=>clientWrites.push(['slot',slot]),setCloudGuard:guard=>clientWrites.push(['guard',guard]),setCloudSyncPhase:phase=>clientWrites.push(['phase',phase]),
   setGameState:state=>clientWrites.push(['game',state])
 };
-for(const name of ['BetaPortraitAssignments','Logs','IsGameStarted','CurrentView','CurrentEvent','YearReport','ShowVictoryModal',
+for(const name of ['BetaPortraitAssignments','Logs','IsGameStarted','CurrentView','CurrentEvent','TechnologyCompletion','YearReport','ShowVictoryModal',
   'ShowHeirSelection','RecruitReveal','ExamResult','DeathEvent','RetireEvent','ShowCloudPanel','ShowSystemSettings',
   'CloudRevision','CloudName','CloudSavedAt','CloudStatus']) cloudClientContext['set'+name]=()=>{};
 vm.createContext(cloudClientContext);
@@ -1127,4 +1145,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.6.1, 35 remade special-person skills, tiered consort scaling, persistent military deterrence, sixty annual court events, disaster governance, cloud save integrity, 173 character IDs, 523 WebP assets, and 11 production audio assets.');
+console.log('Production verification passed: v1.6.2, five-category 17-item technology tree, 62 current court petitions plus 4 preserved legacy petitions, 35 remade special-person skills, disaster governance, cloud save integrity, 173 character IDs, 523 WebP assets, and 11 production audio assets.');

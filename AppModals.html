@@ -253,7 +253,7 @@
                     `生存：${entry.years||0}年（${formatScorePart(entry.challengeSurvivalScore)}分，30年封頂）`,
                     `發展：${formatScorePart(entry.challengeDevelopmentScore)}/60分`,
                     `發展分項：國庫${formatScorePart(entry.challengeTreasuryScore)}・人口${formatScorePart(entry.challengePopulationScore)}・軍力${formatScorePart(entry.challengeArmyScore)}・治理${formatScorePart(entry.challengeGovernanceScore)}`,
-                    `發展峰值：人口${formatPopulation(entry.challengeMaxPopulation||0)}萬・軍力${Number(entry.challengeMaxArmy||0).toLocaleString()}千・民心${entry.challengeMaxStability||0}・科技${entry.challengeMaxTechCount||0}/11`,
+                    `發展峰值：人口${formatPopulation(entry.challengeMaxPopulation||0)}萬・軍力${Number(entry.challengeMaxArmy||0).toLocaleString()}千・民心${entry.challengeMaxStability||0}・科技${entry.challengeMaxTechCount||0}/17`,
                     `統一獎勵：${entry.challengeVictoryBonus||0}分`
                 ]:[]),
                 `統一：${entry.gameWon?`${leaderboardRulesVersion===CAMPAIGN_RULES_VERSION?(entry.dynastyWinYears||entry.years):(entry.winYears||entry.years)}年`:'未統一'}`,
@@ -543,7 +543,7 @@
                           {yearReport.population&&<div className="bg-violet-50 rounded border border-violet-200 p-3 text-xs space-y-1">
                             <b className="text-violet-950 text-sm">👥 人口年度變化</b>
                             <p>期初 {formatPopulation(yearReport.population.start)}萬 → 期末 <b>{formatPopulation(yearReport.population.end)}萬</b>（{signedNumber(yearReport.population.change)}萬）</p>
-                            <p>{yearReport.population.provinceCount}座城市基礎成長 {signedNumber(yearReport.population.baseGrowthRate)}%・稅率調整 {signedNumber(yearReport.population.taxGrowthAdjustment)}%・合計 {signedNumber(yearReport.population.totalGrowthRate)}%</p>
+                            <p>{yearReport.population.provinceCount}座城市基礎成長 {signedNumber(yearReport.population.baseGrowthRate)}%{Number(yearReport.population.agriculturalGrowthMultiplier)>1?'・農政改良 ×1.2':''}・稅率調整 {signedNumber(yearReport.population.taxGrowthAdjustment)}%・合計 {signedNumber(yearReport.population.totalGrowthRate)}%</p>
                           </div>}
                           {yearReport.academy && <div className="bg-indigo-50 rounded border border-indigo-200 p-3 text-xs space-y-1">
                             <b className="text-indigo-950 text-sm">📚 皇家書院・年度摘要（不另跳窗）</b>
@@ -933,8 +933,9 @@
             const military=civilPrimary?secondaryStat:mainStat;
             const name=generateName(true,usedNames);
             usedNames.push(name);
+            const aptitudeBonus=(gameState.unlockedTechs||[]).includes('imperial_exam_reform')?5:0;
             return {id:royalNewId(idPrefix),name,age:rollMinisterAge(20,45),civil,military,
-                loyalty:60+Math.floor(Math.random()*30),aptitude:35+Math.floor(Math.random()*46),
+                loyalty:60+Math.floor(Math.random()*30),aptitude:Math.min(100,35+Math.floor(Math.random()*46)+aptitudeBonus),
                 avatar:getGenericAvatar(true,civil>=military),rarity:'common',rarityLabel:'普通人才',
                 isSpecial:false,specialId:null,recruitType:civil>=military?'文官':'武將'};
         };
@@ -966,8 +967,8 @@
 
         // 單抽與十連使用同一招募池及同一保底進度；兩者都不消耗體力。
         const handleSingleRecruit = () => {
-            const silverCost = 300;
-            if (Number(gameState.treasury) < silverCost) { showMessage('科舉需要300兩銀子', 'error'); return; }
+            const silverCost=getRecruitSilverCost(gameState,1);
+            if (Number(gameState.treasury) < silverCost) { showMessage(`科舉需要${silverCost}兩銀子`, 'error'); return; }
             const pmStats = getOfficialStats(gameState.centralOfficials?.primeMinister);
             const qualityBonus = Math.min(5,Math.floor((Number(pmStats.civil)||0)/20));
             const draw=drawRecruitCandidate({pity:Math.max(0,Math.min(99,Number(gameState.recruitPity)||0)),

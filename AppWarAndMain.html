@@ -39,7 +39,7 @@
               const weight=strat.specialId==='li_jing'?.75:.5;
               const raw=(cmd.military||0)*1.2+(vice.military||0)*.8+((strat.civil||0)+(strat.military||0))*weight;
               const ourTroops=battleTroops(line),enemyTroops=battleLineEnemyTroops(line);
-              const base=ourTroops*armyBasePowerMultiplier(gameState)*(1+raw/100);
+              const base=ourTroops*armyDefensePowerMultiplier(gameState)*(1+raw/100);
               const province=gameState.provinces.find(p=>String(p.id)===String(line.provinceId)),defenseBonus=Math.min(.3,(Number(province?.development)||0)/400);
               const rawBasePower=Math.floor(base*(1+defenseBonus)),baseEnemyPower=Math.max(1,line.coalitionStrength*challengeEnemyPowerMultiplier(gameState));
               const challengedBasePower=Math.floor(rawBasePower*challengePlayerPowerMultiplier(gameState));
@@ -188,7 +188,7 @@
           const strategistWeight=strat.specialId==='li_jing'?0.75:0.5;
           const rawPower = (cmd.military || 0) * 1.2 + (vice.military || 0) * 0.8 + ((strat.civil || 0) + (strat.military || 0)) * strategistWeight;
           const leaderBonus = rawPower / 100;
-          const baseFinalPower = Math.floor(gameState.army * armyBasePowerMultiplier(gameState) * (1 + leaderBonus));
+          const baseFinalPower = Math.floor(gameState.army * (mode==='DEFEND'?armyDefensePowerMultiplier(gameState):armyBasePowerMultiplier(gameState)) * (1 + leaderBonus));
           const enemyTroops=Math.max(0,Number(target?.strength)||0),ourTroops=Math.max(0,Number(gameState.army)||0);
           const baseEnemyStrength=target?target.strength*challengeEnemyPowerMultiplier(gameState):0;
           const challengedBasePower=Math.floor(baseFinalPower*challengePlayerPowerMultiplier(gameState));
@@ -461,73 +461,50 @@
   };
 
   const WorksView = () => {
-    return (
-        <div className="h-full bg-slate-50 flex flex-col overflow-hidden relative">
-            <ResourceBar />
-            <div className="p-4 flex-1 overflow-y-auto">
-                <button onClick={() => setCurrentView('THRONE')} className="screen-page-return font-bold mb-4 text-slate-700">← 返回</button>
-                <h2 className="text-2xl text-center mb-4 font-serif text-slate-900">工部 - 改革變法</h2>
-                <div className="text-center text-xs text-slate-500 mb-2">* 科技需分 5 階段投入資源，研發完成後永久生效。</div>
-                {hasCentralSpecial(gameState,'wang_an_shi')&&<div className="text-center text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded p-2 mb-2">王安石「富國強兵」生效：每階段科技研發銀兩成本降低15%。</div>}
-                {appointedSpecialId(gameState,'primeMinister')==='zhuge_liang'&&<div className="text-center text-xs text-sky-800 bg-sky-50 border border-sky-200 rounded p-2 mb-4">諸葛亮「鞠躬盡瘁」生效：科技研發體力消耗降低10%。</div>}
-                <div className="grid grid-cols-1 gap-4">
-                    {TECHNOLOGIES.map(tech => {
-                        const isUnlocked = (gameState.unlockedTechs || []).includes(tech.id);
-                        const progress = (gameState.techProgress || {})[tech.id] || 0;
-                        const baseStepSilver = tech.totalSilver / 5;
-                        const wangAnshiActive=hasCentralSpecial(gameState,'wang_an_shi'),zhugeLiangActive=appointedSpecialId(gameState,'primeMinister')==='zhuge_liang';
-                        const stepSilver = Math.floor(baseStepSilver*(wangAnshiActive?0.85:1));
-                        const stepBaseEnergy = Math.max(1,Math.floor((tech.totalEnergy / 5)*getCostMultiplier()*(zhugeLiangActive?.9:1)));
-                        const stepEnergy = val(stepBaseEnergy);
-                        const canInvest = Number(gameState.dynastyYear||gameState.year) >= tech.reqYear && gameState.treasury >= stepSilver && gameState.energy >= stepEnergy;
-                        
-                        return (
-                            <div key={tech.id} className={`p-4 rounded border shadow-sm ${isUnlocked ? 'bg-green-50 border-green-300' : 'bg-white border-gray-300'}`}>
-                                <div className="flex justify-between items-start mb-2">
-                                    <div>
-                                        <h3 className="font-bold text-lg flex items-center gap-2">
-                                            {tech.name}
-                                            {isUnlocked && <span className="bg-green-600 text-white text-xs px-2 py-1 rounded">已完成</span>}
-                                        </h3>
-                                        <p className="text-sm text-gray-600 mt-1">{tech.desc}</p>
-                                        {!isUnlocked && <p className="text-xs text-orange-600 mt-1">王朝第 {tech.reqYear} 年起可研發</p>}
-                                    </div>
-                                    <div>{isUnlocked ? <Wrench/> : <div className="text-xl font-bold text-slate-300">{progress}%</div>}</div>
-                                </div>
-                                {!isUnlocked && (
-                                    <div className="w-full bg-gray-200 rounded-full h-2.5 mb-2">
-                                        <div className="bg-blue-600 h-2.5 rounded-full" style={{ width: `${progress}%` }}></div>
-                                    </div>
-                                )}
-                                {!isUnlocked && (
-                                    <button 
-                                        disabled={!canInvest}
-                                        onClick={() => {
-                                            handleAction(stepBaseEnergy, stepSilver, `研發${tech.name}`, s => {
-                                                const newProgress = ((s.techProgress || {})[tech.id] || 0) + 20;
-                                                const newUnlocked = newProgress >= 100 ? [...(s.unlockedTechs || []), tech.id] : (s.unlockedTechs || []);
-                                                if(newProgress >= 100) addLog(`【工部】${tech.name} 研發完成！`);
-                                                return {
-                                                    ...s,
-                                                    treasury: s.treasury - stepSilver,
-                                                    techProgress: { ...(s.techProgress || {}), [tech.id]: newProgress },
-                                                    unlockedTechs: newUnlocked
-                                                };
-                                            });
-                                        }}
-                                        className={`w-full py-2 rounded font-bold text-sm flex items-center justify-center gap-2 ${canInvest ? 'bg-slate-800 text-white hover:bg-slate-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
-                                    >
-                                        <span>投入資源 (+20%)</span>
-                                        <span className="text-xs font-normal opacity-80">銀{stepSilver}{wangAnshiActive&&<span className="line-through opacity-60 ml-1">{baseStepSilver}</span>} 體{stepEnergy}</span>
-                                    </button>
-                                )}
-                            </div>
-                        );
-                    })}
-                </div>
-            </div>
+    const category=TECHNOLOGY_CATEGORIES.find(item=>item.id===technologyCategory)||TECHNOLOGY_CATEGORIES[0];
+    const categoryTechnologies=TECHNOLOGIES.filter(technology=>technology.category===category.id);
+    const selectedTechnology=categoryTechnologies.find(technology=>technology.id===selectedTechnologyId)||categoryTechnologies[0];
+    const selectedCompleted=(gameState.unlockedTechs||[]).includes(selectedTechnology.id);
+    const selectedQuote=getTechnologyResearchQuote(gameState,selectedTechnology);
+    const yearAvailable=Number(gameState.dynastyYear||gameState.year)>=selectedTechnology.reqYear;
+    const resourceAvailable=Number(gameState.treasury)>=selectedQuote.silver&&Number(gameState.energy)>=selectedQuote.energy;
+    const invest=async()=>{
+      if(selectedCompleted||!yearAvailable||!selectedQuote.gain)return;
+      if(!resourceAvailable){showMessage(`資源不足：需要銀${selectedQuote.silver.toLocaleString()}、體力${selectedQuote.energy}`,'error');return;}
+      if(!await confirmLowEnergySpend(selectedQuote.energy,`研發${selectedTechnology.name}`))return;
+      const willComplete=selectedQuote.progress+selectedQuote.gain>=100;
+      setGameState(previous=>{
+        const latestTechnology=TECHNOLOGY_MAP[selectedTechnology.id],latestQuote=getTechnologyResearchQuote(previous,latestTechnology);
+        if(!technologyEligible(previous,latestTechnology)||latestQuote.gain<=0||Number(previous.treasury)<latestQuote.silver||Number(previous.energy)<latestQuote.energy)return previous;
+        const progress=Math.min(100,latestQuote.progress+latestQuote.gain),completed=progress>=100;
+        return {...previous,treasury:Number(previous.treasury)-latestQuote.silver,energy:Number(previous.energy)-latestQuote.energy,
+          techProgress:{...(previous.techProgress||{}),[latestTechnology.id]:progress},
+          unlockedTechs:completed?[...new Set([...(previous.unlockedTechs||[]),latestTechnology.id])]:(previous.unlockedTechs||[])};
+      });
+      addLog(`【科技研發】${selectedTechnology.name}進度+${selectedQuote.gain}%，銀-${selectedQuote.silver.toLocaleString()}、體力-${selectedQuote.energy}${willComplete?'；研發完成。':'。'}`);
+      if(willComplete)announceTechnologyCompletion(selectedTechnology.id);
+    };
+    const statusOf=technology=>{
+      if((gameState.unlockedTechs||[]).includes(technology.id))return {label:'已完成',tone:'bg-emerald-100 text-emerald-800 border-emerald-300'};
+      const progress=technologyProgressOf(gameState,technology.id);
+      if(progress>0)return {label:`研究中 ${progress}%`,tone:'bg-blue-100 text-blue-800 border-blue-300'};
+      if(Number(gameState.dynastyYear||gameState.year)>=technology.reqYear)return {label:'可研究',tone:'bg-amber-100 text-amber-900 border-amber-300'};
+      return {label:`第${technology.reqYear}年開放`,tone:'bg-stone-100 text-stone-500 border-stone-300'};
+    };
+    return <div className="h-full bg-slate-50 flex flex-col overflow-hidden relative"><ResourceBar/>
+      <div className="flex-1 overflow-y-auto p-3 sm:p-5"><div className="mx-auto max-w-[1500px]">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><button onClick={()=>setCurrentView('THRONE')} className="screen-page-return font-bold text-slate-700">← 返回</button><div className="text-center"><h2 className="font-serif text-2xl font-bold text-slate-900">工部・五類科技樹</h2><p className="text-xs text-slate-500">所有科技沒有前置條件；依王朝年份開放，每次最多推進20%。</p></div><div className="rounded-lg border bg-white px-3 py-2 text-right text-xs"><b className="block text-slate-800">完成 {(gameState.unlockedTechs||[]).filter(id=>TECHNOLOGY_MAP[id]).length} / {TECHNOLOGIES.length}</b><span className="text-slate-500">王朝第 {Number(gameState.dynastyYear||gameState.year)} 年</span></div></div>
+        <div className="mb-4 flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 lg:hidden">{TECHNOLOGY_CATEGORIES.map(item=><button key={item.id} onClick={()=>{setTechnologyCategory(item.id);setSelectedTechnologyId(TECHNOLOGIES.find(technology=>technology.category===item.id)?.id||'');}} className={`flex-1 min-w-[8rem] rounded-lg px-3 py-2 text-sm font-bold ${item.id===category.id?'bg-slate-800 text-white':'bg-slate-100 text-slate-700'}`}>{item.icon} {item.name}</button>)}</div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(250px,.9fr)_minmax(330px,1.1fr)] lg:grid-cols-[220px_minmax(290px,.85fr)_minmax(380px,1.15fr)]">
+          <aside className="hidden space-y-2 rounded-xl border border-slate-200 bg-white p-3 lg:block">{TECHNOLOGY_CATEGORIES.map(item=>{const count=TECHNOLOGIES.filter(technology=>technology.category===item.id&&(gameState.unlockedTechs||[]).includes(technology.id)).length,total=TECHNOLOGIES.filter(technology=>technology.category===item.id).length;return <button key={item.id} onClick={()=>{setTechnologyCategory(item.id);setSelectedTechnologyId(TECHNOLOGIES.find(technology=>technology.category===item.id)?.id||'');}} className={`w-full rounded-lg border p-3 text-left ${item.id===category.id?'border-slate-800 bg-slate-800 text-white':'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100'}`}><b className="block">{item.icon} {item.name}</b><small className={item.id===category.id?'text-slate-200':'text-slate-500'}>{count}/{total} 完成</small></button>})}</aside>
+          <section className="rounded-xl border border-slate-200 bg-white p-3"><div className="mb-3"><h3 className="font-bold text-slate-900">{category.icon} {category.name}</h3><p className="text-xs text-slate-500">{category.description}</p></div><div className="space-y-2">{categoryTechnologies.map(technology=>{const status=statusOf(technology),progress=technologyProgressOf(gameState,technology.id),selected=technology.id===selectedTechnology.id;return <button key={technology.id} onClick={()=>setSelectedTechnologyId(technology.id)} className={`w-full rounded-lg border-2 p-3 text-left transition ${selected?'border-slate-700 bg-slate-50 shadow':'border-slate-200 bg-white hover:border-slate-400'}`}><div className="flex items-start justify-between gap-2"><div><b className="text-base text-slate-900">{technology.name}</b><div className="mt-1 text-xs text-slate-500">第{technology.reqYear}年・總銀{technology.totalSilver.toLocaleString()}・總體{technology.totalEnergy}</div></div><span className={`whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-bold ${status.tone}`}>{status.label}</span></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200"><div className={`h-full rounded-full ${progress>=100?'bg-emerald-600':'bg-blue-600'}`} style={{width:`${progress}%`}}/></div></button>})}</div></section>
+          <section className="rounded-xl border-2 border-amber-200 bg-amber-50/60 p-4 md:sticky md:top-2 md:self-start"><div className="flex items-start justify-between gap-3"><div><div className="text-xs font-bold tracking-widest text-amber-700">{category.icon} {category.name}</div><h3 className="mt-1 font-serif text-2xl font-bold text-red-950">{selectedTechnology.name}</h3></div><span className={`rounded-full border px-3 py-1 text-xs font-bold ${statusOf(selectedTechnology).tone}`}>{statusOf(selectedTechnology).label}</span></div><p className="mt-4 text-sm leading-6 text-slate-700">{selectedTechnology.desc}</p><div className="mt-4 rounded-lg border border-amber-200 bg-white p-3"><b className="text-sm text-amber-950">永久效果</b><ul className="mt-2 space-y-2 text-sm text-slate-700">{selectedTechnology.effects.map((effect,index)=><li key={index} className="flex gap-2"><span className="text-emerald-700">✓</span><span>{effect}</span></li>)}</ul></div><div className="mt-4 grid grid-cols-2 gap-2 text-center text-sm"><div className="rounded bg-white p-2">研究進度<b className="block text-xl text-blue-800">{selectedQuote.progress}%</b></div><div className="rounded bg-white p-2">開放年份<b className="block text-xl text-amber-800">第{selectedTechnology.reqYear}年</b></div></div>
+            {!selectedCompleted&&<><div className="mt-4 rounded-lg border border-slate-200 bg-white p-3 text-sm"><div className="flex justify-between"><span>本次推進</span><b>+{selectedQuote.gain}%</b></div><div className="mt-1 flex justify-between"><span>實際成本</span><b>銀 {selectedQuote.silver.toLocaleString()}・體 {selectedQuote.energy}</b></div>{selectedQuote.gain<20&&<p className="mt-2 text-xs text-emerald-700">最後 {selectedQuote.gain}% 已按剩餘進度比例收費。</p>}<div className="mt-2 flex flex-wrap gap-1 text-[11px]">{selectedQuote.wangAnshiActive&&<span className="rounded bg-emerald-100 px-2 py-1 text-emerald-800">王安石：銀-15%</span>}{selectedQuote.zhugeLiangActive&&<span className="rounded bg-sky-100 px-2 py-1 text-sky-800">諸葛亮：體-10%</span>}{selectedQuote.grandCouncilActive&&<span className="rounded bg-violet-100 px-2 py-1 text-violet-800">軍機處：體-20%</span>}{challengeValue(gameState,'energyCost')>0&&<span className="rounded bg-red-100 px-2 py-1 text-red-800">挑戰：體+{challengeValue(gameState,'energyCost')}%</span>}</div></div><button onClick={invest} disabled={!yearAvailable||!resourceAvailable} className="mt-4 w-full rounded-lg bg-slate-800 py-3 font-bold text-white shadow hover:bg-slate-700 disabled:bg-slate-300 disabled:text-slate-500">{!yearAvailable?`王朝第${selectedTechnology.reqYear}年開放`:!resourceAvailable?'銀兩或體力不足':`投入研究（+${selectedQuote.gain}%）`}</button></>}
+            {selectedCompleted&&<div className="mt-4 rounded-lg border border-emerald-300 bg-emerald-100 p-4 text-center font-bold text-emerald-900">✓ 研發完成・永久生效</div>}
+          </section>
         </div>
-    );
+      </div></div>
+    </div>;
   };
 
   const HaremView = () => {
@@ -746,6 +723,7 @@
           </div>
         </div>
       )}
+      {technologyCompletion&&TECHNOLOGY_MAP[technologyCompletion.technologyId]&&(()=>{const technology=TECHNOLOGY_MAP[technologyCompletion.technologyId],category=TECHNOLOGY_CATEGORIES.find(item=>item.id===technology.category);return <div className="fixed inset-0 z-[175] flex items-center justify-center bg-black/80 p-3" role="dialog" aria-modal="true" aria-label={`${technology.name}研發完成`}><div className="technology-complete-reveal w-full max-w-lg overflow-hidden rounded-2xl border-4 border-amber-500 bg-amber-50 shadow-2xl"><div className="bg-gradient-to-br from-red-950 via-red-900 to-amber-900 p-6 text-center text-amber-50"><div className="text-5xl">{category?.icon||'⚙️'}</div><div className="mt-2 text-sm font-bold tracking-[.35em] text-amber-200">科技研發完成</div><h3 className="mt-2 font-serif text-4xl font-black">{technology.name}</h3><p className="mt-2 text-sm text-amber-100">{category?.name}・永久生效</p></div><div className="space-y-4 p-5"><p className="text-center font-serif text-lg text-stone-800">{technology.desc}</p><div className="rounded-xl border border-emerald-300 bg-emerald-50 p-4"><b className="text-emerald-950">已啟用效果</b><ul className="mt-2 space-y-2 text-sm text-emerald-900">{technology.effects.map((effect,index)=><li key={index}>✓ {effect}</li>)}</ul></div><p className="rounded-lg bg-white p-3 text-center text-xs text-stone-600">所有科技均無前置條件；其他已達開放年份的科技可自由研究。</p><button onClick={()=>setTechnologyCompletion(null)} className="w-full rounded-lg bg-red-900 p-3 font-bold text-white shadow hover:bg-red-800">朕知道了</button></div></div></div>})()}
       {showReleaseNotes && <div className="fixed inset-0 z-[145] bg-black/75 flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label="版本更新說明">
           <div className="bg-amber-50 border-4 border-amber-600 rounded-xl shadow-2xl w-full max-w-xl max-h-[88vh] overflow-y-auto p-5">
               <div className="screen-modal-header flex justify-between items-center gap-2 mb-3"><h3 className="font-serif text-xl font-bold text-red-900">📜 版本更新說明</h3><button onClick={()=>setShowReleaseNotes(false)} className="font-bold bg-stone-200 rounded px-3 py-1">關閉</button></div>
@@ -760,7 +738,7 @@
               <div className="screen-modal-header shrink-0 flex justify-between items-center gap-2 mb-3"><h3 className="font-serif text-xl font-bold text-red-900">📖 完整玩法說明</h3><button onClick={()=>setShowGameManual(false)} className="font-bold bg-stone-200 rounded px-3 py-1">關閉</button></div>
               <div className="min-h-0 flex-1 overflow-y-auto pr-1">
               <div className="grid grid-cols-3 gap-2 mb-4">{[
-                  ['CHALLENGE','挑戰模式'],['PALACE','宮鬥案件'],['HAREM','懷孕後宮'],['BEAUTIES','特殊佳人'],['BUREAU','宗人府'],['SCHOOL','賜名上書房'],['TREASURY','皇家寶庫'],['FINANCE','財政貪腐'],['CORRUPTION','軍機密查'],['RECRUIT','綜合十連招募'],['COURT','上朝聽政'],['MINISTERS','中央與百官'],['DIPLOMACY','外交和親'],['WAR','戰爭'],['IMPERIAL_STUDY','御書房'],['INTRO','新手']
+                  ['CHALLENGE','挑戰模式'],['PALACE','宮鬥案件'],['HAREM','懷孕後宮'],['BEAUTIES','特殊佳人'],['BUREAU','宗人府'],['SCHOOL','賜名上書房'],['TREASURY','皇家寶庫'],['FINANCE','財政貪腐'],['CORRUPTION','軍機密查'],['RECRUIT','綜合十連招募'],['COURT','上朝聽政'],['WORKS','五類科技'],['MINISTERS','中央與百官'],['DIPLOMACY','外交和親'],['WAR','戰爭'],['IMPERIAL_STUDY','御書房'],['INTRO','新手']
               ].map(([id,label])=><button key={id} onClick={()=>setManualTab(id)} className={`py-2 text-xs rounded border font-bold ${manualTab===id?'bg-red-900 text-white':'bg-white text-red-900'}`}>{label}</button>)}</div>
               <h4 className="text-lg font-bold text-amber-900 mb-3">{TUTORIAL_CONTENT[manualTab]?.title||'玩法說明'}</h4>
               <p className="whitespace-pre-line leading-7 text-sm text-stone-800">{TUTORIAL_CONTENT[manualTab]?.desc}</p>
@@ -1251,16 +1229,23 @@
                             </div>
                         ) : (
                             <div className="space-y-3">
+                            {currentEvent?.technologyOptions?.length>0&&<label className="block rounded-lg border border-sky-300 bg-sky-50 p-3 text-sm font-bold text-sky-950">研究方向
+                                <select value={currentEvent.technologyTargetId||''} onChange={event=>setCurrentEvent(previous=>({...previous,technologyTargetId:event.target.value||null}))} className="mt-2 w-full rounded border border-sky-300 bg-white p-2 font-normal text-stone-900">
+                                    <option value="">請選擇一項已開放科技</option>
+                                    {currentEvent.technologyOptions.map(technologyId=>{const technology=TECHNOLOGY_MAP[technologyId];return technology?<option key={technologyId} value={technologyId}>{technology.name}（目前 {technologyProgressOf(gameState,technologyId)}%）</option>:null;})}
+                                </select>
+                            </label>}
                             {getPlayableEventOptions(currentEvent).map((opt, idx) => (
-                                <button key={idx} disabled={opt.disabled} className={`w-full p-3 border rounded font-bold text-left ${opt.disabled ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-amber-50 border-amber-200 hover:bg-amber-100 text-stone-800'}`} onClick={() => {
+                                <button key={idx} disabled={opt.disabled||(opt.requiresTechnologyTarget&&!currentEvent?.technologyTargetId)} className={`w-full p-3 border rounded font-bold text-left ${opt.disabled||(opt.requiresTechnologyTarget&&!currentEvent?.technologyTargetId) ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-amber-50 border-amber-200 hover:bg-amber-100 text-stone-800'}`} onClick={() => {
                                     const { logsAdd: _ignore, ...cleanState } = gameState;
-                                    const result = opt.effect(cleanState);
-                                     const { logsAdd, _courtOutcome, _newRecruits, _recruitTitle, ...newState } = result;
+                                    const result = opt.effect(cleanState,currentEvent?.technologyTargetId);
+                                     const { logsAdd, _courtOutcome, _newRecruits, _recruitTitle, _completedTechnologyId, ...newState } = result;
                                     setGameState(newState);
                                     const detail = logsAdd || `批閱：${opt.text.split('(')[0]}`;
                                     if(logsAdd) addLog(logsAdd); else addLog(detail);
                                      if(Array.isArray(opt.recruits)&&opt.recruits.length)setExamResult({source:'event',title:opt.recruitTitle||'新官入朝',results:opt.recruits});
                                      else if(Array.isArray(_newRecruits)&&_newRecruits.length)setExamResult({source:'event',title:_recruitTitle||'新官入朝',results:_newRecruits});
+                                    if(_completedTechnologyId)announceTechnologyCompletion(_completedTechnologyId);
                                     if (currentEvent?.eventType === 'COURT') {
                                         if(_courtOutcome?.kind==='check'&&!playedCourtOutcomes.current.has(currentEvent)){
                                             playedCourtOutcomes.current.add(currentEvent);

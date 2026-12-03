@@ -1,4 +1,14 @@
       const PALACE_RELEASE_NOTES = [
+          {version:'v1.6.2',title:'五類科技樹全面重製',details:[
+              '科技由11項擴充為17項，重整為財政經濟、民生建設、軍事國防、行政吏治、文教外交五類；所有科技取消前置科技，只依王朝年份解鎖。',
+              '新增商稅改革、常平倉、農政改良、邊防整備、監察制度與科舉革新，並調整既有科技的開放年份、成本、說明及完整效果。',
+              '研發每次最多推進20%，最後不足20%時按剩餘進度比例收費；王安石、諸葛亮、軍機處及挑戰模式修正各只套用一次，進度最高100%。',
+              '工部科技頁改為五類響應式科技樹，清楚顯示完成、研究中、可研究及年份未到狀態；桌面與橫向畫面提供分類、科技清單與詳情三區。',
+              '六種上朝科技奏摺改由玩家選擇符合年份的未完成科技，成功與失敗均依事件推進指定進度；既有已呈奏摺仍可沿用。',
+              '完成科技時新增一次性完成提示、完整效果說明、音效、起居注及成就檢查；「革新先驅」改為完成全部17項科技。',
+              '舊存檔保留既有完成項目及研究進度，超過100%的進度自動校正為100%，新增科技由0%開始；不改動玩家其他資料。',
+              '完整玩法說明同步更新科技效果、研發成本、上朝科技事件、年度財政、災害、軍事、調查、科舉與皇家書院規則。'
+          ]},
           {version:'v1.6.1',title:'特殊人物專屬技能全面重製',details:[
               '重製25名特殊官員與10名特殊佳人的具名技能；保留人物ID、稀有度、能力、招募紀錄與一般人物規則，舊存檔中的既有人物直接使用新版技能。',
               '關羽新增民心階梯戰力；呂布強化直接戰力；項羽保留弱勢翻盤；韓信依實際兵力比統軍，周瑜在以少敵多時削弱敵軍，戰爭預估與正式結算共用同一套計算。',
@@ -874,6 +884,7 @@
       };
       const enemyActualStrength = (enemy,state,year) => Math.max(1,Math.round((enemy.strength+dynastyEnemyGrowth(year))*(1+playerResourceModifier(state,year))));
       const armyBasePowerMultiplier=state=>(state?.unlockedTechs||[]).includes('western_movement')?1.5:1;
+      const armyDefensePowerMultiplier=state=>armyBasePowerMultiplier(state)*((state?.unlockedTechs||[]).includes('frontier_defense')?1.15:1);
       const guanYuMoralePowerBonus=state=>{const value=Number(state?.stability)||0;return value>=100?10:value>=90?8:value>=80?6:value>=70?4:value>=60?2:0;};
       const hanXinTroopPowerBonus=(ourTroops,enemyTroops)=>{
           const ours=Math.max(0,Number(ourTroops)||0),enemy=Math.max(0,Number(enemyTroops)||0);
@@ -913,7 +924,7 @@
           const fallbackDevelopment=(state?.provinces||[]).length?(state.provinces.reduce((sum,item)=>sum+(Number(item.development)||0),0)/state.provinces.length):0;
           const development=Number(province?.development??fallbackDevelopment)||0;
           const defenseBonus=Math.min(.3,Math.max(0,development)/400);
-          const power=Math.floor(Math.max(0,Number(state?.army)||0)*armyBasePowerMultiplier(state)*(1+raw/100)*(1+defenseBonus)*challengePlayerPowerMultiplier(state));
+          const power=Math.floor(Math.max(0,Number(state?.army)||0)*armyDefensePowerMultiplier(state)*(1+raw/100)*(1+defenseBonus)*challengePlayerPowerMultiplier(state));
           return {power,raw,defenseBonus,commander,vice,strategist};
       };
       const invasionPowerModifier=ratio=>ratio>1.75?.6:ratio>1.25?.8:1;
@@ -1049,7 +1060,8 @@
       const disasterLocalChance=(state,province,disasterId)=>{
           const governor=(state.ministers||[]).find(item=>String(item.id)===String(province?.officials?.[0]));
           const inspector=(state.ministers||[]).find(item=>String(item.id)===String(province?.officials?.[1]));
-          const technologyBonus=((state.unlockedTechs||[]).includes('waterworks')&&['flood','drought'].includes(disasterId)?10:0)+
+          const technologyBonus=((state.unlockedTechs||[]).includes('ever_normal_granary')?5:0)+
+              ((state.unlockedTechs||[]).includes('waterworks')&&['flood','drought'].includes(disasterId)?10:0)+
               ((state.unlockedTechs||[]).includes('grain_transport')&&['drought','locust'].includes(disasterId)?10:0);
           return Math.min(90,45+Math.floor((Number(state.civil)||0)*.10)+Math.floor((Number(governor?.civil)||0)*.20)+
               Math.floor((Number(inspector?.civil)||0)*.10)+technologyBonus);
@@ -1061,6 +1073,7 @@
               development*=.7;populationRate*=.7;stability*=.7;
           }
           if((state.unlockedTechs||[]).includes('grain_transport')&&['drought','locust'].includes(disaster.id))populationRate*=.75;
+          if((state.unlockedTechs||[]).includes('ever_normal_granary'))stability*=.8;
           return {province,development:Math.max(0,Math.round(development*factor)),
               population:Math.max(0,Math.round((Number(state.population)||0)*populationRate*factor*10)/10),
               stability:Math.max(0,Math.round(stability*factor))};
@@ -1200,19 +1213,42 @@
           return {...state,provinces,lostProvinces,conqueredEnemies:[...conquered]};
       };
 
+      const TECHNOLOGY_CATEGORIES = Object.freeze([
+          {id:'finance',name:'財政經濟',icon:'💰',description:'改善稅制、商業與地方上繳'},
+          {id:'livelihood',name:'民生建設',icon:'🌾',description:'強化賑災、人口與地方建設'},
+          {id:'military',name:'軍事國防',icon:'⚔️',description:'整備邊防、軍制與軍隊戰力'},
+          {id:'governance',name:'行政吏治',icon:'⚖️',description:'提升決策、監察與百官考核'},
+          {id:'education',name:'文教外交',icon:'📚',description:'革新取士、教育與對外交流'}
+      ]);
       const TECHNOLOGIES = [
-          { id: 'tax_reform', name: '攤丁入畝', desc: '廢除人頭稅，按地畝徵銀。稅收效率+20%。', totalSilver: 2500, totalEnergy: 100, reqYear: 5 },
-          { id: 'waterworks', name: '河工水利', desc: '整治河道與灌溉。每次地方建設的基礎發展效果提高25%。', totalSilver: 3000, totalEnergy: 100, reqYear: 8 },
-          { id: 'grand_council', name: '軍機處', desc: '中樞決策機構。所有行動體力消耗減少 20%。', totalSilver: 4000, totalEnergy: 150, reqYear: 10 },
-          { id: 'official_assessment', name: '考成法', desc: '定期考核百官。每年結算後貪腐率降低0.5個百分點，最低5%。', totalSilver: 4500, totalEnergy: 140, reqYear: 12 },
-          { id: 'grain_transport', name: '漕運整頓', desc: '整頓漕糧與地方運輸。地方上繳收入增加20%。', totalSilver: 5000, totalEnergy: 150, reqYear: 18 },
-          { id: 'western_movement', name: '洋務運動', desc: '師夷長技以制夷。軍隊基礎戰力+50%，但每年民心-2。', totalSilver: 6000, totalEnergy: 200, reqYear: 20 },
-          { id: 'translation_school', name: '同文館', desc: '培養通曉外務的人才。外交贈禮邦交效果提高25%，每年邦交衰退少1點。', totalSilver: 5500, totalEnergy: 160, reqYear: 22 },
-          { id: 'new_army', name: '編練新軍', desc: '採用西式操典。徵兵數量+50%，軍費開支+30%。', totalSilver: 5000, totalEnergy: 150, reqYear: 25 },
-          { id: 'military_farms', name: '屯田制度', desc: '軍民並耕以供軍需。年度軍隊維持費降低20%。', totalSilver: 6500, totalEnergy: 180, reqYear: 28 },
-          { id: 'railway', name: '鐵路建設', desc: '修築鐵路，通達四方。各地發展度增長速度翻倍。', totalSilver: 10000, totalEnergy: 250, reqYear: 30 },
-          { id: 'modern_academy', name: '新式學堂', desc: '革新皇家教育。皇嗣與百官皇家書院的年度能力成長提高20%（四捨五入）。', totalSilver: 8000, totalEnergy: 220, reqYear: 30 },
+          {id:'tax_reform',name:'攤丁入畝',category:'finance',reqYear:3,totalSilver:2500,totalEnergy:100,desc:'廢除人頭稅，按地畝徵銀。',effects:['正常年度基礎歲入提高20%','不影響事件、戰利品等一次性收入']},
+          {id:'commercial_tax_reform',name:'商稅改革',category:'finance',reqYear:10,totalSilver:4500,totalEnergy:125,desc:'整頓商稅與工料採買。',effects:['地方上繳收入提高10%','地方建設銀兩成本降低10%']},
+          {id:'grain_transport',name:'漕運整頓',category:'finance',reqYear:15,totalSilver:5000,totalEnergy:150,desc:'整頓漕糧與地方運輸。',effects:['地方上繳收入提高20%','旱災、蝗災地方處理成功率提高10個百分點','旱災、蝗災人口損失降低25%']},
+          {id:'ever_normal_granary',name:'常平倉',category:'livelihood',reqYear:3,totalSilver:2000,totalEnergy:100,desc:'平糴糧價並儲糧備荒。',effects:['所有天災造成的民心損失降低20%','地方處理天災成功率提高5個百分點']},
+          {id:'waterworks',name:'河工水利',category:'livelihood',reqYear:5,totalSilver:3000,totalEnergy:100,desc:'整治河道與灌溉。',effects:['地方建設的基礎發展提高25%','水災、旱災地方處理成功率提高10個百分點','水災、旱災的發展、人口與民心損失降低30%']},
+          {id:'agricultural_reform',name:'農政改良',category:'livelihood',reqYear:12,totalSilver:5000,totalEnergy:150,desc:'推廣農法並改善地方耕作。',effects:['正常年度自然人口成長量提高20%','不放大稅率、事件、戰爭或征服造成的人口變化']},
+          {id:'railway',name:'鐵路建設',category:'livelihood',reqYear:27,totalSilver:10000,totalEnergy:250,desc:'修築鐵路，通達四方。',effects:['地方建設基礎發展翻倍','可與河工水利疊加，范仲淹額外加成最後計入']},
+          {id:'frontier_defense',name:'邊防整備',category:'military',reqYear:5,totalSilver:3000,totalEnergy:100,desc:'修築邊防並整備守軍。',effects:['防守基礎戰力提高15%','影響敵國威脅評估與實際防守，不提高主動出征戰力']},
+          {id:'military_farms',name:'屯田制度',category:'military',reqYear:8,totalSilver:6500,totalEnergy:180,desc:'軍民並耕以供軍需。',effects:['年度軍隊維持費降低20%','編練新軍增加的軍費先計入，再套用屯田減免']},
+          {id:'western_movement',name:'洋務運動',category:'military',reqYear:20,totalSilver:6000,totalEnergy:200,desc:'師夷長技以制夷。',effects:['攻擊、防守與戰役的軍隊基礎戰力提高50%','每年民心降低2點']},
+          {id:'new_army',name:'編練新軍',category:'military',reqYear:23,totalSilver:5000,totalEnergy:150,desc:'採用新式操典整建軍隊。',effects:['募兵數量提高50%','年度軍隊維持費提高30%']},
+          {id:'inspection_system',name:'監察制度',category:'governance',reqYear:6,totalSilver:3000,totalEnergy:100,desc:'建立常設監察與密查制度。',effects:['貪腐案件調查成功率提高10個百分點','簡查、徹查與追查同黨的體力消耗降低20%','不改變證據、裁決及貪腐率降低規則']},
+          {id:'grand_council',name:'軍機處',category:'governance',reqYear:10,totalSilver:4000,totalEnergy:150,desc:'建立中樞決策機構。',effects:['所有原本需要體力的主動行動消耗降低20%','每次成本只套用一次減免']},
+          {id:'official_assessment',name:'考成法',category:'governance',reqYear:12,totalSilver:4500,totalEnergy:140,desc:'定期考核百官政績。',effects:['每年結算後貪腐率降低0.5個百分點','仍受一般或挑戰模式的貪腐率下限限制']},
+          {id:'imperial_exam_reform',name:'科舉革新',category:'education',reqYear:5,totalSilver:3000,totalEnergy:100,desc:'改革科舉取士與評閱制度。',effects:['科舉單抽與十連銀兩成本降低10%','新招募的一般人才資質提高5點，最高100','不影響特殊人才機率、數值與保底']},
+          {id:'translation_school',name:'同文館',category:'education',reqYear:7,totalSilver:5500,totalEnergy:160,desc:'培養通曉外務的人才。',effects:['外交贈禮的邦交增加量提高25%','每年邦交衰退減少1點','可與王昭君的邦交加成疊加']},
+          {id:'modern_academy',name:'新式學堂',category:'education',reqYear:20,totalSilver:8000,totalEnergy:220,desc:'革新皇家與百官教育。',effects:['皇嗣與百官皇家書院年度能力成長提高20%','每項成長四捨五入，不新增手動訓練']}
       ];
+      const TECHNOLOGY_MAP=Object.fromEntries(TECHNOLOGIES.map(technology=>[technology.id,technology]));
+      const technologyProgressOf=(state,id)=>Math.max(0,Math.min(100,Number(state?.techProgress?.[id])||0));
+      const technologyEligible=(state,technology)=>!!technology&&Number(state?.dynastyYear||state?.year||1)>=Number(technology.reqYear||1)&&!(state?.unlockedTechs||[]).includes(technology.id);
+      const normalizeTechnologyState=state=>{
+          const validIds=new Set(TECHNOLOGIES.map(technology=>technology.id));
+          const unlocked=[...new Set((Array.isArray(state?.unlockedTechs)?state.unlockedTechs:[]).filter(id=>validIds.has(id)))];
+          const progress=Object.fromEntries(TECHNOLOGIES.map(technology=>[technology.id,
+              unlocked.includes(technology.id)?100:technologyProgressOf(state,technology.id)]));
+          return {...state,unlockedTechs:unlocked,techProgress:progress};
+      };
 
       const ACHIEVEMENTS = [
           { id: 'rich', name: '多財善賈', desc: '國庫超過 20,000 兩', condition: (s) => s.treasury >= 20000, title: '富有四海' },
@@ -1388,13 +1424,13 @@
           DIPLOMACY: { title: "禮部 - 邦交、贈禮與和親", desc: "十個敵國各有獨立邦交值，初始50、範圍0～100。一般每年自然下降5；有效和親期間每年只下降2。\n\n【贈禮】\n● 每個敵國每個王朝年只能收禮一次。薄禮200兩／邦交+5，厚禮500兩／+12，國禮1,000兩／+20。\n\n【外邦和親】\n● 只有在世、未被逐出、年滿16歲且未婚的公主可以和親；有效期間該國入侵機率乘以50%。外嫁公主若已入仕，會解除全部官職並退出百官皇家書院。\n● 和親國仍會獨立判定入侵。一旦入侵即為背盟：邦交-25、婚姻保留、外交保障暫停；暫停期間再次入侵不重複扣25。\n● 背盟至少滿2個王朝年、邦交達60、國庫有500兩且該國沒有待結算戰線，才能重新議和並恢復原婚姻保障。\n● 公主死亡後保障永久終止；再次和親必須使用另一位合資格公主。\n\n【國內賜婚】\n● 成年未婚且未被逐出的公主可許配給一位非皇室在朝官員，立即忠誠+20、最高100，不花銀兩或體力。公主仍可入仕；官員離任不解除婚姻，死亡後公主守寡。" },
           SCHOOL: { title: "上書房・皇家書院", desc: "皇子、公主和未成年皇帝可就讀皇家書院。清單集中顯示身分、年齡、文治、武力、資質、天賦、自動課程、預估訓練後總值、學籍、婚姻與可用操作。\n\n● 新生皇嗣永久獲得文治之才、武略之才或文武雙全天賦。資質0～39時雙全10%、40～59時15%、60～79時20%、80～100時30%；其餘機率由文、武均分。\n● 舊存檔文治高出武力至少15點判定文治，武力高出文治至少15點判定武略，差距14點內判定文武雙全；不重抽且不改動既有能力。\n● 快速培養每次先依年齡、資質與隨機決定總成長，再按文治75%／25%、武略25%／75%、雙全50%／50%分配，四捨五入後維持相同總點數。\n● 6～15歲入學，16歲畢業；每人一次費用1,500兩。文治自動修經世、武略自動修騎射、雙全自動文武兼修，不可手動選課或轉課。\n● 書院原始年度成長為文+12、武+12或文武各+6；新式學堂完成後每項+20%並四捨五入。既有學業成長與履歷保留，下一學年改按固定天賦。\n● 重傷停課且不補課；皇帝繼位後學籍照常保留。滿6歲才發合併入學通知，5歲不提前通知。\n● 出生免費賜名並顯示天賦、資質、初始文武；成年16歲自動入仕。成年未婚公主可許配官員，使忠誠+20。" },
           IMPERIAL_STUDY: { title: '御書房・帝王進修',desc:'成年皇帝每年最多進修3次。每次300兩、10體力：經世文治+8、兵法武力+8、兼修各+4。\n每10點文治／武力使對應政務／軍事奏摺正面效果+1%，最多+20%；不減少負面影響及成本，後宮調查維持原機率。'},
-          WORKS: { title: "工部 - 改革變法", desc: "科技皆需分5階段投入，完成後永久生效；解鎖年份依目前皇帝在位年數判斷。\n\n● 攤丁入畝：稅收效率+20%。\n● 河工水利：城市建設基礎發展+25%。\n● 軍機處：行動體力消耗減少20%。\n● 考成法：每年結算後貪腐率-0.5個百分點，最低5%。\n● 漕運整頓：地方上繳收入+20%。\n● 洋務運動：軍隊基礎戰力+50%，每年民心-2。\n● 同文館：外交贈禮效果+25%，每年邦交衰退少1點。\n● 編練新軍：徵兵+50%，軍費+30%。\n● 屯田制度：計入編練新軍後的年度軍隊維持費再降低20%。\n● 鐵路建設：城市建設基礎發展翻倍，可與河工水利疊加。\n● 新式學堂：皇嗣及百官皇家書院年度成長+20%，各項四捨五入。\n\n革新先驅成就需完成全部11項科技。" },
+          WORKS: { title: "工部 - 五類科技樹", desc: "科技依王朝累計年份開放，皇帝繼位不會重算。17項科技全部沒有前置科技；達到年份後可自由選擇。每次手動研究最多增加20%，最後不足20%時依剩餘進度比例計算銀兩與體力，進度最多100%，完成後永久生效。\n\n【研究修正】\n● 王安石任中央官員：研究銀兩-15%。\n● 諸葛亮任丞相：研究體力-10%。\n● 軍機處：研究及其他主動行動體力-20%。\n● 挑戰模式的政務繁重最後計入；每項修正只套用一次。\n\n【財政經濟】\n● 攤丁入畝（第3年）：正常年度基礎歲入+20%，不影響事件與戰利品。\n● 商稅改革（第10年）：地方上繳+10%，地方建設銀兩-10%。\n● 漕運整頓（第15年）：地方上繳+20%；旱災、蝗災處理率+10點，人口損失-25%。\n\n【民生建設】\n● 常平倉（第3年）：所有天災民心損失-20%，地方處理率+5點。\n● 河工水利（第5年）：建設基礎發展+25%；水旱災處理率+10點，發展、人口、民心損失-30%。\n● 農政改良（第12年）：正常年度自然人口成長量+20%，不放大事件或戰爭人口變化。\n● 鐵路建設（第27年）：建設基礎發展翻倍，可與河工水利疊加；范仲淹額外+1最後計入。\n\n【軍事國防】\n● 邊防整備（第5年）：防守基礎戰力+15%，影響入侵評估與實際防守，不提高主動出征。\n● 屯田制度（第8年）：年度軍隊維持費-20%，在編練新軍加費後計算。\n● 洋務運動（第20年）：攻守與戰役基礎戰力+50%，每年民心-2。\n● 編練新軍（第23年）：募兵+50%，年度軍費+30%。\n\n【行政吏治】\n● 監察制度（第6年）：貪腐調查率+10點，簡查、徹查、追查同黨體力-20%，不改變證據與裁決。\n● 軍機處（第10年）：所有原本需要體力的主動行動體力-20%，只套用一次。\n● 考成法（第12年）：年結後貪腐率-0.5點，受貪腐率下限限制。\n\n【文教外交】\n● 科舉革新（第5年）：單抽與十連銀兩-10%；新招募一般人才資質+5，最高100，不影響特殊人才及保底。\n● 同文館（第7年）：贈禮邦交+25%，年度衰退少1點，可與王昭君疊加。\n● 新式學堂（第20年）：皇嗣與百官皇家書院年度成長+20%並四捨五入，不新增手動訓練。\n\n上朝的人才與科技奏摺會要求玩家自行選擇符合年份的未完成科技，不會自動改投其他項目。革新先驅成就需完成全部17項科技；舊存檔已解鎖的成就不會撤銷。" },
           ADVENTURE: { title: "微服私訪", desc: "皇上出宮體察民情，每次消耗基礎體力15；軍機處科技折扣照常生效。事件畫面會顯示本次體力成本，並在說明或選項直接列出實際數值影響。\n\n● 偶遇佳人：可新增1名初封答應、初始好感50，或婉拒且不改變數值。\n● 查辦貪官：銀兩+400～1,199、民心+5。\n● 體察民情：民心+10。\n● 市井遊玩：健康最多+5。\n● 商賈獻策：銀兩+150～599。\n● 私訪書院：可新增1名官員並使民心+4；不任官則免費且民心+2。\n● 賑濟孤老：支付120兩使民心+8；國庫不足時可免費親自安撫，使民心+1。\n● 訪察河道：民心+6。\n● 良醫獻方：健康最多+8。\n● 民間節慶：民心+5。\n● 遭遇刺客：健康-10。\n\n民心增加不再受100上限限制；本版不改變各事件原有出現機率。" }
       };
       TUTORIAL_CONTENT.CHALLENGE.desc = TUTORIAL_CONTENT.CHALLENGE.desc.replace(
           '挑戰局只提交到獨立挑戰榜；功勳榜只收錄已完成統一的挑戰局，先比積分，再比統一年數。既有與缺少挑戰欄位的存檔自動視為一般模式。',
           '挑戰局只提交到獨立挑戰榜；「挑戰總榜」同時收錄已統一與尚未統一的有效挑戰成績。既有與缺少挑戰欄位的存檔自動視為一般模式。');
-      TUTORIAL_CONTENT.CHALLENGE.desc += '\n\n【挑戰總榜計分】\n● 挑戰總分＝（進度分＋生存分＋發展分＋統一獎勵）×難度倍率，最後四捨五入為整數。難度倍率＝1＋挑戰積分÷27，1分約1.04倍，27分為2倍。\n● 進度分最高100：新版依完成關卡÷25，經典制依征服敵國÷10。完成統一額外加20分；未統一也可憑進度、生存與發展列入總榜。\n● 生存分最高40：在位前10年每年2分，第11～30年每年1分，超過30年不再增加，避免總榜變成單純比較在位長度。\n● 發展分最高60。國庫、人口、軍力、治理各15分：國庫由1,000兩起算並以20,000兩封頂的對數曲線計分；人口由3,000萬成長至6,000萬取得0～15分；軍力由50千成長至300千取得0～15分；治理由民心70至100取得10分、完成11項科技另取得5分。各項使用歷次提交的最高紀錄。\n● 排名依挑戰總分、完成進度、發展分、挑戰積分、達成年度較少、提交時間較早依序比較。統一速通與在位最久仍為獨立榜，不會取代挑戰總榜。\n● 新版25關與經典10國分開排名。舊25關紀錄可沿用既有進度；經典制已統一紀錄視為10/10，未統一舊紀錄缺少進度或發展資料時先按0計算，玩家下次提交後自動補齊。';
+      TUTORIAL_CONTENT.CHALLENGE.desc += '\n\n【挑戰總榜計分】\n● 挑戰總分＝（進度分＋生存分＋發展分＋統一獎勵）×難度倍率，最後四捨五入為整數。難度倍率＝1＋挑戰積分÷27，1分約1.04倍，27分為2倍。\n● 進度分最高100：新版依完成關卡÷25，經典制依征服敵國÷10。完成統一額外加20分；未統一也可憑進度、生存與發展列入總榜。\n● 生存分最高40：在位前10年每年2分，第11～30年每年1分，超過30年不再增加，避免總榜變成單純比較在位長度。\n● 發展分最高60。國庫、人口、軍力、治理各15分：國庫由1,000兩起算並以20,000兩封頂的對數曲線計分；人口由3,000萬成長至6,000萬取得0～15分；軍力由50千成長至300千取得0～15分；治理由民心70至100取得10分、完成17項科技另取得5分。各項使用歷次提交的最高紀錄。\n● 排名依挑戰總分、完成進度、發展分、挑戰積分、達成年度較少、提交時間較早依序比較。統一速通與在位最久仍為獨立榜，不會取代挑戰總榜。\n● 新版25關與經典10國分開排名。舊25關紀錄可沿用既有進度；經典制已統一紀錄視為10/10，未統一舊紀錄缺少進度或發展資料時先按0計算，玩家下次提交後自動補齊。';
       TUTORIAL_CONTENT.INTRO.desc = TUTORIAL_CONTENT.INTRO.desc
           .replace('敵國解鎖、敵軍成長與前期戰敗民心保護','敵國解鎖、敵軍成長、科技開放與前期戰敗民心保護')
           .replace('【世界排行榜】七種榜單各顯示前20名；視窗底部固定顯示本局玩家在目前榜單的實際名次及成績，即使未進入前20名也能查看。','【世界排行榜】七種榜單各顯示前20名；詳細表格顯示帝號、年號、在位年數與榜單成績，並可展開同一局的其他保存成績。視窗底部固定顯示本局玩家在目前榜單的實際名次及成績，即使未進入前20名也能查看。');
@@ -1470,6 +1506,14 @@
       TUTORIAL_CONTENT.FINANCE.desc += '\n\n【新增財政科技】\n● 漕運整頓使年度財報中的地方上繳收入增加20%；考成法在當年貪腐損耗及案件結算完成後，使下一年的貪腐率降低0.5個百分點，最低5%。\n● 屯田制度會在編練新軍30%額外軍費計入後，再將整筆年度軍隊維持費降低20%。';
       TUTORIAL_CONTENT.PROVINCES.desc += '\n\n【建設科技】\n● 河工水利使每次城市建設的5點基礎發展提高25%並四捨五入；鐵路建設使基礎發展翻倍，兩者可疊加，范仲淹的額外+1最後加入。';
       TUTORIAL_CONTENT.DIPLOMACY.desc += '\n\n【同文館】\n● 完成同文館後，所有贈禮的邦交增加量提高25%並四捨五入；一般與有效和親的年度邦交衰退都減少1點。畫面會直接顯示科技生效後數值。';
+      TUTORIAL_CONTENT.FINANCE.desc += '\n\n【科技重製補充】\n● 商稅改革使地方上繳再提高10%，可與漕運整頓相加為30%，並使地方建設銀兩降低10%。\n● 監察制度使貪腐簡查、徹查及追查同黨成功率提高10個百分點，並使這三種調查的基礎體力降低20%；證據與裁決規則不變。';
+      TUTORIAL_CONTENT.RECRUIT.desc += '\n\n【科舉革新】\n● 完成後單抽由300兩降為270兩，十連由3,000兩降為2,700兩。新產生的一般人才資質+5（最高100）；特殊人才固定數值、稀有度、抽取率與保底完全不變。';
+      TUTORIAL_CONTENT.FINANCE.desc = TUTORIAL_CONTENT.FINANCE.desc.replace('科舉單抽銀300、十連銀3,000，兩者皆不消耗體力','科舉基礎費用為單抽300兩、十連3,000兩；科舉革新完成後降為270兩／2,700兩，兩者皆不消耗體力');
+      TUTORIAL_CONTENT.RECRUIT.desc = TUTORIAL_CONTENT.RECRUIT.desc.replace('科舉單抽銀300，文武合併十連銀3,000','科舉基礎費用為單抽300兩、文武合併十連3,000兩；科舉革新完成後為270兩／2,700兩');
+      TUTORIAL_CONTENT.MINISTERS.desc = TUTORIAL_CONTENT.MINISTERS.desc.replace('科舉單抽銀300、十連銀3,000；兩者都不消耗體力','科舉基礎費用為單抽300兩、十連3,000兩；科舉革新完成後為270兩／2,700兩，兩者都不消耗體力');
+      TUTORIAL_CONTENT.COURT.desc = TUTORIAL_CONTENT.COURT.desc.replace('六類各10種，共60種。','財政、軍事、民生、吏治、特殊進獻各10種，人才與科技12種，共62種。');
+      TUTORIAL_CONTENT.COURT.desc += '\n\n【科技奏摺】\n● 人才與科技類共有12種新年度奏摺，其中六種可推進科技：財政、民生、軍事、吏治、文教與通用各一種。玩家必須自行選擇符合年份的未完成科技；成功與失敗依事件增加進度，溢出100%的部分不保留，也不會自動改投其他科技。\n● v1.6.1已呈上的舊科技奏摺保留原標題、選項與已鎖定目標；新年度才使用新版事件池。';
+      TUTORIAL_CONTENT.WAR.desc += '\n\n【軍事科技】\n● 邊防整備只使防守基礎戰力提高15%，會同時反映在敵國入侵威脅評估與實際防守預估；主動出征不增加。洋務運動的50%基礎戰力仍同時作用於攻擊、防守及戰役。';
       TUTORIAL_CONTENT.SCHOOL.desc += '\n\n【新式學堂】\n● 完成新式學堂後，皇嗣及百官皇家書院每項年度能力成長提高20%並四捨五入；皇嗣的自動課程、預估總值與財報都顯示實際成長。';
       TUTORIAL_CONTENT.MINISTERS.desc += '\n\n【新式學堂】\n● 百官皇家書院原始課程為文+6、武+6或文武各+3；完成新式學堂後各項提高20%並四捨五入，清單與財報顯示實際數值。';
       TUTORIAL_CONTENT.HAREM.desc += '\n\n【入口位置】\n● 內廷案件簿固定放在后宮管理頁面上方；主畫面不再顯示重複入口。';
