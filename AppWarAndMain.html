@@ -990,7 +990,8 @@
           </div>
       </div>}
       {appBooting&&<AppLoadingScreen message={appBootStatus}/>}
-      {(!isGameStarted||pendingCloudNewGameSlot) && <StartScreen onStart={handleStartGame} onSettings={()=>setShowSystemSettings(true)} onHelp={()=>{setManualTab('PALACE');setShowGameManual(true);}} onUpdates={()=>setShowReleaseNotes(true)} onCloud={()=>setShowCloudPanel(true)} cloudStatus={cloudUser?'管理雲端存檔':'Google 登入／雲端存檔'} pendingCloudSlot={pendingCloudNewGameSlot} onCancelCloud={cancelCloudNewGame} cloudBusy={!!cloudOperation} cloudDraft={cloudDraftRef.current} cloudOperation={cloudOperation} audioMuted={preferences.muted} onToggleAudio={togglePalaceAudio} />}
+      {blockingLoadMessage&&<AppLoadingScreen message={blockingLoadMessage}/>}
+      {(!isGameStarted||pendingCloudNewGameSlot) && <StartScreen onStart={handleStartGame} onSettings={()=>setShowSystemSettings(true)} onHelp={()=>{setManualTab('PALACE');setShowGameManual(true);}} onUpdates={()=>setShowReleaseNotes(true)} onCloud={()=>setShowCloudPanel(true)} cloudStatus={cloudUser?'管理雲端存檔':'Google 登入／雲端存檔'} pendingCloudSlot={pendingCloudNewGameSlot} replacingCloudSlot={!!pendingCloudReplace} onCancelCloud={cancelCloudNewGame} cloudBusy={!!cloudOperation} cloudDraft={pendingCloudReplace?null:cloudDraftRef.current} cloudOperation={cloudOperation} audioMuted={preferences.muted} onToggleAudio={togglePalaceAudio} />}
       {activeTutorial && <TutorialModal />}
       {isTransitioning && <TransitionScreen />}
       {consortVisitTransition && <ConsortVisitTransition />}
@@ -1067,7 +1068,7 @@
           </div>;
       })()}
       {showCloudPanel && CloudSavePanel()}
-      {showRestartConfirm && <RestartConfirmModal onCancel={()=>setShowRestartConfirm(false)} onConfirm={confirmRestartGame} />}
+      {showRestartConfirm && <RestartConfirmModal onCancel={()=>setShowRestartConfirm(false)} onConfirm={()=>confirmRestartGame(true)} onLocal={()=>confirmRestartGame(false)} cloudSlot={restartBinding?.slot} />}
       <CloudGuardModal />
       {gameDialog&&<GameDialogModal key={gameDialog.id} dialog={gameDialog} onResolve={resolveGameDialog} />}
       <FeedbackMsg />
@@ -1083,7 +1084,7 @@
                <button onClick={()=>{setManualTab('PALACE');setShowGameManual(true);}} className="text-[11px] bg-amber-800 rounded px-2 py-1 whitespace-nowrap">❓ 玩法</button>
                <button onClick={()=>setShowSystemSettings(true)} className="text-[11px] bg-stone-700 rounded px-2 py-1 whitespace-nowrap">⚙ 系統設定</button>
                <button onClick={togglePalaceAudio} aria-pressed={!preferences.muted} className="text-[11px] bg-stone-700 rounded px-2 py-1 whitespace-nowrap">{preferences.muted?'🔇 開啟音訊':'🔊 靜音'}</button>
-               <button onClick={()=>setShowCloudPanel(true)} aria-busy={cloudSessionChecking} className={`text-[11px] bg-sky-700 rounded px-2 py-1 whitespace-nowrap ${cloudSessionChecking?'animate-pulse':''}`}>☁ {cloudSessionChecking?'雲端核對中…':currentSaveLocation}</button>
+               <button onClick={()=>setShowCloudPanel(true)} aria-busy={cloudSessionChecking} className={`text-[11px] bg-sky-700 rounded px-2 py-1 whitespace-nowrap ${cloudSessionChecking?'animate-pulse':''}`}>☁ {cloudSessionChecking?'雲端核對中…':currentSaveLocation}・{cloudSyncUi.label}</button>
                {(gameState.pendingPalaceEvent||gameState.pendingAnnualDraft||getPendingRetirementMinisters(gameState).length>0) && !['THRONE','MEMORIAL','DEFEND'].includes(currentView) && <button onClick={()=>setCurrentView('THRONE')} className="bg-red-700 text-xs font-bold px-2 py-1 rounded">⚠️ 待決宮廷事件</button>}
                {gameState.activeTitle && <span className="bg-yellow-500 text-stone-900 text-xs px-2 py-0.5 rounded-full font-bold flex items-center gap-1 animate-pulse"><Award/> {gameState.activeTitle}</span>}
             </div>

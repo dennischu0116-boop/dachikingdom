@@ -491,14 +491,15 @@ function loadCloudSave(sessionToken, slot, expectedRevision, expectedIdentity, r
 function qcsSaveReply_(record, userId) {
   return { ok:true, userId, ...record, summary:record };
 }
-function saveCloudGame(sessionToken, slot, name, payload, expectedRevision, expectedGameId, expectedIdentity, creationId) {
+function saveCloudGame(sessionToken, slot, name, payload, expectedRevision, expectedGameId, expectedIdentity, creationId, replaceExisting) {
   return qcsResult_(() => {
     const user = qcsUser_(sessionToken), n = qcsSlot_(slot), label = qcsName_(name);
     const game = qcsRequirePayload_(payload), summary = qcsSummary_(game);
     if (JSON.stringify(payload).length > 7000000) throw new Error('存檔過大，超過 7MB 限制');
     const expected = Number(expectedRevision);
     if (!Number.isInteger(expected) || expected < 0) throw new Error('存檔版本無效');
-    const requestId = expected === 0 ? String(creationId || summary.gameId) : '';
+    const replace = replaceExisting === true;
+    const requestId = expected === 0 || replace ? String(creationId || summary.gameId) : '';
     if (requestId.length > 160) throw new Error('建立識別無效');
     return qcsLocked_(() => {
       const sheet = qcsSheet_(), rows = qcsRows_(sheet, user.id), matches = qcsSlotRows_(rows, n);
@@ -506,15 +507,22 @@ function saveCloudGame(sessionToken, slot, name, payload, expectedRevision, expe
       const old = matches[0];
       const current = old ? qcsReadFile_(old, false) : null;
       if (current?.record.status === 'recoverable') return qcsConflict_('此槽位只能恢復到本機，原檔已保留。');
+      if (replace && (!old || expected < 1 || !expectedIdentity)) return qcsConflict_('找不到可安全取代的原槽位，請重新整理。');
       if (current && expected === 0 && current.creationId === requestId && current.record.dynastyId === summary.dynastyId) {
         return {...qcsSaveReply_(current.record, user.id), payload:qcsReadFile_(old, true).payload};
       }
+      if (replace && current && current.creationId === requestId && current.record.dynastyId === summary.dynastyId && current.record.gameId === summary.gameId) {
+        return {...qcsSaveReply_(current.record, user.id), payload:qcsReadFile_(old, true).payload};
+      }
       if ((old && old.revision !== expected) || (!old && expected !== 0)) return qcsConflict_('雲端槽位已變更，請重新整理或讀取最新存檔。');
-      if (current && (current.record.dynastyId !== summary.dynastyId ||
+      if (replace && (current.record.slotIdentity !== expectedIdentity ||
+          (expectedGameId && current.record.gameId !== String(expectedGameId)))) return qcsConflict_('原槽位識別或版本已變更，已停止取代。');
+      if (!replace && current && (current.record.dynastyId !== summary.dynastyId ||
           (expectedGameId && current.record.gameId !== String(expectedGameId)) ||
           (expectedIdentity && current.record.slotIdentity !== expectedIdentity))) return qcsConflict_('此槽位屬於另一份存檔，已停止覆蓋。');
-      if (!old) {
+      if (!old || replace) {
         for (const row of rows) {
+          if (old && row.row === old.row) continue;
           if (row.gameId === summary.gameId) return qcsConflict_('此遊戲已存在於另一個雲端槽位。');
           let other;
           try { other = qcsReadFile_(row, false); } catch (error) { continue; }
@@ -526,7 +534,7 @@ function saveCloudGame(sessionToken, slot, name, payload, expectedRevision, expe
       const folder = DriveApp.getFolderById(folderId), revision = expected + 1, updatedAt = Date.now();
       let slotIdentity = current?.record.slotIdentity;
       const envelope = {cloudSaveFormat:1, userId:user.id, slot:n, dynastyId:summary.dynastyId,
-        fileRevision:revision, creationId:current?.creationId || requestId, payload};
+        fileRevision:revision, creationId:replace ? requestId : current?.creationId || requestId, payload};
       // 若索引寫入結果不明，重試可沿用相同的待提交檔案。
       const filename = qcsFilePrefix_(user.id, n) + '_' + qcsSha256_(JSON.stringify({...envelope, slotIdentity})) + '.json';
       const candidates = folder.getFilesByName(filename);

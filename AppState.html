@@ -16,6 +16,8 @@
         const [currentView, setCurrentView] = useState('THRONE');
         const [initialCloudDraft]=useState(readCloudNewGameDraft);
         const [pendingCloudNewGameSlot, setPendingCloudNewGameSlot] = useState(initialCloudDraft?.slot||null);
+        const [pendingCloudReplace,setPendingCloudReplace]=useState(null);
+        const [blockingLoadMessage,setBlockingLoadMessage]=useState('');
         const scene=!isGameStarted||pendingCloudNewGameSlot?'title':['WAR','DEFEND'].includes(currentView)?'war':'court';
         const {preferences,change:changePreferences,reduceMotion,play:playPalaceCue}=usePlayerPreferences(scene);
         const togglePalaceAudio=()=>changePreferences({muted:!preferences.muted});
@@ -212,11 +214,18 @@
         const [cloudSessionChecking,setCloudSessionChecking]=useState(false);
         const [cloudBinding,setCloudBinding]=useState(initialCloudBinding);
         const cloudBindingRef=useRef(initialCloudBinding);
+        const [cloudSyncPhase,setCloudSyncPhase]=useState(initialCloudBinding?'awaiting_login':'unlinked');
         const [cloudGuard,setCloudGuard]=useState(()=>initialCloudBinding?{
             type:'login',message:'這是已連結雲端槽位的遊戲。請登入原本的 Google 帳號，核對雲端版本後才能繼續。'}:null);
         const currentSaveLocation=cloudSlot&&cloudUser&&cloudGuard?.type!=='login'&&cloudGuard?.type!=='conflict'
             ?`雲端槽位 ${cloudSlot}`
-            :cloudBinding?`原槽位 ${cloudBinding.slot}・待核對`:'本機進度・未連結';
+            :cloudBinding?`原槽位 ${cloudBinding.slot}・${cloudUser?'待核對':'等待重新登入'}`:'本機進度・未連結';
+        const cloudSyncUi={
+            synced:{label:'資料已同步',className:'bg-emerald-700 text-white'},syncing:{label:'同步中',className:'bg-sky-700 text-white'},
+            unsynced:{label:'未同步',className:'bg-amber-500 text-stone-950'},awaiting_login:{label:'等待重新登入',className:'bg-amber-700 text-white'},
+            review:{label:'需要核對',className:'bg-red-800 text-white'},checking:{label:'核對中',className:'bg-sky-700 text-white'},
+            unlinked:{label:'本機未連結',className:'bg-stone-600 text-white'}
+        }[cloudSyncPhase]||{label:'未同步',className:'bg-amber-500 text-stone-950'};
         const cloudLatestRef = useRef({isGameStarted,gameState,logs,betaPortraitAssignments});
         const cloudContextRef = useRef({token:'',slot:null,revision:0,name:''});
         const cloudDirtyRef = useRef(false);
@@ -235,15 +244,16 @@
         const cloudLoginPollBusyRef=useRef(false);
         const cloudLoginPopupRef=useRef(null);
         const saveCloudBinding=binding=>{cloudBindingRef.current=binding;setCloudBinding(binding);};
-        const clearCloudBinding=()=>saveCloudBinding(null);
+        const clearCloudBinding=()=>{saveCloudBinding(null);setCloudSyncPhase('unlinked');};
         const pauseForCloudError=error=>{
             const message=error?.message||'雲端操作失敗';
             const binding=cloudBindingRef.current;
             if(!cloudLatestRef.current.isGameStarted||!cloudBindingMatches(binding,cloudLatestRef.current.gameState))return message;
             const authError=/登入.*(?:逾期|無效|登出)|重新登入/.test(message);
             const conflict=!!error?.conflict||message.includes('CONFLICT');
+            setCloudSyncPhase(authError?'awaiting_login':conflict?'review':'unsynced');
             cloudSyncBlockedRef.current=true;
-            setCloudGuard({type:authError?'login':conflict?'conflict':'sync',message:authError?'Google 登入已逾期或失效。遊戲已暫停，請重新登入原帳號後同步。':conflict?'雲端已有較新的版本，系統已停止覆寫。請先下載本機備份，再檢查並讀取雲端槽位。':`雲端連線失敗，遊戲已暫停以避免本機與雲端進度分岔。\n\n${message}`});
+            setCloudGuard({type:authError?'login':conflict?'conflict':'sync',message:authError?'Google 登入已逾期或失效。原帳號與槽位綁定仍保留，請重新登入後選擇要保留的版本。':conflict?'雲端已有較新的版本，系統已停止自動覆寫。請檢查槽位並選擇保留本機或雲端整份進度；下載備份為選用。':`雲端連線失敗，遊戲已暫停以避免本機與雲端進度分岔。\n\n${message}`});
             if(authError){cloudListGenerationRef.current+=1;setCloudToken('');setCloudUser(null);try{sessionStorage.removeItem('qing_cloud_session');}catch(ignore){}}
             return message;
         };
@@ -258,11 +268,12 @@
                 slot.dynastyId===cloudDynastyId(local.gameState)&&
                 (!binding.slotIdentity||binding.slotIdentity===slot.slotIdentity);
             if(!sameUser||!sameSlot||Number(slot.revision)!==Number(binding.revision)){
+                setCloudSyncPhase(sameUser?'review':'awaiting_login');
                 cloudSyncBlockedRef.current=true;
                 cloudContextRef.current={token,slot:null,revision:0,name:''};
                 setCloudSlot(null);
                 setCloudGuard(sameUser
-                    ? {type:'conflict',message:'原槽位需要核對或版本已變更。請先下載本機備份，再選擇正確的雲端存檔。'}
+                    ? {type:'conflict',message:'原槽位需要核對或版本已變更。請比較本機與雲端摘要，再選擇讀取雲端或以本機覆蓋原槽位；下載備份為選用。'}
                     : {type:'login',message:'請改用此槽位原本綁定的 Google 帳號。'});
                 setCloudStatus(sameUser?'雲端槽位待核對・遊戲已暫停':'帳號不符・遊戲已暫停');
                 return true;
@@ -276,6 +287,7 @@
             setCloudSlot(slot.slot);setCloudRevision(slot.revision);setCloudName(slot.name);setCloudSavedAt(slot.updatedAt||'');
             cloudContextRef.current={token,slot:slot.slot,revision:slot.revision,name:slot.name};
             cloudDirtyRef.current=dirty;
+            setCloudSyncPhase(needsSync?'unsynced':'synced');
             cloudSyncBlockedRef.current=needsSync;
             setCloudGuard(needsSync?{type:'sync',message:'本機有尚未同步的進度。請先同步，成功後才能繼續。'}:null);
             setCloudStatus(needsSync?'尚有未同步進度・遊戲已暫停':`已連結：槽位 ${slot.slot}`);
@@ -304,7 +316,7 @@
                             if(!restoreCloudBinding(result,session))setCloudStatus(`已登入：${result.user?.name||'Google 玩家'}`);
                         }catch(error){
                             try{sessionStorage.removeItem('qing_cloud_session');}catch(ignore){}
-                            if(cloudBindingRef.current)setCloudGuard({type:'login',message:'Google 登入已逾期或失效。這局雲端遊戲已暫停，請重新登入原帳號。'});
+                            if(cloudBindingRef.current){setCloudSyncPhase('awaiting_login');setCloudGuard({type:'login',message:'Google 登入已逾期或失效。原本的帳號與槽位綁定仍保留，請重新登入原帳號後選擇同步、覆蓋原槽位或讀取雲端。'});}
                         }
                     }
                 }catch(error){
@@ -324,6 +336,7 @@
             if(!isGameStarted||!cloudBindingMatches(cloudBindingRef.current,gameState)||cloudPauseRef.current)return;
             cloudGenerationRef.current+=1;
             cloudDirtyRef.current=true;
+            setCloudSyncPhase('unsynced');
             if(!cloudBindingRef.current.dirty)saveCloudBinding({...cloudBindingRef.current,dirty:true});
             if(!context.token||!context.slot||cloudSyncBlockedRef.current)return;
             if(cloudTimerRef.current)clearTimeout(cloudTimerRef.current);
@@ -404,29 +417,35 @@
             const targetSlot=pendingCloudNewGameSlot;
             if(targetSlot){
                 if(!cloudToken||!cloudUser){showMessage('請先登入 Google 帳號。','error');setShowCloudPanel(true);return;}
-                if(cloudDraftRef.current&&cloudDraftRef.current.userId!==cloudUser.id){showMessage('請使用開始設定時的 Google 帳號。','error');return;}
-                const draft=cloudDraftRef.current||(()=>{
+                const replacing=pendingCloudReplace;
+                if(replacing&&String(cloudBindingRef.current?.userId)!==String(cloudUser.id)){showMessage('只能使用原本綁定的 Google 帳號覆蓋此槽位。','error');setShowCloudPanel(true);return;}
+                if(!replacing&&cloudDraftRef.current&&cloudDraftRef.current.userId!==cloudUser.id){showMessage('請使用開始設定時的 Google 帳號。','error');return;}
+                const draft=!replacing&&cloudDraftRef.current||(()=>{
                     const fresh=createFreshGame(eraName,playerName,avatarSelection);
                     const betaPortraitAssignments=betaAllocatePortraits(betaStateWithPortraitCandidates(fresh.state),{});
                     return { userId:cloudUser.id, name:`${fresh.state.eraName}・${fresh.state.playerName}`.slice(0,40),
                         payload:{version:2,savedAt:Date.now(),gameState:cleanGameStateForSave(fresh.state),logs:fresh.logs,betaPortraitAssignments} };
                 })();
-                saveCloudDraft({...draft,slot:targetSlot});
-                beginCloudAction(`正在建立雲端槽位 ${targetSlot}…`);
+                if(!replacing)saveCloudDraft({...draft,slot:targetSlot});
+                beginCloudAction(replacing?`正在以新遊戲覆蓋雲端槽位 ${targetSlot}…`:`正在建立雲端槽位 ${targetSlot}…`);
+                setBlockingLoadMessage(replacing?'正在安全覆蓋原槽位，舊結局會保留到寫入成功…':'正在建立雲端存檔…');
                 try{
                     const id=draft.payload.gameState.gameId;
-                    const saved=await qingCloudGas('saveCloudGame',cloudToken,targetSlot,draft.name,draft.payload,0,'','',id);
+                    const saved=replacing
+                        ? await qingCloudGas('saveCloudGame',cloudToken,targetSlot,draft.name,draft.payload,replacing.revision,replacing.gameId,replacing.slotIdentity,id,true)
+                        : await qingCloudGas('saveCloudGame',cloudToken,targetSlot,draft.name,draft.payload,0,'','',id);
                     if(saved.slot!==targetSlot||saved.dynastyId!==cloudDynastyId(draft.payload.gameState))throw new Error('雲端回覆與開局草稿不符。');
                     applyLoadedCloudSave({...saved,payload:saved.payload||draft.payload});
+                    setPendingCloudReplace(null);
                     playPalaceCue('enthrone');
-                    showMessage(`新遊戲已建立於雲端槽位 ${targetSlot}`,'success');
+                    showMessage(replacing?`新遊戲已覆蓋並沿用雲端槽位 ${targetSlot}`:`新遊戲已建立於雲端槽位 ${targetSlot}`,'success');
                 }catch(error){
                     if(error.conflict){
                         await refreshCloudSlots(cloudToken).catch(()=>{});
                         setShowCloudPanel(true);
                     }
                     showMessage(`${error.message||'雲端建立失敗'}。目前進度已保留，可重試或取消。`,'error');
-                }finally{endCloudAction();}
+                }finally{setBlockingLoadMessage('');endCloudAction();}
                 return;
             }
             const fresh=createFreshGame(eraName,playerName,avatarSelection);
@@ -516,12 +535,14 @@
             } catch (err) { console.error(err); showMessage('儲存失敗，請檢查瀏覽器儲存空間', 'error'); }
         };
 
-        const handleLoad = () => {
+        const handleLoad = async () => {
             const saved = readAutoSave();
             if (!saved) { showMessage('目前沒有可讀取的本機存檔', 'error'); return; }
             const binding=saved.cloudBinding;
             const linked=cloudBindingMatches(binding,saved.gameState);
             if(cloudWritingRef.current||cloudActionRef.current){showMessage('請等候雲端操作完成後再讀取。','error');return;}
+            setBlockingLoadMessage('正在讀取本機存檔…');
+            await new Promise(resolve=>setTimeout(resolve,40));
             clearCloudSyncTimer();cloudPauseRef.current=true;
             setGameState(saved.gameState);
             setBetaPortraitAssignments(saved.betaPortraitAssignments||{});
@@ -533,8 +554,9 @@
             setShowSystemSettings(false);
             if(linked){
                 saveCloudBinding(binding);setCloudSlot(null);setCloudRevision(0);setCloudName('');setCloudSavedAt('');
+                setCloudSyncPhase(cloudToken?'checking':'awaiting_login');
                 cloudSyncBlockedRef.current=true;
-                setCloudGuard({type:cloudToken?'sync':'login',message:'正在核對這份本機進度原本連結的雲端槽位。'});
+                setCloudGuard({type:cloudToken?'sync':'login',message:cloudToken?'正在核對這份本機進度原本連結的雲端槽位。':'這份本機進度仍保留原帳號與槽位綁定。請重新登入原帳號後核對、同步或選擇覆蓋原槽位。'});
 
             }else{
                 clearCloudBinding();setCloudGuard(null);cloudSyncBlockedRef.current=false;setCloudSlot(null);setCloudRevision(0);setCloudName('');setCloudSavedAt('');cloudDirtyRef.current=false;
@@ -545,6 +567,7 @@
                 cloudPauseRef.current=false;
                 if(linked&&cloudToken)cloudSessionCheckRef.current?.();
             },150);
+            setBlockingLoadMessage('');
             showMessage('已恢復最近一次自動存檔', 'success');
         };
 
@@ -584,11 +607,12 @@
             if(!isGameStarted||!cloudBindingMatches(binding,gameState))return true;
             if(cloudActionRef.current||cloudWritingRef.current||cloudSessionCheckBusyRef.current||cloudPauseRef.current)return false;
             if(!cloudToken){
+                setCloudSyncPhase('awaiting_login');
                 setCloudGuard({type:'login',message:'這局遊戲已連結雲端，但目前沒有有效登入。請重新登入原帳號並核對槽位後繼續。'});
                 setCloudStatus('需要重新登入・遊戲已暫停');
                 return false;
             }
-            cloudSessionCheckBusyRef.current=true;setCloudSessionChecking(true);
+            cloudSessionCheckBusyRef.current=true;setCloudSessionChecking(true);setCloudSyncPhase('checking');
             try{
                 const result=await refreshCloudSlots(cloudToken);
                 if(!result||cloudActionRef.current||cloudWritingRef.current||cloudBindingRef.current!==binding)return false;
@@ -632,6 +656,7 @@
         const finishCloudLogin = async state => {
             if(!state||cloudLoginPollBusyRef.current||cloudToken)return 'pending';
             cloudLoginPollBusyRef.current=true;
+            if(cloudBindingRef.current)setCloudSyncPhase('checking');
             try{
                 const handoff=await qingCloudGas('consumeCloudLoginHandoff',state);
                 if(handoff?.pending)return 'pending';
@@ -705,7 +730,7 @@
             try{sessionStorage.removeItem('qing_cloud_session');sessionStorage.removeItem('qing_cloud_oauth_state');}catch(error){}
             setCloudLoginState('');setCloudAuthUrl('');endCloudAction();setShowCloudPanel(false);
             if(activeLinkedGame){setCloudGuard(null);setIsGameStarted(false);setCurrentEvent(null);setYearReport(null);}
-            else if(activeBoundGame)setCloudGuard({type:'login',message:'這局遊戲仍綁定原本的雲端帳號。請登入原帳號並核對槽位後才能繼續。'});
+            else if(activeBoundGame){setCloudSyncPhase('awaiting_login');setCloudGuard({type:'login',message:'這局遊戲仍綁定原本的雲端帳號。請登入原帳號並核對槽位後才能繼續。'});}
             else setCloudGuard(null);
         };
 
@@ -734,6 +759,7 @@
             cloudContextRef.current={token:cloudToken,slot:record.slot,revision:record.revision,name:record.name};
             setCloudSlot(record.slot);setCloudRevision(record.revision);setCloudName(record.name);setCloudSavedAt(record.updatedAt||'');
             cloudDirtyRef.current=binding.dirty;cloudSyncBlockedRef.current=false;setCloudGuard(null);
+            setCloudSyncPhase(binding.dirty?'unsynced':'synced');
             setCloudStatus(`已連結：槽位 ${record.slot}`);
             const {payload,userId,summary,ok,...slot}=record;
             updateCloudSlot(slot);
@@ -741,6 +767,7 @@
         const cancelCloudNewGame=()=>{
             saveCloudDraft(null);
             setPendingCloudNewGameSlot(null);
+            if(pendingCloudReplace){setPendingCloudReplace(null);setIsGameStarted(true);}
         };
         const applyLoadedCloudSave = (loaded, recoverLocal=false) => {
             const normalized=normalizeLoadedGame(loaded.payload);
@@ -760,6 +787,7 @@
                 cloudContextRef.current={token:cloudToken,slot:null,revision:0,name:''};
                 setCloudSlot(null);setCloudRevision(0);setCloudName('');setCloudSavedAt('');
                 setCloudStatus('本機進度・未連結');
+                setCloudSyncPhase('unlinked');
             }else{
                 bindCloudRecord(loaded,binding);
             }
@@ -781,17 +809,15 @@
                 let confirmed=false;
                 if(isGameStarted&&cloudBindingMatches(cloudBindingRef.current,gameState)&&
                     (cloudDirtyRef.current||cloudBindingRef.current.dirty)){
-                    if(recoverLocal||cloudGuard?.type==='conflict'){
-                        if(!await requestGameConfirm('目前局有未同步進度。請先下載本機備份，完成備份後可重新讀取並選擇取代。',{title:'保留未同步進度',confirmLabel:'下載本機備份'}))return;
+                    let choice=await requestGameConfirm(
+                        `本機有尚未同步的進度。${recoverLocal?'恢復此存檔':'讀取雲端'}會以整份雲端資料取代目前本機進度，不會自動合併。\n\n可直接捨棄本機進度繼續；下載備份只是選用，不是必要步驟。`,
+                        {title:'選擇要保留的進度',cancelLabel:'保留本機',thirdLabel:'下載備份（選用）',confirmLabel:recoverLocal?'捨棄並恢復':'捨棄並讀取'});
+                    if(choice==='third'){
                         handleDownloadBackup();
-                        confirmed=await requestGameConfirm(
-                            recoverLocal?'請確認備份已下載。恢復到本機會取代這台裝置的目前進度，並保留原雲端檔案。':
-                                '請確認備份已下載。讀取雲端存檔將取代這台裝置目前未同步的進度。',
-                            {title:actionLabel,confirmLabel:recoverLocal?'恢復到本機':'取代並讀取'});
-                        if(!confirmed)return;
-                    }else if(!await cloudSync(true)||cloudDirtyRef.current){
-                        throw new Error('目前進度尚未同步，已保留原本遊戲。');
+                        choice=await requestGameConfirm('備份已下載。若要改用雲端資料，請再次確認；否則可保留目前本機進度。',{title:actionLabel,cancelLabel:'保留本機',confirmLabel:recoverLocal?'捨棄並恢復':'捨棄並讀取'});
                     }
+                    confirmed=choice===true;
+                    if(!confirmed)return;
                 }
                 if((isGameStarted||recoverLocal)&&!confirmed&&!await requestGameConfirm(
                     recoverLocal?`將「${slotRecord.name}」恢復成這台裝置的本機進度。原雲端存檔會保留。是否繼續？`:
@@ -800,6 +826,7 @@
                 const current=cloudBindingRef.current;
                 const revision=!recoverLocal&&current?.slotIdentity===slotRecord.slotIdentity&&current.slot===slotRecord.slot
                     ? Math.max(slotRecord.revision,current.revision):slotRecord.revision;
+                setBlockingLoadMessage(recoverLocal?'正在恢復雲端存檔到本機…':`正在讀取雲端槽位 ${slotRecord.slot}…`);
                 const loaded=await qingCloudGas('loadCloudSave',cloudToken,slotRecord.slot,revision,slotRecord.slotIdentity,recoverLocal);
                 if(loaded.slot!==slotRecord.slot||loaded.slotIdentity!==slotRecord.slotIdentity||loaded.revision!==revision){
                     throw new Error('雲端槽位已變更，未切換目前進度。');
@@ -810,7 +837,36 @@
                 const result=await refreshCloudSlots(cloudToken).catch(()=>null);
                 if(result&&error.conflict)restoreCloudBinding(result,cloudToken);
                 showMessage(error.message||'雲端讀取失敗，目前進度未變更','error');
-            }finally{endCloudAction();}
+            }finally{setBlockingLoadMessage('');endCloudAction();}
+        };
+
+        const overwriteCloudSlotFromLocal = async slotRecord => {
+            const binding=cloudBindingRef.current;
+            if(!cloudToken||!cloudUser||!isGameStarted||!binding||cloudActionRef.current)return;
+            if(String(binding.userId)!==String(cloudUser.id)||Number(binding.slot)!==Number(slotRecord.slot)){
+                showMessage('只能用原本綁定此槽位的帳號與本機進度進行覆蓋。','error');return;
+            }
+            const localSummary=`本機：${gameState.eraName||'本朝'}${gameState.year||1}年・${gameState.playerName||'皇帝'}・國庫 ${Math.floor(Number(gameState.treasury)||0)}`;
+            const remoteSummary=`雲端：${slotRecord.eraName||'年號未記錄'}${slotRecord.year||1}年・${slotRecord.emperorName||'皇帝未記錄'}・國庫 ${Math.floor(Number(slotRecord.treasury)||0)}`;
+            const first=await requestGameConfirm(`${localSummary}\n${remoteSummary}\n\n這會把「整份本機進度」寫入原槽位，不會與雲端欄位自動合併。雲端版本若已再次改變，系統會停止覆蓋。`,{title:`以本機進度覆蓋槽位 ${slotRecord.slot}`,cancelLabel:'取消',confirmLabel:'繼續核對'});
+            if(!first)return;
+            if(slotRecord.dynastyId!==cloudDynastyId(gameState)&&!await requestGameConfirm(`槽位 ${slotRecord.slot} 目前是「${slotRecord.name||'另一個王朝'}」，與本機王朝不同。確定要永久以本機進度取代？`,{title:'再次確認取代不同王朝',cancelLabel:'取消',confirmLabel:'確認覆蓋'}))return;
+            beginCloudAction(`正在以本機進度覆蓋槽位 ${slotRecord.slot}…`);
+            setBlockingLoadMessage('正在核對版本並寫入雲端，完成前不會刪除本機進度…');
+            try{
+                const payload=makeSavePayload();
+                const saveName=`${gameState.eraName||'本朝'}・${gameState.playerName||'皇帝'}`.slice(0,40);
+                const saved=await qingCloudGas('saveCloudGame',cloudToken,slotRecord.slot,saveName,payload,slotRecord.revision,slotRecord.gameId,slotRecord.slotIdentity,gameState.gameId,true);
+                if(String(saved.userId)!==String(cloudUser.id)||saved.slot!==slotRecord.slot||saved.dynastyId!==cloudDynastyId(gameState))throw new Error('雲端回覆與目前本機進度不符。');
+                const nextBinding=cloudBindingFor(saved);
+                localStorage.setItem(QING_SAVE_KEY,JSON.stringify({...payload,cloudBinding:nextBinding}));
+                bindCloudRecord(saved,nextBinding);
+                showMessage(`已用本機進度覆蓋雲端槽位 ${slotRecord.slot}`,'success');
+            }catch(error){
+                if(error.conflict)await refreshCloudSlots(cloudToken).catch(()=>{});
+                setCloudSyncPhase(error.conflict?'review':'unsynced');
+                showMessage(error.message||'覆蓋失敗，本機進度仍完整保留','error');
+            }finally{setBlockingLoadMessage('');endCloudAction();}
         };
 
         const createCloudGame = async slotRecord => {
@@ -861,6 +917,7 @@
             const generation=cloudGenerationRef.current;
             let succeeded=false;
             cloudWritingRef.current=true;cloudListGenerationRef.current+=1;
+            setCloudSyncPhase('syncing');
             setCloudStatus(`同步槽位 ${context.slot}…`);
             const payload={version:2,savedAt:Date.now(),gameState:cleanGameStateForSave(normalizeRoyalState(latest.gameState)),logs:latest.logs,betaPortraitAssignments:latest.betaPortraitAssignments||{}};
             try{
@@ -873,6 +930,7 @@
                 saveCloudBinding({...cloudBindingFor(saved),dirty:stillDirty});
                 cloudSyncBlockedRef.current=false;
                 if(!stillDirty)setCloudGuard(null);
+                setCloudSyncPhase(stillDirty?'unsynced':'synced');
                 setCloudStatus(`已同步：槽位 ${context.slot}`);
                 succeeded=true;
             }catch(error){
@@ -882,8 +940,9 @@
                 if(previousBinding)saveCloudBinding({...previousBinding,dirty:true});
                 const authError=/登入.*(?:逾期|無效|登出)|重新登入/.test(message);
                 const conflict=!!error.conflict||message.includes('CONFLICT');
+                setCloudSyncPhase(authError?'awaiting_login':conflict?'review':'unsynced');
                 cloudSyncBlockedRef.current=true;
-                setCloudGuard({type:authError?'login':conflict?'conflict':'sync',message:authError?'Google 登入已逾期或失效。遊戲已暫停，請重新登入原帳號後同步。':conflict?'雲端已有較新的版本，系統已停止覆寫。請先下載本機備份，再檢查並讀取雲端槽位。':`雲端同步失敗，遊戲已暫停以避免本機與雲端進度分岔。\n\n${message}`});
+                setCloudGuard({type:authError?'login':conflict?'conflict':'sync',message:authError?'Google 登入已逾期或失效。原帳號與槽位綁定仍保留，請重新登入後選擇要保留的版本。':conflict?'雲端已有較新的版本，系統已停止自動覆寫。請檢查槽位並選擇保留本機或雲端整份進度；下載備份為選用。':`雲端同步失敗，遊戲已暫停以避免本機與雲端進度分岔。\n\n${message}`});
                 setCloudStatus(conflict?'雲端版本衝突・遊戲已暫停':authError?'登入失效・遊戲已暫停':'同步失敗・遊戲已暫停');
                 if(authError){cloudListGenerationRef.current+=1;setCloudToken('');setCloudUser(null);try{sessionStorage.removeItem('qing_cloud_session');}catch(ignore){}}
                 showMessage(message,'error');
@@ -898,20 +957,22 @@
             if(cloudActionRef.current||cloudWritingRef.current||manualCloudSyncing)return;
             setManualCloudSyncing(true);
             beginCloudAction(`正在同步雲端槽位 ${cloudSlot}…`);
+            setBlockingLoadMessage(`正在同步雲端槽位 ${cloudSlot}…`);
             try{
                 const ok=await cloudSync(true);
                 if(ok)showMessage(`雲端槽位 ${cloudSlot} 同步完成`,'success');
             }finally{
                 setManualCloudSyncing(false);
+                setBlockingLoadMessage('');
                 endCloudAction();
             }
         };
         const retryCloudGuard = async () => {
             if(!cloudToken){setShowCloudPanel(true);return;}
             if(cloudActionRef.current||cloudWritingRef.current)return;
-            setCloudBusy(true);
+            setCloudBusy(true);setBlockingLoadMessage('正在重新同步本機進度…');
             const ok=await cloudSync(true);
-            setCloudBusy(false);
+            setCloudBusy(false);setBlockingLoadMessage('');
             if(ok){setCloudGuard(null);showMessage('雲端同步完成，可以繼續遊戲。','success');}
         };
         const renameCloudSlot = async slotRecord => {
@@ -1723,9 +1784,28 @@
             setShowSystemSettings(false);
             setShowRestartConfirm(true);
         };
-        const confirmRestartGame = () => {
+        const restartBinding=cloudBindingMatches(cloudBinding,gameState)?cloudBinding:null;
+        const restartCloudRecord=restartBinding&&cloudUser&&String(restartBinding.userId)===String(cloudUser.id)
+            ?cloudSlots.find(slot=>!slot.empty&&slot.status!=='review'&&Number(slot.slot)===Number(restartBinding.slot)&&slot.slotIdentity===restartBinding.slotIdentity):null;
+        const confirmRestartGame = (reuseCloud=true) => {
             // 重新開始前先提交目前這一局的最新峰值；新局會在登基時建立另一個gameId。
             if (isGameStarted && gameState.gameId) submitScore(gameState, true);
+            if(reuseCloud&&restartBinding){
+                if(cloudWritingRef.current||cloudActionRef.current){showMessage('請等候目前的雲端操作完成後再重新開始。','error');return;}
+                if(!cloudToken||!cloudUser||String(restartBinding.userId)!==String(cloudUser.id)){
+                    setCloudSyncPhase('awaiting_login');
+                    setCloudGuard({type:'login',message:`原本的雲端槽位 ${restartBinding.slot} 綁定仍保留。請登入原帳號後再沿用該槽位重新開始。`});
+                    setShowCloudPanel(true);return;
+                }
+                if(!restartCloudRecord){
+                    setCloudSyncPhase('review');setShowCloudPanel(true);
+                    showMessage('請先重新整理並核對原雲端槽位，再重新開始。','error');return;
+                }
+                clearCloudSyncTimer();
+                setPendingCloudReplace(restartCloudRecord);setPendingCloudNewGameSlot(restartCloudRecord.slot);
+                saveCloudDraft(null);setShowRestartConfirm(false);setShowSystemSettings(false);setIsGameStarted(false);
+                return;
+            }
             try { localStorage.removeItem(QING_SAVE_KEY); } catch (err) { console.warn(err); }
             setBetaPortraitAssignments({});
             setShowRestartConfirm(false);
@@ -1751,6 +1831,7 @@
             setActiveTutorial('INTRO');
             setViewedTutorials([]);
             clearCloudBinding();setCloudGuard(null);cloudSyncBlockedRef.current=false;
+            setPendingCloudReplace(null);
             setCloudSlot(null);setCloudRevision(0);setCloudName('');setCloudSavedAt('');cloudDirtyRef.current=false;
             cancelCloudNewGame();
             setCloudStatus(cloudUser?`已登入：${cloudUser.name||cloudUser.email||'Google 玩家'}`:'遊客模式');

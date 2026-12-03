@@ -29,7 +29,7 @@ assert(read('ClientPreferences.html').includes("const PALACE_AUDIO_REVISION='v1.
 assert(read('scripts/build-beta-preview.mjs').includes('window.QING_AUDIO_ASSET_BASE="/assets/audio/"'), 'beta preview must use local audio assets');
 assert(!read('AppWarAndMain.html').includes("bg-[url('https://"), 'external background URLs must not be embedded in JSX utility classes');
 assert(read('AppWarAndMain.html').includes('className="game-main-surface ') && read('Styles.html').includes('.game-main-surface {'), 'main background must use the GAS-safe CSS class');
-assert(read('AppWarAndMain.html').includes("onClick={()=>setShowCloudPanel(true)}") && read('AppWarAndMain.html').includes("cloudSessionChecking?'雲端核對中…':currentSaveLocation"), 'in-game cloud slot button is missing');
+assert(read('AppWarAndMain.html').includes("onClick={()=>setShowCloudPanel(true)}") && read('AppWarAndMain.html').includes("cloudSessionChecking?'雲端核對中…':currentSaveLocation")&&read('AppWarAndMain.html').includes('cloudSyncUi.label'), 'in-game cloud slot button or sync status is missing');
 assert(read('AppWarAndMain.html').includes('appBooting&&<AppLoadingScreen message={appBootStatus}/>') && !read('AppWarAndMain.html').includes('appBooting||cloudSessionChecking'), 'cloud session checks must not trigger the full-screen loader');
 assert(read('AppWarAndMain.html').includes("cloudSessionChecking?'雲端核對中…'"), 'cloud session check needs a non-blocking status indicator');
 assert(read('AppState.html').includes('const bootRequiresCloudCheck=!!initialCloudBinding||!!initialCloudDraft')&&
@@ -61,6 +61,13 @@ assert(read('AppWarAndMain.html').includes('待調查 {(gameState.corruptionCase
 assert(read('ClientContent.html').includes("version:'v1.6.1'")&&
   read('ClientContent.html').includes('特殊人物專屬技能全面重製')&&read('ClientContent.html').includes('【新版特殊武將技能】'),
   'v1.6.1 release notes or special-skill manual updates are missing');
+assert(read('AppState.html').includes("synced:{label:'資料已同步'")&&
+  read('AppModals.html').includes('以本機進度覆蓋雲端')&&read('AppModals.html').includes('下載本機備份＝選用匯出'),
+  'cloud save status, overwrite action, or button explanation is missing');
+assert(read('AppState.html').includes("thirdLabel:'下載備份（選用）'")&&read('AppState.html').includes("confirmLabel:recoverLocal?'捨棄並恢復':'捨棄並讀取'")&&
+  !read('AppState.html').includes('請確認備份已下載'), 'cloud loading must allow direct discard without forcing a backup');
+assert(read('AppWarAndMain.html').includes('blockingLoadMessage&&<AppLoadingScreen')&&read('ClientShell.html').includes('正在讀取並驗證備份檔')&&
+  read('AppWarAndMain.html').includes('replacingCloudSlot={!!pendingCloudReplace}'), 'save loading overlay or same-slot restart flow is missing');
 assert(read('CodeSave.js').includes('campaignRulesVersion: qcsCampaignRulesVersion_(g)')&&read('CodeSave.js').includes('QCS_CAMPAIGN_RULES_INTRODUCED_AT_'), 'cloud slot summary does not apply the legacy dynasty war-rules migration');
 const stateSource=read('AppState.html'),warSource=read('AppWarAndMain.html');
 const rulesSource=read('ClientRules.html');
@@ -539,7 +546,21 @@ const synced=saveCloudGame('player',1,'舊檔',successor,1,'run_old',legacySlot.
 assert(synced.ok&&synced.gameId==='run_heir'&&synced.slotIdentity===legacySlot.slotIdentity&&cloudFiles.size===fileCount,'succession must reuse the pending file and preserve slot identity');
 assert(loadCloudSave('player',1,1,synced.slotIdentity).conflict,'a stale list revision must not load a different snapshot');
 assert(saveCloudGame('player',1,'舊檔',legacyPayload,1,'run_old',synced.slotIdentity).conflict,'another tab must not overwrite a newer revision');
-assert(saveCloudGame('player',2,'重複',successor,0).conflict,'the same dynasty must not acquire a second slot');
+const restarted=cloudPayload('run_restart','dynasty_restart',1);
+assert(saveCloudGame('player',1,'重開',restarted,2,'run_heir',synced.slotIdentity,'restart-a').conflict,
+  'an occupied slot must reject a different dynasty without explicit replacement');
+assert(saveCloudGame('player',1,'重開',restarted,2,'run_heir','wrong-identity','restart-a',true).conflict,
+  'explicit replacement must reject a stale slot identity');
+const restartedSave=saveCloudGame('player',1,'重開',restarted,2,'run_heir',synced.slotIdentity,'restart-a',true);
+assert(restartedSave.ok&&restartedSave.revision===3&&restartedSave.slotIdentity===synced.slotIdentity&&
+  loadCloudSave('player',1,3,restartedSave.slotIdentity).payload.gameState.gameId==='run_restart',
+  'explicit same-slot replacement must atomically install the new dynasty and preserve slot identity');
+const replayedRestart=saveCloudGame('player',1,'重開',restarted,2,'run_heir',synced.slotIdentity,'restart-a',true);
+assert(replayedRestart.ok&&replayedRestart.payload.gameState.gameId==='run_restart',
+  'retrying a completed replacement must return the committed snapshot');
+assert(saveCloudGame('player',1,'其他',cloudPayload('run_other','dynasty_other',1),2,'run_heir',synced.slotIdentity,'restart-b',true).conflict,
+  'a stale replacement revision must not overwrite the committed new game');
+assert(saveCloudGame('player',2,'重複',restarted,0).conflict,'the same dynasty must not acquire a second slot');
 const fresh=cloudPayload('run_fresh','dynasty_fresh',1);
 failFlush=true;
 assert(!saveCloudGame('player',2,'新檔',fresh,0,'','','request-a').ok,'flush reply failure must be reported');
@@ -611,7 +632,7 @@ const cloudClientContext={
   cloudLatestRef:{current:{isGameStarted:true,gameState:successor.gameState}},
   cloudContextRef:{current:{}},cloudSyncBlockedRef:{current:false},cloudDirtyRef:{current:false},
   saveCloudBinding:binding=>clientWrites.push(['binding',binding]),
-  setCloudSlot:slot=>clientWrites.push(['slot',slot]),setCloudGuard:guard=>clientWrites.push(['guard',guard]),
+  setCloudSlot:slot=>clientWrites.push(['slot',slot]),setCloudGuard:guard=>clientWrites.push(['guard',guard]),setCloudSyncPhase:phase=>clientWrites.push(['phase',phase]),
   setGameState:state=>clientWrites.push(['game',state])
 };
 for(const name of ['BetaPortraitAssignments','Logs','IsGameStarted','CurrentView','CurrentEvent','YearReport','ShowVictoryModal',
