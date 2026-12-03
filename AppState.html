@@ -228,6 +228,7 @@
         }[cloudSyncPhase]||{label:'未同步',className:'bg-amber-500 text-stone-950'};
         const cloudLatestRef = useRef({isGameStarted,gameState,logs,betaPortraitAssignments});
         const cloudContextRef = useRef({token:'',slot:null,revision:0,name:''});
+        const cloudClockOffsetRef=useRef(Number.isFinite(Number(initialCloudBinding?.clockOffsetMs))?Number(initialCloudBinding.clockOffsetMs):null);
         const cloudDirtyRef = useRef(false);
         const cloudTimerRef = useRef(null);
         const cloudWritingRef = useRef(false);
@@ -281,8 +282,11 @@
             const wasActive=cloudContextRef.current.slot===binding.slot&&!cloudSyncBlockedRef.current;
             const dirty=!!binding.dirty||slot.gameId!==String(local.gameState.gameId);
             const needsSync=dirty&&!wasActive;
-            if(dirty!==!!binding.dirty||binding.slotIdentity!==slot.slotIdentity||binding.dynastyId!==slot.dynastyId||binding.gameId!==slot.gameId){
-                saveCloudBinding({...binding,slotIdentity:slot.slotIdentity,dynastyId:slot.dynastyId,gameId:slot.gameId,dirty});
+            const clockOffsetMs=cloudClockOffsetRef.current;
+            if(dirty!==!!binding.dirty||binding.slotIdentity!==slot.slotIdentity||binding.dynastyId!==slot.dynastyId||binding.gameId!==slot.gameId||
+                (Number.isFinite(clockOffsetMs)&&binding.clockOffsetMs!==clockOffsetMs)){
+                saveCloudBinding({...binding,slotIdentity:slot.slotIdentity,dynastyId:slot.dynastyId,gameId:slot.gameId,dirty,
+                    ...(Number.isFinite(clockOffsetMs)?{clockOffsetMs}: {})});
             }
             setCloudSlot(slot.slot);setCloudRevision(slot.revision);setCloudName(slot.name);setCloudSavedAt(slot.updatedAt||'');
             cloudContextRef.current={token,slot:slot.slot,revision:slot.revision,name:slot.name};
@@ -585,6 +589,8 @@
             try{
                 const result=await qingCloudGas('listCloudSaves',token);
                 if(generation!==cloudListGenerationRef.current)return null;
+                const serverNow=Number(result.serverNow);
+                if(Number.isFinite(serverNow))cloudClockOffsetRef.current=Date.now()-serverNow;
                 setCloudUser(result.user||null);
                 const bySlot=new Map((Array.isArray(result.slots)?result.slots:[]).map(item=>[Number(item.slot),item]));
                 setCloudSlots(Array.from({length:Number(cloudConfig.maxSlots)||5},(_,index)=>bySlot.get(index+1)||{slot:index+1,empty:true}));
@@ -750,10 +756,13 @@
             cloudListGenerationRef.current+=1;
             setCloudSlots(previous=>previous.map(item=>item.slot===record.slot?record:item));
         };
-        const cloudBindingFor=record=>({
-            userId:cloudUser.id,slot:record.slot,revision:record.revision,name:record.name,
-            slotIdentity:record.slotIdentity,dynastyId:record.dynastyId,gameId:record.gameId,dirty:false
-        });
+        const cloudBindingFor=record=>{
+            const serverNow=Number(record.serverNow);
+            if(Number.isFinite(serverNow))cloudClockOffsetRef.current=Date.now()-serverNow;
+            return {userId:cloudUser.id,slot:record.slot,revision:record.revision,name:record.name,
+                slotIdentity:record.slotIdentity,dynastyId:record.dynastyId,gameId:record.gameId,dirty:false,
+                ...(Number.isFinite(cloudClockOffsetRef.current)?{clockOffsetMs:cloudClockOffsetRef.current}: {})};
+        };
         const bindCloudRecord=(record,binding)=>{
             saveCloudBinding(binding);
             cloudContextRef.current={token:cloudToken,slot:record.slot,revision:record.revision,name:record.name};
@@ -799,29 +808,83 @@
             setTimeout(()=>{cloudPauseRef.current=false;},150);
         };
 
+        const compareLocalAndCloudProgress = slotRecord => {
+            const binding=cloudBindingRef.current;
+            const localSave=readAutoSave();
+            const localSavedAt=Number(localSave?.savedAt)||0;
+            const cloudSavedAt=Number(slotRecord.updatedAt)||0;
+            const clockOffsetMs=Number(binding?.clockOffsetMs);
+            const adjustedLocalSavedAt=Number.isFinite(clockOffsetMs)?localSavedAt-clockOffsetMs:0;
+            const localDirty=!!cloudDirtyRef.current||!!binding?.dirty;
+            const sameRevision=Number(binding?.revision)===Number(slotRecord.revision);
+            const cloudAdvanced=Number(slotRecord.revision)>Number(binding?.revision||0);
+            const estimatedServerNow=Number.isFinite(clockOffsetMs)?Date.now()-clockOffsetMs:0,futureLimit=estimatedServerNow+5*60*1000;
+            const comparableTimes=adjustedLocalSavedAt>0&&cloudSavedAt>0&&adjustedLocalSavedAt<=futureLimit&&cloudSavedAt<=futureLimit&&Math.abs(adjustedLocalSavedAt-cloudSavedAt)>30000;
+            let recommended='uncertain',reason='兩份進度的時間太接近或裝置時間無法可靠核對，請自行選擇。';
+            if(localDirty&&sameRevision){
+                recommended='local';reason='雲端 revision 未改變，本機是在同一份雲端版本上繼續遊玩，因此本機較新。';
+            }else if(!localDirty&&cloudAdvanced){
+                recommended='cloud';reason='本機沒有新變更，而雲端 revision 已增加，因此雲端較新。';
+            }else if(localDirty&&cloudAdvanced&&comparableTimes){
+                recommended=adjustedLocalSavedAt>cloudSavedAt?'local':'cloud';
+                reason=`本機與雲端都曾修改，依最後儲存時間判定${recommended==='local'?'本機':'雲端'}較新。`;
+            }else if(localDirty&&!cloudAdvanced){
+                recommended='local';reason='本機有未同步變更，雲端沒有較新的 revision，因此本機較新。';
+            }
+            const format=value=>value?new Date(value).toLocaleString('zh-TW',{hour12:false}):'時間未記錄';
+            return {recommended,reason,localSavedAt,cloudSavedAt,
+                localSummary:`本機：${gameState.eraName||'本朝'}${gameState.year||1}年・${gameState.playerName||'皇帝'}・國庫 ${Math.floor(Number(gameState.treasury)||0)}・${format(localSavedAt)}`,
+                cloudSummary:`雲端：${slotRecord.eraName||'年號未記錄'}${slotRecord.year||1}年・${slotRecord.emperorName||'皇帝未記錄'}・國庫 ${Math.floor(Number(slotRecord.treasury)||0)}・${format(cloudSavedAt)}`};
+        };
+
         const loadCloudSlot = async slotRecord => {
             if(!cloudToken||!cloudUser||slotRecord.empty||slotRecord.status==='review'||cloudActionRef.current)return;
             const recoverLocal=slotRecord.status==='recoverable';
             const actionLabel=recoverLocal?'恢復到本機':'讀取雲端存檔';
-            beginCloudAction(`正在${actionLabel}（槽位 ${slotRecord.slot}）…`);
             try{
                 if(cloudWritingRef.current)throw new Error('同步進行中，請等候完成後再讀取。');
                 let confirmed=false;
                 if(isGameStarted&&cloudBindingMatches(cloudBindingRef.current,gameState)&&
                     (cloudDirtyRef.current||cloudBindingRef.current.dirty)){
-                    let choice=await requestGameConfirm(
-                        `本機有尚未同步的進度。${recoverLocal?'恢復此存檔':'讀取雲端'}會以整份雲端資料取代目前本機進度，不會自動合併。\n\n可直接捨棄本機進度繼續；下載備份只是選用，不是必要步驟。`,
-                        {title:'選擇要保留的進度',cancelLabel:'保留本機',thirdLabel:'下載備份（選用）',confirmLabel:recoverLocal?'捨棄並恢復':'捨棄並讀取'});
-                    if(choice==='third'){
-                        handleDownloadBackup();
-                        choice=await requestGameConfirm('備份已下載。若要改用雲端資料，請再次確認；否則可保留目前本機進度。',{title:actionLabel,cancelLabel:'保留本機',confirmLabel:recoverLocal?'捨棄並恢復':'捨棄並讀取'});
+                    const binding=cloudBindingRef.current;
+                    const canOverwrite=!recoverLocal&&String(binding.userId)===String(cloudUser.id)&&Number(binding.slot)===Number(slotRecord.slot)&&binding.slotIdentity===slotRecord.slotIdentity;
+                    if(canOverwrite){
+                        const comparison=compareLocalAndCloudProgress(slotRecord);
+                        const recommendedLabel=comparison.recommended==='local'?'本機':comparison.recommended==='cloud'?'雲端':'無法自動判定';
+                        const primarySide=comparison.recommended==='local'?'local':'cloud';
+                        let choice;
+                        do{
+                            choice=await requestGameConfirm(
+                                `${comparison.localSummary}\n${comparison.cloudSummary}\n\n建議保留：${recommendedLabel}\n${comparison.reason}\n\n系統會以整份較新進度覆蓋較舊進度，不會逐欄合併。你仍可改選另一份。`,
+                                {title:'選擇要保留的進度',cancelLabel:'取消',thirdLabel:'下載備份（選用）',
+                                    alternateLabel:primarySide==='local'?'改用雲端進度':'改用本機進度',
+                                    confirmLabel:comparison.recommended==='local'?'使用較新的本機進度':comparison.recommended==='cloud'?'使用較新的雲端進度':'使用雲端進度'});
+                            if(choice==='third')handleDownloadBackup();
+                        }while(choice==='third');
+                        if(!choice)return;
+                        const selectedSide=choice===true?primarySide:primarySide==='local'?'cloud':'local';
+                        if(selectedSide==='local'){
+                            await overwriteCloudSlotFromLocal(slotRecord,true);
+                            return;
+                        }
+                        confirmed=true;
+                    }else{
+                        let choice=await requestGameConfirm(
+                            `本機有尚未同步的進度。${recoverLocal?'恢復此存檔':'讀取雲端'}會以整份雲端資料取代目前本機進度，不會自動合併。\n\n可直接捨棄本機進度繼續；下載備份只是選用，不是必要步驟。`,
+                            {title:'選擇要保留的進度',cancelLabel:'保留本機',thirdLabel:'下載備份（選用）',confirmLabel:recoverLocal?'捨棄並恢復':'捨棄並讀取'});
+                        if(choice==='third'){
+                            handleDownloadBackup();
+                            choice=await requestGameConfirm('備份已下載。若要改用雲端資料，請再次確認；否則可保留目前本機進度。',{title:actionLabel,cancelLabel:'保留本機',confirmLabel:recoverLocal?'捨棄並恢復':'捨棄並讀取'});
+                        }
+                        confirmed=choice===true;
+                        if(!confirmed)return;
                     }
-                    confirmed=choice===true;
-                    if(!confirmed)return;
                 }
                 if((isGameStarted||recoverLocal)&&!confirmed&&!await requestGameConfirm(
                     recoverLocal?`將「${slotRecord.name}」恢復成這台裝置的本機進度。原雲端存檔會保留。是否繼續？`:
                         `讀取「${slotRecord.name}」會切換目前遊戲。是否繼續？`,{title:actionLabel}))return;
+                if(cloudActionRef.current)return;
+                beginCloudAction(`正在${actionLabel}（槽位 ${slotRecord.slot}）…`);
                 // 如果目前槽位在讀取前剛同步，清單上的版本可使用該次已確認的新版本。
                 const current=cloudBindingRef.current;
                 const revision=!recoverLocal&&current?.slotIdentity===slotRecord.slotIdentity&&current.slot===slotRecord.slot
@@ -837,10 +900,10 @@
                 const result=await refreshCloudSlots(cloudToken).catch(()=>null);
                 if(result&&error.conflict)restoreCloudBinding(result,cloudToken);
                 showMessage(error.message||'雲端讀取失敗，目前進度未變更','error');
-            }finally{setBlockingLoadMessage('');endCloudAction();}
+            }finally{setBlockingLoadMessage('');if(cloudActionRef.current)endCloudAction();}
         };
 
-        const overwriteCloudSlotFromLocal = async slotRecord => {
+        const overwriteCloudSlotFromLocal = async (slotRecord,skipSummaryConfirm=false) => {
             const binding=cloudBindingRef.current;
             if(!cloudToken||!cloudUser||!isGameStarted||!binding||cloudActionRef.current)return;
             if(String(binding.userId)!==String(cloudUser.id)||Number(binding.slot)!==Number(slotRecord.slot)){
@@ -848,8 +911,7 @@
             }
             const localSummary=`本機：${gameState.eraName||'本朝'}${gameState.year||1}年・${gameState.playerName||'皇帝'}・國庫 ${Math.floor(Number(gameState.treasury)||0)}`;
             const remoteSummary=`雲端：${slotRecord.eraName||'年號未記錄'}${slotRecord.year||1}年・${slotRecord.emperorName||'皇帝未記錄'}・國庫 ${Math.floor(Number(slotRecord.treasury)||0)}`;
-            const first=await requestGameConfirm(`${localSummary}\n${remoteSummary}\n\n這會把「整份本機進度」寫入原槽位，不會與雲端欄位自動合併。雲端版本若已再次改變，系統會停止覆蓋。`,{title:`以本機進度覆蓋槽位 ${slotRecord.slot}`,cancelLabel:'取消',confirmLabel:'繼續核對'});
-            if(!first)return;
+            if(!skipSummaryConfirm&&!await requestGameConfirm(`${localSummary}\n${remoteSummary}\n\n這會把「整份本機進度」寫入原槽位，不會與雲端欄位自動合併。雲端版本若已再次改變，系統會停止覆蓋。`,{title:`以本機進度覆蓋槽位 ${slotRecord.slot}`,cancelLabel:'取消',confirmLabel:'繼續核對'}))return;
             if(slotRecord.dynastyId!==cloudDynastyId(gameState)&&!await requestGameConfirm(`槽位 ${slotRecord.slot} 目前是「${slotRecord.name||'另一個王朝'}」，與本機王朝不同。確定要永久以本機進度取代？`,{title:'再次確認取代不同王朝',cancelLabel:'取消',confirmLabel:'確認覆蓋'}))return;
             beginCloudAction(`正在以本機進度覆蓋槽位 ${slotRecord.slot}…`);
             setBlockingLoadMessage('正在核對版本並寫入雲端，完成前不會刪除本機進度…');

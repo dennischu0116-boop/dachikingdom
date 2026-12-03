@@ -465,7 +465,7 @@ function listCloudSaves(sessionToken) {
         try { slots.push(qcsReadFile_(matches[0], false).record); }
         catch (error) { slots.push(qcsNeedsReview_(slot, error.reviewCode ? error.message : undefined)); }
       }
-      return { ok:true, user:{id:user.id, name:user.name}, slots };
+      return { ok:true, user:{id:user.id, name:user.name}, slots, serverNow:Date.now() };
     });
   });
 }
@@ -484,12 +484,12 @@ function loadCloudSave(sessionToken, slot, expectedRevision, expectedIdentity, r
           (recoverLocal === true && (!expectedIdentity || expectedRevision == null))) {
         return qcsConflict_('槽位的復原狀態已變更，請重新整理後再操作。');
       }
-      return { ok:true, userId:user.id, ...current.record, payload:current.payload };
+      return { ok:true, userId:user.id, ...current.record, payload:current.payload, serverNow:Date.now() };
     });
   });
 }
 function qcsSaveReply_(record, userId) {
-  return { ok:true, userId, ...record, summary:record };
+  return { ok:true, userId, ...record, summary:record, serverNow:Date.now() };
 }
 function saveCloudGame(sessionToken, slot, name, payload, expectedRevision, expectedGameId, expectedIdentity, creationId, replaceExisting) {
   return qcsResult_(() => {

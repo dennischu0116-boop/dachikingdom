@@ -64,12 +64,37 @@ assert(read('ClientContent.html').includes("version:'v1.6.1'")&&
 assert(read('AppState.html').includes("synced:{label:'資料已同步'")&&
   read('AppModals.html').includes('以本機進度覆蓋雲端')&&read('AppModals.html').includes('下載本機備份＝選用匯出'),
   'cloud save status, overwrite action, or button explanation is missing');
-assert(read('AppState.html').includes("thirdLabel:'下載備份（選用）'")&&read('AppState.html').includes("confirmLabel:recoverLocal?'捨棄並恢復':'捨棄並讀取'")&&
-  !read('AppState.html').includes('請確認備份已下載'), 'cloud loading must allow direct discard without forcing a backup');
+assert(read('AppState.html').includes("thirdLabel:'下載備份（選用）'")&&read('AppState.html').includes("alternateLabel:primarySide==='local'?'改用雲端進度':'改用本機進度'")&&
+  read('AppState.html').includes('compareLocalAndCloudProgress(slotRecord)')&&read('ClientShell.html').includes("onResolve('alternate')")&&
+  !read('AppState.html').includes('請確認備份已下載'), 'cloud loading must compare both snapshots and allow either one without forcing a backup');
 assert(read('AppWarAndMain.html').includes('blockingLoadMessage&&<AppLoadingScreen')&&read('ClientShell.html').includes('正在讀取並驗證備份檔')&&
   read('AppWarAndMain.html').includes('replacingCloudSlot={!!pendingCloudReplace}'), 'save loading overlay or same-slot restart flow is missing');
 assert(read('CodeSave.js').includes('campaignRulesVersion: qcsCampaignRulesVersion_(g)')&&read('CodeSave.js').includes('QCS_CAMPAIGN_RULES_INTRODUCED_AT_'), 'cloud slot summary does not apply the legacy dynasty war-rules migration');
 const stateSource=read('AppState.html'),warSource=read('AppWarAndMain.html');
+const comparisonStart=stateSource.indexOf('        const compareLocalAndCloudProgress =');
+const comparisonEnd=stateSource.indexOf('        const loadCloudSlot =',comparisonStart);
+assert(comparisonStart>=0&&comparisonEnd>comparisonStart,'cloud progress comparison helper is missing');
+let comparisonSavedAt=200000;
+const comparisonContext={
+  cloudBindingRef:{current:{revision:2,dirty:true,clockOffsetMs:0}},cloudDirtyRef:{current:true},
+  readAutoSave:()=>({savedAt:comparisonSavedAt}),
+  gameState:{eraName:'本機朝',year:8,playerName:'本機帝',treasury:600}
+};
+vm.createContext(comparisonContext);
+vm.runInContext(`${stateSource.slice(comparisonStart,comparisonEnd)}\nglobalThis.__compare=compareLocalAndCloudProgress;`,comparisonContext);
+const comparisonSlot={revision:2,updatedAt:100000,eraName:'雲端朝',year:7,emperorName:'雲端帝',treasury:500};
+assert(comparisonContext.__compare(comparisonSlot).recommended==='local','a dirty local save based on the same cloud revision must be newer');
+comparisonContext.cloudBindingRef.current.revision=2;
+assert(comparisonContext.__compare({...comparisonSlot,revision:3}).recommended==='local','when both changed, a later local save must be recommended');
+comparisonSavedAt=100000;
+assert(comparisonContext.__compare({...comparisonSlot,revision:3,updatedAt:200000}).recommended==='cloud','when both changed, a later cloud save must be recommended');
+comparisonSavedAt=210000;
+assert(comparisonContext.__compare({...comparisonSlot,revision:3,updatedAt:200000}).recommended==='uncertain','near-equal timestamps must require an explicit player choice');
+delete comparisonContext.cloudBindingRef.current.clockOffsetMs;comparisonSavedAt=300000;
+assert(comparisonContext.__compare({...comparisonSlot,revision:3,updatedAt:100000}).recommended==='uncertain','missing server clock calibration must not guess which device is newer');
+comparisonContext.cloudBindingRef.current.clockOffsetMs=0;
+comparisonContext.cloudDirtyRef.current=false;comparisonContext.cloudBindingRef.current.dirty=false;
+assert(comparisonContext.__compare({...comparisonSlot,revision:3}).recommended==='cloud','an unchanged local save must follow a newer cloud revision');
 const rulesSource=read('ClientRules.html');
 const grainReliefRule=rulesSource.match(/const calculateGrainReliefCost = population => [^\n]+;/)?.[0];
 assert(grainReliefRule,'population-scaled grain-relief cost rule is missing');
@@ -630,7 +655,7 @@ const cloudClientContext={
   cloudPauseRef:{current:false}, setTimeout(){}, cancelCloudNewGame(){},
   cloudBindingRef:{current:{userId:'player',slot:1,revision:1,gameId:'run_old',dirty:false}},
   cloudLatestRef:{current:{isGameStarted:true,gameState:successor.gameState}},
-  cloudContextRef:{current:{}},cloudSyncBlockedRef:{current:false},cloudDirtyRef:{current:false},
+  cloudContextRef:{current:{}},cloudClockOffsetRef:{current:0},cloudSyncBlockedRef:{current:false},cloudDirtyRef:{current:false},
   saveCloudBinding:binding=>clientWrites.push(['binding',binding]),
   setCloudSlot:slot=>clientWrites.push(['slot',slot]),setCloudGuard:guard=>clientWrites.push(['guard',guard]),setCloudSyncPhase:phase=>clientWrites.push(['phase',phase]),
   setGameState:state=>clientWrites.push(['game',state])
