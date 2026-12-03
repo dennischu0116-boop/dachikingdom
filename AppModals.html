@@ -274,7 +274,7 @@
                 ?CHALLENGE_DEBUFFS.flatMap(item=>{const rank=Number(entry.challengeConfig?.[item.id])||0;return rank?[`${item.name}${['Ⅰ','Ⅱ','Ⅲ'][rank-1]}：${item.description}`]:[]}) : [];
             const leaderboardAvatar=entry=>{
                 const id=String(entry.gameId||''),kind=String(entry.avatarKind||'');
-                const cacheKey=`${leaderboardRulesVersion}:${id}`;
+                const cacheKey=`${leaderboardMode}:${leaderboardRulesVersion}:${id}`;
                 if(id&&id===String(gameState.gameId||''))return <EmperorAvatar avatar={gameState.emperorAvatar} assets={gameState.emperorAvatarAssets} label={`${entry.name||'玩家'}頭像`} className="w-28 h-28 rounded-xl border-2 border-amber-400"/>;
                 if(kind==='custom'){
                     const value=leaderboardAvatarCache[cacheKey];

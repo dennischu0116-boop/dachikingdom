@@ -995,13 +995,21 @@ assert(state.includes('setBetaPortraitAssignments(normalized.betaPortraitAssignm
 assert(!state.includes('圖片測試版已停用排行榜連線'), 'beta leaderboard guard remains');
 assert(!read('AppWarAndMain.html').includes('圖片效能實驗室'), 'image performance lab remains in player UI');
 assert(state.includes('...emperorLeaderboardAvatarPayload(stateToSave)'), 'leaderboard submission omits emperor avatar');
-assert(state.includes("submitScore(gameState, true,()=>loadLeaderboard(mode,rulesVersion))") && state.includes('else if (showLeaderboard) loadLeaderboard(leaderboardMode,leaderboardRulesVersion)'), 'leaderboard refresh must sync once without recursion');
+assert(state.includes('leaderboardRequestRef=useRef(0)')&&state.includes('requestId!==leaderboardRequestRef.current')&&
+  state.includes('loadLeaderboard(mode,rulesVersion,requestId)')&&state.includes('else if (showLeaderboard) loadLeaderboard(leaderboardMode,leaderboardRulesVersion)'),
+  'leaderboard refresh must ignore stale mode responses and sync once without recursion');
+assert(state.includes("localStorage.getItem('qing_leaderboard_migrated_v1')")&&
+  state.includes("r.gameMode!=='challenge'")&&state.includes("snapshot.gameState.gameMode!=='challenge'"),
+  'legacy leaderboard migration must run once and exclude challenge saves');
 assert(state.includes('submitScore(next,true)'), 'avatar changes must immediately update the leaderboard');
 assert(read('AppModals.html').includes("id===String(gameState.gameId||'')") && read('AppModals.html').includes('assets={gameState.emperorAvatarAssets}'), 'current leaderboard entry must use the local avatar');
 const leaderboardServer=read('程式碼.js');
 assert(leaderboardServer.includes("'avatarKind', 'avatarValue'"), 'leaderboard avatar columns are missing');
 assert(leaderboardServer.includes('function getLeaderboardAvatar(gameId)'), 'on-demand leaderboard avatar endpoint is missing');
 assert(leaderboardServer.includes("const QING_CHALLENGE_SHEET_NAME = '挑戰模式排行榜'")&&leaderboardServer.includes('function submitChallengeLeaderboardScore_'), 'independent challenge leaderboard is missing');
+assert(leaderboardServer.includes('challengeLeaderboardKeys_')&&leaderboardServer.includes('removeStandardLeaderboardRecord_')&&
+  leaderboardServer.includes("gameMode:gameMode==='challenge'?'challenge':'standard"),
+  'leaderboard mode isolation, contaminated-row cleanup, or public mode labels are missing');
 assert(leaderboardServer.includes("'campaignRulesVersion', 'campaignCompletedStages'")&&leaderboardServer.includes('record.campaignRulesVersion===rulesVersion'), 'legacy and campaign leaderboard records are not separated');
 assert(state.includes("gameMode:stateToSave.gameMode==='challenge'?'challenge':'standard'")&&state.includes('challengeConfig:stateToSave.gameMode'), 'challenge leaderboard payload is missing');
 assert(state.includes('campaignCompletedStages:campaignCompletedStageCount(stateToSave)')&&state.includes('dynastyWinYears:stateToSave.unificationGameId===stateToSave.gameId'), 'campaign leaderboard payload is missing');
@@ -1063,6 +1071,38 @@ const repairedRow=leaderboardContext.rowToObject_(leaderboardRows[0]);
 assert(repairedSubmission.ok&&leaderboardRows.length===1&&repairedRow.campaignRulesVersion===0&&
   repairedRow.years===11&&repairedRow.maxTreasury===2500&&repairedRow.campaignCompletedStages===0,
   'submitting a legacy score must physically merge and remove duplicate leaderboard rows');
+const mixedId='run_1797000000000_mixed',standardId='run_1797000000000_standard';
+const mixedStandard=leaderboardContext.normalizeScore_({...campaignScore,gameId:mixedId,dynastyId:`dynasty_${mixedId}`,maxTreasury:9000});
+const legitimateStandard=leaderboardContext.normalizeScore_({...campaignScore,gameId:standardId,dynastyId:`dynasty_${standardId}`,maxTreasury:8000});
+leaderboardRows.push(leaderboardContext.scoreToRow_(mixedStandard),leaderboardContext.scoreToRow_(legitimateStandard));
+const mixedChallenge=leaderboardContext.normalizeChallengeScore_({...campaignScore,gameId:mixedId,dynastyId:`dynasty_${mixedId}`,gameMode:'challenge',challengeConfig:{income:1},maxTreasury:9000});
+const challengeRows=[leaderboardContext.challengeScoreToRow_(mixedChallenge)];
+const challengeSheet={
+  getLastRow:()=>challengeRows.length+1,
+  getRange:(start,column,count,width)=>({
+    getValues:()=>challengeRows.slice(start-2,start-2+count).map(row=>row.slice(column-1,column-1+width)),
+    setValues:([row])=>{challengeRows[start-2]=[...row];}
+  }),
+  appendRow:row=>challengeRows.push([...row]),
+  deleteRow:row=>challengeRows.splice(row-2,1)
+};
+leaderboardContext.getChallengeLeaderboardSheet_=()=>challengeSheet;
+const isolatedStandard=leaderboardContext.getLeaderboard('', 'standard', 1);
+const isolatedChallenge=leaderboardContext.getLeaderboard('', 'challenge', 1);
+assert(isolatedStandard.ok&&!isolatedStandard.data.some(record=>record.gameId===mixedId)&&
+  isolatedStandard.data.some(record=>record.gameId===standardId)&&isolatedStandard.data.every(record=>record.gameMode==='standard'),
+  'standard leaderboard must hide records that also exist in the challenge sheet');
+assert(isolatedChallenge.ok&&isolatedChallenge.data.some(record=>record.gameId===mixedId)&&
+  isolatedChallenge.data.every(record=>record.gameMode==='challenge'),
+  'challenge leaderboard must return only mode-labeled challenge records');
+const challengeResubmission=leaderboardContext.submitChallengeLeaderboardScore_({...campaignScore,gameId:mixedId,dynastyId:`dynasty_${mixedId}`,gameMode:'challenge',challengeConfig:{income:1},maxTreasury:9500});
+assert(challengeResubmission.ok&&challengeResubmission.removedStandardRecords===1&&
+  !leaderboardRows.some(row=>leaderboardContext.rowToObject_(row).gameId===mixedId),
+  'challenge resubmission must physically remove the same record from the standard sheet');
+const rowsBeforeRejectedImport=leaderboardRows.length;
+const rejectedImport=leaderboardContext.importExistingLeaderboardScores([{...campaignScore,gameId:'run_rejected_challenge',gameMode:'challenge',challengeConfig:{income:1}}]);
+assert(rejectedImport.ok&&rejectedImport.skipped===1&&leaderboardRows.length===rowsBeforeRejectedImport,
+  'legacy import must reject challenge-mode records instead of writing them to the standard sheet');
 assert(read('ClientCore.html').includes("{id:'recruitment',name:'募兵困難'")&&read('ClientCore.html').includes('calculateChallengePoints'), 'challenge rules are missing');
 assert(read('ClientShell.html').includes('fullCanvas.width=256')&&read('ClientShell.html').includes('boardCanvas.width=96'), 'avatar upload resize rules are missing');
 

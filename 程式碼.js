@@ -516,9 +516,31 @@ function collapseLeaderboardRecords_(records) {
   return [...byKey.values()];
 }
 
-function publicLeaderboardRecord_(record) {
+function leaderboardRecordKey_(record) {
+  return `${Number(record&&record.campaignRulesVersion)===0?0:1}:${String(record&&record.gameId||'')}`;
+}
+
+function challengeLeaderboardKeys_() {
+  const sheet=getChallengeLeaderboardSheet_(),last=sheet.getLastRow();
+  if(last<=1)return new Set();
+  return new Set(sheet.getRange(2,1,last-1,QING_CHALLENGE_HEADERS.length).getValues()
+    .map(challengeRowToObject_).filter(record=>record.gameId).map(leaderboardRecordKey_));
+}
+
+function removeStandardLeaderboardRecord_(gameId,rulesVersion) {
+  const sheet=getLeaderboardSheet_(),last=sheet.getLastRow();
+  if(last<=1)return 0;
+  const target=`${Number(rulesVersion)===0?0:1}:${String(gameId||'')}`;
+  const rows=sheet.getRange(2,1,last-1,QING_HEADERS.length).getValues();
+  const indexes=[];
+  rows.forEach((row,index)=>{if(leaderboardRecordKey_(rowToObject_(row))===target)indexes.push(index);});
+  indexes.sort((a,b)=>b-a).forEach(index=>sheet.deleteRow(index+2));
+  return indexes.length;
+}
+
+function publicLeaderboardRecord_(record,gameMode) {
   return {...record, avatarValue:record.avatarKind === 'custom' ? '' : record.avatarValue,
-    hasCustomAvatar:record.avatarKind === 'custom'};
+    hasCustomAvatar:record.avatarKind === 'custom',gameMode:gameMode==='challenge'?'challenge':'standard'};
 }
 
 /** 每次年末、勝利或駕崩更新同一局；多使用者同時提交時加鎖。 */
@@ -584,7 +606,8 @@ function submitChallengeLeaderboardScore_(input) {
       sheet.getRange(matchingIndexes[0]+2,1,1,QING_CHALLENGE_HEADERS.length).setValues([challengeScoreToRow_(merged)]);
       matchingIndexes.slice(1).sort((a,b)=>b-a).forEach(index=>sheet.deleteRow(index+2));
     }else sheet.appendRow(challengeScoreToRow_(incoming));
-    SpreadsheetApp.flush();return {ok:true,updated:true};
+    const removedStandardRecords=removeStandardLeaderboardRecord_(incoming.gameId,incoming.campaignRulesVersion);
+    SpreadsheetApp.flush();return {ok:true,updated:true,removedStandardRecords};
   }catch(error){
     console.error('submitChallengeLeaderboardScore_: '+error);
     return {ok:false,error:String(error.message||error)};
@@ -601,7 +624,9 @@ function getLeaderboard(playerGameId) {
     const last = sheet.getLastRow();
     if (last <= 1) return { ok: true, data: [], mine: {} };
     const values = sheet.getRange(2, 1, last - 1, QING_HEADERS.length).getValues();
-    const all = collapseLeaderboardRecords_(values.map(rowToObject_)).filter(record => record.gameId&&record.campaignRulesVersion===rulesVersion);
+    const challengeKeys=challengeLeaderboardKeys_();
+    const all = collapseLeaderboardRecords_(values.map(rowToObject_)).filter(record =>
+      record.gameId&&record.campaignRulesVersion===rulesVersion&&!challengeKeys.has(leaderboardRecordKey_(record)));
     const worldYears = record => record.campaignRulesVersion===1
       ? (record.dynastyWinYears>0?record.dynastyWinYears:9999)
       : (record.winYears > 0 ? record.winYears : (record.years || 9999));
@@ -630,8 +655,8 @@ function getLeaderboard(playerGameId) {
       const index = rankings[key].findIndex(item => String(item.gameId) === wantedId);
       if (index >= 0) mine[key] = { rank: index + 1, record: rankings[key][index] };
     });
-    const publicMine = Object.fromEntries(Object.entries(mine).map(([key,item])=>[key,{...item,record:publicLeaderboardRecord_(item.record)}]));
-    return { ok: true, data: [...unique.values()].map(publicLeaderboardRecord_), mine: publicMine };
+    const publicMine = Object.fromEntries(Object.entries(mine).map(([key,item])=>[key,{...item,record:publicLeaderboardRecord_(item.record,'standard')}]));
+    return { ok: true, data: [...unique.values()].map(record=>publicLeaderboardRecord_(record,'standard')), mine: publicMine };
   } catch (error) {
     console.error('getLeaderboard: ' + error);
     return { ok: false, error: String(error.message || error), data: [], mine: {} };
@@ -666,8 +691,8 @@ function getChallengeLeaderboard_(playerGameId,requestedRulesVersion) {
     Object.values(rankings).flatMap(items=>items.slice(0,20)).forEach(item=>unique.set(item.gameId,item));
     const mine={},wantedId=String(playerGameId||'');
     if(wantedId)Object.keys(rankings).forEach(key=>{const index=rankings[key].findIndex(item=>String(item.gameId)===wantedId);if(index>=0)mine[key]={rank:index+1,record:rankings[key][index]};});
-    const publicMine=Object.fromEntries(Object.entries(mine).map(([key,item])=>[key,{...item,record:publicLeaderboardRecord_(item.record)}]));
-    return {ok:true,data:[...unique.values()].map(publicLeaderboardRecord_),mine:publicMine};
+    const publicMine=Object.fromEntries(Object.entries(mine).map(([key,item])=>[key,{...item,record:publicLeaderboardRecord_(item.record,'challenge')}]));
+    return {ok:true,data:[...unique.values()].map(record=>publicLeaderboardRecord_(record,'challenge')),mine:publicMine};
   }catch(error){
     console.error('getChallengeLeaderboard_: '+error);
     return {ok:false,error:String(error.message||error),data:[],mine:{}};
@@ -710,7 +735,8 @@ function importExistingLeaderboardScores(records) {
   const lock = LockService.getScriptLock();
   let locked = false;
   try {
-    const normalized = records.map(normalizeScore_);
+    const rejectedChallengeRecords=records.filter(record=>record&&record.gameMode==='challenge').length;
+    const normalized = records.filter(record=>!record||record.gameMode!=='challenge').map(normalizeScore_);
     lock.waitLock(30000);
     locked = true;
     const sheet = getLeaderboardSheet_();
@@ -719,7 +745,7 @@ function importExistingLeaderboardScores(records) {
     const keyOf=record=>`${record.campaignRulesVersion}:${record.gameId}`;
     const byId = new Map();
     current.forEach((row, i) => byId.set(keyOf(rowToObject_(row)), i));
-    let added = 0, updated = 0, skipped = 0;
+    let added = 0, updated = 0, skipped = rejectedChallengeRecords;
     normalized.forEach(incoming => {
       const recordKey=keyOf(incoming),index = byId.get(recordKey);
       if (index === undefined) {

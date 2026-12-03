@@ -182,6 +182,7 @@
         const [leaderboardAvatarCache,setLeaderboardAvatarCache]=useState({});
         const [leaderboardAvatarLoading,setLeaderboardAvatarLoading]=useState({});
         const [leaderboardAvatarErrors,setLeaderboardAvatarErrors]=useState({});
+        const leaderboardRequestRef=useRef(0);
 
         // Google OAuth2 授權碼登入與五槽雲端存檔；Session Token 僅保存在目前分頁。
         const [showCloudPanel, setShowCloudPanel] = useState(false);
@@ -1135,9 +1136,11 @@
         };
 
         // 世界排行榜：透過 Apps Script 伺服器存取 Google Sheets。
-        const loadLeaderboard = (requestedMode = leaderboardMode, requestedRulesVersion = leaderboardRulesVersion) => {
+        const loadLeaderboard = (requestedMode = leaderboardMode, requestedRulesVersion = leaderboardRulesVersion, existingRequestId = null) => {
             const mode=requestedMode==='challenge'?'challenge':'standard';
             const rulesVersion=Number(requestedRulesVersion)===0?0:CAMPAIGN_RULES_VERSION;
+            const requestId=existingRequestId??++leaderboardRequestRef.current;
+            if(requestId!==leaderboardRequestRef.current)return;
             setLeaderboardMode(mode);
             setLeaderboardRulesVersion(rulesVersion);
             setShowLeaderboard(true);
@@ -1150,17 +1153,22 @@
             }
             google.script.run
                 .withSuccessHandler(result => {
+                    if(requestId!==leaderboardRequestRef.current)return;
                     if (!result || !result.ok || !Array.isArray(result.data)) {
                         setLeaderboardError(result?.error || '排行榜回傳格式不正確');
                         setLeaderboardData([]);
                         setLeaderboardMine({});
                     } else {
-                        setLeaderboardData(result.data);
-                        setLeaderboardMine(result.mine || {});
+                        const modeData=result.data.filter(entry=>entry?.gameMode===mode);
+                        const modeMine=Object.fromEntries(Object.entries(result.mine||{}).filter(([,standing])=>standing?.record?.gameMode===mode));
+                        if(modeData.length!==result.data.length)console.warn('排行榜已排除模式不符的回傳紀錄');
+                        setLeaderboardData(modeData);
+                        setLeaderboardMine(modeMine);
                     }
                     setIsLeaderboardLoading(false);
                 })
                 .withFailureHandler(error => {
+                    if(requestId!==leaderboardRequestRef.current)return;
                     setLeaderboardError(error?.message || String(error));
                     setIsLeaderboardLoading(false);
                 })
@@ -1169,6 +1177,7 @@
         const fetchLeaderboard = (requestedMode = leaderboardMode, requestedRulesVersion = leaderboardRulesVersion) => {
             const mode=requestedMode==='challenge'?'challenge':'standard';
             const rulesVersion=Number(requestedRulesVersion)===0?0:CAMPAIGN_RULES_VERSION;
+            const requestId=++leaderboardRequestRef.current;
             setLeaderboardMode(mode);
             setLeaderboardRulesVersion(rulesVersion);
             setLeaderboardExpandedId(null);
@@ -1176,14 +1185,14 @@
             setIsLeaderboardLoading(true);
             setLeaderboardError('');
             if (isGameStarted && gameState.gameId && (gameState.gameMode==='challenge'?'challenge':'standard')===mode && typeof google !== 'undefined' && google.script?.run) {
-                submitScore(gameState, true,()=>loadLeaderboard(mode,rulesVersion));
+                submitScore(gameState, true,()=>{if(requestId===leaderboardRequestRef.current)loadLeaderboard(mode,rulesVersion,requestId);});
                 return;
             }
-            loadLeaderboard(mode,rulesVersion);
+            loadLeaderboard(mode,rulesVersion,requestId);
         };
         const toggleLeaderboardDetails=entry=>{
             const id=String(entry?.gameId||'');
-            const cacheKey=`${leaderboardRulesVersion}:${id}`;
+            const cacheKey=`${leaderboardMode}:${leaderboardRulesVersion}:${id}`;
             if(!id)return;
             const opening=String(leaderboardExpandedId)!==id;
             setLeaderboardExpandedId(opening?id:null);
@@ -1293,6 +1302,7 @@
         useEffect(() => {
             if (legacyImportRunningRef.current) return;
             if (typeof google === 'undefined' || !google.script?.run) return;
+            try { if(localStorage.getItem('qing_leaderboard_migrated_v1'))return; } catch (ignore) {}
             legacyImportRunningRef.current = true;
             let rawRecords = [];
             try {
@@ -1312,7 +1322,8 @@
                 }
                 return 'run_legacy_' + (hash >>> 0).toString(16);
             };
-            const legacyRecords = rawRecords.filter(r => r && typeof r === 'object').map(r => ({
+            const legacyRecords = rawRecords.filter(r => r && typeof r === 'object' && r.gameMode!=='challenge').map(r => ({
+                gameMode:'standard',
                 gameId: /^run_[A-Za-z0-9_-]{1,80}$/.test(String(r.gameId || '')) ? r.gameId : legacyId(r),
                 name: r.name || r.playerName || '無名氏',
                 eraName: r.eraName || '天命',
@@ -1331,7 +1342,7 @@
                 campaignRulesVersion:0
             }));
             const snapshot = readAutoSave();
-            if (snapshot?.gameState?.gameId) {
+            if (snapshot?.gameState?.gameId && snapshot.gameState.gameMode!=='challenge') {
                 const st = snapshot.gameState;
                 const peak = (arr) => (arr || []).reduce((best, v) => {
                     const score = Number(v.civil || 0) + Number(v.military || 0);
@@ -1342,6 +1353,7 @@
                 const c = st.statsHistory?.maxChild?.score >= childNow.score ? st.statsHistory.maxChild : childNow;
                 const peaks = leaderboardPeaksOf(st);
                 legacyRecords.push({
+                    gameMode:'standard',
                     gameId: st.gameId, name: st.playerName || '無名氏', eraName: st.eraName || '天命',
                     years: st.year || 1, maxMinisterScore: m.score || 0, maxMinisterName: m.name || '無',
                     maxChildScore: c.score || 0, maxChildName: c.name || '無',
@@ -1373,7 +1385,10 @@
                 }
             }
             const pending = [...new Map(legacyRecords.map(r => [`${Number(r.campaignRulesVersion)||0}:${r.gameId}`, r])).values()];
-            if (!pending.length) return;
+            if (!pending.length) {
+                try { localStorage.setItem('qing_leaderboard_migrated_v1', new Date().toISOString()); } catch (ignore) {}
+                return;
+            }
             let offset = 0;
             let fallbackMode = false;
             // 兼容尚未部署批次匯入函式的舊版 GAS 後端。
