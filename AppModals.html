@@ -519,8 +519,11 @@
                                   {yearReport.income.special > 0 && <span className="text-amber-700">蕭何「國士無雙」加成: {yearReport.income.special}</span>}
                                   {yearReport.income.tech > 0 && <span className="text-blue-600">科技加成: {yearReport.income.tech}</span>}
                                   {yearReport.challenge?.incomeLoss>0&&<span className="text-red-700 font-bold">挑戰・稅收不振: -{yearReport.challenge.incomeLoss}（-{yearReport.challenge.incomeReduction}%）</span>}
+                                  {yearReport.income.disasterLoss>0&&<span className="text-red-700">天災收入減益: -{yearReport.income.disasterLoss}</span>}
+                                  {yearReport.income.borderLoss>0&&<span className="text-sky-800">邊境危機收入減益: -{yearReport.income.borderLoss}</span>}
                               </div>
                           </div>
+                          {yearReport.crisisLosses&&<div className="rounded border border-sky-200 bg-sky-50 p-3 text-xs space-y-1"><b className="text-sm text-sky-950">天災與邊境危機分別結算</b><p>天災：收入 -{yearReport.crisisLosses.disasterIncome}兩、人口 -{formatPopulation(yearReport.crisisLosses.disasterPopulation)}萬、民心 -{yearReport.crisisLosses.disasterStability}</p><p>邊境：收入 -{yearReport.crisisLosses.borderIncome}兩、人口 -{formatPopulation(yearReport.crisisLosses.borderPopulation)}萬、民心 -{yearReport.crisisLosses.borderStability}</p></div>}
                           <div className="bg-red-50 p-3 rounded border border-red-100">
                               <h4 className="font-bold text-red-800 mb-2 flex items-center gap-2"><TrendingDown/> 歲出總計: -{yearReport.expense.total}</h4>
                               <div className="grid grid-cols-2 gap-2 text-gray-600 pl-2">

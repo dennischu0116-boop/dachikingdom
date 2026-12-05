@@ -2027,9 +2027,9 @@
             const rawTotal = subtotal + xiaoHeBonus;
             const challengeReduction=challengeValue(state,'income');
             const total = Math.floor(rawTotal*(1-challengeReduction/100));
-            return applyDisasterIncomePenalty({ base: baseIncome, pop: popTax, basePopulationTax, prov: provIncome, ministry: ministryIncome,
+            return applyBorderIncomePenalty(applyDisasterIncomePenalty({ base: baseIncome, pop: popTax, basePopulationTax, prov: provIncome, ministry: ministryIncome,
                 tech: techIncome, special: xiaoHeBonus, taxRate, rawTotal,challengeReduction,
-                challengeLoss:rawTotal-total,total },state);
+                challengeLoss:rawTotal-total,total },state),state);
         };
         // 主畫面預算與正式年結共用同一套固定收支公式；隨機事件、戰爭與尚未裁決的退休不列入預估。
         const calculateAnnualBudget = (currentState,specialState=currentState) => {
@@ -2125,7 +2125,7 @@
           if((gameState.pendingAnnualAffairs||[]).length){
               const affairEvent=annualAffairToEvent(gameState,gameState.pendingAnnualAffairs[0]);
               if(affairEvent){setCurrentEvent(affairEvent);setCurrentView('MEMORIAL');}
-              showMessage('請先處理本年度邦交進貢');return;
+              showMessage('請先處理本年度待裁定事件');return;
           }
           if(gameState.pendingRetirementPlan){showMessage('請先完成老臣告老總覽裁決');return;}
           if (gameState.pendingPalaceEvent || gameState.pendingBirthSettlement || gameState.pendingAnnualDraft ||
@@ -2253,6 +2253,10 @@
               populationEnd=disasterSettlement.state.population;
               newStability=disasterSettlement.state.stability;
               if(disasterSettlement.populationLoss||disasterSettlement.stabilityLoss)newLogsAdd.push(`【緊急政務】未解除危機本年造成民心-${disasterSettlement.stabilityLoss}、人口-${formatPopulation(disasterSettlement.populationLoss)}。`);
+              const borderSettlement=settleBorderYearlyLoss({...gameState,population:populationEnd,stability:newStability},targetDynastyYear);
+              populationEnd=borderSettlement.state.population;
+              newStability=borderSettlement.state.stability;
+              if(borderSettlement.populationLoss||borderSettlement.stabilityLoss)newLogsAdd.push(`【邊境危機】本年造成民心-${borderSettlement.stabilityLoss}、人口-${formatPopulation(borderSettlement.populationLoss)}萬。`);
               
               let newHealth = gameState.health;
               let healthDecay = gameState.age > 50 ? 3 : 1;
@@ -2326,6 +2330,9 @@
                   income: incomeData,
                   expense: { army: armyCost, palace: palaceCost, salary: salaryCost, corruption: corruptionCost, corruptionRate, tech: 0, total: totalExpenses }, 
                   net: incomeData.total - totalExpenses, academy:academy.summary,
+                  crisisLosses:{disasterIncome:incomeData.disasterLoss||0,borderIncome:incomeData.borderLoss||0,
+                      disasterPopulation:disasterSettlement.populationLoss,borderPopulation:borderSettlement.populationLoss,
+                      disasterStability:disasterSettlement.stabilityLoss,borderStability:borderSettlement.stabilityLoss},
                   ministerTraining:ministerTraining.summary,
                   taxPolicy:{rate:annualTaxRate,stability:taxPolicy.stability,populationGrowth:taxPolicy.populationGrowth},
                   challenge:gameState.gameMode==='challenge'?{points:gameState.challengePoints,tier:challengeTierOf(gameState.challengePoints).label,
@@ -2425,6 +2432,7 @@
                 beautyPity:draftCandidate?draftCandidate.nextBeautyPity:gameState.beautyPity,
                 statsHistory: newStatsHistory,
                 activeDisasters:disasterSettlement.state.activeDisasters,
+                activeBorderCrises:borderSettlement.state.activeBorderCrises,
               };
 
               // 同步解除已亡宗室官職，避免中央與地方繼續引用已故官員。
@@ -2437,7 +2445,11 @@
               const disasterGeneration=generateAnnualDisaster(nextState,nextState.dynastyYear);
               nextState=disasterGeneration.state;
               if(disasterGeneration.disaster){const def=COURT_DISASTER_MAP[disasterGeneration.disaster.type];addLog(`【緊急政務】${disasterGeneration.disaster.severity}${def.title}發生，初始損失已立即生效。`);}
-              const baselineRevenue=calculateYearlyIncome({...nextState,activeDisasters:[]}).total;
+              const borderGeneration=prepareAnnualBorderRaid(nextState,nextState.dynastyYear);
+              nextState=borderGeneration.state;
+              if(borderGeneration.affair){nextState={...nextState,pendingAnnualAffairs:[...(nextState.pendingAnnualAffairs||[]),borderGeneration.affair]};addLog(`【邊境掠奪】${borderGeneration.affair.enemyName}${BORDER_RAID_MAP[borderGeneration.affair.type].title}，待皇上裁定善後。`);}
+              if(borderGeneration.crisis)addLog(`【邊境危機】${enemyById(borderGeneration.crisis.enemyId)?.name}${BORDER_CRISIS_MAP[borderGeneration.crisis.type].title}，民心-${borderGeneration.shock}；持續損失將於下次年結開始。`);
+              const baselineRevenue=calculateYearlyIncome({...nextState,activeDisasters:[],activeBorderCrises:[]}).total;
               nextState={...nextState,courtAnnual:generateAnnualCourtEvents(nextState,nextState.dynastyYear,Math.random,baselineRevenue)};
               const achievementUpdate = checkAchievements(nextState);
               if (achievementUpdate) nextState = { ...nextState, ...achievementUpdate };
@@ -2483,8 +2495,8 @@
                       options: [{ text: "前往兵部部署所有戰線", effect: s => s }]
                   });
                   setCurrentView('MEMORIAL'); 
-              } else if (annualAffair) {
-                  setCurrentEvent(annualAffairToEvent(nextState,annualAffair));setCurrentView('MEMORIAL');
+              } else if ((nextState.pendingAnnualAffairs||[]).length) {
+                  setCurrentEvent(annualAffairToEvent(nextState,nextState.pendingAnnualAffairs[0]));setCurrentView('MEMORIAL');
               } else if (!draftOffer) {
                   // 國家事件在沒有選秀／入侵時才抽取，不覆蓋排隊的選秀。
                   // 根據設計，在國家事件發生率下調，提升日常事件機率
@@ -2885,7 +2897,7 @@
         const ensureCurrentCourtAnnual = state => {
             const year=Number(state.dynastyYear||state.year)||1;
             if(state.courtAnnual&&Number(state.courtAnnual.yearKey)===year&&Number(state.courtAnnual.baseline?.revenue)>0)return state;
-            const baselineState={...state,activeDisasters:[]};
+            const baselineState={...state,activeDisasters:[],activeBorderCrises:[]};
             const baselineRevenue=calculateYearlyIncome(baselineState).total;
             return {...state,courtAnnual:generateAnnualCourtEvents(state,year,Math.random,baselineRevenue)};
         };
@@ -2914,6 +2926,10 @@
             addDelta('民心',gameState.stability,result.state.stability,'點');
             addDelta('軍力',gameState.army,result.state.army);
             addDelta('人口',gameState.population,result.state.population,'人',true,value=>Math.round(value*10000).toLocaleString());
+            if(result.event.category==='diplomacy'){
+                const targetId=courtFindInstance(gameState.courtAnnual,gameState.courtAnnual?.pendingEvent?.instanceId)?.targetEnemyId;
+                if(targetId)addDelta(`${enemyById(targetId)?.name||'外邦'}邦交`,normalizeEnemyDiplomacy(gameState.enemyDiplomacy)[targetId]?.relation,normalizeEnemyDiplomacy(result.state.enemyDiplomacy)[targetId]?.relation,'點');
+            }
             addDelta('皇帝文治',gameState.civil,result.state.civil);
             addDelta('皇帝武力',gameState.military,result.state.military);
             addDelta('貪腐率',Number(gameState.corruptionRate)*100,Number(result.state.corruptionRate)*100,'個百分點',false,value=>Math.round(value*100)/100);
@@ -2955,6 +2971,13 @@
             if(result.error){showMessage(result.error,'error');return;}
             if(mode!=='pause')setGameState(result.state);
             addLog(`【緊急政務】${result.detail}`);
+            showMessage(result.detail,result.completed?'success':'info');
+        };
+        const handleBorderGovernance = (crisisId,mode) => {
+            const result=resolveBorderCrisisAttempt(gameState,crisisId,mode,val(10));
+            if(result.error){showMessage(result.error,'error');return;}
+            if(mode!=='pause')setGameState(result.state);
+            addLog(`【邊境危機】${result.detail}`);
             showMessage(result.detail,result.completed?'success':'info');
         };
 

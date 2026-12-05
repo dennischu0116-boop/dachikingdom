@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.6.2', 'package.json must be v1.6.2');
+assert(packageJson.version === '1.6.3', 'package.json must be v1.6.3');
 assert(manifest.version === 'v1.4.2' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.4.2');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.2"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.3"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -58,10 +58,10 @@ assert(read('AppGovernment.html').includes("{id:'investigation',label:'待調查
 assert(read('AppWarAndMain.html').includes('待調查 {(gameState.corruptionCases||[])')&&
   read('AppWarAndMain.html').includes("待裁決 {(gameState.corruptionCases||[]).filter(c=>c.status==='evidence').length}"),
   'throne corruption counts are not separated');
-assert(read('ClientContent.html').includes("version:'v1.6.2'")&&
+assert(read('ClientContent.html').includes("version:'v1.6.3'")&&
   read('ClientContent.html').includes('五類科技樹全面重製')&&read('ClientContent.html').includes('工部 - 五類科技樹')&&
   read('ClientContent.html').includes('【新版特殊武將技能】'),
-  'v1.6.2 release notes, technology manual, or special-skill manual updates are missing');
+  'v1.6.3 release notes, technology manual, or special-skill manual updates are missing');
 assert(read('AppState.html').includes("synced:{label:'資料已同步'")&&
   read('AppModals.html').includes('以本機進度覆蓋雲端')&&read('AppModals.html').includes('下載本機備份＝選用匯出'),
   'cloud save status, overwrite action, or button explanation is missing');
@@ -340,6 +340,9 @@ assert(courtSource.includes('agriculture:Math.min(.3')&&courtSource.includes('co
   courtSource.includes('capPopulation=population*.01'),
   'emergency income, stability, or population caps are missing');
 const courtContext={console,Math,Number,String,Object,Array,Set,Map,Date,
+  ENEMIES:[{id:'hui',name:'回疆'}],warEnemyDefeated:()=>false,
+  enemyById:id=>id==='hui'?{id:'hui',name:'回疆'}:null,
+  normalizeEnemyDiplomacy:raw=>({hui:{relation:raw?.hui?.relation??50}}),positiveDiplomacyGain:(state,base)=>Math.round(base*(state.zhaojun?1.1:1)),
   roundPopulation:value=>Math.round(Number(value||0)*10)/10,formatPopulation:value=>String(value),
   emperorPolicyBonus:()=>0,courtSpecialChanceBonus:()=>0,activeSpecialConsort:()=>false,challengeValue:()=>0,improvePositive:value=>Math.round(value),
   normalizeCorruptionRate:value=>Number(value)||.1,MIN_CORRUPTION_RATE:0,
@@ -347,9 +350,9 @@ const courtContext={console,Math,Number,String,Object,Array,Set,Map,Date,
   grantInventoryItem:(state,itemId)=>({...state,inventory:{...(state.inventory||{}),[itemId]:1}})};
 vm.createContext(courtContext);
 const technologySource=contentSource.slice(contentSource.indexOf('      const TECHNOLOGY_CATEGORIES ='),contentSource.indexOf('      const ACHIEVEMENTS ='));
-vm.runInContext(`${technologySource}\n${courtSource}\nglobalThis.__court={COURT_EVENTS,COURT_DISASTERS,generateAnnualCourtEvents,courtOpenNext,resolveCourtEvent,generateAnnualDisaster,applyDisasterIncomePenalty,settleDisasterYearlyLoss,TECHNOLOGIES,TECHNOLOGY_CATEGORIES,normalizeTechnologyState};`,courtContext);
+vm.runInContext(`${technologySource}\n${courtSource}\nglobalThis.__court={COURT_EVENTS,COURT_DISASTERS,generateAnnualCourtEvents,normalizeCourtAnnual,courtOpenNext,resolveCourtEvent,courtSelectDiplomacyTarget,generateAnnualDisaster,applyDisasterIncomePenalty,applyBorderIncomePenalty,settleDisasterYearlyLoss,settleBorderYearlyLoss,prepareAnnualBorderRaid,resolveBorderCrisisAttempt,normalizeActiveBorderCrises,TECHNOLOGIES,TECHNOLOGY_CATEGORIES,normalizeTechnologyState};`,courtContext);
 const court=courtContext.__court;
-assert(court.COURT_EVENTS.length===66&&court.COURT_EVENTS.filter(event=>!event.legacyOnly).length===62&&court.COURT_DISASTERS.length===10,'court tables must contain 62 current petitions, 4 legacy petitions, and 10 emergency definitions');
+assert(court.COURT_EVENTS.length===74&&court.COURT_EVENTS.filter(event=>!event.legacyOnly).length===70&&court.COURT_DISASTERS.length===10,'court tables must contain 70 current petitions, 4 legacy petitions, and 10 emergency definitions');
 assert(court.TECHNOLOGIES.length===17&&court.TECHNOLOGY_CATEGORIES.length===5&&
   court.TECHNOLOGIES.reduce((sum,technology)=>sum+technology.totalSilver,0)===80500&&
   court.TECHNOLOGIES.reduce((sum,technology)=>sum+technology.totalEnergy,0)===2475&&
@@ -361,13 +364,20 @@ assert(migratedTechnology.unlockedTechs.join(',')==='tax_reform'&&migratedTechno
   Object.keys(migratedTechnology.techProgress).length===17,'technology save migration must preserve completions, clamp progress, and add new technologies');
 const courtBase={dynastyYear:3,year:3,army:100,population:3000,energy:100,treasury:10000,stability:70,civil:60,military:60,ministers:[{id:1,name:'老臣',age:60,loyalty:70,civil:40,military:35,aptitude:50}],centralOfficials:{warMinister:1},unlockedTechs:[],techProgress:{},inventory:{}};
 const annualCourt=court.generateAnnualCourtEvents(courtBase,3,()=>.5,5000);
-assert(Object.values(annualCourt.pools).flat().length===13,'deterministic annual court allocation must produce the expected average 13 petitions');
-assert(new Set(Object.values(annualCourt.pools).flat().map(item=>item.eventId)).size===13,'annual court allocation must not duplicate an event');
+assert(Object.values(annualCourt.pools).flat().length===15,'deterministic annual court allocation must produce the expected average 15 petitions');
+assert(new Set(Object.values(annualCourt.pools).flat().map(item=>item.eventId)).size===15,'annual court allocation must not duplicate an event');
 const forcedAnnual={yearKey:3,baseline:{revenue:5000,army:100,population:3000},pools:{finance:[{instanceId:'i1',eventId:'F01',status:'hidden',energyPaid:false}],military:[],livelihood:[],governance:[],talent:[],tribute:[]},pendingEvent:null};
+assert(court.normalizeCourtAnnual(forcedAnnual,courtBase).pools.diplomacy.length===0,'old saves must keep the current-year petitions without retroactively generating diplomacy petitions');
 const openedCourt=court.courtOpenNext({...courtBase,courtAnnual:forcedAnnual},'finance',10);
 assert(openedCourt.state.energy===90&&openedCourt.state.courtAnnual.pendingEvent?.instanceId==='i1','presenting a petition must deduct energy once and persist the pending event');
 const resolvedCourt=court.resolveCourtEvent(openedCourt.state,1,()=>0);
 assert(!resolvedCourt.error&&resolvedCourt.state.courtAnnual.pendingEvent===null&&resolvedCourt.state.courtAnnual.pools.finance[0].status==='resolved','court resolution must be atomic and clear the pending event');
+const diplomacyAnnual={...forcedAnnual,pools:{...forcedAnnual.pools,finance:[],diplomacy:[{instanceId:'d1',eventId:'D01',status:'hidden',targetEnemyId:null}]}};
+const diplomacyOpened=court.courtOpenNext({...courtBase,enemyDiplomacy:{hui:{relation:97}},courtAnnual:diplomacyAnnual},'diplomacy',10);
+assert(court.resolveCourtEvent(diplomacyOpened.state,1).error,'diplomacy requires a selected target');
+const diplomacySelected=court.courtSelectDiplomacyTarget(diplomacyOpened.state,'d1','hui');
+const diplomacyResolved=court.resolveCourtEvent(diplomacySelected,1);
+assert(diplomacyResolved.state.enemyDiplomacy.hui.relation===100&&diplomacyResolved.detail.includes('邦交+3'),'diplomacy gain must stop at the relation cap');
 const unusableTechAnnual={...forcedAnnual,pools:{...forcedAnnual.pools,finance:[],talent:[{instanceId:'tech1',eventId:'T11',status:'hidden',energyPaid:false}]}};
 const allTechnologyIds=court.TECHNOLOGIES.map(technology=>technology.id);
 const skippedTechCourt=court.courtOpenNext({...courtBase,unlockedTechs:allTechnologyIds,courtAnnual:unusableTechAnnual},'talent',10);
@@ -381,6 +391,32 @@ const generatedDisaster=court.generateAnnualDisaster(courtBase,3,()=>disasterRol
 assert(generatedDisaster.disaster?.type==='E01'&&generatedDisaster.state.activeDisasters.length===1&&generatedDisaster.state.population<courtBase.population,'eligible emergency generation must persist one crisis and apply its initial loss');
 const penalizedIncome=court.applyDisasterIncomePenalty({total:1000,pop:300,prov:300},{activeDisasters:[{type:'E01',progress:0,severityMultiplier:10,affectedPopulationWan:100},{type:'E04',progress:0,severityMultiplier:10,affectedPopulationWan:100}]});
 assert(penalizedIncome.disasterLoss<=400&&penalizedIncome.total>=600,'combined emergency income loss must not exceed 40%');
+const borderState={...courtBase,enemyDiplomacy:{hui:{relation:0}},activeBorderCrises:[],pendingBattleLines:[],provinces:[{id:'p1',name:'京師',development:20}]};
+const generatedBorder=court.prepareAnnualBorderRaid(borderState,3,()=>0);
+assert(generatedBorder.crisis?.type==='B01'&&generatedBorder.state.activeBorderCrises.length===1&&generatedBorder.state.lastBorderRaidYear===3,'border crisis must be generated once and saved');
+assert(court.normalizeActiveBorderCrises([{...generatedBorder.crisis,affectedPopulationWan:Infinity,totalSpent:Infinity},
+  {...generatedBorder.crisis,id:'duplicate'}, {type:'unknown',enemyId:'hui',progress:0}]).length===1&&
+  court.normalizeActiveBorderCrises([{...generatedBorder.crisis,affectedPopulationWan:Infinity}])[0].affectedPopulationWan===0,
+  'invalid or duplicate saved border crises must normalize safely');
+const sameYearBorder=court.settleBorderYearlyLoss(generatedBorder.state,3);
+assert(sameYearBorder.populationLoss===0&&sameYearBorder.stabilityLoss===0,'new border crises must wait until the next annual settlement');
+const nextYearBorder=court.settleBorderYearlyLoss(generatedBorder.state,4);
+assert(nextYearBorder.populationLoss>0&&nextYearBorder.stabilityLoss>0&&court.settleBorderYearlyLoss(nextYearBorder.state,4).populationLoss===0,'border losses must settle only once per year');
+const combinedIncome=court.applyBorderIncomePenalty(penalizedIncome,generatedBorder.state);
+assert(combinedIncome.borderLoss===Math.round(penalizedIncome.total*.049)&&combinedIncome.total===penalizedIncome.total-combinedIncome.borderLoss,'border income loss must apply after the disaster loss');
+const failedInvestigation=court.resolveBorderCrisisAttempt(generatedBorder.state,generatedBorder.crisis.id,'check',10,()=>1);
+assert(failedInvestigation.state.activeBorderCrises[0].progress===.25&&failedInvestigation.state.treasury===courtBase.treasury-780,'failed investigation must deduct its cost and advance progress');
+const paidGovernance=court.resolveBorderCrisisAttempt(failedInvestigation.state,generatedBorder.crisis.id,'army',10);
+assert(paidGovernance.completed&&paidGovernance.state.activeBorderCrises.length===0&&paidGovernance.state.stability===generatedBorder.state.stability+3,'army governance must resolve a crisis and restore morale');
+const raided=court.prepareAnnualBorderRaid(borderState,3,(()=>{const rolls=[0,0,1,0];return ()=>rolls.shift()??0;})());
+assert(raided.affair?.type==='R01'&&raided.affair.losses.population===3&&court.prepareAnnualBorderRaid(raided.state,3,()=>0).affair===null,'one-off raids must store losses and cannot reroll in the same year');
+const raidChoiceSource=contentSource.slice(contentSource.indexOf('      const completeAnnualAffair='),contentSource.indexOf('      const applyAnnualDisasterChoice='));
+vm.runInContext(`${raidChoiceSource}\nglobalThis.__applyBorderRaidChoice=applyBorderRaidChoice;`,courtContext);
+const silverRaid={id:'raid-test',kind:'border_raid',type:'R02',enemyName:'回疆',provinceId:null,losses:{silver:180,stability:1,population:0,development:0,army:0}};
+const freeRaid=courtContext.__applyBorderRaidChoice({...borderState,treasury:0,pendingAnnualAffairs:[silverRaid]},silverRaid,false);
+assert(freeRaid.treasury===0&&freeRaid.pendingAnnualAffairs.length===0&&freeRaid.stability===69,'free raid handling must work with no treasury and clear the pending event');
+const paidRaid=courtContext.__applyBorderRaidChoice({...borderState,treasury:200,pendingAnnualAffairs:[silverRaid]},silverRaid,true);
+assert(paidRaid.treasury===50&&paidRaid.pendingAnnualAffairs.length===0,'paid raid handling must replace silver loss with the 150-silver relief cost');
 assert(contentSource.includes("drawInventoryItem(['imperial_silk','imperial_gold','jade_ruyi','night_pearl'])")&&
   contentSource.includes('lastTributeYear:affair.year')&&contentSource.includes('lastForeignTributeYear:affair.year'),
   'tribute rewards or persistence markers are missing');
@@ -1185,4 +1221,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.6.2, five-category 17-item technology tree, 62 current court petitions plus 4 preserved legacy petitions, 35 remade special-person skills, disaster governance, cloud save integrity, 173 character IDs, 523 WebP assets, and 11 production audio assets.');
+console.log('Production verification passed: v1.6.3, five-category 17-item technology tree, 70 current court petitions plus 4 preserved legacy petitions, border and disaster governance, cloud save integrity, 173 character IDs, 523 WebP assets, and 11 production audio assets.');

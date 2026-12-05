@@ -1,4 +1,11 @@
       const PALACE_RELEASE_NOTES = [
+          {version:'v1.6.3',title:'外交政務與邊境危機',details:[
+              '上朝新增外交政務分類與八種奏摺，每年抽出一至兩份；玩家指定未征服的目標國，所有選項按實際邦交上限結算。',
+              '邦交低於40的外國可能觸發邊境掠奪；五種一次性事件可免費善後，或支付150兩免除事件銀兩損失並減半其他損失。',
+              '敵對國可能造成持續邊境危機；可調查、撥款、派兵或暫緩，治理進度降低下年損失。',
+              '天災與邊境危機分開結算收入、人口與民心，財報及預算分別顯示；新危機從下一次年結開始產生持續損失。',
+              '舊存檔補齊邊境危機欄位，待處理掠奪可存讀；上朝、外交、年度收支及危機治理的玩法說明同步更新。'
+          ]},
           {version:'v1.6.2',title:'五類科技樹全面重製',details:[
               '科技由11項擴充為17項，重整為財政經濟、民生建設、軍事國防、行政吏治、文教外交五類；所有科技取消前置科技，只依王朝年份解鎖。',
               '新增商稅改革、常平倉、農政改良、邊防整備、監察制度與科舉革新，並調整既有科技的開放年份、成本、說明及完整效果。',
@@ -1096,6 +1103,22 @@
           return {id:`annual_tribute_${year}_${chosen.id}`,kind:'tribute',year,enemyId:chosen.id,enemyName:chosen.name};
       };
       const completeAnnualAffair=(state,id)=>({...state,pendingAnnualAffairs:(state.pendingAnnualAffairs||[]).filter(item=>item.id!==id)});
+      const applyBorderRaidChoice=(state,affair,paid)=>{
+          const def=BORDER_RAID_MAP[affair.type];if(!def)return state;
+          if(paid&&Number(state.treasury)<150)return state;
+          const factor=paid?.5:1,stored=affair.losses||{};
+          const silverLoss=paid?0:Math.min(Math.max(0,Number(state.treasury)||0),Math.max(0,Number(stored.silver)||0));
+          const populationLoss=Math.min(Number(state.population)||0,roundPopulation((Number(stored.population)||0)*factor));
+          const stabilityLoss=Math.min(Number(state.stability)||0,Math.round((Number(stored.stability)||0)*factor));
+          const armyLoss=Math.min(Number(state.army)||0,Math.round((Number(stored.army)||0)*factor));
+          const developmentLoss=Math.round((Number(stored.development)||0)*factor);
+          const province=(state.provinces||[]).find(item=>String(item.id)===String(affair.provinceId));
+          const actualDevelopment=province?Math.min(Number(province.development)||0,developmentLoss):0;
+          const next=completeAnnualAffair({...state,treasury:Math.max(0,(Number(state.treasury)||0)-(paid?150:0)-silverLoss),
+              population:roundPopulation((Number(state.population)||0)-populationLoss),stability:Math.max(0,(Number(state.stability)||0)-stabilityLoss),
+              army:Math.max(0,(Number(state.army)||0)-armyLoss),provinces:(state.provinces||[]).map(item=>String(item.id)===String(affair.provinceId)?{...item,development:Math.max(0,(Number(item.development)||0)-actualDevelopment)}:item)},affair.id);
+          return {...next,logsAdd:`【邊境掠奪】${affair.enemyName}${def.title}，${paid?'撥銀善後':'地方自行善後'}；銀-${(paid?150:0)+silverLoss}、人口-${formatPopulation(populationLoss)}萬、民心-${stabilityLoss}、軍力-${armyLoss}千、發展-${actualDevelopment}。`};
+      };
       const applyAnnualDisasterChoice=(state,affair,choice,random=Math.random)=>{
           const fullCost=annualDisasterCost(affair.year),localCost=Math.floor(fullCost/2);
           const localChance=disasterLocalChance(state,(state.provinces||[]).find(item=>String(item.id)===String(affair.provinceId)),affair.disasterId);
@@ -1112,6 +1135,15 @@
       };
       const annualAffairToEvent=(state,affair)=>{
           if(!affair)return null;
+          if(affair.kind==='border_raid'){
+              const def=BORDER_RAID_MAP[affair.type];if(!def)return null;
+              const loss=affair.losses||{};
+              const summary=(paid)=>{const factor=paid?.5:1;return `銀-${paid?150:Math.min(Math.max(0,Number(state.treasury)||0),Number(loss.silver)||0)}、人口-${formatPopulation(roundPopulation((Number(loss.population)||0)*factor))}萬、民心-${Math.round((Number(loss.stability)||0)*factor)}、軍力-${Math.round((Number(loss.army)||0)*factor)}千、發展-${Math.round((Number(loss.development)||0)*factor)}`;};
+              return {id:affair.id,title:`⚠️ ${affair.enemyName}・${def.title}`,description:`${affair.enemyName}襲擾${affair.provinceName||'邊境'}，請裁定善後。未處理前無法進入下一年。`,options:[
+                  {text:`撥銀善後（${summary(true)}）`,disabled:Number(state.treasury)<150,effect:s=>applyBorderRaidChoice(s,affair,true)},
+                  {text:`地方自行善後（${summary(false)}）`,effect:s=>applyBorderRaidChoice(s,affair,false)}
+              ]};
+          }
           if(affair.kind==='tribute'){
               const relation=normalizeEnemyDiplomacy(state.enemyDiplomacy)[affair.enemyId]?.relation??50;
               const silver=600+Math.max(0,relation-80)*10;
@@ -1376,6 +1408,8 @@
         pendingAnnualAffairs: [],
         courtAnnual: null,
         activeDisasters: [],
+        activeBorderCrises: [],
+        lastBorderRaidYear: null,
         lastNationalInvasionYear: null,
         lastDisasterYear: null,
         lastForeignTributeYear: null,
@@ -1538,6 +1572,11 @@
       TUTORIAL_CONTENT.CLOUD.desc += '\n\n【立即同步】\n● 雲端槽位的「立即同步」會把目前進度立即寫入已連結槽位；同步期間按鈕顯示「同步中…」且不可重複操作。手動同步成功後會顯示綠色完成通知並自動消失。\n● 平常的背景自動同步仍會靜默執行，不會反覆顯示成功通知；若同步失敗，仍會顯示紅色錯誤並啟用既有的防衝突與重試流程。';
       TUTORIAL_CONTENT.CLOUD.desc += '\n\n【同步狀態與版本選擇】\n● 「資料已同步」表示目前本機與已連結槽位相同；「同步中」表示正在寫入；「未同步」表示本機有較新的進度；「等待重新登入」表示登入逾期，但原帳號、槽位與版本綁定仍保留；「需要核對」表示雲端版本或槽位資料已改變。\n● 重新同步會把整份本機進度上傳到原槽位；檢查雲端槽位只開啟或重新整理清單；下載本機備份只匯出檔案，不會同步。\n● 本機與雲端不會自動逐欄合併。版本分歧時先比較 revision：若雲端 revision 未變而本機有未同步操作，判定本機較新；若本機未變而雲端 revision 增加，判定雲端較新；雙方都修改時再比較最後儲存時間。時間太接近、缺漏或裝置時間異常時不自動判定。\n● 比較畫面會列出雙方年號、年份、皇帝、國庫與儲存時間，推薦以較新整份進度覆蓋較舊進度；玩家仍可改用另一份或取消。不同帳號、錯誤槽位識別及過期 revision 不可覆蓋。\n● 滅亡後重新開始會預設沿用同一雲端槽位；系統先保留舊結局，等新遊戲成功寫入後才覆蓋。也可選擇改用本機新遊戲。';
       TUTORIAL_CONTENT.CORRUPTION.desc += '\n\n【案件分類】\n● 「待調查」收錄尚未調查及調查中的案件；取得確切罪證或查明誣告後移到「待裁決」；從寬、定罪、強行判刑、冤案或昭雪後移到「已完成」。朝堂入口會分別顯示待調查與待裁決件數。\n● 案件移出目前分類後會顯示同分類的下一案。已完成卷宗仍可查看全部資料；正式定罪且仍有剩餘贓款時，仍可繼續追繳。既有存檔依原案件狀態自動分類。';
+
+      TUTORIAL_CONTENT.COURT.desc = TUTORIAL_CONTENT.COURT.desc.replace('特殊進獻六類中選擇','特殊進獻、外交政務七類中選擇').replace('共62種。','共62種，另有8種外交政務，共70種。');
+      TUTORIAL_CONTENT.COURT.desc += '\n\n【外交政務】\n● 外交政務新增8種奏摺，有合資格目標時每個王朝年抽1～2份；玩家自行選未征服、邦交未滿100且無待處理戰線的國家，同年可重複選同一國。呈奏耗體力10，軍機處與挑戰條件照常調整。\n● 文治判定成功邦交+6～8，失敗仍+2；另可支付150～500兩禮遇，或免費／低成本接待。王昭君提高正向邦交收益，同文館仍只加成贈禮；實際收益受邦交100上限限制。舊存檔當年既有奏摺不重抽，新分類從下年生成。\n\n【天災與邊境危機】\n● 天災與邊境危機分開治理、記錄和結算。天災收入減益最多40%、年度人口最多1%、民心最多15；邊境收入作用於天災後餘額，最多15%，年度人口最多1%、民心最多10。新邊境危機發生時只立即扣一次民心，持續損失從下次年結開始。\n● 邊境危機受影響人口固定為生成時全國人口1%。官員調查花銀180＋人口基數（萬）×20×剩餘比例、體力10；文治成功解除，失敗進度+25%。撥款花銀400＋人口基數（萬）×35×剩餘比例、體力10，可直接解除；派兵消耗依進度減少的1～5千軍力直接解除；暫緩免費。解除民心+3。B01每年另損失受影響人口0.5%。';
+      TUTORIAL_CONTENT.DIPLOMACY.desc += '\n\n【邊境掠奪】\n● 邦交40以上不觸發；20～39每年8%、10～19為18%、0～9為32%。每年先依低邦交加權選一個未征服的國家，再判定一次；當年有待處理戰線不新增掠奪，每年最多一件。這與正式入侵分開計算。\n● 一次性掠奪可能損失人口0.1%與民心3、銀180與民心1、銀220、省份發展3與民心2，或軍力5千與民心1。可免費承受全部損失，或付150兩免除事件銀兩損失並減半其他損失；須先善後才能進入下一年。\n● 邦交低於20的掠奪有45%機率改為持續危機，同一敵國最多一件。B01／B02／B03分別使下年收入減少3.5%／5%／6%、民心減少2／1／2；邦交低於10時損失乘1.4。治理進度按剩餘比例降低損失；危機不自動到期。';
+      TUTORIAL_CONTENT.FINANCE.desc += '\n\n【危機收支】\n● 年度預算與財報分別顯示天災和邊境危機減收。天災先扣，邊境危機再按剩餘收入扣減，國庫不會因收入減益直接再次扣款。';
 
       const generateName = (isBoy, existingNames = []) => {
         const n = isBoy ? ['弘', '永', '綿', '奕', '載', '胤', '福', '玄', '岳'] : ['固倫', '和碩', '榮壽', '莊靜'];
