@@ -111,16 +111,16 @@
       const COURT_EVENT_MAP=Object.fromEntries(COURT_EVENTS.map(event=>[event.id,event]));
 
       const COURT_DISASTERS=[
-        ['E01','黃河河段決堤','水患及河堤重建',18,55,.01,-3,'agriculture',.08,.02,-5,300,15,6,500,25,3],
-        ['E02','地方大旱','旱後缺水與農業復原',16,55,.005,-2,'agriculture',.12,.02,-4,250,12,5,450,20,3],
-        ['E03','地方蝗災肆虐','蝗災後糧食短缺',12,55,0,-2,'agriculture',.10,.01,-4,200,8,5,400,15,3],
-        ['E04','城鎮疫病蔓延','疫情尚未控制',10,50,.02,-4,'fiscal',.05,.05,-6,300,20,6,500,30,4],
-        ['E05','地方地龍翻身','地震災後重建',6,50,.03,-5,'fiscal',.06,.01,-5,400,20,7,700,35,4],
-        ['E06','寒冬暴雪成災','雪災後百姓救濟',8,60,.01,-2,'fiscal',.03,.015,-3,200,10,4,350,18,3],
-        ['E07','沿海風災','沿海災後重建',8,55,.01,-2,'commerce',.10,.005,-3,250,12,5,450,20,3],
-        ['E08','地方饑荒','地方糧食供應不足',8,50,.01,-4,'agriculture',.05,.04,-6,300,18,6,550,30,4],
-        ['E09','京城糧價騰貴','糧價危機尚未解除',8,60,0,-3,'none',0,0,-4,200,8,5,400,12,3],
-        ['E10','山洪土石崩塌','山洪災後救援',6,55,.015,-3,'fiscal',.03,.01,-3,200,10,5,400,20,3]
+        ['E01','黃河河段決堤','水患及河堤重建',18,55,.01,-3,'agriculture',.08,.02,-5,300,3,6,500,5,3],
+        ['E02','地方大旱','旱後缺水與農業復原',16,55,.005,-2,'agriculture',.12,.02,-4,250,3,5,450,5,3],
+        ['E03','地方蝗災肆虐','蝗災後糧食短缺',12,55,0,-2,'agriculture',.10,.01,-4,200,2,5,400,4,3],
+        ['E04','城鎮疫病蔓延','疫情尚未控制',10,50,.02,-4,'fiscal',.05,.05,-6,300,4,6,500,6,4],
+        ['E05','地方地龍翻身','地震災後重建',6,50,.03,-5,'fiscal',.06,.01,-5,400,4,7,700,7,4],
+        ['E06','寒冬暴雪成災','雪災後百姓救濟',8,60,.01,-2,'fiscal',.03,.015,-3,200,2,4,350,4,3],
+        ['E07','沿海風災','沿海災後重建',8,55,.01,-2,'commerce',.10,.005,-3,250,3,5,450,5,3],
+        ['E08','地方饑荒','地方糧食供應不足',8,50,.01,-4,'agriculture',.05,.04,-6,300,4,6,550,6,4],
+        ['E09','京城糧價騰貴','糧價危機尚未解除',8,60,0,-3,'none',0,0,-4,200,0,5,400,0,3],
+        ['E10','山洪土石崩塌','山洪災後救援',6,55,.015,-3,'fiscal',.03,.01,-3,200,3,5,400,5,3]
       ].map(row=>({id:row[0],title:row[1],recoveryTitle:row[2],weight:row[3],base:row[4],initialPopulationRate:row[5],initialStability:row[6],incomeKind:row[7],incomeRate:row[8],annualPopulationRate:row[9],annualStability:row[10],checkBaseCost:row[11],checkPopulationCost:row[12],checkReward:row[13],directBaseCost:row[14],directPopulationCost:row[15],directReward:row[16]}));
       const COURT_DISASTER_MAP=Object.fromEntries(COURT_DISASTERS.map(item=>[item.id,item]));
 
@@ -421,7 +421,7 @@
         const def=courtWeightedPick(available,random),severity=courtDisasterSeverity(random),ratio=severity[2]+random()*(severity[3]-severity[2]);
         const affectedPopulationWan=roundPopulation((Number(state.population)||0)*ratio),lossMultipliers=courtDisasterLossMultipliers(state,def.id),populationLoss=roundPopulation(affectedPopulationWan*def.initialPopulationRate*lossMultipliers.population);
         const initialStability=Math.round(def.initialStability*lossMultipliers.stability);
-        const disaster={id:`crisis_${year}_${def.id}_${Math.floor(random()*1e9)}`,type:def.id,startYear:year,severity:severity[0],severityMultiplier:severity[1],affectedPopulationWan,progress:0,initialLossApplied:true,lastSettledYear:year-1,totalSpent:0};
+        const disaster={id:`crisis_${year}_${def.id}_${Math.floor(random()*1e9)}`,type:def.id,startYear:year,severity:severity[0],severityMultiplier:severity[1],affectedPopulationWan,progress:0,initialLossApplied:true,lastSettledYear:year-1,totalSpent:0,lastInstallmentYear:null};
         return {state:{...state,population:roundPopulation(Math.max(0,Number(state.population)-populationLoss)),stability:Math.max(0,Number(state.stability)+initialStability),activeDisasters:[...active,disaster],lastDisasterYear:year},disaster};
       };
       const getActiveDisasterModifiers=state=>{
@@ -447,15 +447,25 @@
         population=roundPopulation(Math.max(0,population-totalPopulationLoss));stability=Math.max(0,stability-totalStabilityLoss);
         return {state:{...state,population,stability,activeDisasters:active},populationLoss:roundPopulation(totalPopulationLoss),stabilityLoss:totalStabilityLoss};
       };
-      const courtDisasterCost=(disaster,mode)=>{const def=COURT_DISASTER_MAP[disaster.type],direct=mode==='direct',base=direct?def.directBaseCost:def.checkBaseCost,perWan=direct?def.directPopulationCost:def.checkPopulationCost;return Math.round((base+Number(disaster.affectedPopulationWan)*perWan*(1-Number(disaster.progress||0)))*Number(disaster.severityMultiplier||1));};
+      const courtDisasterCost=(disaster,mode)=>{const def=COURT_DISASTER_MAP[disaster.type],direct=mode==='direct',base=direct?def.directBaseCost:def.checkBaseCost,perWan=direct?def.directPopulationCost:def.checkPopulationCost;return Math.round(base+Number(disaster.affectedPopulationWan)*perWan*(1-Number(disaster.progress||0)));};
+      const courtDisasterInstallmentCost=disaster=>{
+        const fullCost=courtDisasterCost({...disaster,progress:0},'direct');
+        const progress=Math.max(0,Math.min(1,Number(disaster.progress)||0)),nextProgress=Math.min(1,progress+.25);
+        return Math.round(fullCost*nextProgress)-Math.round(fullCost*progress);
+      };
       const resolveDisasterAttempt=(state,disasterId,mode,energyCost,random=Math.random)=>{
         const disaster=normalizeActiveDisasters(state.activeDisasters).find(item=>item.id===disasterId),def=disaster&&COURT_DISASTER_MAP[disaster.type];if(!disaster||!def)return {state,error:'危機資料不存在'};
         if(mode==='pause')return {state,success:null,completed:false,cost:0,detail:'危機暫緩處理，現有效果仍會持續。'};
-        const cost=courtDisasterCost(disaster,mode);if(Number(state.energy)<energyCost)return {state,error:`體力不足，需要${energyCost}點`};if(Number(state.treasury)<cost)return {state,error:`國庫不足，需要${cost}兩`};
-        const chance=courtDisasterChance(state,def),success=mode==='direct'||random()*100<chance,newProgress=mode==='direct'||success?1:Math.min(1,Number(disaster.progress||0)+.25),reward=mode==='direct'?def.directReward:def.checkReward;
-        const completed=newProgress>=1,active=normalizeActiveDisasters(state.activeDisasters).map(item=>item.id===disasterId?{...item,progress:newProgress,totalSpent:Number(item.totalSpent||0)+cost,lastAttempt:{mode,success,chance,at:Date.now()}}:item).filter(item=>item.progress<1);
+        if(!['check','direct','installment'].includes(mode))return {state,error:'治理方式無效'};
+        const year=Number(state.dynastyYear)||1;
+        if(mode==='installment'&&Number(disaster.lastInstallmentYear)===year)return {state,error:'本年已為此災害分期治理'};
+        const cost=mode==='installment'?courtDisasterInstallmentCost(disaster):courtDisasterCost(disaster,mode);
+        if(Number(state.energy)<energyCost)return {state,error:`體力不足，需要${energyCost}點`};if(Number(state.treasury)<cost)return {state,error:`國庫不足，需要${cost}兩`};
+        const chance=courtDisasterChance(state,def),success=mode!=='check'||random()*100<chance;
+        const newProgress=mode==='direct'||(mode==='check'&&success)?1:Math.min(1,Number(disaster.progress||0)+.25),reward=mode==='check'?def.checkReward:def.directReward;
+        const completed=newProgress>=1,active=normalizeActiveDisasters(state.activeDisasters).map(item=>item.id===disasterId?{...item,progress:newProgress,totalSpent:Number(item.totalSpent||0)+cost,...(mode==='installment'?{lastInstallmentYear:year}:{}),lastAttempt:{mode,success,chance,at:Date.now()}}:item).filter(item=>item.progress<1);
         const next={...state,energy:Math.max(0,Number(state.energy)-energyCost),treasury:Math.max(0,Number(state.treasury)-cost),stability:Math.max(0,Number(state.stability)+(completed?reward:0)),activeDisasters:active};
-        return {state:next,success,completed,cost,chance,detail:completed?`${def.title}已完成治理，民心+${reward}。`:`治理尚未完成，進度提升至${Math.round(newProgress*100)}%。`};
+        return {state:next,success,completed,cost,chance,detail:completed?`${def.title}已完成治理，民心+${reward}。`:mode==='installment'?`分期治理支付${cost}兩，進度提升至${Math.round(newProgress*100)}%。`:`治理尚未完成，進度提升至${Math.round(newProgress*100)}%。`};
       };
       const normalizeCourtSystemState=state=>{
         let next={...state,activeDisasters:normalizeActiveDisasters(state.activeDisasters),activeBorderCrises:normalizeActiveBorderCrises(state.activeBorderCrises)};

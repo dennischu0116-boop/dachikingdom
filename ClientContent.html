@@ -1,4 +1,11 @@
       const PALACE_RELEASE_NOTES = [
+          {version:'v1.6.4',title:'天災分期治理與邊境善後平衡',details:[
+              '十種天災治理保留基礎費，降低每萬受影響人口單價；受影響人口已隨災情規模增加，治理費不再重複乘上規模倍率。京城糧價騰貴改為固定200兩判定或400兩撥款。',
+              '新增分期治理：每年每場最多一次，支付全面撥款原價約四分之一、消耗一次治理體力，保證進度增加25%；四期合計等於一次付清原價，未解除期間持續損失。',
+              '地方商路遭劫與地方稅收遭侵吞改按人口比例計價；朝廷可多付銀兩免除民心損失，地方處理較省銀但承擔民心損失。國庫不足時仍可選擇地方處理。',
+              '天災卡顯示費用拆解、分期進度與按鈕不可用原因；邊境事件選項與處理紀錄省略實際為零的損失。',
+              '舊存檔的未解除天災保留受影響人口及進度並適用新費用；未裁定的邊境掠奪保留事件資料，按當前人口重算尚未支付的選項。完整玩法說明同步更新。'
+          ]},
           {version:'v1.6.3',title:'外交政務與邊境危機',details:[
               '上朝新增外交政務分類與八種奏摺，每年抽出一至兩份；玩家指定未征服的目標國，所有選項按實際邦交上限結算。',
               '邦交低於40的外國可能觸發邊境掠奪；五種一次性事件可免費善後，或支付150兩免除事件銀兩損失並減半其他損失。',
@@ -1103,21 +1110,33 @@
           return {id:`annual_tribute_${year}_${chosen.id}`,kind:'tribute',year,enemyId:chosen.id,enemyName:chosen.name};
       };
       const completeAnnualAffair=(state,id)=>({...state,pendingAnnualAffairs:(state.pendingAnnualAffairs||[]).filter(item=>item.id!==id)});
+      const borderRaidChoiceLosses=(state,affair,paid)=>{
+          const def=BORDER_RAID_MAP[affair.type],stored=affair.losses||{},factor=paid?.5:1;
+          const silverEvent=affair.type==='R02'||affair.type==='R03';
+          const scaledSilver=silverEvent?Math.round(def.silver*Math.max(1,(Number(state.population)||0)/3000)):0;
+          const silver=paid?(silverEvent?Math.round(scaledSilver*1.25):150):Math.min(Math.max(0,Number(state.treasury)||0),silverEvent?scaledSilver:Math.max(0,Number(stored.silver)||0));
+          const province=(state.provinces||[]).find(item=>String(item.id)===String(affair.provinceId));
+          return {silver,
+              population:Math.min(Number(state.population)||0,roundPopulation((Number(stored.population)||0)*factor)),
+              stability:Math.min(Number(state.stability)||0,silverEvent?(paid?0:affair.type==='R03'?2:1):Math.round((Number(stored.stability)||0)*factor)),
+              army:Math.min(Number(state.army)||0,Math.round((Number(stored.army)||0)*factor)),
+              development:province?Math.min(Number(province.development)||0,Math.round((Number(stored.development)||0)*factor)):0};
+      };
+      const borderRaidLossSummary=loss=>[
+          loss.silver>0?`銀-${loss.silver}`:null,
+          loss.population>0?`人口-${formatPopulation(loss.population)}萬`:null,
+          loss.stability>0?`民心-${loss.stability}`:null,
+          loss.army>0?`軍力-${loss.army}千`:null,
+          loss.development>0?`發展-${loss.development}`:null
+      ].filter(Boolean).join('、')||'無額外損失';
       const applyBorderRaidChoice=(state,affair,paid)=>{
           const def=BORDER_RAID_MAP[affair.type];if(!def)return state;
-          if(paid&&Number(state.treasury)<150)return state;
-          const factor=paid?.5:1,stored=affair.losses||{};
-          const silverLoss=paid?0:Math.min(Math.max(0,Number(state.treasury)||0),Math.max(0,Number(stored.silver)||0));
-          const populationLoss=Math.min(Number(state.population)||0,roundPopulation((Number(stored.population)||0)*factor));
-          const stabilityLoss=Math.min(Number(state.stability)||0,Math.round((Number(stored.stability)||0)*factor));
-          const armyLoss=Math.min(Number(state.army)||0,Math.round((Number(stored.army)||0)*factor));
-          const developmentLoss=Math.round((Number(stored.development)||0)*factor);
-          const province=(state.provinces||[]).find(item=>String(item.id)===String(affair.provinceId));
-          const actualDevelopment=province?Math.min(Number(province.development)||0,developmentLoss):0;
-          const next=completeAnnualAffair({...state,treasury:Math.max(0,(Number(state.treasury)||0)-(paid?150:0)-silverLoss),
-              population:roundPopulation((Number(state.population)||0)-populationLoss),stability:Math.max(0,(Number(state.stability)||0)-stabilityLoss),
-              army:Math.max(0,(Number(state.army)||0)-armyLoss),provinces:(state.provinces||[]).map(item=>String(item.id)===String(affair.provinceId)?{...item,development:Math.max(0,(Number(item.development)||0)-actualDevelopment)}:item)},affair.id);
-          return {...next,logsAdd:`【邊境掠奪】${affair.enemyName}${def.title}，${paid?'撥銀善後':'地方自行善後'}；銀-${(paid?150:0)+silverLoss}、人口-${formatPopulation(populationLoss)}萬、民心-${stabilityLoss}、軍力-${armyLoss}千、發展-${actualDevelopment}。`};
+          const loss=borderRaidChoiceLosses(state,affair,paid);
+          if(paid&&Number(state.treasury)<loss.silver)return state;
+          const next=completeAnnualAffair({...state,treasury:Math.max(0,(Number(state.treasury)||0)-loss.silver),
+              population:roundPopulation((Number(state.population)||0)-loss.population),stability:Math.max(0,(Number(state.stability)||0)-loss.stability),
+              army:Math.max(0,(Number(state.army)||0)-loss.army),provinces:(state.provinces||[]).map(item=>String(item.id)===String(affair.provinceId)?{...item,development:Math.max(0,(Number(item.development)||0)-loss.development)}:item)},affair.id);
+          return {...next,logsAdd:`【邊境掠奪】${affair.enemyName}${def.title}，${paid?'撥銀善後':'地方自行善後'}；${borderRaidLossSummary(loss)}。`};
       };
       const applyAnnualDisasterChoice=(state,affair,choice,random=Math.random)=>{
           const fullCost=annualDisasterCost(affair.year),localCost=Math.floor(fullCost/2);
@@ -1137,11 +1156,10 @@
           if(!affair)return null;
           if(affair.kind==='border_raid'){
               const def=BORDER_RAID_MAP[affair.type];if(!def)return null;
-              const loss=affair.losses||{};
-              const summary=(paid)=>{const factor=paid?.5:1;return `銀-${paid?150:Math.min(Math.max(0,Number(state.treasury)||0),Number(loss.silver)||0)}、人口-${formatPopulation(roundPopulation((Number(loss.population)||0)*factor))}萬、民心-${Math.round((Number(loss.stability)||0)*factor)}、軍力-${Math.round((Number(loss.army)||0)*factor)}千、發展-${Math.round((Number(loss.development)||0)*factor)}`;};
+              const paidLoss=borderRaidChoiceLosses(state,affair,true),freeLoss=borderRaidChoiceLosses(state,affair,false);
               return {id:affair.id,title:`⚠️ ${affair.enemyName}・${def.title}`,description:`${affair.enemyName}襲擾${affair.provinceName||'邊境'}，請裁定善後。未處理前無法進入下一年。`,options:[
-                  {text:`撥銀善後（${summary(true)}）`,disabled:Number(state.treasury)<150,effect:s=>applyBorderRaidChoice(s,affair,true)},
-                  {text:`地方自行善後（${summary(false)}）`,effect:s=>applyBorderRaidChoice(s,affair,false)}
+                  {text:`撥銀善後（${borderRaidLossSummary(paidLoss)}）`,disabled:Number(state.treasury)<paidLoss.silver,effect:s=>applyBorderRaidChoice(s,affair,true)},
+                  {text:`地方自行善後（${borderRaidLossSummary(freeLoss)}）`,effect:s=>applyBorderRaidChoice(s,affair,false)}
               ]};
           }
           if(affair.kind==='tribute'){
@@ -1577,6 +1595,8 @@
       TUTORIAL_CONTENT.COURT.desc += '\n\n【外交政務】\n● 外交政務新增8種奏摺，有合資格目標時每個王朝年抽1～2份；玩家自行選未征服、邦交未滿100且無待處理戰線的國家，同年可重複選同一國。呈奏耗體力10，軍機處與挑戰條件照常調整。\n● 文治判定成功邦交+6～8，失敗仍+2；另可支付150～500兩禮遇，或免費／低成本接待。王昭君提高正向邦交收益，同文館仍只加成贈禮；實際收益受邦交100上限限制。舊存檔當年既有奏摺不重抽，新分類從下年生成。\n\n【天災與邊境危機】\n● 天災與邊境危機分開治理、記錄和結算。天災收入減益最多40%、年度人口最多1%、民心最多15；邊境收入作用於天災後餘額，最多15%，年度人口最多1%、民心最多10。新邊境危機發生時只立即扣一次民心，持續損失從下次年結開始。\n● 邊境危機受影響人口固定為生成時全國人口1%。官員調查花銀180＋人口基數（萬）×20×剩餘比例、體力10；文治成功解除，失敗進度+25%。撥款花銀400＋人口基數（萬）×35×剩餘比例、體力10，可直接解除；派兵消耗依進度減少的1～5千軍力直接解除；暫緩免費。解除民心+3。B01每年另損失受影響人口0.5%。';
       TUTORIAL_CONTENT.DIPLOMACY.desc += '\n\n【邊境掠奪】\n● 邦交40以上不觸發；20～39每年8%、10～19為18%、0～9為32%。每年先依低邦交加權選一個未征服的國家，再判定一次；當年有待處理戰線不新增掠奪，每年最多一件。這與正式入侵分開計算。\n● 一次性掠奪可能損失人口0.1%與民心3、銀180與民心1、銀220、省份發展3與民心2，或軍力5千與民心1。可免費承受全部損失，或付150兩免除事件銀兩損失並減半其他損失；須先善後才能進入下一年。\n● 邦交低於20的掠奪有45%機率改為持續危機，同一敵國最多一件。B01／B02／B03分別使下年收入減少3.5%／5%／6%、民心減少2／1／2；邦交低於10時損失乘1.4。治理進度按剩餘比例降低損失；危機不自動到期。';
       TUTORIAL_CONTENT.FINANCE.desc += '\n\n【危機收支】\n● 年度預算與財報分別顯示天災和邊境危機減收。天災先扣，邊境危機再按剩餘收入扣減，國庫不會因收入減益直接再次扣款。';
+      TUTORIAL_CONTENT.COURT.desc += '\n\n【天災治理費與分期】\n● 判定治理與全面撥款費用＝四捨五入（基礎費＋發生時受影響人口〔萬〕×該災種人口單價×未完成比例）；災情規模已計入受影響人口，治理費不再額外乘規模倍率。京城糧價騰貴不按人口計價，判定200兩、全面撥款400兩。\n● 各災種判定／全面撥款每萬人口單價：黃河決堤3／5、大旱3／5、蝗災2／4、疫病4／6、地震4／7、暴雪2／4、沿海風災3／5、饑荒4／6、京城糧價0／0、山洪3／5兩；固定基礎費以治理卡顯示為準。\n● 分期治理以進度0%的全面撥款原價分四份；每年每場最多支付一份，消耗一次治理體力，保證進度+25%。四份合計恰為一次付清原價；若已由判定治理取得部分進度，只須支付剩餘進度的份額。分期期間的收入、人口與民心損失仍依剩餘進度結算。暫緩仍免費。\n● 舊存檔中的未解除天災保留種類、受影響人口、進度與累計支出，未來治理使用新費用；歷史支出不退還。';
+      TUTORIAL_CONTENT.DIPLOMACY.desc = TUTORIAL_CONTENT.DIPLOMACY.desc.replace('一次性掠奪可能損失人口0.1%與民心3、銀180與民心1、銀220、省份發展3與民心2，或軍力5千與民心1。可免費承受全部損失，或付150兩免除事件銀兩損失並減半其他損失；須先善後才能進入下一年。','一次性掠奪可能損失人口0.1%與民心3、商路銀兩與民心1、稅收銀兩與民心2、省份發展3與民心2，或軍力5千與民心1。商路與稅收銀損依人口倍率 max(1,當前人口萬數÷3000) 計算：地方善後基準分別為180／220兩並承受民心損失；朝廷撥銀分別為地方銀損的1.25倍，可免除民心損失。其他三種掠奪仍可付150兩減半非銀兩損失；須先善後才能進入下一年。國庫不足時地方善後仍可執行，最多扣除現有銀兩。');
 
       const generateName = (isBoy, existingNames = []) => {
         const n = isBoy ? ['弘', '永', '綿', '奕', '載', '胤', '福', '玄', '岳'] : ['固倫', '和碩', '榮壽', '莊靜'];
