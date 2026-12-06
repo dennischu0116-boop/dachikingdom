@@ -626,7 +626,8 @@
   const budgetProjection=calculateAnnualBudget(gameState);
   const budgetTone=budgetProjection.projectedTreasury<=0?'border-red-400 bg-red-50':budgetProjection.net<0?'border-amber-400 bg-amber-50':'border-emerald-300 bg-emerald-50';
   const signedSilver=value=>`${value>=0?'+':''}${Number(value||0).toLocaleString()}兩`;
-  const announcementUnreadCount=announcementItems.filter(item=>Number(item.updatedAt||0)>Number(announcementRead.seenAt||0)).length;
+  const announcementIsRead=item=>Number(announcementRead.items?.[String(item.id)]||0)>=Number(item.updatedAt||0)||Number(item.updatedAt||0)<=Number(announcementRead.seenAt||0);
+  const announcementUnreadCount=announcementItems.filter(item=>!announcementIsRead(item)).length;
   const announcementDateInput=timestamp=>{if(!Number(timestamp))return '';const date=new Date(Number(timestamp)-new Date().getTimezoneOffset()*60000);return date.toISOString().slice(0,16);};
 
   return (
@@ -737,16 +738,17 @@
       </div>}
       {showAnnouncementCenter&&<div className="fixed inset-0 z-[150] bg-black/75 flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label="遊戲公告中心">
         <div className="w-full max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden rounded-xl border-4 border-amber-600 bg-amber-50 shadow-2xl">
-          <header className="shrink-0 flex items-center justify-between gap-3 border-b border-amber-200 bg-white px-4 py-3"><div><h3 className="font-serif text-xl font-bold text-red-900">📣 遊戲公告</h3><p className="text-xs text-stone-500">官方公告與維護資訊</p></div><button onClick={()=>{setShowAnnouncementCenter(false);setAnnouncementDraft(null);}} className="rounded bg-stone-200 px-3 py-1 font-bold">關閉</button></header>
+          <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-white px-4 py-3"><div><h3 className="font-serif text-xl font-bold text-red-900">📣 遊戲公告</h3><p className="text-xs text-stone-500">官方公告與維護資訊</p></div><div className="flex flex-wrap gap-2"><button onClick={()=>setAnnouncementTab('public')} className={`rounded px-3 py-1 font-bold ${announcementTab==='public'?'bg-amber-700 text-white':'bg-amber-100 text-amber-950'}`}>公告列表</button>{announcementCanAdmin&&<button onClick={()=>setAnnouncementTab('manage')} className={`rounded px-3 py-1 font-bold ${announcementTab==='manage'?'bg-sky-800 text-white':'bg-sky-100 text-sky-950'}`}>管理／編輯</button>}<button onClick={()=>{setShowAnnouncementCenter(false);setAnnouncementDraft(null);}} className="rounded bg-stone-200 px-3 py-1 font-bold">關閉</button></div></header>
           <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
             {announcementBusy&&<p className="rounded border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">公告資料處理中…</p>}
             {announcementError&&<p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-900">{announcementError}</p>}
-            {!announcementItems.length&&!announcementBusy&&<div className="rounded-lg border border-amber-200 bg-white p-6 text-center text-stone-600">目前沒有公告。</div>}
-            {announcementItems.map(item=><article key={item.id} className={`rounded-lg border bg-white p-4 ${item.pinned?'border-amber-500 shadow-sm':'border-stone-200'}`}>
+            {announcementTab==='public'&&!announcementItems.length&&!announcementBusy&&!announcementError&&<div className="rounded-lg border border-amber-200 bg-white p-6 text-center text-stone-600">目前沒有公告。</div>}
+            {announcementTab==='public'&&announcementItems.map(item=><article key={item.id} className={`rounded-lg border bg-white p-4 ${item.pinned?'border-amber-500 shadow-sm':'border-stone-200'}`}>
               <div className="flex flex-wrap items-start justify-between gap-2"><h4 className="font-bold text-lg text-red-900">{item.pinned?'📌 ':''}{item.title}</h4><time className="text-xs text-stone-500">{new Date(Number(item.updatedAt)||Date.now()).toLocaleString('zh-TW')}</time></div>
               <p className="mt-2 whitespace-pre-wrap break-words leading-7 text-stone-800">{item.body}</p>
+              <div className="mt-3 text-right">{announcementIsRead(item)?<span className="text-xs text-stone-500">已讀</span>:<button onClick={()=>markAnnouncementRead(item)} className="rounded bg-amber-700 px-3 py-1 text-sm font-bold text-white">標為已讀</button>}</div>
             </article>)}
-            {announcementCanAdmin&&<section className="rounded-lg border-2 border-sky-300 bg-sky-50 p-3 space-y-3">
+            {announcementCanAdmin&&announcementTab==='manage'&&<section className="rounded-lg border-2 border-sky-300 bg-sky-50 p-3 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="font-bold text-sky-950">公告管理</h4><p className="text-xs text-sky-800">發布中的公告會顯示給所有玩家；可設定排程、置頂或封存。</p></div><button onClick={()=>setAnnouncementDraft({id:'',title:'',body:'',status:'draft',pinned:false,startAt:0,endAt:0})} className="rounded bg-sky-800 px-3 py-2 text-sm font-bold text-white">新增公告</button></div>
               {announcementDraft&&<div className="rounded border border-sky-200 bg-white p-3 space-y-2">
                 <label className="block text-sm font-bold">標題<input maxLength={100} value={announcementDraft.title||''} onChange={e=>setAnnouncementDraft(item=>({...item,title:e.target.value}))} className="mt-1 w-full rounded border p-2 font-normal" /></label>
@@ -761,7 +763,9 @@
               </div>}
               <div className="space-y-2">{announcementAdminItems.map(item=><div key={item.id} className="flex flex-wrap items-center gap-2 rounded border border-sky-200 bg-white p-2"><div className="min-w-0 flex-1"><b className="block truncate">{item.title}</b><span className="text-xs text-stone-500">{item.status==='published'?'發布中':item.status==='archived'?'已封存':'草稿'}{item.pinned?'・置頂':''}</span></div><button onClick={()=>setAnnouncementDraft({...item})} className="rounded border px-3 py-1 text-sm">編輯</button><button disabled={announcementBusy} onClick={()=>removeAnnouncement(item.id)} className="rounded bg-red-800 px-3 py-1 text-sm text-white disabled:opacity-50">刪除</button></div>)}</div>
             </section>}
-            {cloudToken&&!announcementCanAdmin&&<p className="rounded border border-stone-200 bg-white p-3 text-xs leading-6 text-stone-600">請在 Apps Script 編輯器切換至發布帳號，執行一次 <code>setupCloudSaves()</code> 以登記公告管理權。執行後重新部署網頁應用程式，再回遊戲登出並重新登入。若執行結果的 announcementAdminRegistered 為 false，請在指令碼屬性加入 QING_ANNOUNCEMENT_ADMIN_EMAILS，值設為 {cloudUser?.email||'登入帳號 email'}。</p>}
+            {announcementAccess==='error'&&<p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-900">公告管理權限檢查失敗：{announcementAdminError}。請確認登入狀態及正式版部署。</p>}
+            {announcementAccess==='denied'&&<p className="rounded border border-stone-200 bg-white p-3 text-sm text-stone-700">目前登入的帳號{cloudUser?.email?`（${cloudUser.email}）`:''}沒有公告管理權限。請使用已授權的管理帳號登入。</p>}
+            {announcementAccess==='signed_out'&&<div className="rounded border border-stone-200 bg-white p-3 text-sm text-stone-700">如需管理公告，請先在遊戲內登入已授權的 Google 帳號。<button onClick={()=>{setShowAnnouncementCenter(false);setShowCloudPanel(true);}} className="ml-2 rounded bg-sky-800 px-3 py-1 font-bold text-white">前往登入</button></div>}
           </div>
         </div>
       </div>}
@@ -770,7 +774,7 @@
               <div className="screen-modal-header shrink-0 flex justify-between items-center gap-2 mb-3"><h3 className="font-serif text-xl font-bold text-red-900">📖 完整玩法說明</h3><button onClick={()=>setShowGameManual(false)} className="font-bold bg-stone-200 rounded px-3 py-1">關閉</button></div>
               <div className="min-h-0 flex-1 overflow-y-auto pr-1">
               <div className="grid grid-cols-3 gap-2 mb-4">{[
-                  ['CHALLENGE','挑戰模式'],['PALACE','宮鬥案件'],['HAREM','懷孕後宮'],['BEAUTIES','特殊佳人'],['BUREAU','宗人府'],['SCHOOL','賜名上書房'],['TREASURY','皇家寶庫'],['FINANCE','財政貪腐'],['CORRUPTION','軍機密查'],['RECRUIT','綜合十連招募'],['COURT','上朝聽政'],['WORKS','五類科技'],['MINISTERS','中央與百官'],['DIPLOMACY','外交和親'],['WAR','戰爭'],['IMPERIAL_STUDY','御書房'],['INTRO','新手']
+                  ['ANNOUNCEMENT','遊戲公告'],['CHALLENGE','挑戰模式'],['PALACE','宮鬥案件'],['HAREM','懷孕後宮'],['BEAUTIES','特殊佳人'],['BUREAU','宗人府'],['SCHOOL','賜名上書房'],['TREASURY','皇家寶庫'],['FINANCE','財政貪腐'],['CORRUPTION','軍機密查'],['RECRUIT','綜合十連招募'],['COURT','上朝聽政'],['WORKS','五類科技'],['MINISTERS','中央與百官'],['DIPLOMACY','外交和親'],['WAR','戰爭'],['IMPERIAL_STUDY','御書房'],['INTRO','新手']
               ].map(([id,label])=><button key={id} onClick={()=>setManualTab(id)} className={`py-2 text-xs rounded border font-bold ${manualTab===id?'bg-red-900 text-white':'bg-white text-red-900'}`}>{label}</button>)}</div>
               <h4 className="text-lg font-bold text-amber-900 mb-3">{TUTORIAL_CONTENT[manualTab]?.title||'玩法說明'}</h4>
               <p className="whitespace-pre-line leading-7 text-sm text-stone-800">{TUTORIAL_CONTENT[manualTab]?.desc}</p>

@@ -657,7 +657,8 @@ function getAnnouncements() {
     const announcements = qcsAnnouncementRows_().filter(item => item.status === 'published' &&
       (!Number(item.startAt) || Number(item.startAt) <= now) && (!Number(item.endAt) || Number(item.endAt) >= now))
       .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
-      .slice(0, 50);
+      .slice(0, 50).map(({ id, title, body, pinned, createdAt, updatedAt, startAt, endAt }) =>
+        ({ id, title, body, pinned, createdAt, updatedAt, startAt, endAt }));
     return { ok: true, announcements };
   });
 }
