@@ -1,7 +1,7 @@
       const { useState, useEffect, useLayoutEffect, useRef } = React;
 
       // 遊戲對外顯示版本，未來更新只需要修改這一處。
-      const APP_VERSION = "v1.6.4";
+      const APP_VERSION = "v1.6.5";
       const QING_CLOUD_BINDING_KEY = 'qing_cloud_active_binding_v1';
       const QING_CLOUD_DRAFT_KEY = 'qing_cloud_new_game_draft';
       const readCloudNewGameDraft = () => {
@@ -262,6 +262,15 @@
       const getChildEducationTalent = child => CHILD_TALENTS[child?.educationTalent]
           ? child.educationTalent : inferChildEducationTalent(child);
       const childTalentCourse = child => CHILD_TALENTS[getChildEducationTalent(child)].course;
+      const inferMinisterEducationTalent = minister => {
+          const civil=Number(minister?.civil)||0, military=Number(minister?.military)||0;
+          return Math.abs(civil-military)<=15?'balanced':civil>military?'civil':'military';
+      };
+      const ministerEducationTalent = minister => CHILD_TALENTS[minister?.educationTalent]
+          ? minister.educationTalent : minister?.specialId && SPECIAL_PERSON_BY_KEY[minister.specialId]
+              ? inferMinisterEducationTalent(SPECIAL_PERSON_BY_KEY[minister.specialId])
+              : inferMinisterEducationTalent(minister);
+      const withMinisterEducationTalent = minister => ({...minister,educationTalent:ministerEducationTalent(minister)});
       const rollNewChildEducationTalent = (aptitude, random=Math.random) => {
           const value=Math.max(0,Math.min(100,Number(aptitude)||0));
           const balancedChance=value<40?.10:value<60?.15:value<80?.20:.30;
@@ -321,6 +330,7 @@
           royalId:child.royalId||royalIdOf(child,state),age:Math.floor(Number(child.age)||16),
           civil:Math.round(Number(child.civil)||15),military:Math.round(Number(child.military)||15),
           loyalty:100,aptitude:Math.max(0,Math.min(100,Math.round(Number(child.aptitude)||0))),
+          educationTalent:getChildEducationTalent(child),
           avatar:child.gender==='male'?'🐲':'👸',recruitedYear:state.dynastyYear||state.year,postHistory:[]
       });
       const peakNonRoyalMinister = (ministers) => (ministers || [])
@@ -367,6 +377,8 @@
           age: Math.max(0, Math.floor(Number(child.age) || 0)),
           civil: Math.round(Number(child.civil) || 0), military: Math.round(Number(child.military) || 0),
           aptitude: Math.round(Number(child.aptitude) || 0), educationTalent:getChildEducationTalent(child),
+          academyCivilFraction:Math.max(0,Number(child.academyCivilFraction)||0),
+          academyMilitaryFraction:Math.max(0,Number(child.academyMilitaryFraction)||0),
           fatherId: child.fatherId !== undefined ? child.fatherId : fallbackFather,
           motherId: child.motherId ?? null,
           generation: child.generation ?? null,
@@ -422,6 +434,10 @@
               alive: state.health > 0, hasBeenEmperor: true, expelled: false,
               civil: Math.round(Number(state.civil ?? prevRuler.civil ?? 60)),
               military: Math.round(Number(state.military ?? prevRuler.military ?? 60)),
+              aptitude:Number(state.aptitude??prevRuler.aptitude??50),
+              educationTalent:state.educationTalent||prevRuler.educationTalent||inferChildEducationTalent(state),
+              academyCivilFraction:Math.max(0,Number(state.academyCivilFraction)||0),
+              academyMilitaryFraction:Math.max(0,Number(state.academyMilitaryFraction)||0),
               reignStatus: 'current'
           });
           // 舊版本已封存的先帝資料能重建帝王紀錄，但沒有的親緣資料不補猜。
@@ -472,6 +488,7 @@
           const autoAppointmentIdleIds=[...new Set((state.autoAppointmentIdleIds||[]).map(String).filter(id=>validMinisterIds.has(id)))];
           const bulkAppointmentScope={primeMinister:true,revenueMinister:true,warMinister:true,provinceGovernor:true,provinceMagistrate:true,...(state.bulkAppointmentScope||{})};
           return withLeaderboardPeaks({...state, currentEmperorId: emperorId,
+              ministers:(state.ministers||[]).map(withMinisterEducationTalent),
               royalFamily: Array.from(existing.values()), emperorHistory: history, childrenList, crownPrinceId,
               autoAppointmentIdleIds,bulkAppointmentScope,
               dynastyId: state.dynastyId || `dynasty_${(state.gameId || emperorId)}`,

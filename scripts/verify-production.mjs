@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.6.4', 'package.json must be v1.6.4');
+assert(packageJson.version === '1.6.5', 'package.json must be v1.6.5');
 assert(manifest.version === 'v1.4.2' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.4.2');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.4"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.5"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -58,10 +58,11 @@ assert(read('AppGovernment.html').includes("{id:'investigation',label:'待調查
 assert(read('AppWarAndMain.html').includes('待調查 {(gameState.corruptionCases||[])')&&
   read('AppWarAndMain.html').includes("待裁決 {(gameState.corruptionCases||[]).filter(c=>c.status==='evidence').length}"),
   'throne corruption counts are not separated');
-assert(read('ClientContent.html').includes("version:'v1.6.4'")&&
+assert(read('ClientContent.html').includes("version:'v1.6.5'")&&
+  read('ClientContent.html').includes('【官員書院與進修】')&&
   read('ClientContent.html').includes('五類科技樹全面重製')&&read('ClientContent.html').includes('工部 - 五類科技樹')&&
   read('ClientContent.html').includes('【新版特殊武將技能】'),
-  'v1.6.4 release notes, technology manual, or special-skill manual updates are missing');
+  'v1.6.5 release notes or gameplay manual updates are missing');
 assert(read('ClientContent.html').includes('【天災治理費與分期】')&&read('ClientContent.html').includes('商路與稅收銀損依人口倍率'),
   'disaster and border balance rules must appear in the game manual');
 assert(read('AppState.html').includes("synced:{label:'資料已同步'")&&
@@ -111,13 +112,65 @@ assert(grainReliefContext.__calculateGrainReliefCost(3000)===600&&
   grainReliefContext.__calculateGrainReliefCost(60000)===6300&&
   grainReliefContext.__calculateGrainReliefCost(60383.4)===6340,
   'population-scaled grain-relief cost calculation is incorrect');
+const academyStart=rulesSource.indexOf('const ROYAL_ACADEMY_FEE =');
+const academyEnd=rulesSource.indexOf('// === v1.1.2 官員職涯留存',academyStart);
+assert(academyStart>=0&&academyEnd>academyStart,'academy rules cannot be located');
+const academyContext={royalIdOf:child=>String(child.royalId),rulerIdOf:()=>String('emperor'),
+  getChildEducationTalent:person=>person.educationTalent||'balanced',
+  childTalentCourse:person=>person.educationTalent||'balanced',
+  ministerEducationTalent:person=>person.educationTalent||'balanced',
+  withMinisterEducationTalent:person=>({...person,educationTalent:person.educationTalent||'balanced'})};
+vm.createContext(academyContext);
+vm.runInContext(`${rulesSource.slice(academyStart,academyEnd)}\nglobalThis.__academy={academyTuition,manualAcademyCost,academyRepeatFeeMultiplier,getAcademyCourseGrowth,settleAcademyYear,settleMinisterTrainingYear,applyAcademyGrowth};`,academyContext);
+const academyRules=academyContext.__academy;
+const techGrowth=academyRules.getAcademyCourseGrowth({unlockedTechs:['modern_academy']},'civil',false,
+  {royalId:'a',civil:130,military:20,aptitude:50,educationTalent:'civil'});
+assert(Math.abs(techGrowth.civil-8.448)<1e-9&&techGrowth.military===0,
+  'school growth must combine aptitude, talent, technology and per-stat high-ability decay');
+assert(academyRules.academyTuition({civil:50,military:30})===110&&
+  academyRules.academyTuition({civil:300,military:100},true)===585&&
+  academyRules.manualAcademyCost({civil:200,military:200},true)===7000&&
+  academyRules.academyRepeatFeeMultiplier(6)===12.5,
+  `academy tuition or manual fee nodes are incorrect: ${[academyRules.academyTuition({civil:50,military:30}),academyRules.academyTuition({civil:300,military:100},true),academyRules.manualAcademyCost({civil:200,military:200},true),academyRules.academyRepeatFeeMultiplier(6)].join(',')}`);
+const royalStudent={id:'a',royalId:'a',name:'甲',age:8,civil:20,military:20,aptitude:50,educationTalent:'civil',alive:true};
+const royalRecord={a:{royalId:'a',course:'civil',nextCourse:'military',lastSettledDynastyYear:1,history:[]}};
+const royalState={treasury:100,academyTuitionVersion:1,dynastyYear:1,year:1,childrenList:[royalStudent],academyRecords:royalRecord,royalFamily:[],age:30};
+const royalPaused=academyRules.settleAcademyYear(royalState,[royalStudent],2,31,85);
+const royalTrained=academyRules.settleAcademyYear(royalState,[royalStudent],2,31,100);
+assert(royalPaused.summary.tuitionPaid===0&&royalPaused.summary.tuitionPaused.length===1&&
+  royalTrained.summary.tuitionPaid===86&&royalTrained.children[0].military===27&&
+  royalTrained.academyRecords.a.course==='military',
+  'royal tuition pause or next-year course must be respected');
+const freeTransition=academyRules.settleAcademyYear({...royalState,academyTuitionVersion:0},[royalStudent],2,31,0);
+assert(freeTransition.summary.trained.length===1&&freeTransition.summary.tuitionPaid===0,
+  'old saves must receive one tuition-free transition year');
+const ministers=[{id:'m1',name:'甲',age:30,civil:50,military:50,aptitude:50,educationTalent:'balanced'},
+  {id:'m2',name:'乙',age:30,civil:50,military:50,aptitude:50,educationTalent:'balanced'}];
+const ministerYear=academyRules.settleMinisterTrainingYear({dynastyYear:1,academyTuitionVersion:1,
+  ministerTrainingLastSettledYear:1,ministerTrainingRoster:{m1:'balanced',m2:'balanced'}},ministers,2,55);
+assert(ministerYear.summary.trained.length===1&&ministerYear.summary.paused.length===1&&
+  ministerYear.summary.tuitionPaid===55,
+  'official tuition must be charged per person without pausing the whole school');
+const firstFraction=academyRules.applyAcademyGrowth({civil:20,military:20},{civil:.6,military:.6});
+const secondFraction=academyRules.applyAcademyGrowth(firstFraction.person,{civil:.6,military:.6});
+assert(firstFraction.person.civil===20&&secondFraction.person.civil===21&&
+  Math.abs(secondFraction.person.academyCivilFraction-.2)<1e-9&&
+  secondFraction.person.military===21,
+  'civil and military fractional school progress must carry over');
+assert(rulesSource.includes('const nextCourse=ACADEMY_COURSES[record?.nextCourse]?record.nextCourse:course;')&&
+  rulesSource.includes('academyTuitionVersion:saved.academyTuitionVersion===1?1:0'),
+  'save migration must preserve selected courses and grant one tuition-free transition year');
+assert(stateSource.includes('settleMinisterTrainingYear(gameState,ageingMinisters')&&
+  stateSource.includes('retiredTrainees=ministerTraining.summary.trained'),
+  'retiring officials must finish their last school year');
 assert(warSource.includes('handleAction(8, calculateGrainReliefCost(gameState.population), "賑糧"')&&
   warSource.includes('treasury: s.treasury-calculateGrainReliefCost(s.population)')&&
   warSource.includes('銀-{calculateGrainReliefCost(gameState.population)}')&&
   read('ClientContent.html').includes('銀兩消耗＝300＋目前人口×0.1，再向上取整至10兩'),
   'grain-relief action, live cost display, or gameplay manual is out of sync');
-assert(stateSource.includes('const calculateAnnualBudget = (currentState,specialState=currentState) =>')&&
-  stateSource.includes('const annualBudget = calculateAnnualBudget(tempStateForIncome,gameState);')&&
+assert(stateSource.includes('const calculateAnnualBudget = (currentState,specialState=currentState,academyPaid=null) =>')&&
+  stateSource.includes('const annualBudget = calculateAnnualBudget(tempStateForIncome,gameState,')&&
+  stateSource.includes('const academyExpense=academy.summary.tuitionPaid+ministerTraining.summary.tuitionPaid;')&&
   stateSource.includes('const totalExpenses = annualBudget.expenses.total;'),
   'annual projection and settlement must share one fixed-budget calculation');
 assert(warSource.includes('const budgetProjection=calculateAnnualBudget(gameState);')&&
@@ -1256,4 +1309,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.6.4, five-category 17-item technology tree, 70 current court petitions plus 4 preserved legacy petitions, border and disaster governance, cloud save integrity, 173 character IDs, 523 WebP assets, and 11 production audio assets.');
+console.log('Production verification passed: v1.6.5 academy growth, tuition and migration, five-category technology, court petitions, cloud save integrity, character and audio assets.');

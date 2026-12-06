@@ -221,27 +221,68 @@
           return { ...state, centralOfficials, provinces, warSetup, defenseSetup };
       };
       // === v1.1.2 帝王能力與皇家書院（不改動既有臣子或後宮能力公式） ===
-      const ROYAL_ACADEMY_FEE = 1500;
+      const ROYAL_ACADEMY_FEE = 500;
       const ROYAL_ACADEMY_GRADUATION_AGE = 16;
-      const ROYAL_ABILITY_CAP = 999;
+      const safeAcademyAbility = value => Number.isFinite(Number(value)) ? Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Number(value))) : 0;
       const ACADEMY_COURSES = {
-          civil:{name:'經世之學',civil:12,military:0},
-          military:{name:'騎射之學',civil:0,military:12},
-          balanced:{name:'文武兼修',civil:6,military:6}
+          civil:{name:'文治專修',civil:8,military:0},
+          military:{name:'武力專修',civil:0,military:8},
+          balanced:{name:'文武兼修',civil:4,military:4}
       };
-      // v1.1.8：成年官員皇家書院訓練，與皇嗣皇家書院學籍分開保存。
-      // 每年每人總成長固定6點；訓練不受資質影響，也不設100點能力上限。
       const MINISTER_TRAINING_LIMIT = 10;
       const MINISTER_TRAINING_COURSES = {
-          civil:{name:'經世之學',civil:6,military:0},
-          military:{name:'騎射之學',civil:0,military:6},
-          balanced:{name:'文武兼修',civil:3,military:3}
+          civil:{name:'文治專修',civil:4,military:0},
+          military:{name:'武力專修',civil:0,military:4},
+          balanced:{name:'文武兼修',civil:2,military:2}
       };
-      const getAcademyCourseGrowth = (state, courseKey, minister = false) => {
+      const academyAptitudeMultiplier = person => .75+Math.max(0,Math.min(100,Number(person?.aptitude)||0))/200;
+      const academyTalentMultiplier = (person,courseKey) => {
+          const talent=person?.isRoyalChild || person?.royalId ? getChildEducationTalent(person) : ministerEducationTalent(person);
+          return talent==='balanced' ? (courseKey==='balanced'?1.1:1) : talent===courseKey?1.1:courseKey==='balanced'?1:.9;
+      };
+      const academyDecayMultiplier = ability => ability<=120?1:ability<=150?.8:ability<=180?.6:.4;
+      const academyTuition = (person,minister=false) => {
+          const highest=Math.max(safeAcademyAbility(person?.civil),safeAcademyAbility(person?.military));
+          const fee=minister?30+.5*highest+Math.pow(Math.max(0,highest-120),2)/80:70+.8*highest;
+          return Number.isFinite(fee)?Math.min(Number.MAX_SAFE_INTEGER,Math.ceil(fee)):Number.MAX_SAFE_INTEGER;
+      };
+      const academyFeeNodes=[[120,1],[150,2],[170,4],[200,10],[250,40],[300,150]];
+      const academyHighAbilityFeeMultiplier = ability => {
+          const value=safeAcademyAbility(ability);
+          if(value<=120)return 1;
+          let index=1;
+          while(index<academyFeeNodes.length-1 && value>academyFeeNodes[index][0])index++;
+          const [lowAt,lowFee]=academyFeeNodes[index-1], [highAt,highFee]=academyFeeNodes[index];
+          if(value===highAt)return highFee;
+          return Math.exp(Math.log(lowFee)+(value-lowAt)/(highAt-lowAt)*(Math.log(highFee)-Math.log(lowFee)));
+      };
+      const academyRepeatFeeMultiplier = count => {
+          const steps=[1,1.5,3,5.5,9],index=Math.max(1,Math.floor(Number(count)||1));
+          return index<=5?steps[index-1]:9+3.5*(index-5);
+      };
+      const manualAcademyCost = (person,minister=false,count=1) => {
+          const civil=safeAcademyAbility(person?.civil),military=safeAcademyAbility(person?.military);
+          const base=(minister?100:30)+(minister?1.5:.6)*(civil+military);
+          const price=base*academyHighAbilityFeeMultiplier(Math.max(civil,military))*academyRepeatFeeMultiplier(count);
+          return Number.isFinite(price)?Math.min(Number.MAX_SAFE_INTEGER,Math.ceil(price)):Number.MAX_SAFE_INTEGER;
+      };
+      const getAcademyCourseGrowth = (state, courseKey, minister = false, person = null) => {
           const courses = minister ? MINISTER_TRAINING_COURSES : ACADEMY_COURSES;
           const base = courses[courseKey] || courses.balanced;
-          const multiplier = (state?.unlockedTechs || []).includes('modern_academy') ? 1.2 : 1;
-          return {...base,civil:Math.round(base.civil*multiplier),military:Math.round(base.military*multiplier)};
+          const multiplier = ((state?.unlockedTechs || []).includes('modern_academy') ? 1.2 : 1)*
+              (person?academyAptitudeMultiplier(person)*academyTalentMultiplier(person,courseKey):1);
+          return {...base,civil:base.civil*multiplier*(person?academyDecayMultiplier(safeAcademyAbility(person.civil)):1),
+              military:base.military*multiplier*(person?academyDecayMultiplier(safeAcademyAbility(person.military)):1)};
+      };
+      const applyAcademyGrowth = (person,growth,fields=['academyCivilFraction','academyMilitaryFraction']) => {
+          const [civilField,militaryField]=fields;
+          const civilRaw=Math.max(0,Number(growth.civil)||0)+Math.max(0,Number(person[civilField])||0);
+          const militaryRaw=Math.max(0,Number(growth.military)||0)+Math.max(0,Number(person[militaryField])||0);
+          const civilGain=Math.floor(civilRaw+1e-9),militaryGain=Math.floor(militaryRaw+1e-9);
+          return {civilGain,militaryGain,person:{...person,
+              civil:safeAcademyAbility(safeAcademyAbility(person.civil)+civilGain),
+              military:safeAcademyAbility(safeAcademyAbility(person.military)+militaryGain),
+              [civilField]:Math.max(0,civilRaw-civilGain),[militaryField]:Math.max(0,militaryRaw-militaryGain)}};
       };
       // 手動進修固定成長1點，再依資質進行7次獨立加成判定；皇家書院年度訓練不受此公式影響。
       const getMinisterStudyTier = minister => {
@@ -255,7 +296,7 @@
           for (let i=0;i<7;i++) if (Math.random()<probability) gain++;
           return gain;
       };
-      const settleMinisterTrainingYear = (state, ministers, nextDynastyYear) => {
+      const settleMinisterTrainingYear = (state, ministers, nextDynastyYear, availableSilver=state.treasury) => {
           const targetYear = Math.max(1, Number(nextDynastyYear) || 1);
           const lastSettled = Math.max(1, Number(state.ministerTrainingLastSettledYear) || Number(state.dynastyYear) || Number(state.year) || 1);
           const sourceRoster = state.ministerTrainingRoster && typeof state.ministerTrainingRoster === 'object'
@@ -265,28 +306,34 @@
               .filter(([id, course]) => validIds.has(String(id)) && !!MINISTER_TRAINING_COURSES[course])
               .slice(0, MINISTER_TRAINING_LIMIT));
           if (lastSettled >= targetYear) {
-              return {ministers, roster, lastSettledYear:lastSettled,
+              return {ministers, roster, nextCourses:state.ministerTrainingNextCourses||{},lastSettledYear:lastSettled,
                   summary:state.ministerTrainingAnnualReport || {trained:[],totalCivil:0,totalMilitary:0,dynastyYear:lastSettled}};
           }
-          const summary = {trained:[],totalCivil:0,totalMilitary:0,dynastyYear:targetYear};
+          const summary = {trained:[],paused:[],tuitionPaid:0,totalCivil:0,totalMilitary:0,dynastyYear:targetYear};
+          let silver=Math.max(0,Number(availableSilver)||0);
+          const pending=state.ministerTrainingNextCourses||{};
+          const nextRoster={...roster};
           const updated = (ministers || []).map(minister => {
-              const courseKey = roster[String(minister.id)];
+              const id=String(minister.id),courseKey=MINISTER_TRAINING_COURSES[pending[id]]?pending[id]:roster[id];
               const course = MINISTER_TRAINING_COURSES[courseKey];
               if (!course || Number(minister.age) < 16) return minister;
-              const growth = getAcademyCourseGrowth(state,courseKey,true);
-              const civilBefore = Math.round(Number(minister.civil) || 0);
-              const militaryBefore = Math.round(Number(minister.military) || 0);
-              const civilGain = growth.civil;
-              const militaryGain = growth.military;
+              nextRoster[id]=courseKey;
+              const tuition=academyTuition(minister,true);
+              if(state.academyTuitionVersion===1){
+                  if(silver<tuition){summary.paused.push(minister.name);return minister;}
+                  silver-=tuition;summary.tuitionPaid+=tuition;
+              }
+              const growth = getAcademyCourseGrowth(state,courseKey,true,minister);
+              const civilBefore=safeAcademyAbility(minister.civil),militaryBefore=safeAcademyAbility(minister.military);
+              const result=applyAcademyGrowth(minister,growth);
+              const {civilGain,militaryGain}=result;
               summary.trained.push({id:minister.id,name:minister.name,course:course.name,civilGain,militaryGain,
                   civilBefore,militaryBefore,civilAfter:civilBefore+civilGain,militaryAfter:militaryBefore+militaryGain});
               summary.totalCivil += civilGain;
               summary.totalMilitary += militaryGain;
-              return {...minister,
-                  civil:civilBefore+civilGain,
-                  military:militaryBefore+militaryGain};
+              return withMinisterEducationTalent(result.person);
           });
-          return {ministers:updated,roster,lastSettledYear:targetYear,summary};
+          return {ministers:updated,roster:nextRoster,nextCourses:{...nextRoster},lastSettledYear:targetYear,summary};
       };
       const emperorPolicyBonus = (state, stat) => Math.min(20,Math.floor(Math.max(0, Number(state?.[stat])||0)/10));
       const improvePositive = (amount, state, stat) => Math.round(Math.max(0,Number(amount)||0)*(1+emperorPolicyBonus(state,stat)/100));
@@ -317,7 +364,8 @@
       const enrollRoyalAcademy = (state,royalIds) => {
           const people=[...(state.childrenList||[])];
           if (Number(state.age)>=6 && Number(state.age)<16) people.push({id:'emperor',royalId:rulerIdOf(state),
-              age:state.age,name:state.playerName,alive:state.health>0});
+              age:state.age,name:state.playerName,alive:state.health>0,
+              educationTalent:state.educationTalent,aptitude:state.aptitude??50});
           const requested=new Set(royalIds.map(String));
           const selected=people.filter(c=>requested.has(getAcademyKey(state,c)) && schoolEligible(state,c));
           const cost=selected.length*ROYAL_ACADEMY_FEE;
@@ -326,9 +374,11 @@
           selected.forEach(c=>{const id=getAcademyKey(state,c);nextRecords[id]=createAcademyRecord(state,id,c);});
           return {...state,treasury:state.treasury-cost,academyRecords:nextRecords};
       };
-      const settleAcademyYear = (state,updatedChildren,nextDynastyYear,newEmperorAge) => {
+      const settleAcademyYear = (state,updatedChildren,nextDynastyYear,newEmperorAge,availableSilver=state.treasury) => {
           const records={...(state.academyRecords||{})};
-          const summary={trained:[],missed:[],graduated:[],eligible:[],newEligible:[],inSchool:0};
+          const summary={trained:[],missed:[],tuitionPaused:[],tuitionPaid:0,totalCivil:0,totalMilitary:0,
+              graduated:[],eligible:[],newEligible:[],inSchool:0};
+          let silver=Math.max(0,Number(availableSilver)||0);
           let emperorCivil=Number(state.civil)||0, emperorMilitary=Number(state.military)||0;
           const all=updatedChildren.map(c=>({...c}));
           // 先帝皇子成為現任皇帝的兄弟後，不應因為離開現任 childrenList 而被迫停學。
@@ -341,30 +391,37 @@
           });
           if ((state.academyRecords||{})[rulerIdOf(state)]) all.push({
               royalId:rulerIdOf(state),name:state.playerName,age:newEmperorAge,
-              civil:emperorCivil,military:emperorMilitary,injuredUntil:state.emperorInjuredUntil||0,
+              civil:emperorCivil,military:emperorMilitary,aptitude:state.aptitude??50,
+              educationTalent:state.educationTalent,academyCivilFraction:state.academyCivilFraction,
+              academyMilitaryFraction:state.academyMilitaryFraction,injuredUntil:state.emperorInjuredUntil||0,
               alive:state.health>0,_isEmperor:true});
           const result=all.map(person=>{
               const key=person._isEmperor?rulerIdOf(state):getAcademyKey(state,person);
               const rec=records[key];
               if (!rec || rec.graduated || Number(person.age)>ROYAL_ACADEMY_GRADUATION_AGE || person.alive===false) return person;
               if (Number(rec.lastSettledDynastyYear)>=Number(nextDynastyYear)) return person;
-              const courseKey=childTalentCourse(person);
-              const prog=getAcademyCourseGrowth(state,courseKey,false);
+              const courseKey=ACADEMY_COURSES[rec.nextCourse]?rec.nextCourse:ACADEMY_COURSES[rec.course]?rec.course:childTalentCourse(person);
+              const prog=getAcademyCourseGrowth(state,courseKey,false,{...person,royalId:key});
               const missed=Number(person.injuredUntil||0)>=Number(nextDynastyYear);
-              const civilGain=missed?0:Math.max(0,Math.min(prog.civil,ROYAL_ABILITY_CAP-(Number(person.civil)||0)));
-              const martialGain=missed?0:Math.max(0,Math.min(prog.military,ROYAL_ABILITY_CAP-(Number(person.military)||0)));
+              const tuition=academyTuition(person);
+              const canPay=missed || state.academyTuitionVersion!==1 || silver>=tuition;
+              if(!missed && canPay && state.academyTuitionVersion===1){silver-=tuition;summary.tuitionPaid+=tuition;}
+              const growth=missed||!canPay?{civilGain:0,militaryGain:0,person}:applyAcademyGrowth(person,prog);
+              const civilGain=growth.civilGain,martialGain=growth.militaryGain;
               const graduated=Number(person.age)>=ROYAL_ACADEMY_GRADUATION_AGE;
               const recNext={...rec,course:courseKey,nextCourse:courseKey,lastSettledDynastyYear:nextDynastyYear,
-                  effectiveYears:(rec.effectiveYears||0)+(missed?0:1),missedYears:(rec.missedYears||0)+(missed?1:0),
+                  effectiveYears:(rec.effectiveYears||0)+(missed||!canPay?0:1),missedYears:(rec.missedYears||0)+(missed||!canPay?1:0),
                   earnedCivil:(rec.earnedCivil||0)+civilGain,earnedMilitary:(rec.earnedMilitary||0)+martialGain,graduated,
-                  history:[...(rec.history||[]),{kind:missed?'重傷停課':'年度培養',dynastyYear:nextDynastyYear,
+                  history:[...(rec.history||[]),{kind:missed?'重傷停課':!canPay?'學費不足停課':'年度培養',dynastyYear:nextDynastyYear,
                       eraName:state.eraName,age:person.age,course:courseKey,civilGain,militaryGain:martialGain},
                       ...(graduated?[{kind:'畢業',dynastyYear:nextDynastyYear,eraName:state.eraName,age:person.age}]:[])]};
               records[key]=recNext;
               if(missed)summary.missed.push(person.name);
-              else summary.trained.push({name:person.name,civil:civilGain,military:martialGain});
+              else if(!canPay)summary.tuitionPaused.push(person.name);
+              else {summary.trained.push({name:person.name,civil:civilGain,military:martialGain});
+                  summary.totalCivil+=civilGain;summary.totalMilitary+=martialGain;}
               if(graduated)summary.graduated.push({name:person.name,civil:recNext.earnedCivil,military:recNext.earnedMilitary});
-              return {...person,civil:(Number(person.civil)||0)+civilGain,military:(Number(person.military)||0)+martialGain};
+              return growth.person;
           });
           const emperor=result.find(c=>c._isEmperor);
           if(emperor){emperorCivil=emperor.civil;emperorMilitary=emperor.military;}
@@ -383,7 +440,8 @@
               if(!rec)summary.eligible.push(state.playerName);
               else if(!rec.graduated)summary.inSchool++;
           }
-          return {children,relatives,academyRecords:records,emperorCivil,emperorMilitary,summary};
+          return {children,relatives,academyRecords:records,emperorCivil,emperorMilitary,
+              emperorCivilFraction:emperor?.academyCivilFraction||0,emperorMilitaryFraction:emperor?.academyMilitaryFraction||0,summary};
       };
 
       // === v1.1.2 官員職涯留存；任官時刻錄入，不因同年多次重新渲染而重複建立 ===
@@ -875,8 +933,9 @@
           const talentByRoyalId=new Map(saved.childrenList.map(child=>[String(child.royalId||royalIdOf(child,saved)),child]));
           saved.academyRecords=Object.fromEntries(Object.entries(saved.academyRecords||{}).map(([id,record])=>{
               const person=talentByRoyalId.get(String(id));
-              const course=person?childTalentCourse(person):(ACADEMY_COURSES[record?.course]?record.course:'balanced');
-              return [id,{...record,course,nextCourse:course}];
+              const course=ACADEMY_COURSES[record?.course]?record.course:person?childTalentCourse(person):'balanced';
+              const nextCourse=ACADEMY_COURSES[record?.nextCourse]?record.nextCourse:course;
+              return [id,{...record,course,nextCourse}];
           }));
           return {
               gameState: normalizeTechnologyState(normalizeCourtSystemState(normalizeChallengeState(normalizeCampaignState(normalizeEmperorAvatarState(normalizeRoyalState({
@@ -914,12 +973,12 @@
                           : Math.max(0,Math.min(100,Math.round(((Number(m.civil)||0)+(Number(m.military)||0))/2)));
                       const special = m.specialId ? SPECIAL_PERSON_BY_KEY[m.specialId] : null;
                       const aptitude = royalAptitude == null ? fallbackAptitude : royalAptitude;
-                      return {...m,
+                      return withMinisterEducationTalent({...m,
                           civil:special?Math.max(Number(m.civil)||0,special.civil):m.civil,
                           military:special?Math.max(Number(m.military)||0,special.military):m.military,
                           loyalty:special?Math.max(Number(m.loyalty)||0,special.loyalty):m.loyalty,
                           aptitude:special?Math.max(aptitude,special.aptitude):aptitude,
-                          specialId:m.specialId||null};
+                          specialId:m.specialId||null});
                   }),
                   corruptionRecords:saved.corruptionRecords&&typeof saved.corruptionRecords==='object'?saved.corruptionRecords:{},
                   corruptionCases:Array.isArray(saved.corruptionCases)?saved.corruptionCases:[],
@@ -962,6 +1021,8 @@
                           assignedTroops:0,commanderId:null,viceId:null,strategistId:null,abandon:false}]:[]),saved),
                   incomingInvasion:null,
                   academyRecords: saved.academyRecords && typeof saved.academyRecords==='object'?saved.academyRecords:{},
+                  academyTuitionVersion:saved.academyTuitionVersion===1?1:0,
+                  ministerTrainingNextCourses:saved.ministerTrainingNextCourses&&typeof saved.ministerTrainingNextCourses==='object'?saved.ministerTrainingNextCourses:{},
                   ministerTrainingRoster: (() => {
                       const valid = new Set((saved.ministers || INITIAL_STATE.ministers).filter(m=>Number(m.age)>=16).map(m=>String(m.id)));
                       const rawRoster = saved.ministerTrainingRoster && typeof saved.ministerTrainingRoster==='object' ? saved.ministerTrainingRoster : {};

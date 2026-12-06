@@ -149,6 +149,8 @@
         const [ministerSortKey,setMinisterSortKey] = useState('default');
         const [ministerSortDirection,setMinisterSortDirection] = useState('desc');
         const [ministerTab,setMinisterTab] = useState('APPOINTMENTS');
+        const [academyMinisterSearch,setAcademyMinisterSearch]=useState('');
+        const [academyMinisterFilter,setAcademyMinisterFilter]=useState('all');
         const [ministerSearch,setMinisterSearch] = useState('');
         const [ministerTypeFilter,setMinisterTypeFilter] = useState('all');
         const [ministerStatusFilter,setMinisterStatusFilter] = useState('all');
@@ -161,6 +163,9 @@
         const [academyBatchIds,setAcademyBatchIds]=useState([]);
         const [showBeautyRegistry,setShowBeautyRegistry]=useState(false);
         const [schoolTrainingCount,setSchoolTrainingCount]=useState('5');
+        const [royalSchoolFocusId,setRoyalSchoolFocusId]=useState(null);
+        const [royalSchoolSearch,setRoyalSchoolSearch]=useState('');
+        const [royalSchoolFilter,setRoyalSchoolFilter]=useState('all');
         const [selectedRoyalChildIds,setSelectedRoyalChildIds]=useState([]);
         const [royalPortraitDetailId,setRoyalPortraitDetailId]=useState(null);
         const [imperialStudyCourse,setImperialStudyCourse]=useState('civil');
@@ -1801,6 +1806,8 @@
                     r.alive !== false && !r.expelled).map(r => ({
                         id:r.childId || r.id, royalId:r.id, name:r.name, gender:r.gender, age:r.age,
                         aptitude:r.aptitude || 0, civil:r.civil || 0, military:r.military || 0,
+                        educationTalent:r.educationTalent,academyCivilFraction:r.academyCivilFraction||0,
+                        academyMilitaryFraction:r.academyMilitaryFraction||0,
                         fatherId:heirId, motherId:r.motherId ?? null, motherName:r.motherName || '未知',
                         generation:r.generation, isAdult:r.age >= 16, isAppointed:!!r.appointed,
                         injuredUntil:r.injuredUntil||0
@@ -1838,6 +1845,9 @@
                     accessionAge:Number(candidate.age), year:1,
                     age:Math.max(0,Math.round(Number(candidate.age)||16)),health:calculateSuccessionHealth(candidate),energy:getMaxEnergy(calculateSuccessionHealth(candidate)),
                     civil:Number(heirPerson.civil??candidate.civil??60),military:Number(heirPerson.military??candidate.military??60),
+                    aptitude:Number(heirPerson.aptitude??candidate.aptitude??50),educationTalent:getChildEducationTalent(heirPerson),
+                    academyCivilFraction:Number(heirPerson.academyCivilFraction)||0,
+                    academyMilitaryFraction:Number(heirPerson.academyMilitaryFraction)||0,
                     imperialStudyYear:Number(prev.dynastyYear)||1,imperialStudyCount:0,
                     gameOver:false,gameWon:prev.gameWon || hasConqueredAllEnemies(prev),
                     // 不轉移「首次統一者」資格，只繼承既有的統一事實與國土。
@@ -2031,8 +2041,31 @@
                 tech: techIncome, special: xiaoHeBonus, taxRate, rawTotal,challengeReduction,
                 challengeLoss:rawTotal-total,total },state),state);
         };
-        // 主畫面預算與正式年結共用同一套固定收支公式；隨機事件、戰爭與尚未裁決的退休不列入預估。
-        const calculateAnnualBudget = (currentState,specialState=currentState) => {
+        const projectedAcademyTuition = state => {
+            if(state.academyTuitionVersion!==1)return {royal:0,minister:0};
+            let silver=Math.max(0,Number(state.treasury)||0),royal=0,minister=0;
+            const people=[...(state.childrenList||[])];
+            const childIds=new Set(people.map(child=>getAcademyKey(state,child)));
+            (state.royalFamily||[]).forEach(person=>{
+                if(!childIds.has(String(person.id))&&state.academyRecords?.[String(person.id)]&&String(person.id)!==rulerIdOf(state))
+                    people.push({...person,royalId:String(person.id)});
+            });
+            if(state.academyRecords?.[rulerIdOf(state)])people.push({...state,royalId:rulerIdOf(state),alive:state.health>0});
+            people.forEach(person=>{
+                const record=state.academyRecords?.[getAcademyKey(state,person)];
+                if(!record||record.graduated||person.alive===false||Number(person.age)>=16)return;
+                const fee=academyTuition(person);
+                if(silver>=fee){silver-=fee;royal+=fee;}
+            });
+            (state.ministers||[]).forEach(person=>{
+                if(!state.ministerTrainingRoster?.[String(person.id)])return;
+                const fee=academyTuition(person,true);
+                if(silver>=fee){silver-=fee;minister+=fee;}
+            });
+            return {royal,minister};
+        };
+        // 預估與正式年結共用固定收支公式；書院學費依當前名冊預估，正式結算依實付金額帶入。
+        const calculateAnnualBudget = (currentState,specialState=currentState,academyPaid=null) => {
             const state=currentState||gameState,benefitState=specialState||state;
             const income=calculateYearlyIncome(state),bonuses=calculateTechBonuses(state);
             const baseArmyCost=Math.max(0,Number(state.army)||0)*4;
@@ -2045,10 +2078,15 @@
             const salary=(state.ministers||[]).length*20;
             const corruptionRate=normalizeCorruptionRate(state.corruptionRate,state);
             const corruption=calculateAnnualCorruptionCost(income.total,corruptionRate);
-            const expenses={army,palace,salary,corruption,corruptionRate,tech:0,total:army+palace+salary+corruption};
+            const academy=academyPaid||projectedAcademyTuition(state);
+            const expenses={army,palace,salary,corruption,corruptionRate,tech:0,
+                royalAcademy:academy.royal,ministerAcademy:academy.minister,
+                academy:academy.royal+academy.minister,
+                total:army+palace+salary+corruption+academy.royal+academy.minister};
             const net=income.total-expenses.total,projectedTreasury=(Number(state.treasury)||0)+net;
             const expenseItems=[{key:'army',label:'軍隊維持',amount:army},{key:'palace',label:'宮廷用度',amount:palace},
-                {key:'salary',label:'官員俸祿',amount:salary},{key:'corruption',label:'貪腐損耗',amount:corruption}];
+                {key:'salary',label:'官員俸祿',amount:salary},{key:'corruption',label:'貪腐損耗',amount:corruption},
+                {key:'academy',label:'書院學費',amount:expenses.academy}];
             const largestExpense=expenseItems.reduce((largest,item)=>item.amount>largest.amount?item:largest,{key:'none',label:'無',amount:0});
             return {income,expenses,net,projectedTreasury,baseArmyCost,newArmyExtra,rawPalace,palaceDiscount,yangYuhuanCost,expenseItems,largestExpense,
                 largestExpenseShare:expenses.total>0?Math.round(largestExpense.amount/expenses.total*100):0};
@@ -2173,13 +2211,22 @@
               const retiredIds = new Set(retiring.map(m => String(m.id)));
               const retiredRoyalChildIds = new Set(retiring.filter(m => isRoyalChildMinister(m) && m.royalChildId != null)
                   .map(m => String(m.royalChildId)));
-              const remainingMinisters = ageingMinisters.filter(m => !retiredIds.has(String(m.id)));
+              const agedChildren = gameState.childrenList.map(child => child.alive===false ? child : ({
+                  ...child, age: child.age + 1, isAdult: (child.age + 1) >= 16,
+                  isAppointed: retiredRoyalChildIds.has(String(child.id)) ? false : child.isAppointed
+              }));
+              const academy=settleAcademyYear(gameState,agedChildren,targetDynastyYear,gameState.age+1,gameState.treasury);
+              const ministerTraining = settleMinisterTrainingYear(gameState,ageingMinisters,targetDynastyYear,
+                  Math.max(0,gameState.treasury-academy.summary.tuitionPaid));
+              const academyExpense=academy.summary.tuitionPaid+ministerTraining.summary.tuitionPaid;
+              let newMinisters = ministerTraining.ministers.filter(m=>!retiredIds.has(String(m.id)));
+              const trainedById=new Map(ministerTraining.ministers.map(m=>[String(m.id),m]));
               const careerState=syncMinisterCareers(gameState);
               const retiredRecords = retiring.map(m => createMinisterArchiveRecord(
-                  careerState,{...(careerState.ministers.find(x=>String(x.id)===String(m.id))||m),...m},
+                  careerState,{...(careerState.ministers.find(x=>String(x.id)===String(m.id))||m),...(trainedById.get(String(m.id))||m)},
                   m.loyalty<=0?'loyalty':'age',m.age,gameState.year+1));
-              const ministerTraining = settleMinisterTrainingYear(gameState,remainingMinisters,targetDynastyYear);
-              let newMinisters = ministerTraining.ministers;
+              ministerTraining.summary.retiredTrainees=ministerTraining.summary.trained
+                  .filter(entry=>retiredIds.has(String(entry.id))).map(entry=>entry.name);
               if (ministerTraining.summary.trained.length) {
                   newLogsAdd.push(`【皇家書院・百官訓練】本年度訓練${ministerTraining.summary.trained.length}名官員，文治合計+${ministerTraining.summary.totalCivil}、武力合計+${ministerTraining.summary.totalMilitary}。`);
               }
@@ -2209,7 +2256,8 @@
               });
 
               const tempStateForIncome = {...activeAppointments, consorts: newConsorts};
-              const annualBudget = calculateAnnualBudget(tempStateForIncome,gameState);
+              const annualBudget = calculateAnnualBudget(tempStateForIncome,gameState,
+                  {royal:academy.summary.tuitionPaid,minister:ministerTraining.summary.tuitionPaid});
               const incomeData = annualBudget.income;
               
               let totalMilitaryBonus = 0;
@@ -2263,12 +2311,6 @@
               if (gameState.energy < 10) { healthDecay += 5; addLog("去年操勞過度，龍體受損。"); }
               newHealth = Math.max(0, newHealth - healthDecay);
 
-              const agedChildren = gameState.childrenList.map(child => child.alive===false ? child : ({
-                  ...child, age: child.age + 1, isAdult: (child.age + 1) >= 16,
-                  isAppointed: retiredRoyalChildIds.has(String(child.id)) ? false : child.isAppointed
-              }));
-              const academy=settleAcademyYear(gameState,agedChildren,
-                  Number(gameState.dynastyYear||gameState.year)+1,gameState.age+1);
               // 宗室自 70 歲起逐年增加自然亡故機率（70歲 2%，每歲+2%，最高80%）。
               // 子女與宗人府使用同一永久 ID，同年只擲一次並同步存檔。
               const royalDeathChance=age=>age<70?0:Math.min(.8,.02+(age-70)*.02);
@@ -2328,7 +2370,9 @@
               const annualReport={
                   eraName:gameState.eraName,year:gameState.year+1,
                   income: incomeData,
-                  expense: { army: armyCost, palace: palaceCost, salary: salaryCost, corruption: corruptionCost, corruptionRate, tech: 0, total: totalExpenses }, 
+                  expense: { army: armyCost, palace: palaceCost, salary: salaryCost, corruption: corruptionCost,
+                      royalAcademy:academy.summary.tuitionPaid,ministerAcademy:ministerTraining.summary.tuitionPaid,
+                      academy:academyExpense,corruptionRate, tech: 0, total: totalExpenses },
                   net: incomeData.total - totalExpenses, academy:academy.summary,
                   crisisLosses:{disasterIncome:incomeData.disasterLoss||0,borderIncome:incomeData.borderLoss||0,
                       disasterPopulation:disasterSettlement.populationLoss,borderPopulation:borderSettlement.populationLoss,
@@ -2389,6 +2433,8 @@
                         ? gameState.age + 1 : (Number.isFinite(Number(r.age)) ? Number(r.age)+1 : null),
                     civil:academy.relatives?.[String(r.id)]?.civil??r.civil,
                     military:academy.relatives?.[String(r.id)]?.military??r.military,
+                    academyCivilFraction:academy.relatives?.[String(r.id)]?.academyCivilFraction??r.academyCivilFraction,
+                    academyMilitaryFraction:academy.relatives?.[String(r.id)]?.academyMilitaryFraction??r.academyMilitaryFraction,
                     alive: deceasedRoyalIds.has(String(r.id)) ? false : r.alive,
                     appointed: deceasedRoyalIds.has(String(r.id)) || retiredRoyalChildIds.has(String(r.childId)) || retiredRoyalChildIds.has(String(r.id))
                         ? false : autoAppointedRoyalIds.has(String(r.id)) ? true : r.appointed })),
@@ -2419,8 +2465,12 @@
                      child.gender==='male'&&child.alive!==false&&!child.expelled&&Number(child.age)>=16)
                      ?gameState.crownPrinceId:null,
                 civil:academy.emperorCivil,military:academy.emperorMilitary,
+                academyCivilFraction:academy.emperorCivilFraction,academyMilitaryFraction:academy.emperorMilitaryFraction,
+                academyTuitionVersion:1,
                 academyRecords:academy.academyRecords,academyAnnualReport:academy.summary,
                 ministerTrainingRoster:finalMinisterTrainingRoster,
+                ministerTrainingNextCourses:Object.fromEntries(Object.entries(ministerTraining.nextCourses||{})
+                    .filter(([id])=>finalMinisterIds.has(String(id)))),
                 ministerTrainingLastSettledYear:ministerTraining.lastSettledYear,
                 ministerTrainingAnnualReport:ministerTraining.summary,
                 imperialStudyCount:0,imperialStudyYear:(gameState.dynastyYear||gameState.year)+1,
@@ -2676,9 +2726,9 @@
               const income=150+Math.floor(Math.random()*450);
               result={title:'商賈獻策',desc:`商人獻上海貿之策，進獻白銀 ${income} 兩。`,impact:`銀兩+${income}；20%額外珍寶`,effect:s=>maybeGrantInventoryItem({...s,treasury:s.treasury+income,logsAdd:`商賈獻銀 ${income} 兩。`},['imperial_silk','imperial_gold','jade_ruyi'],'微服・商賈獻策')};
           } else if (roll < .70) {
-              const talent={id:royalNewId('minister'),name:generateName(true,gameState.ministers.map(m=>m.name)),
+              const talent=withMinisterEducationTalent({id:royalNewId('minister'),name:generateName(true,gameState.ministers.map(m=>m.name)),
                   age:rollMinisterAge(20,40),civil:65+Math.floor(Math.random()*31),military:35+Math.floor(Math.random()*46),
-                   loyalty:75+Math.floor(Math.random()*21),aptitude:35+Math.floor(Math.random()*46),recruitType:'文武人才',rarityLabel:'普通',avatar:getGenericAvatar(true,true)};
+                   loyalty:75+Math.floor(Math.random()*21),aptitude:35+Math.floor(Math.random()*46),recruitType:'文武人才',rarityLabel:'普通',avatar:getGenericAvatar(true,true)});
               result={title:'私訪書院・獲得賢才',desc:`在書院遇見士子「${talent.name}」，文治 ${talent.civil}、武力 ${talent.military}、忠誠 ${talent.loyalty}。是否將其收入中央百官名冊？`,
                   options:[{text:'延攬入朝（新增官員1人、民心+4；20%贈書）',recruits:[talent],recruitTitle:'微服訪賢・新官入朝',effect:s=>maybeGrantInventoryItem({...s,ministers:[...s.ministers,talent],
                       stability:s.stability+4,logsAdd:`微服私訪延攬${talent.name}入朝（文${talent.civil}／武${talent.military}／忠${talent.loyalty}），可至吏部任命官職。`},['primer','art_of_war'],'微服書院・延攬士子')},
@@ -2737,9 +2787,9 @@
             const randomMinister = (s, style = 'balanced') => {
                 const civil = style === 'civil' ? 65 + Math.floor(Math.random() * 31) : 30 + Math.floor(Math.random() * 61);
                 const military = style === 'military' ? 65 + Math.floor(Math.random() * 31) : 30 + Math.floor(Math.random() * 61);
-                return {id:royalNewId('minister'),name:generateName(true,(s.ministers||[]).map(m=>m.name)),age:rollMinisterAge(25,55),
+                return withMinisterEducationTalent({id:royalNewId('minister'),name:generateName(true,(s.ministers||[]).map(m=>m.name)),age:rollMinisterAge(25,55),
                     civil,military,loyalty:75+Math.floor(Math.random()*21),aptitude:40+Math.floor(Math.random()*61),
-                    avatar:getGenericAvatar(true,civil>=military)};
+                    avatar:getGenericAvatar(true,civil>=military)});
             };
             const courtEvents = [];
 

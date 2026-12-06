@@ -150,6 +150,7 @@
             const war = getOfficialStats(gameState.centralOfficials.warMinister);
             const appointmentCost = getAppointmentCost();
             const trainingRoster = gameState.ministerTrainingRoster || {};
+            const trainingNextCourses=gameState.ministerTrainingNextCourses||{};
             const trainingIds = Object.keys(trainingRoster);
             const trainingCount = trainingIds.length;
             const savedBulkScope={primeMinister:true,revenueMinister:true,warMinister:true,provinceGovernor:true,provinceMagistrate:true,...(gameState.bulkAppointmentScope||{})};
@@ -174,28 +175,46 @@
                 }
                 setGameState(prev=>{
                     const roster={...(prev.ministerTrainingRoster||{})};
-                    if(checked) roster[id]=roster[id]||'balanced';
+                    if(checked) roster[id]=roster[id]||ministerEducationTalent(minister);
                     else delete roster[id];
-                    return {...prev,ministerTrainingRoster:roster};
+                    const nextCourses={...(prev.ministerTrainingNextCourses||{})};
+                    if(checked)nextCourses[id]=roster[id];else delete nextCourses[id];
+                    return {...prev,ministerTrainingRoster:roster,ministerTrainingNextCourses:nextCourses};
                 });
             };
             const changeMinisterTrainingCourse = (ministerId,course) => {
                 if(!MINISTER_TRAINING_COURSES[course])return;
                 setGameState(prev=>{
-                    const roster={...(prev.ministerTrainingRoster||{})};
-                    if(!Object.prototype.hasOwnProperty.call(roster,String(ministerId)))return prev;
-                    roster[String(ministerId)]=course;
-                    return {...prev,ministerTrainingRoster:roster};
+                    if(!Object.prototype.hasOwnProperty.call(prev.ministerTrainingRoster||{},String(ministerId)))return prev;
+                    return {...prev,ministerTrainingNextCourses:{...(prev.ministerTrainingNextCourses||{}),[String(ministerId)]:course}};
                 });
             };
-            const handleMinisterStudy = async (minister, trainCost) => {
+            const ministerManualCount=minister=>Number(minister.manualTrainingYear)===Number(gameState.dynastyYear)?Number(minister.manualTrainingCount)||0:0;
+            const ministerManualCost=minister=>manualAcademyCost(minister,true,ministerManualCount(minister)+1);
+            const handleMinisterStudy = async (minister,countOption) => {
                 const energyCost=val(5);
-                if(gameState.energy<energyCost){showMessage(`體力不足，需要 ${energyCost} 體力`,'error');return;}
-                if(gameState.treasury<trainCost){showMessage(`國庫不足，需要 ${trainCost} 銀兩`,'error');return;}
-                const gain=rollMinisterStudyGain(minister);
-                const completed=await handleAction(5,trainCost,`准許${minister.name}進修，文治與武力各增加${gain}點`,s=>({...s,treasury:s.treasury-trainCost,
-                    ministers:s.ministers.map(item=>item.id===minister.id?{...item,civil:Math.round(Number(item.civil)||0)+gain,military:Math.round(Number(item.military)||0)+gain}:item)}));
-                if(completed)showMessage(`${minister.name}進修完成：文治、武力各 +${gain}`,'success');
+                const limit=countOption==='max'?Math.floor(gameState.energy/energyCost):Number(countOption);
+                if(!limit||gameState.treasury<ministerManualCost(minister)){showMessage('銀兩或體力不足，未執行進修','error');return;}
+                if(!await requestGameConfirm(`讓${minister.name}進修${countOption==='max'?'最大可負擔次數':`${limit}次`}？\n下一次銀-${ministerManualCost(minister)}、體力-${energyCost}；後續費用逐次重新計算。`,{title:'官員進修',danger:false}))return;
+                let next={...gameState,ministers:[...(gameState.ministers||[])]},done=0,spent=0,gainTotal=0;
+                for(let i=0;i<limit;i++){
+                    const current=next.ministers.find(item=>String(item.id)===String(minister.id));
+                    if(!current)break;
+                    const prior=Number(current.manualTrainingYear)===Number(next.dynastyYear)?Number(current.manualTrainingCount)||0:0;
+                    const cost=manualAcademyCost(current,true,prior+1);
+                    if(next.treasury<cost||next.energy<energyCost)break;
+                    const gain=rollMinisterStudyGain(current);
+                    next={...next,treasury:next.treasury-cost,energy:next.energy-energyCost,
+                        ministers:next.ministers.map(item=>String(item.id)===String(minister.id)?{...item,
+                            civil:safeAcademyAbility((Number(item.civil)||0)+gain),military:safeAcademyAbility((Number(item.military)||0)+gain),
+                            manualTrainingYear:next.dynastyYear,manualTrainingCount:prior+1}:item)};
+                    done++;spent+=cost;gainTotal+=gain;
+                }
+                if(!done){showMessage('銀兩或體力不足，未執行進修','error');return;}
+                if(!await confirmLowEnergySpend(done*energyCost,`連續進修${minister.name}`))return;
+                setGameState(next);
+                addLog(`【官員進修】${minister.name}完成${done}/${limit}次，文武各+${gainTotal}，銀-${spent}、體力-${done*energyCost}。`);
+                showMessage(`${minister.name}完成${done}次進修${done<limit?'，資源不足提前停止':''}：文武各+${gainTotal}，銀-${spent}`,'success');
             };
 
             const handleAppoint = async (roleKey, newId) => {
@@ -290,17 +309,27 @@
             };
             const batchStudyMinisters=async ()=>{
                 if(!selectedMinisters.length)return;
-                const costs=selectedMinisters.map(m=>100+Math.floor(((Number(m.civil)||0)+(Number(m.military)||0))*1.5));
-                const moneyCost=costs.reduce((sum,cost)=>sum+cost,0),energyCost=selectedMinisters.length*val(5);
-                if(gameState.treasury<moneyCost){showMessage(`國庫不足，需要 ${moneyCost} 銀兩`,'error');return;}
-                if(gameState.energy<energyCost){showMessage(`體力不足，需要 ${energyCost} 體力`,'error');return;}
-                if(!await requestGameConfirm(`確定讓所選 ${selectedMinisters.length} 名官員進修？\n銀兩-${moneyCost}、體力-${energyCost}；每人依自己的資質獨立判定成長。`,{title:'批次進修',danger:false}))return;
-                if(!await confirmLowEnergySpend(energyCost,'批次安排官員進修'))return;
-                const gains=new Map(selectedMinisters.map(m=>[String(m.id),rollMinisterStudyGain(m)]));
-                setGameState(prev=>({...prev,treasury:prev.treasury-moneyCost,energy:prev.energy-energyCost,
-                    ministers:prev.ministers.map(m=>gains.has(String(m.id))?{...m,civil:Math.round(Number(m.civil)||0)+gains.get(String(m.id)),military:Math.round(Number(m.military)||0)+gains.get(String(m.id))}:m)}));
-                addLog(`批次安排${selectedMinisters.length}名官員進修，支出${moneyCost}兩、體力-${energyCost}。${selectedMinisters.map(m=>`${m.name}文武各+${gains.get(String(m.id))}`).join('、')}。`);
-                showMessage(`已完成 ${selectedMinisters.length} 名官員進修`,'success');
+                if(!await requestGameConfirm(`依名冊順序讓所選 ${selectedMinisters.length} 名官員各進修1次？\n費用逐人計算，資源不足時保留已完成成果。`,{title:'批次進修',danger:false}))return;
+                let next={...gameState,ministers:[...(gameState.ministers||[])]},done=0,spent=0;
+                const results=[];
+                for(const selected of selectedMinisters){
+                    const current=next.ministers.find(m=>String(m.id)===String(selected.id));
+                    if(!current)continue;
+                    const prior=Number(current.manualTrainingYear)===Number(next.dynastyYear)?Number(current.manualTrainingCount)||0:0;
+                    const cost=manualAcademyCost(current,true,prior+1),energyCost=val(5);
+                    if(next.treasury<cost||next.energy<energyCost)break;
+                    const gain=rollMinisterStudyGain(current);
+                    next={...next,treasury:next.treasury-cost,energy:next.energy-energyCost,
+                        ministers:next.ministers.map(m=>String(m.id)===String(selected.id)?{...m,
+                            civil:safeAcademyAbility((Number(m.civil)||0)+gain),military:safeAcademyAbility((Number(m.military)||0)+gain),
+                            manualTrainingYear:next.dynastyYear,manualTrainingCount:prior+1}:m)};
+                    done++;spent+=cost;results.push(`${current.name}文武各+${gain}`);
+                }
+                if(!done){showMessage('銀兩或體力不足，未執行進修','error');return;}
+                if(!await confirmLowEnergySpend(done*val(5),'批次安排官員進修'))return;
+                setGameState(next);
+                addLog(`批次進修${done}/${selectedMinisters.length}人，銀-${spent}、體力-${done*val(5)}。${results.join('、')}。`);
+                showMessage(`完成 ${done}/${selectedMinisters.length} 名官員進修，銀-${spent}${done<selectedMinisters.length?'；資源不足提前停止':''}`,'success');
             };
             const batchExpelMinisters=async ()=>{
                 if(!selectedMinisters.length)return;
@@ -392,15 +421,12 @@
 
               {ministerTab==='ACADEMY'&&<div className="mb-4 bg-indigo-50 border border-indigo-300 rounded-lg p-3 shadow-sm">
                   <div className="flex flex-wrap justify-between items-center gap-2"><h3 className="font-bold text-indigo-950">🏫 皇家書院・百官年度訓練</h3><span className={`text-xs font-bold px-2 py-1 rounded ${trainingCount>=MINISTER_TRAINING_LIMIT?'bg-amber-200 text-amber-900':'bg-indigo-100 text-indigo-900'}`}>訓練名額 {trainingCount}/{MINISTER_TRAINING_LIMIT}</span></div>
-                  <p className="text-xs text-indigo-900 mt-2">最多安排10名16歲以上官員。年度財報會顯示每人的訓練前數值、增加值及訓練後總數值。</p>
-                  <div className="mt-3 bg-white border border-indigo-300 rounded-lg overflow-x-auto">
-                      <div className="grid grid-cols-12 gap-2 min-w-[1050px] bg-indigo-900 text-white text-xs font-bold p-2"><span>訓練</span><span className="col-span-2">官員／類型</span><span className="col-span-2">官職</span><span>年齡</span><span>文／武</span><span>忠／資</span><span className="col-span-2">課程</span><span className="col-span-2">訓練後總值／技能</span></div>
-                      {sortedMinisters.filter(m=>inferMinisterAge(m,gameState)>=16).map(m=>{
-                          const id=String(m.id),course=trainingRoster[id],selected=!!course,gains=selected?getAcademyCourseGrowth(gameState,course,true):null;
-                          const civilNow=Math.round(Number(m.civil)||0),militaryNow=Math.round(Number(m.military)||0),loyaltyNow=Math.round(Number(m.loyalty)||0),aptitudeNow=Number.isFinite(Number(m.aptitude))?Math.round(Number(m.aptitude)):'—';
-                          return <div key={id} className={`grid grid-cols-12 gap-2 min-w-[1050px] items-center border-b p-2 text-xs ${selected?'bg-indigo-50':'bg-white'}`}><span><input type="checkbox" checked={selected} disabled={!selected&&trainingCount>=MINISTER_TRAINING_LIMIT} onChange={e=>toggleMinisterTraining(m,e.target.checked)} /></span><span className="col-span-2"><b>{m.name}</b><small className="block text-stone-500">{getMinisterTypeInfo(m).label}</small></span><span className="col-span-2">{getMinisterJobInfo(m).title}</span><span>{inferMinisterAge(m,gameState)}歲</span><span>文{civilNow}／武{militaryNow}</span><span>忠{loyaltyNow}／資{aptitudeNow}</span><span className="col-span-2">{selected?<><select className="w-full border rounded p-1" value={course} onChange={e=>changeMinisterTrainingCourse(m.id,e.target.value)}>{Object.entries(MINISTER_TRAINING_COURSES).map(([key,item])=><option key={key} value={key}>{item.name}</option>)}</select><small>文+{gains.civil}／武+{gains.military}</small></>:<span className="text-stone-400">未安排</span>}</span><span className="col-span-2">{selected?<b>文{civilNow+gains.civil}／武{militaryNow+gains.military}</b>:<span>文{civilNow}／武{militaryNow}</span>}<small className="block text-amber-800 line-clamp-2">{m.specialId?getMinisterSkillText(m):'一般官員'}</small></span></div>;
-                      })}
-                  </div>
+                  <p className="text-xs text-indigo-900 mt-2">16歲以上官員最多10名。課程免費更換，下學年生效；學費逐人收取，國庫不足者暫停學習、保留名額。</p>
+                  <div className="mt-3 flex flex-wrap gap-2"><input aria-label="搜尋書院官員" value={academyMinisterSearch} onChange={event=>setAcademyMinisterSearch(event.target.value)} placeholder="搜尋官員姓名" className="min-w-0 flex-1 rounded border p-2 text-sm"/><select aria-label="篩選書院名冊" value={academyMinisterFilter} onChange={event=>setAcademyMinisterFilter(event.target.value)} className="rounded border p-2 text-sm"><option value="all">全部官員</option><option value="enrolled">在學</option><option value="available">未入學</option><option value="civil">文治天賦</option><option value="military">武力天賦</option><option value="balanced">均衡天賦</option></select><select aria-label="官員排序" value={ministerSortKey} onChange={event=>setMinisterSortKey(event.target.value)} className="rounded border p-2 text-sm"><option value="default">原始順序</option><option value="civil">文治排序</option><option value="military">武力排序</option><option value="aptitude">資質排序</option></select></div>
+                  <div className="mt-3 grid gap-3 md:grid-cols-2">{sortedMinisters.filter(m=>inferMinisterAge(m,gameState)>=16&&String(m.name).includes(academyMinisterSearch.trim())&&(academyMinisterFilter==='all'||academyMinisterFilter==='enrolled'&&!!trainingRoster[String(m.id)]||academyMinisterFilter==='available'&&!trainingRoster[String(m.id)]||academyMinisterFilter===ministerEducationTalent(m))).map(m=>{
+                      const id=String(m.id),selected=!!trainingRoster[id],course=trainingNextCourses[id]||trainingRoster[id]||ministerEducationTalent(m),growth=getAcademyCourseGrowth(gameState,course,true,m);
+                      return <div key={id} className={`rounded-lg border p-3 text-sm ${selected?'border-indigo-400 bg-white':'border-stone-200 bg-stone-50'}`}><div className="flex items-start justify-between gap-2"><div><b>{m.name}</b><p className="text-xs text-stone-600">{getMinisterJobInfo(m).title}・{inferMinisterAge(m,gameState)}歲・{selected?'在學':'未入學'}</p></div><label className="flex items-center gap-1 whitespace-nowrap"><input type="checkbox" checked={selected} disabled={!selected&&trainingCount>=MINISTER_TRAINING_LIMIT} onChange={event=>toggleMinisterTraining(m,event.target.checked)}/>安排入學</label></div><p className="mt-2 text-xs">文 {Math.round(Number(m.civil)||0)}／武 {Math.round(Number(m.military)||0)}・資質 {Math.round(Number(m.aptitude)||0)}・天賦 {CHILD_TALENTS[ministerEducationTalent(m)].name}</p>{selected&&<><p className="mt-2 text-xs">目前：{MINISTER_TRAINING_COURSES[trainingRoster[id]]?.name}・下學年：{MINISTER_TRAINING_COURSES[course]?.name}・學費 {academyTuition(m,true)}兩</p><p className="text-xs">預估文+{growth.civil.toFixed(1)}／武+{growth.military.toFixed(1)}・資質 ×{academyAptitudeMultiplier(m).toFixed(2)}・適性 ×{academyTalentMultiplier(m,course).toFixed(2)}・高能力文 ×{academyDecayMultiplier(Number(m.civil)||0)}／武 ×{academyDecayMultiplier(Number(m.military)||0)}{(gameState.unlockedTechs||[]).includes('modern_academy')?'・科技 ×1.2':''}</p><div className="mt-2 flex flex-wrap gap-1">{Object.entries(MINISTER_TRAINING_COURSES).map(([key,item])=><button key={key} onClick={()=>changeMinisterTrainingCourse(id,key)} className={`rounded border px-2 py-2 text-xs ${course===key?'bg-indigo-800 text-white':'bg-white'}`}>{item.name}</button>)}</div></>}<p className="mt-2 text-xs text-stone-600">手動進修：下次銀 {ministerManualCost(m).toLocaleString()}・體力 {val(5)}；本年 {ministerManualCount(m)} 次，文武各+1～8（期望+{getMinisterStudyTier(m).expectedGain.toFixed(1)}）。</p><p className="mt-1 text-xs text-stone-600">5次費用至少 {Array.from({length:5},(_,index)=>manualAcademyCost(m,true,ministerManualCount(m)+index+1)).reduce((sum,cost)=>sum+cost,0).toLocaleString()}兩、體力 {val(5)*5}；能力提升後實付可能更高。</p><div className="mt-2 flex flex-wrap gap-1">{[['1','1次'],['5','5次'],['max','最大']].map(([amount,label])=><button key={amount} disabled={gameState.treasury<ministerManualCost(m)||gameState.energy<val(5)} onClick={()=>handleMinisterStudy(m,amount)} className="rounded bg-blue-800 px-3 py-2 text-xs text-white disabled:opacity-40">進修{label}</button>)}</div></div>;
+                  })}</div>
               </div>}
 
               {ministerTab==='RECRUIT'&&<div className="bg-amber-50 border border-amber-300 rounded-lg p-4 shadow-sm">
@@ -812,8 +838,7 @@
             const rarityClass=item=>item.rarity==='legendary'?'border-amber-500 bg-amber-50':
                 item.rarity==='rare'?'border-violet-300 bg-violet-50':'border-stone-200 bg-white';
             const targetValue=(target,item)=>Number(target?.[item.stat])||0;
-            const targetCap=(item,kind,person)=>['health','loyalty','affection'].includes(item.stat)?100:
-                kind==='royal'||person?.royalChildId!=null?ROYAL_ABILITY_CAP:null;
+            const targetCap=(item,kind,person)=>['health','loyalty','affection'].includes(item.stat)?100:null;
             const applyItemToTarget=async (item,kind,id,label)=>{
                 const selectedPerson=kind==='minister'?(gameState.ministers||[]).find(person=>String(person.id)===String(id)):null;
                 const cap=targetCap(item,kind,selectedPerson);

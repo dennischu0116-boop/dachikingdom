@@ -530,6 +530,8 @@
                                   <span>軍費開支: {yearReport.expense.army}</span>
                                   <span>宮廷用度: {yearReport.expense.palace}</span>
                                   <span>官員俸祿: {yearReport.expense.salary}</span>
+                                  <span>皇家書院學費: {yearReport.expense.royalAcademy||0}</span>
+                                  <span>官員書院學費: {yearReport.expense.ministerAcademy||0}</span>
                                   <span className="text-red-600 font-bold" title="貪腐改按本年度歲入計算，不與累積國庫掛鉤">貪腐損耗: {yearReport.expense.corruption}（歲入 × {formatCorruptionPercentage(yearReport.expense.corruptionRate)}）</span>
                                   {yearReport.expense.tech > 0 && <span className="text-orange-600">新軍維護: {yearReport.expense.tech}</span>}
                               </div>
@@ -551,6 +553,8 @@
                           {yearReport.academy && <div className="bg-indigo-50 rounded border border-indigo-200 p-3 text-xs space-y-1">
                             <b className="text-indigo-950 text-sm">📚 皇家書院・年度摘要（不另跳窗）</b>
                             <p>在學 {yearReport.academy.inSchool} 人・本年度培養 {yearReport.academy.trained.length} 人・重傷停課 {yearReport.academy.missed.length} 人・畢業 {yearReport.academy.graduated.length} 人</p>
+                            <p>學費支出 {yearReport.academy.tuitionPaid||0}兩・文治合計 +{yearReport.academy.totalCivil||0}／武力合計 +{yearReport.academy.totalMilitary||0}</p>
+                            {!!yearReport.academy.tuitionPaused?.length&&<p>學費不足停課：{yearReport.academy.tuitionPaused.join('、')}（保留學籍）</p>}
                             <p>可入學 {yearReport.academy.eligible.length} 人（新達6歲 {yearReport.academy.newEligible.length} 人）</p>
                             {yearReport.academy.graduated.map((g,i)=><p key={i}>🎓 {g.name} 畢業：書院累計文治+{g.civil}／武力+{g.military}</p>)}
                             {yearReport.academy.missed.length>0&&<p>停課：{yearReport.academy.missed.join('、')}（不補課）</p>}
@@ -558,6 +562,8 @@
                           {yearReport.ministerTraining && <div className="bg-amber-50 rounded border border-amber-200 p-3 text-xs space-y-1">
                             <b className="text-amber-950 text-sm">🏫 皇家書院・百官年度訓練</b>
                             <p>本年度訓練 {yearReport.ministerTraining.trained.length} 名官員；文治合計 +{yearReport.ministerTraining.totalCivil}、武力合計 +{yearReport.ministerTraining.totalMilitary}。</p>
+                            <p>學費支出 {yearReport.ministerTraining.tuitionPaid||0}兩{yearReport.ministerTraining.paused?.length?`・學費不足停課 ${yearReport.ministerTraining.paused.join('、')}`:''}</p>
+                            {!!yearReport.ministerTraining.retiredTrainees?.length&&<p>完成最後學年後退休：{yearReport.ministerTraining.retiredTrainees.join('、')}</p>}
                             {yearReport.ministerTraining.trained.length===0&&<p>本年度沒有安排官員訓練。</p>}
                             {yearReport.ministerTraining.trained.map((m,i)=>{
                                 const civilBefore=Number.isFinite(Number(m.civilBefore))?Number(m.civilBefore):Math.max(0,(Number(m.civilAfter)||0)-(Number(m.civilGain)||0));
@@ -965,7 +971,7 @@
             }
             let nextPity=pity;
             if(pityTarget)nextPity=candidate.specialId&&tier===pityTarget?0:Math.min(99,pity+1);
-            return {candidate,pity:nextPity};
+            return {candidate:withMinisterEducationTalent(candidate),pity:nextPity};
         };
 
         // 單抽與十連使用同一招募池及同一保底進度；兩者都不消耗體力。
