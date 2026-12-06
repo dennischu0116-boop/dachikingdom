@@ -47,7 +47,8 @@ function setupCloudSaves() {
       DriveApp.getFolderById(folderId).getName(); // 確認管理者仍可存取資料夾
     }
     qcsSheet_();
-    return { ok: true, folderId, spreadsheetId: QING_SPREADSHEET_ID, redirectUri: qcsRedirectUri_() };
+    const announcementAdminRegistered = qcsRegisterAnnouncementAdmin_();
+    return { ok: true, folderId, spreadsheetId: QING_SPREADSHEET_ID, redirectUri: qcsRedirectUri_(), announcementAdminRegistered };
   } finally { lock.releaseLock(); }
 }
 
@@ -623,6 +624,20 @@ function qcsAnnouncementAdminEmails_() {
     if (owner) configured.push(owner);
   } catch (error) { console.warn('無法取得 GAS 部署者 email；公告管理仍可使用明確白名單'); }
   return [...new Set(configured)];
+}
+function qcsRegisterAnnouncementAdmin_() {
+  // 僅由 Apps Script 編輯器執行 setupCloudSaves() 時將執行帳號加入白名單。
+  // 網頁端不可直接呼叫此底線函式，玩家不能自行授予公告管理權。
+  let email = '';
+  try { email = String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase(); }
+  catch (error) { console.warn('此執行環境無法取得 GAS 管理者 email'); }
+  if (!email) return false;
+  const props = qcsProperties_();
+  const allowed = String(props.getProperty(QCS_ANNOUNCEMENT_ADMINS_PROPERTY) || '')
+    .split(/[\s,;]+/).map(value => value.trim().toLowerCase()).filter(Boolean);
+  if (!allowed.includes(email)) allowed.push(email);
+  props.setProperty(QCS_ANNOUNCEMENT_ADMINS_PROPERTY, [...new Set(allowed)].join(', '));
+  return true;
 }
 function qcsAnnouncementCleanText_(value, maxLength, fallback) {
   const text = String(value == null ? '' : value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim();
