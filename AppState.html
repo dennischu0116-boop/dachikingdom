@@ -2573,13 +2573,34 @@
               annualWar.pendingBattleLines.forEach(line=>addLog(`【邊疆告急】${line.attackers.map(a=>a.name).join('、')}進犯${line.provinceName}，聯軍戰力${line.coalitionStrength}。`));
               const annualAffair=annualWar.pendingBattleLines.length?null:prepareAnnualAffair(nextState,nextState.dynastyYear);
               if(annualAffair)nextState={...nextState,pendingAnnualAffairs:[...(nextState.pendingAnnualAffairs||[]),annualAffair]};
+              const newYearAlertItems=[];
+              const beforeNewDisaster=nextState;
               const disasterGeneration=generateAnnualDisaster(nextState,nextState.dynastyYear);
               nextState=disasterGeneration.state;
-              if(disasterGeneration.disaster){const def=COURT_DISASTER_MAP[disasterGeneration.disaster.type];addLog(`【緊急政務】${disasterGeneration.disaster.severity}${def.title}發生，初始損失已立即生效。`);}
+              if(disasterGeneration.disaster){
+                  const def=COURT_DISASTER_MAP[disasterGeneration.disaster.type];
+                  const lostPopulation=roundPopulation(Math.max(0,Number(beforeNewDisaster.population)-Number(nextState.population)));
+                  const lostStability=Math.max(0,Number(beforeNewDisaster.stability)-Number(nextState.stability));
+                  const losses=[lostPopulation?`人口-${formatPopulation(lostPopulation)}`:null,lostStability?`民心-${lostStability}`:null].filter(Boolean).join('、');
+                  newYearAlertItems.push({id:disasterGeneration.disaster.id,title:`天災・${disasterGeneration.disaster.severity}${def.title}`,detail:`初始損失已生效：${losses||'無數值損失'}。請到上朝處理緊急政務。`});
+                  addLog(`【緊急政務】${disasterGeneration.disaster.severity}${def.title}發生，初始損失已立即生效。`);
+              }
+              const beforeNewBorder=nextState;
               const borderGeneration=prepareAnnualBorderRaid(nextState,nextState.dynastyYear);
               nextState=borderGeneration.state;
-              if(borderGeneration.affair){nextState={...nextState,pendingAnnualAffairs:[...(nextState.pendingAnnualAffairs||[]),borderGeneration.affair]};addLog(`【邊境掠奪】${borderGeneration.affair.enemyName}${BORDER_RAID_MAP[borderGeneration.affair.type].title}，待皇上裁定善後。`);}
-              if(borderGeneration.crisis)addLog(`【邊境危機】${enemyById(borderGeneration.crisis.enemyId)?.name}${BORDER_CRISIS_MAP[borderGeneration.crisis.type].title}，民心-${borderGeneration.shock}；持續損失將於下次年結開始。`);
+              if(borderGeneration.affair){
+                  nextState={...nextState,pendingAnnualAffairs:[...(nextState.pendingAnnualAffairs||[]),borderGeneration.affair]};
+                  const affair=borderGeneration.affair;
+                  newYearAlertItems.push({id:affair.id,title:`邊境騷擾・${affair.enemyName}${BORDER_RAID_MAP[affair.type].title}`,detail:`${affair.provinceName?`地點：${affair.provinceName}。`:''}尚未裁定善後，損失會在選擇處理方式時結算。`});
+                  addLog(`【邊境掠奪】${affair.enemyName}${BORDER_RAID_MAP[affair.type].title}，待皇上裁定善後。`);
+              }
+              if(borderGeneration.crisis){
+                  const crisis=borderGeneration.crisis,enemyName=enemyById(crisis.enemyId)?.name||'外敵';
+                  const lostStability=Math.max(0,Number(beforeNewBorder.stability)-Number(nextState.stability));
+                  newYearAlertItems.push({id:crisis.id,title:`邊境危機・${enemyName}${BORDER_CRISIS_MAP[crisis.type].title}`,detail:`初始損失已生效：民心-${lostStability}。持續損失從下次年結開始，可於上朝治理。`});
+                  addLog(`【邊境危機】${enemyName}${BORDER_CRISIS_MAP[crisis.type].title}，民心-${lostStability}；持續損失將於下次年結開始。`);
+              }
+              nextState={...nextState,pendingNewYearAlert:newYearAlertItems.length?{year:nextState.dynastyYear,items:newYearAlertItems}:null};
               const baselineRevenue=calculateYearlyIncome({...nextState,activeDisasters:[],activeBorderCrises:[]}).total;
               nextState={...nextState,courtAnnual:generateAnnualCourtEvents(nextState,nextState.dynastyYear,Math.random,baselineRevenue)};
               const achievementUpdate = checkAchievements(nextState);
@@ -3027,9 +3048,12 @@
 
         const ensureCurrentCourtAnnual = state => {
             const year=Number(state.dynastyYear||state.year)||1;
-            if(state.courtAnnual&&Number(state.courtAnnual.yearKey)===year&&Number(state.courtAnnual.baseline?.revenue)>0)return state;
             const baselineState={...state,activeDisasters:[],activeBorderCrises:[]};
             const baselineRevenue=calculateYearlyIncome(baselineState).total;
+            if(state.courtAnnual&&Number(state.courtAnnual.yearKey)===year){
+                const annual=normalizeCourtAnnual(state.courtAnnual,state);
+                return {...state,courtAnnual:Number(annual.baseline.revenue)>0?annual:{...annual,baseline:{...annual.baseline,revenue:baselineRevenue}}};
+            }
             return {...state,courtAnnual:generateAnnualCourtEvents(state,year,Math.random,baselineRevenue)};
         };
         const handleCourt = () => {

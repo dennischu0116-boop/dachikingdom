@@ -1,6 +1,7 @@
       // v1.6.0 上朝政務：年度奏摺、分類選擇及跨年緊急危機。
       // 存檔只保存 ID、參數與處理狀態；所有函式都由事件 ID 在載入後重建。
-      const COURT_CATEGORY_ORDER=['finance','military','livelihood','governance','talent','diplomacy','tribute'];
+      const COURT_CATEGORY_ORDER=['finance','military','livelihood','governance','talent','diplomacy'];
+      const RETIRED_COURT_EVENT_IDS=new Set(['F02','D02']);
       const COURT_CATEGORIES={
         finance:{label:'財政政務',icon:'💰',tone:'amber',benefit:'國庫與民心',count:random=>courtWeightedCount([1,2,3],[25,50,25],random)},
         military:{label:'軍事政務',icon:'⚔️',tone:'red',benefit:'軍力與軍心',count:random=>courtRandomInt(2,4,random)},
@@ -22,9 +23,9 @@
       const fx=(treasury=0,stability=0,army=0,extra={})=>({treasury,stability,army,...extra});
       const diplomacyCourtEvent=(id,title,success,paidCost,paidGain,lowCost=0,lowGain=2)=>
         courtEvent(id,'diplomacy',title,'外邦使節呈請往來，請皇上指定尚未征服的國家，裁定如何回覆。',10,[
-          courtCheck('親自主持交涉','civil',55,{relation:success},{relation:2}),
-          courtOption('厚加禮遇',{relation:paidGain},{cost:paidCost}),
-          courtOption(lowCost?'從簡接待':'依禮接見',{relation:lowGain},{cost:lowCost})]);
+          courtCheck('親自主持交涉','civil',55,{relation:success+2},{relation:3}),
+          courtOption('厚加禮遇',{relation:paidGain+2},{cost:paidCost}),
+          courtOption(lowCost?'從簡接待':'依禮接見',{relation:lowGain+1},{cost:lowCost})]);
       const dynSilver=(base,rate,stat=null)=>({dynamicSilver:{base,rate,stat}});
       const dynArmy=(base,rate)=>({dynamicArmy:{base,rate}});
       const COURT_EVENTS=[
@@ -169,7 +170,7 @@
       const generateAnnualCourtEvents=(state,year=Number(state.dynastyYear||state.year)||1,random=Math.random,baselineRevenue=null)=>{
         const pools={};
         COURT_CATEGORY_ORDER.forEach(category=>{
-          let available=COURT_EVENTS.filter(event=>event.category===category&&courtEventEligible(event,state)&&courtEventStillUseful(event,state));
+          let available=COURT_EVENTS.filter(event=>event.category===category&&!RETIRED_COURT_EVENT_IDS.has(event.id)&&courtEventEligible(event,state)&&courtEventStillUseful(event,state));
           const count=Math.min(available.length,COURT_CATEGORIES[category].count(random));
           const selected=[];
           for(let index=0;index<count;index++){
@@ -191,7 +192,9 @@
         const year=Number(state.dynastyYear||state.year)||1;
         if(!raw||Number(raw.yearKey)!==year||!raw.pools)return generateAnnualCourtEvents(state,year,Math.random,baselineRevenue);
         const pools={};
-        COURT_CATEGORY_ORDER.forEach(category=>{pools[category]=(Array.isArray(raw.pools?.[category])?raw.pools[category]:[]).filter(item=>item&&COURT_EVENT_MAP[item.eventId]?.category===category).map(item=>({...item,status:['hidden','open','resolved','abandoned'].includes(item.status)?item.status:'hidden'}));});
+        COURT_CATEGORY_ORDER.forEach(category=>{pools[category]=(Array.isArray(raw.pools?.[category])?raw.pools[category]:[]).filter(item=>item&&COURT_EVENT_MAP[item.eventId]?.category===category&&(!RETIRED_COURT_EVENT_IDS.has(item.eventId)||item.status==='open')).map(item=>({...item,status:['hidden','open','resolved','abandoned'].includes(item.status)?item.status:'hidden'}));});
+        // 舊版已呈奏且付過體力的特殊進獻仍可處理；不再補出隱藏奏摺。
+        pools.tribute=(Array.isArray(raw.pools?.tribute)?raw.pools.tribute:[]).filter(item=>item&&COURT_EVENT_MAP[item.eventId]?.category==='tribute'&&item.status==='open').map(item=>({...item}));
         const all=Object.values(pools).flat();
         const pending=raw.pendingEvent&&all.some(item=>item.instanceId===raw.pendingEvent.instanceId&&item.status==='open')?raw.pendingEvent:null;
         return {yearKey:year,baseline:{revenue:Math.max(0,Number(raw.baseline?.revenue)||0),army:Math.max(0,Number(raw.baseline?.army)||0),population:roundPopulation(raw.baseline?.population??state.population)},pools,pendingEvent:pending};
