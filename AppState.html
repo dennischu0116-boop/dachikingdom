@@ -107,6 +107,48 @@
             setGameDialog(null);
             if(resolve)resolve(result);
         };
+        const openAnnouncementCenter=async()=>{
+            setShowAnnouncementCenter(true);setAnnouncementBusy(true);setAnnouncementError('');
+            try{
+                const result=await qingCloudGas('getAnnouncements');
+                const publicItems=Array.isArray(result?.announcements)?result.announcements:[];
+                setAnnouncementItems(publicItems);
+                const newest=publicItems.reduce((value,item)=>Math.max(value,Number(item.updatedAt)||0),0);
+                if(newest){const next={...announcementRead,seenAt:newest};setAnnouncementRead(next);try{localStorage.setItem('qing_announcement_read_v1',JSON.stringify(next));}catch(error){}}
+                if(cloudToken){
+                    try{
+                        const permission=await qingCloudGas('canManageAnnouncements',cloudToken);
+                        const canAdmin=!!permission?.allowed;setAnnouncementCanAdmin(canAdmin);
+                        if(canAdmin){const admin=await qingCloudGas('listAnnouncementAdmin',cloudToken);setAnnouncementAdminItems(admin.announcements||[]);}
+                        else setAnnouncementAdminItems([]);
+                    }catch(error){setAnnouncementCanAdmin(false);setAnnouncementAdminItems([]);}
+                }else{setAnnouncementCanAdmin(false);setAnnouncementAdminItems([]);}
+            }catch(error){setAnnouncementError(error.message||'公告載入失敗');}
+            finally{setAnnouncementBusy(false);}
+        };
+        const saveAnnouncementDraft=async item=>{
+            if(!cloudToken){setAnnouncementError('請先登入具備公告管理權限的 Google 帳號。');return;}
+            setAnnouncementBusy(true);setAnnouncementError('');
+            try{
+                await qingCloudGas('saveAnnouncement',cloudToken,item);
+                const [publicResult,adminResult]=await Promise.all([qingCloudGas('getAnnouncements'),qingCloudGas('listAnnouncementAdmin',cloudToken)]);
+                setAnnouncementItems(publicResult.announcements||[]);setAnnouncementAdminItems(adminResult.announcements||[]);setAnnouncementDraft(null);
+                showMessage('公告已儲存','success');
+            }catch(error){setAnnouncementError(error.message||'公告儲存失敗');}
+            finally{setAnnouncementBusy(false);}
+        };
+        const removeAnnouncement=async id=>{
+            if(!cloudToken)return;
+            if(!await requestGameConfirm('確定永久刪除此公告？', {title:'刪除公告',confirmLabel:'刪除公告',danger:true}))return;
+            setAnnouncementBusy(true);setAnnouncementError('');
+            try{
+                await qingCloudGas('deleteAnnouncement',cloudToken,id);
+                const admin=await qingCloudGas('listAnnouncementAdmin',cloudToken);setAnnouncementAdminItems(admin.announcements||[]);
+                const pub=await qingCloudGas('getAnnouncements');setAnnouncementItems(pub.announcements||[]);setAnnouncementDraft(null);
+                showMessage('公告已刪除','success');
+            }catch(error){setAnnouncementError(error.message||'公告刪除失敗');}
+            finally{setAnnouncementBusy(false);}
+        };
         const processingTurnRef = useRef(false);
         const battleSettlementRef = useRef(false);
 
@@ -141,6 +183,19 @@
         const [showRestartConfirm, setShowRestartConfirm] = useState(false);
         const [bureauTab, setBureauTab] = useState('TREE');
         const [showReleaseNotes, setShowReleaseNotes] = useState(false);
+        const [showAnnouncementCenter,setShowAnnouncementCenter]=useState(false);
+        const [announcementItems,setAnnouncementItems]=useState([]);
+        const [announcementAdminItems,setAnnouncementAdminItems]=useState([]);
+        const [announcementCanAdmin,setAnnouncementCanAdmin]=useState(false);
+        const [announcementBusy,setAnnouncementBusy]=useState(false);
+        const [announcementError,setAnnouncementError]=useState('');
+        const [announcementRead,setAnnouncementRead]=useState(()=>{try{return JSON.parse(localStorage.getItem('qing_announcement_read_v1')||'{}')||{};}catch(error){return {};}});
+        const [announcementDraft,setAnnouncementDraft]=useState(null);
+        useEffect(()=>{
+            let active=true;
+            qingCloudGas('getAnnouncements').then(result=>{if(active)setAnnouncementItems(Array.isArray(result?.announcements)?result.announcements:[]);}).catch(error=>console.warn('公告讀取失敗：',error));
+            return()=>{active=false;};
+        },[]);
         const [showGameManual, setShowGameManual] = useState(false);
         const [manualTab, setManualTab] = useState('PALACE');
         const [showPalaceCases, setShowPalaceCases] = useState(false);

@@ -144,7 +144,7 @@ function qcsOAuthCallback_(e) {
     }
 
     const sessionToken = qcsCreateSession_(
-      String(info.sub), String(info.name || info.email || 'Google 玩家').slice(0, 60)
+      String(info.sub), String(info.name || info.email || 'Google 玩家').slice(0, 60), String(info.email || '')
     );
     // handoff 只可兌換一次，5 分鐘後失效；Session Token 不放在 URL。
     props.setProperty(QCS_HANDOFF_PREFIX + state, JSON.stringify({
@@ -211,10 +211,10 @@ function consumeCloudLoginHandoff(state) {
   }
 }
 
-function qcsCreateSession_(userId, name) {
+function qcsCreateSession_(userId, name, email) {
   const token = qcsRandom_() + qcsRandom_();
   const now = Date.now();
-  const value = { userId, name, createdAt: now, expiresAt: now + QCS_SESSION_TTL_MS };
+  const value = { userId, name, email: String(email || '').toLowerCase(), createdAt: now, expiresAt: now + QCS_SESSION_TTL_MS };
   qcsProperties_().setProperty(QCS_SESSION_PREFIX + qcsSha256_(token), JSON.stringify(value));
   qcsCleanupSessions_();
   return token;
@@ -253,7 +253,7 @@ function qcsUser_(sessionToken) {
   // 使用中的 Session 採滑動期限，最長每次延長 30 天。
   session.expiresAt = Date.now() + QCS_SESSION_TTL_MS;
   qcsProperties_().setProperty(key, JSON.stringify(session));
-  return { id: String(session.userId), name: String(session.name || 'Google 玩家') };
+  return { id: String(session.userId), name: String(session.name || 'Google 玩家'), email: String(session.email || '') };
 }
 function logoutCloudSession(sessionToken) {
   try {
@@ -465,7 +465,7 @@ function listCloudSaves(sessionToken) {
         try { slots.push(qcsReadFile_(matches[0], false).record); }
         catch (error) { slots.push(qcsNeedsReview_(slot, error.reviewCode ? error.message : undefined)); }
       }
-      return { ok:true, user:{id:user.id, name:user.name}, slots, serverNow:Date.now() };
+      return { ok:true, user:{id:user.id, name:user.name, email:user.email}, slots, serverNow:Date.now() };
     });
   });
 }
@@ -602,5 +602,92 @@ function deleteCloudSave(sessionToken, slot, expectedRevision, expectedIdentity)
       }
       return { ok:true };
     });
+  });
+}
+
+// 遊戲公告獨立存放在 Script Properties，不與玩家存檔或排行榜資料混用。
+const QCS_ANNOUNCEMENT_PREFIX = 'QING_ANNOUNCEMENT_ITEM_';
+const QCS_ANNOUNCEMENT_ADMINS_PROPERTY = 'QING_ANNOUNCEMENT_ADMIN_EMAILS';
+function qcsAnnouncementAdmin_(sessionToken) {
+  const user = qcsUser_(sessionToken);
+  const allowed = qcsAnnouncementAdminEmails_();
+  if (!user.email || !allowed.includes(user.email.toLowerCase())) throw new Error('此 Google 帳號沒有公告管理權限');
+  return user;
+}
+function qcsAnnouncementAdminEmails_() {
+  const configured = String(qcsProperties_().getProperty(QCS_ANNOUNCEMENT_ADMINS_PROPERTY) || '')
+    .split(/[\s,;]+/).map(value => value.trim().toLowerCase()).filter(Boolean);
+  // Web App 設定為 USER_DEPLOYING 時，部署者本人自動擁有管理權；屬性可額外加入共同管理者。
+  try {
+    const owner = String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase();
+    if (owner) configured.push(owner);
+  } catch (error) { console.warn('無法取得 GAS 部署者 email；公告管理仍可使用明確白名單'); }
+  return [...new Set(configured)];
+}
+function qcsAnnouncementCleanText_(value, maxLength, fallback) {
+  const text = String(value == null ? '' : value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim();
+  if (!text && fallback) return fallback;
+  if (text.length > maxLength) throw new Error('公告欄位超過字數限制');
+  return text;
+}
+function qcsAnnouncementRows_() {
+  const properties = qcsProperties_().getProperties();
+  return Object.keys(properties).filter(key => key.indexOf(QCS_ANNOUNCEMENT_PREFIX) === 0).map(key => {
+    try { return JSON.parse(properties[key]); } catch (error) { return null; }
+  }).filter(Boolean).sort((a, b) => Number(b.updatedAt || b.createdAt || 0) - Number(a.updatedAt || a.createdAt || 0));
+}
+function getAnnouncements() {
+  return qcsResult_(() => {
+    const now = Date.now();
+    const announcements = qcsAnnouncementRows_().filter(item => item.status === 'published' &&
+      (!Number(item.startAt) || Number(item.startAt) <= now) && (!Number(item.endAt) || Number(item.endAt) >= now))
+      .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
+      .slice(0, 50);
+    return { ok: true, announcements };
+  });
+}
+function listAnnouncementAdmin(sessionToken) {
+  return qcsResult_(() => {
+    qcsAnnouncementAdmin_(sessionToken);
+    return { ok: true, announcements: qcsAnnouncementRows_().slice(0, 100) };
+  });
+}
+function saveAnnouncement(sessionToken, input) {
+  return qcsResult_(() => qcsLocked_(() => {
+    const admin = qcsAnnouncementAdmin_(sessionToken);
+    const data = input && typeof input === 'object' ? input : {};
+    const id = String(data.id || Utilities.getUuid()).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
+    if (!id) throw new Error('公告識別碼無效');
+    const props = qcsProperties_(), key = QCS_ANNOUNCEMENT_PREFIX + id;
+    const oldRaw = props.getProperty(key);
+    const old = oldRaw ? JSON.parse(oldRaw) : null;
+    if (!old && qcsAnnouncementRows_().length >= 50) throw new Error('公告數量已達上限，請先封存或刪除舊公告');
+    const title = qcsAnnouncementCleanText_(data.title, 100, '');
+    const body = qcsAnnouncementCleanText_(data.body, 1500, '');
+    if (!title || !body) throw new Error('請填寫公告標題與內容');
+    const status = ['draft', 'published', 'archived'].includes(data.status) ? data.status : 'draft';
+    const startAt = Math.max(0, Number(data.startAt) || 0), endAt = Math.max(0, Number(data.endAt) || 0);
+    if (startAt && endAt && endAt < startAt) throw new Error('下架時間不可早於發布時間');
+    const item = { id, title, body, status, pinned: !!data.pinned, startAt, endAt,
+      createdAt: old ? Number(old.createdAt) || Date.now() : Date.now(), updatedAt: Date.now(),
+      updatedBy: admin.email };
+    props.setProperty(key, JSON.stringify(item));
+    return { ok: true, announcement: item };
+  }));
+}
+function deleteAnnouncement(sessionToken, id) {
+  return qcsResult_(() => qcsLocked_(() => {
+    qcsAnnouncementAdmin_(sessionToken);
+    const safeId = String(id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
+    if (!safeId) throw new Error('公告識別碼無效');
+    qcsProperties_().deleteProperty(QCS_ANNOUNCEMENT_PREFIX + safeId);
+    return { ok: true };
+  }));
+}
+function canManageAnnouncements(sessionToken) {
+  return qcsResult_(() => {
+    const user = qcsUser_(sessionToken);
+    const allowed = qcsAnnouncementAdminEmails_();
+    return { ok: true, allowed: !!user.email && allowed.includes(user.email.toLowerCase()) };
   });
 }

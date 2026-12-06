@@ -22,6 +22,11 @@
               else if (method === 'saveCloudGame') runner.saveCloudGame(...args);
               else if (method === 'renameCloudSave') runner.renameCloudSave(...args);
               else if (method === 'deleteCloudSave') runner.deleteCloudSave(...args);
+              else if (method === 'getAnnouncements') runner.getAnnouncements(...args);
+              else if (method === 'listAnnouncementAdmin') runner.listAnnouncementAdmin(...args);
+              else if (method === 'canManageAnnouncements') runner.canManageAnnouncements(...args);
+              else if (method === 'saveAnnouncement') runner.saveAnnouncement(...args);
+              else if (method === 'deleteAnnouncement') runner.deleteAnnouncement(...args);
               else reject(new Error('不支援的雲端操作。'));
           } catch (error) {
               reject(error);
@@ -99,7 +104,7 @@
           </div>;
       };
 
-      const StartScreen = ({ onStart, onSettings, onHelp, onUpdates, onCloud, cloudStatus, pendingCloudSlot, replacingCloudSlot, onCancelCloud, cloudBusy, cloudDraft, cloudOperation, audioMuted, onToggleAudio }) => {
+      const StartScreen = ({ onStart, onSettings, onHelp, onUpdates, onAnnouncements, announcementCount, onCloud, cloudStatus, pendingCloudSlot, replacingCloudSlot, onCancelCloud, cloudBusy, cloudDraft, cloudOperation, audioMuted, onToggleAudio }) => {
           const [era, setEra] = useState(() => cloudDraft?.payload?.gameState?.eraName||generateRandomEraName());
           const [name, setName] = useState(() => cloudDraft?.payload?.gameState?.playerName||generateRandomEmperorName());
           const [avatar,setAvatar]=useState(()=>cloudDraft?.payload?.gameState?.emperorAvatar||emperorBuiltinAvatar(EMPEROR_AVATAR_IDS[0]));
@@ -118,6 +123,7 @@
                         <div className="start-screen-title-row"><Crown /><div><h1 className="text-3xl md:text-4xl font-serif font-bold text-yellow-100">大清帝國模擬器</h1><p className="text-amber-200/80 text-sm">治國平天下，開創萬世基業</p></div><p className="start-screen-version text-xs text-amber-200/70">遊戲版本 {APP_VERSION}</p></div>
                       <div className="start-screen-toolbar flex flex-wrap justify-center gap-2">
                           <button onClick={onUpdates} className="bg-amber-600/60 text-white text-sm px-3 py-2 rounded">📜 更新說明</button>
+                          <button onClick={onAnnouncements} className="relative bg-amber-700 text-white text-sm px-3 py-2 rounded">📣 遊戲公告{announcementCount>0&&<span className="ml-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px]">{announcementCount}</span>}</button>
                           <button onClick={onHelp} className="bg-amber-600/60 text-white text-sm px-3 py-2 rounded">❓ 玩法說明</button>
                           <button onClick={onSettings} className="bg-stone-700 text-white text-sm px-3 py-2 rounded">⚙ 系統設定／存檔</button>
                           <button onClick={onCloud} className="bg-blue-700 text-white text-sm px-3 py-2 rounded">☁️ {cloudStatus || 'Google 登入／雲端存檔'}</button>

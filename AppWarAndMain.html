@@ -626,6 +626,8 @@
   const budgetProjection=calculateAnnualBudget(gameState);
   const budgetTone=budgetProjection.projectedTreasury<=0?'border-red-400 bg-red-50':budgetProjection.net<0?'border-amber-400 bg-amber-50':'border-emerald-300 bg-emerald-50';
   const signedSilver=value=>`${value>=0?'+':''}${Number(value||0).toLocaleString()}兩`;
+  const announcementUnreadCount=announcementItems.filter(item=>Number(item.updatedAt||0)>Number(announcementRead.seenAt||0)).length;
+  const announcementDateInput=timestamp=>{if(!Number(timestamp))return '';const date=new Date(Number(timestamp)-new Date().getTimezoneOffset()*60000);return date.toISOString().slice(0,16);};
 
   return (
     <div onScrollCapture={rememberScrollPosition} className="game-app-shell min-h-screen bg-[#fdfbf7] text-gray-800 font-sans selection:bg-red-200 flex flex-col relative">
@@ -732,6 +734,36 @@
                   <ul className="list-disc pl-5 space-y-2 text-sm text-stone-800">{entry.details.map((x,i)=><li key={i}>{x}</li>)}</ul>
               </section>)}
           </div>
+      </div>}
+      {showAnnouncementCenter&&<div className="fixed inset-0 z-[150] bg-black/75 flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label="遊戲公告中心">
+        <div className="w-full max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden rounded-xl border-4 border-amber-600 bg-amber-50 shadow-2xl">
+          <header className="shrink-0 flex items-center justify-between gap-3 border-b border-amber-200 bg-white px-4 py-3"><div><h3 className="font-serif text-xl font-bold text-red-900">📣 遊戲公告</h3><p className="text-xs text-stone-500">官方公告與維護資訊</p></div><button onClick={()=>{setShowAnnouncementCenter(false);setAnnouncementDraft(null);}} className="rounded bg-stone-200 px-3 py-1 font-bold">關閉</button></header>
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
+            {announcementBusy&&<p className="rounded border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">公告資料處理中…</p>}
+            {announcementError&&<p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-900">{announcementError}</p>}
+            {!announcementItems.length&&!announcementBusy&&<div className="rounded-lg border border-amber-200 bg-white p-6 text-center text-stone-600">目前沒有公告。</div>}
+            {announcementItems.map(item=><article key={item.id} className={`rounded-lg border bg-white p-4 ${item.pinned?'border-amber-500 shadow-sm':'border-stone-200'}`}>
+              <div className="flex flex-wrap items-start justify-between gap-2"><h4 className="font-bold text-lg text-red-900">{item.pinned?'📌 ':''}{item.title}</h4><time className="text-xs text-stone-500">{new Date(Number(item.updatedAt)||Date.now()).toLocaleString('zh-TW')}</time></div>
+              <p className="mt-2 whitespace-pre-wrap break-words leading-7 text-stone-800">{item.body}</p>
+            </article>)}
+            {announcementCanAdmin&&<section className="rounded-lg border-2 border-sky-300 bg-sky-50 p-3 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="font-bold text-sky-950">公告管理</h4><p className="text-xs text-sky-800">發布中的公告會顯示給所有玩家；可設定排程、置頂或封存。</p></div><button onClick={()=>setAnnouncementDraft({id:'',title:'',body:'',status:'draft',pinned:false,startAt:0,endAt:0})} className="rounded bg-sky-800 px-3 py-2 text-sm font-bold text-white">新增公告</button></div>
+              {announcementDraft&&<div className="rounded border border-sky-200 bg-white p-3 space-y-2">
+                <label className="block text-sm font-bold">標題<input maxLength={100} value={announcementDraft.title||''} onChange={e=>setAnnouncementDraft(item=>({...item,title:e.target.value}))} className="mt-1 w-full rounded border p-2 font-normal" /></label>
+                <label className="block text-sm font-bold">內容<textarea maxLength={1500} rows={5} value={announcementDraft.body||''} onChange={e=>setAnnouncementDraft(item=>({...item,body:e.target.value}))} className="mt-1 w-full rounded border p-2 font-normal" /></label>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <label className="text-xs font-bold">狀態<select value={announcementDraft.status||'draft'} onChange={e=>setAnnouncementDraft(item=>({...item,status:e.target.value}))} className="mt-1 w-full rounded border bg-white p-2"><option value="draft">草稿</option><option value="published">發布</option><option value="archived">封存</option></select></label>
+                  <label className="text-xs font-bold">開始顯示<input type="datetime-local" value={announcementDateInput(announcementDraft.startAt)} onChange={e=>setAnnouncementDraft(item=>({...item,startAt:e.target.value?Date.parse(e.target.value):0}))} className="mt-1 w-full rounded border bg-white p-2" /></label>
+                  <label className="text-xs font-bold">下架時間<input type="datetime-local" value={announcementDateInput(announcementDraft.endAt)} onChange={e=>setAnnouncementDraft(item=>({...item,endAt:e.target.value?Date.parse(e.target.value):0}))} className="mt-1 w-full rounded border bg-white p-2" /></label>
+                </div>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!announcementDraft.pinned} onChange={e=>setAnnouncementDraft(item=>({...item,pinned:e.target.checked}))} />置頂公告</label>
+                <div className="flex flex-wrap gap-2"><button disabled={announcementBusy} onClick={()=>saveAnnouncementDraft(announcementDraft)} className="rounded bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-50">儲存</button><button onClick={()=>setAnnouncementDraft(null)} className="rounded bg-stone-200 px-4 py-2">取消</button></div>
+              </div>}
+              <div className="space-y-2">{announcementAdminItems.map(item=><div key={item.id} className="flex flex-wrap items-center gap-2 rounded border border-sky-200 bg-white p-2"><div className="min-w-0 flex-1"><b className="block truncate">{item.title}</b><span className="text-xs text-stone-500">{item.status==='published'?'發布中':item.status==='archived'?'已封存':'草稿'}{item.pinned?'・置頂':''}</span></div><button onClick={()=>setAnnouncementDraft({...item})} className="rounded border px-3 py-1 text-sm">編輯</button><button disabled={announcementBusy} onClick={()=>removeAnnouncement(item.id)} className="rounded bg-red-800 px-3 py-1 text-sm text-white disabled:opacity-50">刪除</button></div>)}</div>
+            </section>}
+            {cloudToken&&!announcementCanAdmin&&<p className="rounded border border-stone-200 bg-white p-3 text-xs text-stone-600">此帳號不是 GAS 部署者，也不在公告共同管理者名單中。</p>}
+          </div>
+        </div>
       </div>}
       {showGameManual && <div className="fixed inset-0 z-[145] bg-black/75 flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label="遊戲玩法說明">
           <div className="bg-amber-50 border-4 border-amber-500 rounded-xl shadow-2xl w-full max-w-xl max-h-[88dvh] flex flex-col overflow-hidden p-5">
@@ -969,7 +1001,7 @@
       </div>}
       {appBooting&&<AppLoadingScreen message={appBootStatus}/>}
       {blockingLoadMessage&&<AppLoadingScreen message={blockingLoadMessage}/>}
-      {(!isGameStarted||pendingCloudNewGameSlot) && <StartScreen onStart={handleStartGame} onSettings={()=>setShowSystemSettings(true)} onHelp={()=>{setManualTab('PALACE');setShowGameManual(true);}} onUpdates={()=>setShowReleaseNotes(true)} onCloud={()=>setShowCloudPanel(true)} cloudStatus={cloudUser?'管理雲端存檔':'Google 登入／雲端存檔'} pendingCloudSlot={pendingCloudNewGameSlot} replacingCloudSlot={!!pendingCloudReplace} onCancelCloud={cancelCloudNewGame} cloudBusy={!!cloudOperation} cloudDraft={pendingCloudReplace?null:cloudDraftRef.current} cloudOperation={cloudOperation} audioMuted={preferences.muted} onToggleAudio={togglePalaceAudio} />}
+      {(!isGameStarted||pendingCloudNewGameSlot) && <StartScreen onStart={handleStartGame} onSettings={()=>setShowSystemSettings(true)} onHelp={()=>{setManualTab('PALACE');setShowGameManual(true);}} onUpdates={()=>setShowReleaseNotes(true)} onAnnouncements={openAnnouncementCenter} announcementCount={announcementUnreadCount} onCloud={()=>setShowCloudPanel(true)} cloudStatus={cloudUser?'管理雲端存檔':'Google 登入／雲端存檔'} pendingCloudSlot={pendingCloudNewGameSlot} replacingCloudSlot={!!pendingCloudReplace} onCancelCloud={cancelCloudNewGame} cloudBusy={!!cloudOperation} cloudDraft={pendingCloudReplace?null:cloudDraftRef.current} cloudOperation={cloudOperation} audioMuted={preferences.muted} onToggleAudio={togglePalaceAudio} />}
       {activeTutorial && <TutorialModal />}
       {isTransitioning && <TransitionScreen />}
       {consortVisitTransition && <ConsortVisitTransition />}
@@ -1059,6 +1091,7 @@
                <span className="text-sm opacity-80">{gameState.age}歲</span>
                {gameState.gameMode==='challenge'&&<span className={`text-[11px] border rounded px-2 py-1 font-bold whitespace-nowrap ${challengeTierOf(gameState.challengePoints).color}`} title={challengeSummary(gameState).join('\n')}>🔥 {challengeTierOf(gameState.challengePoints).label}・{gameState.challengePoints}分</span>}
                <button onClick={()=>setShowReleaseNotes(true)} className="text-[11px] text-amber-200 underline whitespace-nowrap" title="查看更新說明">{APP_VERSION} 更新</button>
+               <button onClick={openAnnouncementCenter} className="relative text-[11px] bg-amber-800 rounded px-2 py-1 whitespace-nowrap" title="查看遊戲公告">📣 公告{announcementUnreadCount>0&&<span className="ml-1 rounded-full bg-red-600 px-1.5 py-0.5">{announcementUnreadCount}</span>}</button>
                <button onClick={()=>{setManualTab('PALACE');setShowGameManual(true);}} className="text-[11px] bg-amber-800 rounded px-2 py-1 whitespace-nowrap">❓ 玩法</button>
                <button onClick={()=>setShowSystemSettings(true)} className="text-[11px] bg-stone-700 rounded px-2 py-1 whitespace-nowrap">⚙ 系統設定</button>
                <button onClick={togglePalaceAudio} aria-pressed={!preferences.muted} className="text-[11px] bg-stone-700 rounded px-2 py-1 whitespace-nowrap">{preferences.muted?'🔇 開啟音訊':'🔊 靜音'}</button>
