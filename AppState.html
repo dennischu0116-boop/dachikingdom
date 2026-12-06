@@ -2023,9 +2023,9 @@
             });
             const revMinister = state.ministers.find(m => m.id === state.centralOfficials.revenueMinister) || { civil: 0 };
             const revBonusRate = (revMinister.civil / 500);
-            const baseIncome = 600; 
+            const baseIncome = 600;
             const taxableStability = Math.min(100, Math.max(0, Number(state.stability) || 0));
-            const basePopulationTax = Math.floor(state.population * 0.08 * (taxableStability / 100));
+            const basePopulationTax = Math.floor(state.population * 0.10 * (taxableStability / 100));
             const popTax = Math.floor(basePopulationTax * taxPolicy.incomeRate);
             const baseProvIncome = Math.floor(basePopulationTax * (totalCivilBonus / 100) * 0.8);
             const provIncome = Math.floor(baseProvIncome * (1 + bonuses.localIncomeBonus)); 
