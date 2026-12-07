@@ -493,3 +493,12 @@
         :root[data-palace-theme="dark"] #root .recruit-flip-front.rarity-common { background:#3d2e20; }
         :root[data-palace-theme="dark"] #root .recruit-flip-front.rarity-historical { background:#283347; }
         :root[data-palace-theme="dark"] #root .recruit-flip-front.rarity-legendary { background:#47331e; }
+        .opening-storyboard-frame { animation:opening-storyboard-fade .65s ease-out both; }
+        .opening-storyboard-image { animation:opening-storyboard-drift 4s ease-out both; }
+        .opening-storyboard-seal { animation:opening-storyboard-stamp 1.1s ease-out both; }
+        @keyframes opening-storyboard-fade { from { opacity:0; } to { opacity:1; } }
+        @keyframes opening-storyboard-drift { from { transform:scale(1.035); } to { transform:scale(1); } }
+        @keyframes opening-storyboard-stamp { 0% { opacity:0; transform:translateY(-45%) scale(1.2); } 70% { opacity:1; transform:translateY(0) scale(.93); } 100% { opacity:1; transform:translateY(0) scale(1); } }
+        @media (prefers-reduced-motion: reduce) {
+          .opening-storyboard-frame,.opening-storyboard-image,.opening-storyboard-seal { animation:none; }
+        }
