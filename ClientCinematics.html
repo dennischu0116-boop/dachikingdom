@@ -4,6 +4,7 @@
       const OPENING_CINEMATIC_SEAL=`${OPENING_CINEMATIC_BASE}jade-seal.webp`;
       const OPENING_CINEMATIC_LINES=['萬里河山，千秋社稷。','奉天承運，新帝即位。','文治武功，盛衰興亡。','自此，天下由你執掌。'];
       const openingCinematicSceneAt=time=>time<3?0:time<6?1:time<9?2:time<11?3:4;
+      const openingCinematicMotionBlocked=(reduceMotion,explicitPlay)=>reduceMotion&&!explicitPlay;
       const attachOpeningStoryboard=({onScene,onEnd},clock=globalThis)=>{
           let active=true;
           const timers=[];
@@ -14,32 +15,33 @@
           return ()=>{active=false;clearTimers();};
       };
 
-      const OpeningCinematic=({onComplete,reduceMotion=false})=>{
+      const OpeningCinematic=({onComplete,reduceMotion=false,replay=false})=>{
           const completedRef=useRef(false);
-          const [scene,setScene]=useState(0),[failedFrames,setFailedFrames]=useState({}),[sealFailed,setSealFailed]=useState(false);
+          const [scene,setScene]=useState(0),[failedFrames,setFailedFrames]=useState({}),[sealFailed,setSealFailed]=useState(false),[forcePlay,setForcePlay]=useState(false);
           const frameFailed=!!failedFrames[scene];
+          const staticForMotion=openingCinematicMotionBlocked(reduceMotion,replay||forcePlay);
           const finish=()=>{
               if(completedRef.current)return;
               completedRef.current=true;
               onComplete();
           };
           useEffect(()=>{
-              if(reduceMotion)return;
+              if(staticForMotion)return;
               const detach=attachOpeningStoryboard({onScene:setScene,onEnd:finish});
               const keydown=event=>{if(event.key==='Escape')finish();};
               window.addEventListener('keydown',keydown);
               return ()=>{detach();window.removeEventListener('keydown',keydown);};
-          },[reduceMotion]);
+          },[staticForMotion]);
           return <div className="fixed inset-0 z-[250] flex flex-col items-center justify-center bg-[#101112] px-3 py-5 text-amber-50" role="dialog" aria-modal="true" aria-label="奉天承運・開局動畫">
               <div className="w-full max-w-6xl flex justify-end mb-3" style={{paddingTop:'env(safe-area-inset-top)'}}>
                   <button onClick={finish} className="rounded-lg border border-amber-300 bg-stone-900 px-5 py-3 text-base font-bold text-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-200">跳過動畫</button>
               </div>
               <div className="relative aspect-video w-full max-w-6xl overflow-hidden bg-[#15191B] shadow-2xl" style={{maxHeight:'calc(100dvh - 12rem)',backgroundImage:`url(${OPENING_CINEMATIC_POSTER})`,backgroundSize:'contain',backgroundRepeat:'no-repeat',backgroundPosition:'center'}}>
-                  {!reduceMotion&&!frameFailed&&<div key={scene} className="opening-storyboard-frame absolute inset-0">
+                  {!staticForMotion&&!frameFailed&&<div key={scene} className="opening-storyboard-frame absolute inset-0">
                       <img src={OPENING_CINEMATIC_FRAMES[scene]} onError={()=>setFailedFrames(previous=>({...previous,[scene]:true}))} alt="" className="opening-storyboard-image h-full w-full object-contain" />
                       {scene===3&&!sealFailed&&<img src={OPENING_CINEMATIC_SEAL} onError={()=>setSealFailed(true)} alt="" className="opening-storyboard-seal absolute w-1/4" style={{left:'59%',top:'33%'}} />}
                   </div>}
-                  {(reduceMotion||frameFailed||scene===4)&&<div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/20 px-3 text-center font-serif">
+                  {(staticForMotion||frameFailed||scene===4)&&<div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/20 px-3 text-center font-serif">
                       <span className="text-sm text-amber-300 sm:text-2xl">奉天承運</span>
                       <strong className="my-2 text-3xl tracking-[.08em] text-amber-100 sm:my-4 sm:text-7xl">大清帝國</strong>
                       <span className="text-sm tracking-[.12em] text-amber-300 sm:text-3xl">DACHI KINGDOM</span>
@@ -47,8 +49,8 @@
                   </div>}
               </div>
               <div className="flex min-h-24 w-full max-w-6xl flex-col items-center justify-center gap-3 px-2 py-3 text-center" style={{paddingBottom:'env(safe-area-inset-bottom)'}}>
-                  <p className="font-serif text-xl leading-8 text-amber-100 sm:text-3xl" aria-live="polite">{reduceMotion?'已啟用減少動態效果，遊戲進度已保留。':frameFailed?`第${scene+1}幕圖片暫時無法顯示，可繼續觀看或進入遊戲。`:scene<4?OPENING_CINEMATIC_LINES[scene]:''}</p>
-                  {reduceMotion||frameFailed?<button onClick={finish} className="rounded-lg bg-amber-600 px-8 py-3 text-lg font-bold text-white focus:outline-none focus:ring-2 focus:ring-amber-200">進入遊戲</button>:<p className="text-xs text-stone-400">可隨時跳過・動畫不影響遊戲進度</p>}
+                  <p className="font-serif text-xl leading-8 text-amber-100 sm:text-3xl" aria-live="polite">{staticForMotion?'目前使用減少動態效果；可自行選擇播放開局動畫。':frameFailed?`第${scene+1}幕圖片暫時無法顯示，可繼續觀看或進入遊戲。`:scene<4?OPENING_CINEMATIC_LINES[scene]:''}</p>
+                  {staticForMotion?<div className="flex flex-wrap justify-center gap-3"><button onClick={()=>setForcePlay(true)} className="rounded-lg bg-amber-600 px-8 py-3 text-lg font-bold text-white focus:outline-none focus:ring-2 focus:ring-amber-200">播放動畫</button><button onClick={finish} className="rounded-lg border border-amber-300 px-8 py-3 text-lg font-bold text-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-200">進入遊戲</button></div>:frameFailed?<button onClick={finish} className="rounded-lg bg-amber-600 px-8 py-3 text-lg font-bold text-white focus:outline-none focus:ring-2 focus:ring-amber-200">進入遊戲</button>:<p className="text-xs text-stone-400">可隨時跳過・動畫不影響遊戲進度</p>}
               </div>
           </div>;
       };

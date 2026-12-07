@@ -9,8 +9,8 @@ const assert=(condition,message)=>{if(!condition)throw new Error(message);};
 const source=read('ClientCinematics.html');
 const prefix=source.slice(0,source.indexOf('      const OpeningCinematic='));
 const context=vm.createContext({});
-vm.runInContext(`${prefix}\nglobalThis.__opening={openingCinematicSceneAt,attachOpeningStoryboard};`,context);
-const {openingCinematicSceneAt,attachOpeningStoryboard}=context.__opening;
+vm.runInContext(`${prefix}\nglobalThis.__opening={openingCinematicSceneAt,openingCinematicMotionBlocked,attachOpeningStoryboard};`,context);
+const {openingCinematicSceneAt,openingCinematicMotionBlocked,attachOpeningStoryboard}=context.__opening;
 
 class FakeClock{
   now=0;next=1;timers=new Map();
@@ -24,6 +24,10 @@ const caseOf=()=>{
   return {clock,result,detach};
 };
 assert([0,2.99,3,6,9,11,15].map(openingCinematicSceneAt).join(',')==='0,0,1,2,3,4,4','opening captions must follow the five scenes');
+assert(openingCinematicMotionBlocked(false,false)===false&&
+  openingCinematicMotionBlocked(true,false)===true&&
+  openingCinematicMotionBlocked(true,true)===false,
+  'reduced motion must be optional when the player explicitly starts or replays the cinematic');
 {
   const {clock,result,detach}=caseOf();
   clock.tick(2999);
@@ -52,11 +56,14 @@ for(const name of ['opening-poster','landscape','forbidden-city','coronation','e
   assert(image.toString('ascii',0,4)==='RIFF'&&image.toString('ascii',8,12)==='WEBP',`${name} WebP image is missing`);
 }
 assert(source.includes('reduceMotion')&&source.includes('進入遊戲')&&source.includes('opening-storyboard-frame')&&
+  source.includes('播放動畫')&&source.includes('replay||forcePlay')&&
   source.includes('setFailedFrames(previous=>({...previous,[scene]:true}))')&&source.includes('onError={()=>setSealFailed(true)}')&&
   !source.includes('new ImageType()')&&
+  !read('Styles.html').includes('.opening-storyboard-frame,.opening-storyboard-image,.opening-storyboard-seal { animation:none; }')&&
   read('Styles.html').includes('@keyframes opening-storyboard-fade')&&
   read('AppState.html').includes('openingCinematicPending:true')&&read('AppState.html').includes('openingCinematicPending:false')&&
   read('AppWarAndMain.html').includes('gameState.openingCinematicPending||replayOpeningCinematic')&&
+  read('AppWarAndMain.html').includes('replay={replayOpeningCinematic}')&&
   read('ClientShell.html').includes('重播開局動畫')&&read('ClientContent.html').includes('【開局動畫】')&&
   read('ClientContent.html').includes("version:'v1.6.9'")&&
   read('.github/workflows/deploy-character-pages.yml').includes('assets/cinematics/*.webp')&&
