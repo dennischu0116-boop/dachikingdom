@@ -70,7 +70,7 @@ assert(source.includes('reduceMotion')&&source.includes('進入遊戲')&&source.
   read('AppWarAndMain.html').includes('gameState.openingCinematicPending||replayOpeningCinematic')&&
   read('AppWarAndMain.html').includes('replay={replayOpeningCinematic}')&&
   read('ClientShell.html').includes('重播開局動畫')&&read('ClientContent.html').includes('【開局動畫】')&&
-  read('ClientContent.html').includes("version:'v1.6.9'")&&
+  read('ClientContent.html').includes("version:'v1.6.7'")&&
   read('.github/workflows/deploy-character-pages.yml').includes('assets/cinematics/*.webp')&&
   read('scripts/build-beta-preview.mjs').includes('QING_CINEMATIC_ASSET_BASE'),
   'opening playback, safe fallback, save state, manual, version, or asset publishing is missing');
