@@ -1,7 +1,7 @@
 # 奉天承運・開局動畫
 
 - `opening-v1.6.7.mp4`：15 秒、1280×720、H.264、無音軌。正式遊戲使用現有開場配樂及玩家的音量設定。
-- `landscape.webp`、`forbidden-city.webp`、`coronation.webp`、`edict-background.webp`、`title-background.webp`、`jade-seal.webp`：正式遊戲使用的五幕插畫與玉璽，由介面播放轉場，避免行動瀏覽器的影片自動播放限制。
+- `landscape.webp`、`forbidden-city.webp`、`coronation.webp`、`edict-background.webp`、`title-background.webp`、`jade-seal.webp`：正式遊戲使用的五幕插畫與玉璽，由介面逐幕載入及播放轉場，避免行動瀏覽器的影片自動播放限制；單張載入失敗不會中斷整段動畫。
 - `opening-poster.webp`：插畫無法載入或玩家設定減少動態效果時使用的靜態背景。標題與繼續按鈕由遊戲介面顯示。
 - `source/`：經玩家確認的五幕原始插畫、透明玉璽及 FFmpeg 分鏡濾鏡。圖片由 OpenAI image generation 為本專案重新產生；不含第三方電影或遊戲素材。
 
