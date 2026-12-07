@@ -6,6 +6,7 @@ on:
     paths:
       - 'assets/characters/**'
       - 'assets/audio/**'
+      - 'assets/cinematics/**'
       - 'scripts/verify-production.mjs'
       - 'package.json'
       - 'package-lock.json'
@@ -47,6 +48,8 @@ jobs:
           cp -R assets/characters/portraits assets/characters/thumbs assets/characters/headshots assets/characters/emperors assets/characters/manifest.json _site/assets/characters/
           mkdir -p _site/assets/audio
           cp -R assets/audio/music assets/audio/sfx assets/audio/manifest.json assets/audio/LICENSES.md _site/assets/audio/
+          mkdir -p _site/assets/cinematics
+          cp assets/cinematics/opening-v1.6.7.mp4 assets/cinematics/opening-poster.webp _site/assets/cinematics/
 
       - uses: actions/configure-pages@v5
         with:

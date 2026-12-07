@@ -21,8 +21,14 @@
         const [pendingCloudNewGameSlot, setPendingCloudNewGameSlot] = useState(initialCloudDraft?.slot||null);
         const [pendingCloudReplace,setPendingCloudReplace]=useState(null);
         const [blockingLoadMessage,setBlockingLoadMessage]=useState('');
-        const scene=!isGameStarted||pendingCloudNewGameSlot?'title':['WAR','DEFEND'].includes(currentView)?'war':'court';
+        const [replayOpeningCinematic,setReplayOpeningCinematic]=useState(false);
+        const scene=!isGameStarted||pendingCloudNewGameSlot||gameState.openingCinematicPending||replayOpeningCinematic?'title':['WAR','DEFEND'].includes(currentView)?'war':'court';
         const {preferences,change:changePreferences,reduceMotion,play:playPalaceCue}=usePlayerPreferences(scene);
+        const completeOpeningCinematic=()=>{
+            setReplayOpeningCinematic(false);
+            setGameState(previous=>previous.openingCinematicPending?{...previous,openingCinematicPending:false}:previous);
+            playPalaceCue('enthrone');
+        };
         const togglePalaceAudio=()=>changePreferences({muted:!preferences.muted});
         const playEventOutcome=success=>{
             const cue=eventOutcomeCue(success);
@@ -498,7 +504,8 @@
                 playerName: finalPlayerName,
                 corruptionRate: normalizeCorruptionRate(DEFAULT_CORRUPTION_RATE,challengeSeed),
                 unlockedAchievements: [],
-                unificationGameId: null, unificationYear: null, unificationDynastyYear: null, unificationAttributionUnknown: false
+                unificationGameId: null, unificationYear: null, unificationDynastyYear: null, unificationAttributionUnknown: false,
+                openingCinematicPending:true
             }))));
             const firstLog=`奉天承運，皇帝詔曰：朕繼承大統，改元${finalEraName}，定名${finalPlayerName}。`;
             const warRulesLog=`【戰爭規則】${campaignRulesLabel(state)}已鎖定，本王朝不可切換。`;
@@ -531,7 +538,6 @@
                     if(saved.slot!==targetSlot||saved.dynastyId!==cloudDynastyId(draft.payload.gameState))throw new Error('雲端回覆與開局草稿不符。');
                     applyLoadedCloudSave({...saved,payload:saved.payload||draft.payload});
                     setPendingCloudReplace(null);
-                    playPalaceCue('enthrone');
                     showMessage(replacing?`新遊戲已覆蓋並沿用雲端槽位 ${targetSlot}`:`新遊戲已建立於雲端槽位 ${targetSlot}`,'success');
                 }catch(error){
                     if(error.conflict){
@@ -549,7 +555,6 @@
             setCloudStatus(cloudUser?'本機進度・未連結':'遊客模式');
             setBetaPortraitAssignments(betaAllocatePortraits(betaStateWithPortraitCandidates(fresh.state),{}));
             setGameState(fresh.state);setLogs(fresh.logs);setCurrentView('THRONE');setShowSystemSettings(false);setIsGameStarted(true);
-            playPalaceCue('enthrone');
             setTimeout(()=>{cloudPauseRef.current=false;},100);
         };
 

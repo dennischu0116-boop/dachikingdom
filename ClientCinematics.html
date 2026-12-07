@@ -1,0 +1,81 @@
+      const OPENING_CINEMATIC_BASE=String(globalThis.QING_CINEMATIC_ASSET_BASE || "https://dennischu0116-boop.github.io/dachikingdom/assets/cinematics/").replace(/\/?$/, "/");
+      const OPENING_CINEMATIC_VIDEO=`${OPENING_CINEMATIC_BASE}opening-v1.6.7.mp4`;
+      const OPENING_CINEMATIC_POSTER=`${OPENING_CINEMATIC_BASE}opening-poster.webp`;
+      const OPENING_CINEMATIC_LINES=['萬里河山，千秋社稷。','奉天承運，新帝即位。','文治武功，盛衰興亡。','自此，天下由你執掌。'];
+      const openingCinematicSceneAt=time=>time<3?0:time<6?1:time<9?2:time<11?3:4;
+      const attachOpeningPlayback=(video,{onScene,onFail,onEnd},clock=globalThis)=>{
+          let active=true,failed=false,completed=false,started=false;
+          let loadTimer=null,stallTimer=null,watchdog=null;
+          const cancel=id=>{if(id!==null)clock.clearTimeout(id);};
+          const clearStall=()=>{cancel(stallTimer);stallTimer=null;};
+          const fail=()=>{
+              if(!active||failed||completed)return;
+              failed=true;
+              cancel(loadTimer);clearStall();cancel(watchdog);
+              video.pause();onFail();
+          };
+          const ready=()=>{
+              cancel(loadTimer);loadTimer=null;
+              if(!active||failed||started)return;
+              started=true;
+              try{const result=video.play();if(result?.catch)result.catch(fail);}catch(error){fail();}
+          };
+          const waiting=()=>{if(!active||failed||completed)return;clearStall();stallTimer=clock.setTimeout(fail,3500);};
+          const update=()=>{if(!active||failed||completed)return;clearStall();onScene(openingCinematicSceneAt(video.currentTime));};
+          const ended=()=>{if(!active||failed||completed)return;completed=true;onEnd();};
+          const listeners={loadeddata:ready,playing:clearStall,waiting,stalled:waiting,timeupdate:update,ended,error:fail};
+          Object.entries(listeners).forEach(([name,listener])=>video.addEventListener(name,listener));
+          loadTimer=clock.setTimeout(fail,5000);
+          watchdog=clock.setTimeout(fail,21000);
+          try{video.load();if(video.readyState>=2)ready();}catch(error){fail();}
+          return ()=>{
+              active=false;cancel(loadTimer);clearStall();cancel(watchdog);
+              video.pause();
+              Object.entries(listeners).forEach(([name,listener])=>video.removeEventListener(name,listener));
+          };
+      };
+
+      const OpeningCinematic=({onComplete,reduceMotion=false})=>{
+          const videoRef=useRef(null),completedRef=useRef(false);
+          const [scene,setScene]=useState(0),[fallback,setFallback]=useState(reduceMotion);
+          const finish=()=>{
+              if(completedRef.current)return;
+              completedRef.current=true;
+              videoRef.current?.pause();
+              onComplete();
+          };
+          useEffect(()=>{
+              if(reduceMotion){setFallback(true);return;}
+              const video=videoRef.current;
+              if(!video)return;
+              const detach=attachOpeningPlayback(video,{
+                  onScene:next=>setScene(previous=>previous===next?previous:next),
+                  onFail:()=>setFallback(true),
+                  onEnd:finish
+              });
+              const keydown=event=>{if(event.key==='Escape')finish();};
+              window.addEventListener('keydown',keydown);
+              return ()=>{
+                  detach();
+                  window.removeEventListener('keydown',keydown);
+              };
+          },[reduceMotion]);
+          return <div className="fixed inset-0 z-[250] flex flex-col items-center justify-center bg-[#101112] px-3 py-5 text-amber-50" role="dialog" aria-modal="true" aria-label="奉天承運・開局動畫">
+              <div className="w-full max-w-6xl flex justify-end mb-3" style={{paddingTop:'env(safe-area-inset-top)'}}>
+                  <button onClick={finish} className="rounded-lg border border-amber-300 bg-stone-900 px-5 py-3 text-base font-bold text-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-200">跳過動畫</button>
+              </div>
+              <div className="relative aspect-video w-full max-w-6xl overflow-hidden bg-[#15191B] shadow-2xl" style={{maxHeight:'calc(100dvh - 12rem)',backgroundImage:`url(${OPENING_CINEMATIC_POSTER})`,backgroundSize:'contain',backgroundRepeat:'no-repeat',backgroundPosition:'center'}}>
+                  {!fallback&&<video ref={videoRef} className="absolute inset-0 h-full w-full object-contain" src={OPENING_CINEMATIC_VIDEO} muted playsInline preload="auto" />}
+                  {(fallback||scene===4)&&<div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/20 px-3 text-center font-serif">
+                      <span className="text-sm text-amber-300 sm:text-2xl">奉天承運</span>
+                      <strong className="my-2 text-3xl tracking-[.08em] text-amber-100 sm:my-4 sm:text-7xl">大清帝國</strong>
+                      <span className="text-sm tracking-[.12em] text-amber-300 sm:text-3xl">DACHI KINGDOM</span>
+                      <span className="mt-4 text-xs text-amber-100 sm:text-xl">江山由你執掌</span>
+                  </div>}
+              </div>
+              <div className="flex min-h-24 w-full max-w-6xl flex-col items-center justify-center gap-3 px-2 py-3 text-center" style={{paddingBottom:'env(safe-area-inset-bottom)'}}>
+                  <p className="font-serif text-xl leading-8 text-amber-100 sm:text-3xl" aria-live="polite">{fallback?'動畫無法播放，遊戲進度已保留。':scene<4?OPENING_CINEMATIC_LINES[scene]:''}</p>
+                  {fallback?<button onClick={finish} className="rounded-lg bg-amber-600 px-8 py-3 text-lg font-bold text-white focus:outline-none focus:ring-2 focus:ring-amber-200">進入遊戲</button>:<p className="text-xs text-stone-400">可隨時跳過・影片不影響遊戲進度</p>}
+              </div>
+          </div>;
+      };

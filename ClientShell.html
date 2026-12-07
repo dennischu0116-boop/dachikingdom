@@ -186,7 +186,7 @@
           );
       };
 
-      const SystemSettingsModal = ({ onClose, onSave, onLoad, onExport, onDownload, onImport, onRestart, onAvatarChange, emperorAvatar, emperorAvatarAssets, autoSaveStatus, isGameStarted, preferences, setPreferences, preferenceGame, gameState }) => (
+      const SystemSettingsModal = ({ onClose, onSave, onLoad, onExport, onDownload, onImport, onRestart, onReplayOpening, onAvatarChange, emperorAvatar, emperorAvatarAssets, autoSaveStatus, isGameStarted, preferences, setPreferences, preferenceGame, gameState }) => (
           <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-[85] p-4 animate-in fade-in">
               <div className="bg-stone-100 rounded-xl border-4 border-amber-600 shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5">
                   <div className="screen-modal-header flex items-center justify-between gap-3 mb-2">
@@ -198,6 +198,7 @@
                       <div className="text-xs mt-1">遊戲進度會自動保存在目前瀏覽器；下載備份可另存到電腦或雲端。</div>
                   </div>
                   <PlayerPreferenceControls preferences={preferences} setPreferences={setPreferences} gameState={preferenceGame}/>
+                  {isGameStarted&&<button onClick={onReplayOpening} className="mb-4 w-full rounded-lg border border-amber-500 bg-amber-100 p-3 font-bold text-amber-950">🎬 重播開局動畫</button>}
                   {isGameStarted&&<div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-3 mb-4 text-sm text-red-950">
                       <div className="flex justify-between gap-2"><b>⚔️ 戰爭規則</b><b>{campaignRulesLabel(gameState)}</b></div>
                       <p className="text-xs mt-1">此規則已在登基時鎖定，繼位與讀取存檔後仍持續生效。</p>
