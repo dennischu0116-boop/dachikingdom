@@ -55,12 +55,17 @@ for(const name of ['opening-poster','landscape','forbidden-city','coronation','e
   const image=fs.readFileSync(path.join(root,`assets/cinematics/${name}.webp`));
   assert(image.toString('ascii',0,4)==='RIFF'&&image.toString('ascii',8,12)==='WEBP',`${name} WebP image is missing`);
 }
+const styles=read('Styles.html');
+for(const effect of ['opening-camera-landscape','opening-camera-palace','opening-camera-coronation','opening-camera-edict','opening-camera-title','opening-haze-drift','opening-rays-shift','opening-gold-particle','opening-storyboard-stamp','opening-imprint','opening-title-reveal','opening-title-gleam']){
+  assert(styles.includes(`@keyframes ${effect}`),`opening animation effect ${effect} is missing`);
+}
 assert(source.includes('reduceMotion')&&source.includes('進入遊戲')&&source.includes('opening-storyboard-frame')&&
   source.includes('播放動畫')&&source.includes('replay||forcePlay')&&
-  source.includes('setFailedFrames(previous=>({...previous,[scene]:true}))')&&source.includes('onError={()=>setSealFailed(true)}')&&
+  source.includes('OPENING_CINEMATIC_PARTICLES.map')&&source.includes('opening-storyboard-imprint')&&source.includes('opening-title-gleam')&&
+  source.includes('setFailedFrames(previous=>({...previous,[index]:true}))')&&source.includes('onError={()=>setSealFailed(true)}')&&
   !source.includes('new ImageType()')&&
-  !read('Styles.html').includes('.opening-storyboard-frame,.opening-storyboard-image,.opening-storyboard-seal { animation:none; }')&&
-  read('Styles.html').includes('@keyframes opening-storyboard-fade')&&
+  !styles.includes('.opening-storyboard-frame,.opening-storyboard-image,.opening-storyboard-seal { animation:none; }')&&
+  styles.includes('.opening-storyboard-frame.is-active')&&styles.includes('transition:opacity .45s')&&
   read('AppState.html').includes('openingCinematicPending:true')&&read('AppState.html').includes('openingCinematicPending:false')&&
   read('AppWarAndMain.html').includes('gameState.openingCinematicPending||replayOpeningCinematic')&&
   read('AppWarAndMain.html').includes('replay={replayOpeningCinematic}')&&

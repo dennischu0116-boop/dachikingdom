@@ -493,9 +493,43 @@
         :root[data-palace-theme="dark"] #root .recruit-flip-front.rarity-common { background:#3d2e20; }
         :root[data-palace-theme="dark"] #root .recruit-flip-front.rarity-historical { background:#283347; }
         :root[data-palace-theme="dark"] #root .recruit-flip-front.rarity-legendary { background:#47331e; }
-        .opening-storyboard-frame { animation:opening-storyboard-fade .65s ease-out both; }
-        .opening-storyboard-image { animation:opening-storyboard-drift 4s ease-out both; }
-        .opening-storyboard-seal { animation:opening-storyboard-stamp 1.1s ease-out both; }
-        @keyframes opening-storyboard-fade { from { opacity:0; } to { opacity:1; } }
-        @keyframes opening-storyboard-drift { from { transform:scale(1.035); } to { transform:scale(1); } }
-        @keyframes opening-storyboard-stamp { 0% { opacity:0; transform:translateY(-45%) scale(1.2); } 70% { opacity:1; transform:translateY(0) scale(.93); } 100% { opacity:1; transform:translateY(0) scale(1); } }
+        .opening-storyboard-frame { z-index:1; opacity:0; pointer-events:none; transition:opacity .45s ease-in-out; }
+        .opening-storyboard-frame.is-active { z-index:2; opacity:1; }
+        .opening-storyboard-image { transform-origin:center; animation-play-state:paused!important; }
+        .opening-storyboard-frame.is-active .opening-storyboard-image { will-change:transform; animation-play-state:running!important; }
+        .opening-camera-0 { animation:opening-camera-landscape 3.1s linear both; }
+        .opening-camera-1 { animation:opening-camera-palace 3.1s ease-in-out both; }
+        .opening-camera-2 { animation:opening-camera-coronation 3.1s ease-out both; }
+        .opening-camera-3 { animation:opening-camera-edict 2.1s ease-out both; }
+        .opening-camera-4 { animation:opening-camera-title 4.1s ease-out both; }
+        @keyframes opening-camera-landscape { from { transform:scale(1.04) translate3d(1.5%,1%,0); } to { transform:scale(1.16) translate3d(-1.5%,-1%,0); } }
+        @keyframes opening-camera-palace { from { transform:scale(1.05) translate3d(0,1.5%,0); } to { transform:scale(1.2) translate3d(0,-1.5%,0); } }
+        @keyframes opening-camera-coronation { from { transform:scale(1.16) translate3d(-1%,0,0); } to { transform:scale(1.04) translate3d(1%,0,0); } }
+        @keyframes opening-camera-edict { from { transform:scale(1.03) translate3d(-1%,0,0); } to { transform:scale(1.1) translate3d(1%,-1%,0); } }
+        @keyframes opening-camera-title { from { transform:scale(1.02); } to { transform:scale(1.09); } }
+        .opening-storyboard-haze { background:linear-gradient(0deg,rgba(242,220,173,.32),rgba(244,233,207,.13) 30%,transparent 70%); mix-blend-mode:screen; animation:opening-haze-drift 3.2s ease-in-out both paused; }
+        .opening-storyboard-rays { background:radial-gradient(ellipse at 12% 15%,rgba(255,233,161,.34),transparent 47%); mix-blend-mode:screen; animation:opening-rays-shift 3.2s ease-in-out both paused; }
+        .opening-storyboard-frame.is-active .opening-storyboard-haze,.opening-storyboard-frame.is-active .opening-storyboard-rays { animation-play-state:running; }
+        @keyframes opening-haze-drift { from { opacity:.3; transform:translate3d(-4%,1%,0); } to { opacity:.65; transform:translate3d(5%,-2%,0); } }
+        @keyframes opening-rays-shift { from { opacity:.25; transform:translate3d(-2%,-1%,0) scale(1); } to { opacity:.65; transform:translate3d(4%,1%,0) scale(1.15); } }
+        .opening-storyboard-particle { position:absolute; width:3px; height:3px; border-radius:50%; background:#ffe6a0; box-shadow:0 0 8px 2px rgba(255,203,91,.65); animation:opening-gold-particle 2.5s ease-in-out infinite paused; }
+        .opening-storyboard-frame.is-active .opening-storyboard-particle { animation-play-state:running; }
+        @keyframes opening-gold-particle { 0% { opacity:0; transform:translate3d(0,12px,0) scale(.5); } 30% { opacity:.8; } 100% { opacity:0; transform:translate3d(8px,-28px,0) scale(1.2); } }
+        .opening-storyboard-seal { z-index:3; animation:opening-storyboard-stamp 2s ease-out both; }
+        .opening-storyboard-imprint { position:absolute; z-index:2; left:64%; top:48%; width:13%; aspect-ratio:1; display:flex; align-items:center; justify-content:center; border:3px double #9b2620; color:#9b2620; background:rgba(153,30,24,.1); font:900 clamp(14px,3vw,42px) serif; letter-spacing:.08em; animation:opening-imprint 2s ease-out both paused; }
+        .opening-storyboard-frame.is-active .opening-storyboard-imprint { animation-play-state:running; }
+        @keyframes opening-storyboard-stamp { 0% { opacity:0; transform:translate3d(0,-65%,0) rotate(-7deg) scale(1.15); } 25% { opacity:1; } 50% { opacity:1; transform:translate3d(0,38%,0) rotate(-7deg) scale(.92); } 60% { opacity:1; transform:translate3d(0,31%,0) rotate(-7deg) scale(1); } 75% { opacity:1; } 100% { opacity:0; transform:translate3d(0,-10%,0) rotate(-7deg) scale(1); } }
+        @keyframes opening-imprint { 0%,47% { opacity:0; transform:rotate(-8deg) scale(1.5); } 62% { opacity:.8; transform:rotate(-8deg) scale(.94); } 100% { opacity:.75; transform:rotate(-8deg) scale(1); } }
+        .opening-storyboard-title { z-index:4; }
+        .opening-storyboard-title.is-animated { animation:opening-title-finale 4s ease-in-out both; }
+        .opening-storyboard-title.is-animated :is(.opening-title-kicker,.opening-title-name,.opening-title-english,.opening-title-subtitle) { animation:opening-title-reveal .65s ease-out both; }
+        .opening-storyboard-title.is-animated .opening-title-kicker { animation-delay:.2s; }
+        .opening-storyboard-title.is-animated .opening-title-name { animation-delay:.55s; }
+        .opening-storyboard-title.is-animated .opening-title-english { animation-delay:.85s; }
+        .opening-storyboard-title.is-animated .opening-title-subtitle { animation-delay:1.15s; }
+        .opening-title-gleam { left:-30%; transform:skewX(-17deg); background:linear-gradient(90deg,transparent,rgba(255,225,145,.14),transparent); animation:opening-title-gleam 2.1s ease-out 1.25s both; }
+        .opening-storyboard-caption { animation:opening-caption-reveal .5s ease-out both; }
+        @keyframes opening-title-reveal { from { opacity:0; transform:translateY(12px) scale(.96); } to { opacity:1; transform:translateY(0) scale(1); } }
+        @keyframes opening-title-gleam { 0% { opacity:0; left:-30%; } 20% { opacity:1; } 100% { opacity:0; left:115%; } }
+        @keyframes opening-title-finale { 0%,87% { opacity:1; } 100% { opacity:0; } }
+        @keyframes opening-caption-reveal { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
