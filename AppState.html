@@ -2139,7 +2139,7 @@
             if(state.academyRecords?.[rulerIdOf(state)])people.push({...state,royalId:rulerIdOf(state),alive:state.health>0});
             people.forEach(person=>{
                 const record=state.academyRecords?.[getAcademyKey(state,person)];
-                if(!record||record.graduated||person.alive===false||Number(person.age)>=16)return;
+                if(!record||record.graduated||record.withdrawn||person.alive===false||Number(person.age)>=16)return;
                 const fee=academyTuition(person);
                 if(silver>=fee){silver-=fee;royal+=fee;}
             });
@@ -2579,6 +2579,15 @@
               const annualAffair=annualWar.pendingBattleLines.length?null:prepareAnnualAffair(nextState,nextState.dynastyYear);
               if(annualAffair)nextState={...nextState,pendingAnnualAffairs:[...(nextState.pendingAnnualAffairs||[]),annualAffair]};
               const newYearAlertItems=[];
+              const continuingDisasters=normalizeActiveDisasters(nextState.activeDisasters);
+              continuingDisasters.forEach(disaster=>{
+                  const def=COURT_DISASTER_MAP[disaster.type];
+                  if(!def)return;
+                  const progress=Math.round(Math.max(0,Math.min(1,Number(disaster.progress)||0))*100);
+                  const effects=[def.incomeRate>0?'歲入減少':null,def.annualPopulationRate>0?'人口損失':null,def.annualStability<0?'民心下降':null].filter(Boolean).join('、');
+                  newYearAlertItems.push({id:`ongoing_${disaster.id}_${nextState.dynastyYear}`,kind:'disaster',title:`天災・持續中・${disaster.severity}${def.title}`,
+                      detail:`第${disaster.startYear}年起持續影響：${effects}；目前治理進度${progress}%。本年實際損失見年度報表，請到上朝治理。`});
+              });
               const beforeNewDisaster=nextState;
               const disasterGeneration=generateAnnualDisaster(nextState,nextState.dynastyYear);
               nextState=disasterGeneration.state;
@@ -2587,7 +2596,7 @@
                   const lostPopulation=roundPopulation(Math.max(0,Number(beforeNewDisaster.population)-Number(nextState.population)));
                   const lostStability=Math.max(0,Number(beforeNewDisaster.stability)-Number(nextState.stability));
                   const losses=[lostPopulation?`人口-${formatPopulation(lostPopulation)}`:null,lostStability?`民心-${lostStability}`:null].filter(Boolean).join('、');
-                  newYearAlertItems.push({id:disasterGeneration.disaster.id,title:`天災・${disasterGeneration.disaster.severity}${def.title}`,detail:`初始損失已生效：${losses||'無數值損失'}。請到上朝處理緊急政務。`});
+                  newYearAlertItems.push({id:disasterGeneration.disaster.id,kind:'disaster',title:`天災・新發生・${disasterGeneration.disaster.severity}${def.title}`,detail:`初始損失已生效：${losses||'無數值損失'}。請到上朝處理緊急政務。`});
                   addLog(`【緊急政務】${disasterGeneration.disaster.severity}${def.title}發生，初始損失已立即生效。`);
               }
               const beforeNewBorder=nextState;

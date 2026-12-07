@@ -660,7 +660,7 @@
             return sanitizeAppointments({...state,ministers:state.ministers.filter(m=>String(m.id)!==String(officialId)),
                 retiredMinisters:[...(state.retiredMinisters||[]),archive]});
         };
-        const resolveCorruptionCase = (caseId,action) => {
+        const resolveCorruptionCase = async (caseId,action) => {
             const target=(gameState.corruptionCases||[]).find(c=>String(c.id)===String(caseId));
             if(!target){showMessage('找不到案件');return;}
             const currentYear=Number(gameState.dynastyYear||gameState.year);
@@ -704,8 +704,9 @@
                 if(target.falseAccusationExposed){showMessage('已查明屬於誣告，應先昭雪，不可再對被告判刑。');return;}
                 const strong=target.evidenceLevel==='strong'&&!target.falseAccusationExposed;
                 if((action==='punish_keep'||action==='punish_dismiss')&&!strong){showMessage('正式處罰必須有確切罪證；證據不足請選擇強行判刑並承擔冤案風險。');return;}
+                if(action==='force'&&!strong&&!await requestGameConfirm('證據不足仍強行判刑：若密奏其實是誣告，必然造成冤案；若是真貪腐案，仍有15%冤案風險。冤案會使民心-10且不降低貪腐率。確定強判？',{title:'強行判刑風險'}))return;
                 let wrongful=false;
-                if(action==='force'&&!strong){wrongful=Math.random()<(target.isFalseAccusation?0.85:0.35);}
+                if(action==='force'&&!strong){wrongful=!!target.isFalseAccusation||Math.random()<0.15;}
                 const proven=strong&&!target.isFalseAccusation;
                 setGameState(prev=>{
                     const latest=(prev.corruptionCases||[]).find(c=>String(c.id)===String(caseId));
@@ -826,7 +827,7 @@
                                 {selected.evidenceLevel==='strong'&&!selected.falseAccusationExposed&&selected.status==='evidence'&&<><button onClick={()=>resolveCorruptionCase(selected.id,'punish_keep')} className="px-3 py-2 rounded bg-amber-700 text-white text-sm">正式處罰・留任</button><button onClick={()=>resolveCorruptionCase(selected.id,'punish_dismiss')} className="px-3 py-2 rounded bg-red-800 text-white text-sm">正式處罰・革職</button></>}
                                 {selected.status==='convicted'&&selected.trueOffense&&Number(selected.amount)>Number(selected.recoveredAmount||0)&&<button onClick={()=>resolveCorruptionCase(selected.id,'recover')} className="px-3 py-2 rounded bg-emerald-800 text-white text-sm">追繳剩餘贓款（銀+{Math.max(0,Number(selected.amount)-Number(selected.recoveredAmount||0))}）</button>}
                             </div>
-                            <div className="mt-3 text-xs text-slate-500">本年度查貪降低貪腐率上限3個百分點。小案0.5%、中案1%、大案2%；從寬不降低，無確切罪證的強行判刑也不降低。累犯正式處罰時案件規模依累犯次數上調一至兩級（最高大案），強行判刑可能造成冤案。</div>
+                            <div className="mt-3 text-xs text-slate-500">本年度查貪降低貪腐率上限3個百分點。小案0.5%、中案1%、大案2%；從寬不降低，無確切罪證的強行判刑也不降低。累犯正式處罰時案件規模依累犯次數上調一至兩級（最高大案），證據不足仍強行判刑時，真貪腐案仍有15%冤案風險；若密奏其實是誣告，強判必成冤案。判刑前會再次確認。</div>
                         </div>:<div className="bg-white border rounded-lg p-6 text-center text-slate-500">尚無可查看案件。</div>}
                         <div className="bg-white border rounded-lg p-3"><h3 className="font-bold mb-2">貪腐集團紀錄</h3>{groups.length===0?<p className="text-xs text-slate-500">尚未發現貪腐集團。</p>:<div className="space-y-2">{groups.map(g=><div key={g.id} className="border rounded p-2 text-sm"><div className="flex justify-between"><b>集團 {String(g.id).slice(-6)}</b><span className="text-xs text-slate-500">{g.members.length}/3人</span></div><div className="text-xs text-slate-600">{g.revealed?g.memberNames.join('、'):'成員名單尚未揭露'}</div></div>)}</div>}</div>
                     </div>

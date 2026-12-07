@@ -110,8 +110,8 @@
               logs.push(`【軍機密報】本宗案件牽涉${offenders.length}名官員，已建立待查貪腐集團（每組上限3人）。`);
           }
 
-          // 誣告密奏維持既有較高頻率；密奏不等於真實貪污，須獨立調查。
-          if(appointed.length>=2&&Math.random()<0.25){
+          // 誣告密奏每年最多一件；密奏不等於真實貪污，須獨立調查。
+          if(appointed.length>=2&&Math.random()<0.10){
               const target=appointed[Math.floor(Math.random()*appointed.length)];
               const accusers=appointed.filter(m=>String(m.id)!==String(target.id));
               const accuser=accusers.length?accusers[Math.floor(Math.random()*accusers.length)]:null;
@@ -345,7 +345,7 @@
           if (child.alive===false) return {code:'deceased',label:'已故'};
           if (child.expelled) return {code:'expelled',label:'已逐出宮廷'};
           const record=getAcademyRecord(state,getAcademyKey(state,child));
-          if (record) return record.graduated ? {code:'graduated',label:'已畢業'} : {code:'enrolled',label:'已入學'};
+          if (record && !record.withdrawn) return record.graduated ? {code:'graduated',label:'已畢業'} : {code:'enrolled',label:'已入學'};
           if (Number(child.age)<6) return {code:'tooYoung',label:'未滿6歲'};
           if (Number(child.age)>=ROYAL_ACADEMY_GRADUATION_AGE) return {code:'tooOld',label:'已滿16歲'};
           return null;
@@ -371,8 +371,19 @@
           const cost=selected.length*ROYAL_ACADEMY_FEE;
           if (!selected.length || state.treasury<cost) return state;
           const nextRecords={...(state.academyRecords||{})};
-          selected.forEach(c=>{const id=getAcademyKey(state,c);nextRecords[id]=createAcademyRecord(state,id,c);});
+          selected.forEach(c=>{
+              const id=getAcademyKey(state,c),previous=nextRecords[id];
+              nextRecords[id]=previous?.withdrawn?{...previous,withdrawn:false,lastSettledDynastyYear:Number(state.dynastyYear)||Number(state.year)||1,
+                  history:[...(previous.history||[]),{kind:'重新入學',dynastyYear:state.dynastyYear||state.year,eraName:state.eraName,age:Number(c.age),course:previous.nextCourse||previous.course}]}:createAcademyRecord(state,id,c);
+          });
           return {...state,treasury:state.treasury-cost,academyRecords:nextRecords};
+      };
+      const withdrawRoyalAcademy = (state,child) => {
+          if(!child||child.gender!=='male'||child.alive===false)return state;
+          const id=getAcademyKey(state,child),record=getAcademyRecord(state,id);
+          if(!record||record.graduated||record.withdrawn)return state;
+          return {...state,academyRecords:{...(state.academyRecords||{}),[id]:{...record,withdrawn:true,
+              history:[...(record.history||[]),{kind:'取消上學',dynastyYear:state.dynastyYear||state.year,eraName:state.eraName,age:Number(child.age)}]}}};
       };
       const settleAcademyYear = (state,updatedChildren,nextDynastyYear,newEmperorAge,availableSilver=state.treasury) => {
           const records={...(state.academyRecords||{})};
@@ -398,7 +409,7 @@
           const result=all.map(person=>{
               const key=person._isEmperor?rulerIdOf(state):getAcademyKey(state,person);
               const rec=records[key];
-              if (!rec || rec.graduated || Number(person.age)>ROYAL_ACADEMY_GRADUATION_AGE || person.alive===false) return person;
+              if (!rec || rec.graduated || rec.withdrawn || Number(person.age)>ROYAL_ACADEMY_GRADUATION_AGE || person.alive===false) return person;
               if (Number(rec.lastSettledDynastyYear)>=Number(nextDynastyYear)) return person;
               const courseKey=ACADEMY_COURSES[rec.nextCourse]?rec.nextCourse:ACADEMY_COURSES[rec.course]?rec.course:childTalentCourse(person);
               const prog=getAcademyCourseGrowth(state,courseKey,false,{...person,royalId:key});
@@ -431,14 +442,14 @@
           for(const c of children){
               const rec=getAcademyRecord({...state,academyRecords:records},getAcademyKey(state,c));
               if(Number(c.age)>=6&&Number(c.age)<16 && c.alive!==false){
-                  if(!rec) {summary.eligible.push(c.name);if(Number(c.age)===6)summary.newEligible.push(c.name);}
+                  if(!rec||rec.withdrawn) {summary.eligible.push(c.name);if(Number(c.age)===6&&!rec)summary.newEligible.push(c.name);}
                   else if(!rec.graduated) summary.inSchool++;
               }
           }
           if(Number(newEmperorAge)>=6&&Number(newEmperorAge)<16){
               const rec=records[rulerIdOf(state)];
               if(!rec)summary.eligible.push(state.playerName);
-              else if(!rec.graduated)summary.inSchool++;
+              else if(!rec.graduated&&!rec.withdrawn)summary.inSchool++;
           }
           return {children,relatives,academyRecords:records,emperorCivil,emperorMilitary,
               emperorCivilFraction:emperor?.academyCivilFraction||0,emperorMilitaryFraction:emperor?.academyMilitaryFraction||0,summary};
