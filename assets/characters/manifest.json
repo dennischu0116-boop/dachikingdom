@@ -5,7 +5,7 @@
     "civil": 24,
     "military": 20,
     "consort": 30,
-    "special": 10,
+    "special": 21,
     "special_military": 17,
     "special_civil": 8,
     "royal_prince": 32,
@@ -758,6 +758,61 @@
       "thumb": "thumbs/special_zhen_mi.webp",
       "headshot": "headshots/special_zhen_mi.webp",
       "full": "portraits/special_zhen_mi.webp"
+    },
+    "special_wu_zetian": {
+      "thumb": "thumbs/special_wu_zetian.webp",
+      "headshot": "headshots/special_wu_zetian.webp",
+      "full": "portraits/special_wu_zetian.webp"
+    },
+    "special_lu_zhi": {
+      "thumb": "thumbs/special_lu_zhi.webp",
+      "headshot": "headshots/special_lu_zhi.webp",
+      "full": "portraits/special_lu_zhi.webp"
+    },
+    "special_da_qiao": {
+      "thumb": "thumbs/special_da_qiao.webp",
+      "headshot": "headshots/special_da_qiao.webp",
+      "full": "portraits/special_da_qiao.webp"
+    },
+    "special_xiao_qiao": {
+      "thumb": "thumbs/special_xiao_qiao.webp",
+      "headshot": "headshots/special_xiao_qiao.webp",
+      "full": "portraits/special_xiao_qiao.webp"
+    },
+    "special_chen_yuanyuan": {
+      "thumb": "thumbs/special_chen_yuanyuan.webp",
+      "headshot": "headshots/special_chen_yuanyuan.webp",
+      "full": "portraits/special_chen_yuanyuan.webp"
+    },
+    "special_li_shishi": {
+      "thumb": "thumbs/special_li_shishi.webp",
+      "headshot": "headshots/special_li_shishi.webp",
+      "full": "portraits/special_li_shishi.webp"
+    },
+    "special_hua_mulan": {
+      "thumb": "thumbs/special_hua_mulan.webp",
+      "headshot": "headshots/special_hua_mulan.webp",
+      "full": "portraits/special_hua_mulan.webp"
+    },
+    "special_sun_shangxiang": {
+      "thumb": "thumbs/special_sun_shangxiang.webp",
+      "headshot": "headshots/special_sun_shangxiang.webp",
+      "full": "portraits/special_sun_shangxiang.webp"
+    },
+    "special_li_qingzhao": {
+      "thumb": "thumbs/special_li_qingzhao.webp",
+      "headshot": "headshots/special_li_qingzhao.webp",
+      "full": "portraits/special_li_qingzhao.webp"
+    },
+    "special_cai_wenji": {
+      "thumb": "thumbs/special_cai_wenji.webp",
+      "headshot": "headshots/special_cai_wenji.webp",
+      "full": "portraits/special_cai_wenji.webp"
+    },
+    "special_ban_zhao": {
+      "thumb": "thumbs/special_ban_zhao.webp",
+      "headshot": "headshots/special_ban_zhao.webp",
+      "full": "portraits/special_ban_zhao.webp"
     },
     "special_talent_bai_qi": {
       "thumb": "thumbs/special_talent_bai_qi.webp",

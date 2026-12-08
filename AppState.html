@@ -248,6 +248,22 @@
         const [academyBatchOpen,setAcademyBatchOpen]=useState(false);
         const [academyBatchIds,setAcademyBatchIds]=useState([]);
         const [showBeautyRegistry,setShowBeautyRegistry]=useState(false);
+        const [beautySearch,setBeautySearch]=useState('');
+        const [beautyRarity,setBeautyRarity]=useState('all');
+        const [beautyStatus,setBeautyStatus]=useState('all');
+        const [specialConsortReveal,setSpecialConsortReveal]=useState(null);
+        useEffect(()=>{
+            if(specialConsortReveal)return;
+            const annual=gameState.pendingAnnualDraft?.specialConsortId&&gameState.pendingAnnualDraft.revealSeen===false?gameState.pendingAnnualDraft:null;
+            const adventure=gameState.pendingAdventureCandidate?.specialConsortId&&gameState.pendingAdventureCandidate.revealSeen===false?gameState.pendingAdventureCandidate:null;
+            const candidate=annual||adventure;
+            if(!candidate)return;
+            setGameState(previous=>({...previous,
+                pendingAnnualDraft:annual&&previous.pendingAnnualDraft?.personId===annual.personId?{...previous.pendingAnnualDraft,revealSeen:true}:previous.pendingAnnualDraft,
+                pendingAdventureCandidate:adventure&&previous.pendingAdventureCandidate?.personId===adventure.personId?{...previous.pendingAdventureCandidate,revealSeen:true}:previous.pendingAdventureCandidate
+            }));
+            setSpecialConsortReveal({id:candidate.specialConsortId,name:candidate.name,rarity:candidate.rarity});
+        },[gameState.pendingAnnualDraft,gameState.pendingAdventureCandidate,specialConsortReveal]);
         const [schoolTrainingCount,setSchoolTrainingCount]=useState('5');
         const [royalSchoolFocusId,setRoyalSchoolFocusId]=useState(null);
         const [royalSchoolSearch,setRoyalSchoolSearch]=useState('');
@@ -265,6 +281,7 @@
         const [showLeaderboard, setShowLeaderboard] = useState(false);
         const [leaderboardMode,setLeaderboardMode]=useState(initialSave?.gameState?.gameMode==='challenge'?'challenge':'standard');
         const [leaderboardRulesVersion,setLeaderboardRulesVersion]=useState(CAMPAIGN_RULES_VERSION);
+        const [leaderboardConsortRulesVersion,setLeaderboardConsortRulesVersion]=useState(SPECIAL_CONSORT_RULES_VERSION);
         const [leaderboardData, setLeaderboardData] = useState([]);
         const [leaderboardMine, setLeaderboardMine] = useState({});
         const [leaderboardTab, setLeaderboardTab] = useState('WORLD'); 
@@ -1227,13 +1244,16 @@
         };
 
         // 世界排行榜：透過 Apps Script 伺服器存取 Google Sheets。
-        const loadLeaderboard = (requestedMode = leaderboardMode, requestedRulesVersion = leaderboardRulesVersion, existingRequestId = null) => {
+        const loadLeaderboard = (requestedMode = leaderboardMode, requestedRulesVersion = leaderboardRulesVersion,
+            requestedConsortVersion=leaderboardConsortRulesVersion, existingRequestId = null) => {
             const mode=requestedMode==='challenge'?'challenge':'standard';
             const rulesVersion=Number(requestedRulesVersion)===0?0:CAMPAIGN_RULES_VERSION;
+            const consortVersion=Number(requestedConsortVersion)===0?0:SPECIAL_CONSORT_RULES_VERSION;
             const requestId=existingRequestId??++leaderboardRequestRef.current;
             if(requestId!==leaderboardRequestRef.current)return;
             setLeaderboardMode(mode);
             setLeaderboardRulesVersion(rulesVersion);
+            setLeaderboardConsortRulesVersion(consortVersion);
             setShowLeaderboard(true);
             setIsLeaderboardLoading(true);
             setLeaderboardError('');
@@ -1263,27 +1283,31 @@
                     setLeaderboardError(error?.message || String(error));
                     setIsLeaderboardLoading(false);
                 })
-                .getLeaderboard(gameState.gameId || '',mode,rulesVersion);
+                .getLeaderboard(gameState.gameId || '',mode,rulesVersion,consortVersion);
         };
-        const fetchLeaderboard = (requestedMode = leaderboardMode, requestedRulesVersion = leaderboardRulesVersion) => {
+        const fetchLeaderboard = (requestedMode = leaderboardMode, requestedRulesVersion = leaderboardRulesVersion,
+            requestedConsortVersion=leaderboardConsortRulesVersion) => {
             const mode=requestedMode==='challenge'?'challenge':'standard';
             const rulesVersion=Number(requestedRulesVersion)===0?0:CAMPAIGN_RULES_VERSION;
+            const consortVersion=Number(requestedConsortVersion)===0?0:SPECIAL_CONSORT_RULES_VERSION;
             const requestId=++leaderboardRequestRef.current;
             setLeaderboardMode(mode);
             setLeaderboardRulesVersion(rulesVersion);
+            setLeaderboardConsortRulesVersion(consortVersion);
             setLeaderboardExpandedId(null);
             setShowLeaderboard(true);
             setIsLeaderboardLoading(true);
             setLeaderboardError('');
-            if (isGameStarted && gameState.gameId && (gameState.gameMode==='challenge'?'challenge':'standard')===mode && typeof google !== 'undefined' && google.script?.run) {
-                submitScore(gameState, true,()=>{if(requestId===leaderboardRequestRef.current)loadLeaderboard(mode,rulesVersion,requestId);});
+            if (isGameStarted && gameState.gameId && (gameState.gameMode==='challenge'?'challenge':'standard')===mode &&
+                Number(gameState.specialConsortRulesVersion)===consortVersion && typeof google !== 'undefined' && google.script?.run) {
+                submitScore(gameState, true,()=>{if(requestId===leaderboardRequestRef.current)loadLeaderboard(mode,rulesVersion,consortVersion,requestId);});
                 return;
             }
-            loadLeaderboard(mode,rulesVersion,requestId);
+            loadLeaderboard(mode,rulesVersion,consortVersion,requestId);
         };
         const toggleLeaderboardDetails=entry=>{
             const id=String(entry?.gameId||'');
-            const cacheKey=`${leaderboardMode}:${leaderboardRulesVersion}:${id}`;
+            const cacheKey=`${leaderboardMode}:${leaderboardRulesVersion}:${leaderboardConsortRulesVersion}:${id}`;
             if(!id)return;
             const opening=String(leaderboardExpandedId)!==id;
             setLeaderboardExpandedId(opening?id:null);
@@ -1300,7 +1324,7 @@
             }).withFailureHandler(error=>{
                 setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:error?.message||'玩家頭像讀取失敗'}));
                 setLeaderboardAvatarLoading(previous=>({...previous,[cacheKey]:false}));
-            }).getLeaderboardAvatar(id,leaderboardMode,leaderboardRulesVersion);
+            }).getLeaderboardAvatar(id,leaderboardMode,leaderboardRulesVersion,leaderboardConsortRulesVersion);
         };
 
         const submitScore = (stateToSave = gameState, silent = false, onDone = null) => {
@@ -1339,6 +1363,7 @@
                     winYears: stateToSave.unificationGameId === stateToSave.gameId
                         ? (stateToSave.unificationYear || stateToSave.year) : 0,
                     campaignRulesVersion:Number(stateToSave.campaignVersion)===CAMPAIGN_RULES_VERSION?CAMPAIGN_RULES_VERSION:0,
+                    specialConsortRulesVersion:Number(stateToSave.specialConsortRulesVersion)===SPECIAL_CONSORT_RULES_VERSION?SPECIAL_CONSORT_RULES_VERSION:0,
                     campaignCompletedStages:campaignCompletedStageCount(stateToSave),
                     campaignAttackWins:campaignStats.attackWins,
                     campaignAttackLosses:campaignStats.attackLosses,
@@ -1430,7 +1455,7 @@
                 maxTreasury: r.maxTreasury ?? r.treasury ?? 0,
                 maxConsortCount: r.maxConsortCount ?? r.consortCount ?? 0,
                 maxDescendantCount: r.maxDescendantCount ?? r.descendantCount ?? r.childCount ?? 0,
-                campaignRulesVersion:0
+                campaignRulesVersion:0,specialConsortRulesVersion:0
             }));
             const snapshot = readAutoSave();
             if (snapshot?.gameState?.gameId && snapshot.gameState.gameMode!=='challenge') {
@@ -1454,6 +1479,7 @@
                         (st.gameWon || hasConqueredAllEnemies(st))),
                     winYears: st.unificationGameId === st.gameId ? (st.unificationYear || st.year || 1) : 0,
                     campaignRulesVersion:Number(st.campaignVersion)===CAMPAIGN_RULES_VERSION?CAMPAIGN_RULES_VERSION:0,
+                    specialConsortRulesVersion:Number(st.specialConsortRulesVersion)===SPECIAL_CONSORT_RULES_VERSION?SPECIAL_CONSORT_RULES_VERSION:0,
                     campaignCompletedStages:campaignCompletedStageCount(st),
                     campaignAttackWins:Number(st.campaignStats?.attackWins)||0,
                     campaignAttackLosses:Number(st.campaignStats?.attackLosses)||0,
@@ -1475,7 +1501,7 @@
                     else if (!r.winYears && st.unificationYear) r.winYears = st.unificationYear;
                 }
             }
-            const pending = [...new Map(legacyRecords.map(r => [`${Number(r.campaignRulesVersion)||0}:${r.gameId}`, r])).values()];
+            const pending = [...new Map(legacyRecords.map(r => [`${Number(r.campaignRulesVersion)||0}:${Number(r.specialConsortRulesVersion)||0}:${r.gameId}`, r])).values()];
             if (!pending.length) {
                 try { localStorage.setItem('qing_leaderboard_migrated_v1', new Date().toISOString()); } catch (ignore) {}
                 return;
@@ -1928,6 +1954,7 @@
                             royalConsortId:royalConsortIdOf(c,nowRulerId)}))
                     }],
                     consorts:[], gameId:newRunId, playerName:heirPerson.name, eraName:newEra,
+                    specialCivilFraction:0,specialMilitaryFraction:0,
                     accessionAge:Number(candidate.age), year:1,
                     age:Math.max(0,Math.round(Number(candidate.age)||16)),health:calculateSuccessionHealth(candidate),energy:getMaxEnergy(calculateSuccessionHealth(candidate)),
                     civil:Number(heirPerson.civil??candidate.civil??60),military:Number(heirPerson.military??candidate.military??60),
@@ -2051,8 +2078,11 @@
             const grandCouncilActive=(state.unlockedTechs||[]).includes('grand_council');
             const undiscountedSilver=technology?technology.totalSilver*gain/100:0;
             const undiscountedEnergy=technology?technology.totalEnergy*gain/100:0;
-            const silver=gain?Math.max(1,Math.floor(undiscountedSilver*(wangAnshiActive?.85:1))):0;
-            const energyBeforeChallenge=gain?Math.max(1,Math.floor(undiscountedEnergy*(zhugeLiangActive?.9:1)*(grandCouncilActive?.8:1))):0;
+            const silver=gain?specialConsortReducedCost(state,undiscountedSilver*(wangAnshiActive?.85:1),
+                [['li_qingzhao',10],['ban_zhao',10]]):0;
+            const energyBeforeChallenge=gain?specialConsortReducedCost(state,
+                undiscountedEnergy*(zhugeLiangActive?.9:1)*(grandCouncilActive?.8:1),
+                [['li_qingzhao',10],['ban_zhao',10]]):0;
             const energy=applyChallengeEnergyCost(energyBeforeChallenge,state);
             return {progress,gain,silver,energy,undiscountedSilver,undiscountedEnergy,wangAnshiActive,zhugeLiangActive,grandCouncilActive};
         };
@@ -2061,7 +2091,8 @@
             const pm = getOfficialStats(gameState.centralOfficials.primeMinister);
             const baseCost = 5; 
             const reduction = Math.floor((pm.civil || 0) / 200 * 4); 
-            return applyChallengeEnergyCost(Math.floor(Math.max(1, baseCost - reduction) * getCostMultiplier()),gameState);
+            return applyChallengeEnergyCost(specialConsortReducedCost(gameState,
+                Math.max(1,baseCost-reduction)*getCostMultiplier(),[['wu_zetian',30]]),gameState);
         };
         const getPrimeMinisterBonus = () => {
             const pm=getOfficialStats(gameState.centralOfficials.primeMinister);
@@ -2086,7 +2117,8 @@
                 constructionBonus: techs.includes('waterworks') ? 1.25 : 1,
                 localIncomeBonus: (techs.includes('commercial_tax_reform') ? 0.1 : 0)+(techs.includes('grain_transport') ? 0.2 : 0),
                 armyMaintenanceMultiplier: techs.includes('military_farms') ? 0.8 : 1,
-                diplomacyGiftMultiplier: (techs.includes('translation_school') ? 1.25 : 1)*(1+scaledSpecialConsortPercent(state,'wang_zhaojun',10)/100),
+                diplomacyGiftMultiplier: (techs.includes('translation_school') ? 1.25 : 1)*
+                    (1+(allForeignStatesConquered(state)?0:scaledSpecialConsortPercent(state,'wang_zhaojun',15))/100),
                 diplomacyDecayReduction: techs.includes('translation_school') ? 1 : 0,
             };
         };
@@ -2095,10 +2127,12 @@
             const governor=(state.ministers||[]).find(m=>String(m.id)===String(province?.officials?.[0]));
             return Math.round(5*bonuses.devBonus*bonuses.constructionBonus)+(governor?.specialId==='fan_zhongyan'?1:0);
         };
-        const getRecruitSilverCost=(state,count=1)=>Math.floor((count===10?3000:300)*((state?.unlockedTechs||[]).includes('imperial_exam_reform')?.9:1));
+        const getRecruitSilverCost=(state,count=1)=>specialConsortReducedCost(state,
+            (count===10?3000:300)*((state?.unlockedTechs||[]).includes('imperial_exam_reform')?.9:1),[['wu_zetian',20]]);
 
-        const calculateYearlyIncome = (currentState) => {
+        const calculateYearlyIncome = (currentState,benefitState=currentState) => {
             const state = currentState || gameState;
+            const benefits=benefitState||state;
             const bonuses = calculateTechBonuses(state);
             const taxRate = normalizeAnnualTaxRate(state.annualTaxRate);
             const taxPolicy = getAnnualTaxPolicy(taxRate);
@@ -2112,9 +2146,11 @@
             const baseIncome = 600;
             const taxableStability = Math.min(100, Math.max(0, Number(state.stability) || 0));
             const basePopulationTax = Math.floor(state.population * 0.10 * (taxableStability / 100));
-            const popTax = Math.floor(basePopulationTax * taxPolicy.incomeRate);
+            const popTax = Math.floor(basePopulationTax * taxPolicy.incomeRate *
+                (1+scaledSpecialConsortPercent(benefits,'yang_yuhuan',5)/100));
             const baseProvIncome = Math.floor(basePopulationTax * (totalCivilBonus / 100) * 0.8);
-            const provIncome = Math.floor(baseProvIncome * (1 + bonuses.localIncomeBonus)); 
+            const provIncome = Math.floor(baseProvIncome * (1 + bonuses.localIncomeBonus)*
+                (1+scaledSpecialConsortPercent(benefits,'xiao_qiao',10)/100));
             const unchangedIncomeBase = baseIncome + basePopulationTax + provIncome;
             const ministryIncome = Math.floor(unchangedIncomeBase * revBonusRate);
             const techIncome = Math.floor(unchangedIncomeBase * bonuses.taxBonus);
@@ -2140,11 +2176,12 @@
             people.forEach(person=>{
                 const record=state.academyRecords?.[getAcademyKey(state,person)];
                 if(!record||record.graduated||record.withdrawn||person.alive===false||Number(person.age)>=16)return;
-                const fee=academyTuition(person);
+                const fee=academyTuition(person,false,state);
                 if(silver>=fee){silver-=fee;royal+=fee;}
             });
+            const activeTrainingIds=new Set(Object.keys(state.ministerTrainingRoster||{}).slice(0,ministerTrainingCapacity(state)));
             (state.ministers||[]).forEach(person=>{
-                if(!state.ministerTrainingRoster?.[String(person.id)])return;
+                if(!activeTrainingIds.has(String(person.id)))return;
                 const fee=academyTuition(person,true);
                 if(silver>=fee){silver-=fee;minister+=fee;}
             });
@@ -2153,17 +2190,20 @@
         // 預估與正式年結共用固定收支公式；書院學費依當前名冊預估，正式結算依實付金額帶入。
         const calculateAnnualBudget = (currentState,specialState=currentState,academyPaid=null) => {
             const state=currentState||gameState,benefitState=specialState||state;
-            const income=calculateYearlyIncome(state),bonuses=calculateTechBonuses(state);
+            const income=calculateYearlyIncome(state,benefitState),bonuses=calculateTechBonuses(state);
             const baseArmyCost=Math.max(0,Number(state.army)||0)*4;
             const newArmyExtra=(state.unlockedTechs||[]).includes('new_army')?Math.floor(baseArmyCost*.3):0;
-            const army=Math.floor((baseArmyCost+newArmyExtra)*bonuses.armyMaintenanceMultiplier);
+            const army=Math.floor((baseArmyCost+newArmyExtra)*bonuses.armyMaintenanceMultiplier*
+                (1-scaledSpecialConsortPercent(benefitState,'yu_ji',10)/100));
             const rawPalace=150+((state.consorts||[]).filter(c=>!c.inColdPalace).length*30)+((state.childrenList||[]).length*20);
-            const palaceDiscount=Math.min(50,scaledSpecialConsortPercent(benefitState,'wei_zifu',12));
-            const yangYuhuanCost=activeSpecialConsort(benefitState,'yang_yuhuan')?50:0;
-            const palace=Math.floor(rawPalace*(1-palaceDiscount/100))+yangYuhuanCost;
-            const salary=(state.ministers||[]).length*20;
+            const palaceDiscount=Math.min(50,scaledSpecialConsortPercent(benefitState,'wei_zifu',15));
+            const yangYuhuanCost=activeSpecialConsort(benefitState,'yang_yuhuan')?100:0;
+            const palace=150+Math.floor((rawPalace-150)*(1-palaceDiscount/100))+yangYuhuanCost;
+            const salary=Math.floor((state.ministers||[]).length*20*
+                (1-scaledSpecialConsortPercent(benefitState,'lu_zhi',15)/100));
             const corruptionRate=normalizeCorruptionRate(state.corruptionRate,state);
-            const corruption=calculateAnnualCorruptionCost(income.total,corruptionRate);
+            const corruption=Math.floor(calculateAnnualCorruptionCost(income.total,corruptionRate)*
+                (1-scaledSpecialConsortPercent(benefitState,'lu_zhi',30)/100));
             const academy=academyPaid||projectedAcademyTuition(state);
             const expenses={army,palace,salary,corruption,corruptionRate,tech:0,
                 royalAcademy:academy.royal,ministerAcademy:academy.minister,
@@ -2185,15 +2225,16 @@
             const ministerBonus=Math.floor((Number(warMinister.military)||0)/10);
             const techMultiplier=1+calculateTechBonuses(state).recruitBonus;
             const specialId=warMinister.specialId||null;
-            const amountBonus=specialId==='wu_qi'?15:specialId==='wei_qing'?8:0;
+            const amountBonus=(specialId==='wu_qi'?15:specialId==='wei_qing'?8:0)+
+                scaledSpecialConsortPercent(state,'hua_mulan',30);
             const requestedBase=improvePositive(Math.round((base+ministerBonus)*techMultiplier),state,'military');
             const requested=Math.floor(requestedBase*(1+amountBonus/100));
             const standardActual=Math.max(0,Math.min(requested,Math.floor(population*10)));
             const challengeReduction=challengeValue(state,'recruitment');
             const actual=Math.floor(standardActual*(1-challengeReduction/100));
             const silverDiscount=specialId==='li_jing'?15:specialId==='wei_qing'?8:0;
-            const silverCost=Math.floor(200*(1-silverDiscount/100));
-            const baseEnergyCost=Math.max(1,Math.floor(10*(specialId==='wu_qi'?.9:1)));
+            const silverCost=specialConsortReducedCost(state,200*(1-silverDiscount/100),[['hua_mulan',20]]);
+            const baseEnergyCost=specialConsortReducedCost(state,10*(specialId==='wu_qi'?.9:1),[['hua_mulan',20]]);
             return {base,ministerBonus,requestedBase,amountBonus,requested,standardActual,challengeReduction,actual,
                 populationCost:roundPopulation(actual/10),silverDiscount,silverCost,baseEnergyCost,specialId};
         };
@@ -2202,7 +2243,7 @@
             const revenueSpecial=appointedSpecialId(state,'revenueMinister');
             const governor=(state?.ministers||[]).find(m=>String(m.id)===String(province?.officials?.[0]));
             const discount=Math.min(60,((state?.unlockedTechs||[]).includes('commercial_tax_reform')?10:0)+(revenueSpecial==='xiao_he'?5:0)+(governor?.specialId==='fan_zhongyan'?5:0));
-            return {base,discount,actual:Math.floor(base*(1-discount/100))};
+            return {base,discount,actual:specialConsortReducedCost(state,base*(1-discount/100),[['xiao_qiao',10]])};
         };
 
         const checkAchievements = (state) => {
@@ -2285,7 +2326,8 @@
               
               const ageingMinisters = ensureMinisterAges(gameState).ministers.map(m => {
                   const decay = alreadyPrepared ? (Number(gameState.retirementPreparedRolls?.[String(m.id)])||0) : (Math.random()<.5?1:0);
-                  return {...m, age: m.age + 1, loyalty: Math.max(0, Math.round(Number(m.loyalty) || 0) - decay)};
+                  return {...m, age: m.age + 1, loyalty: Math.min(100,Math.max(0,
+                      Math.round(Number(m.loyalty) || 0) - decay+scaledSpecialConsortValue(gameState,'lu_zhi',5)))};
               });
               // 70歲只上疏請旨，不立即撤職；忠誠歸零或慰留至73歲才自動退出。
               const retiring = ageingMinisters.filter(m => m.loyalty <= 0 ||
@@ -2362,7 +2404,7 @@
               const corruptionCost = annualBudget.expenses.corruption;
               // 個別官員贓款只是同一筆年度貪腐漏損的案件分帳，不另行扣除國庫。
               const corruptionAnnual = processAnnualCorruption(activeAppointments, incomeData.total, corruptionRate,
-                  Number(gameState.dynastyYear||gameState.year)+1);
+                  Number(gameState.dynastyYear||gameState.year)+1,corruptionCost);
               newLogsAdd.push(...corruptionAnnual.logs);
               const totalExpenses = annualBudget.expenses.total;
 
@@ -2372,15 +2414,17 @@
               const taxPolicy=getAnnualTaxPolicy(annualTaxRate);
               const challengeStabilityPenalty=challengeValue(gameState,'stabilityDrain');
               let newStability = gameState.stability + Math.floor(totalMilitaryBonus / 50) - debtPenalty - bonuses.stabilityPenalty +
-                  scaledSpecialConsortValue(gameState,'yang_yuhuan',2)+scaledSpecialConsortValue(gameState,'zhangsun',1)+taxPolicy.stability-challengeStabilityPenalty;
-              const yangStability=scaledSpecialConsortValue(gameState,'yang_yuhuan',2),zhangsunStability=scaledSpecialConsortValue(gameState,'zhangsun',1);
-              if(yangStability)newLogsAdd.push(`【盛世霓裳】楊玉環年度民心+${yangStability}，固定宮廷費+50兩。`);
-              if(zhangsunStability)newLogsAdd.push(`【賢后輔政】長孫皇后年度民心+${zhangsunStability}。`);
+                  scaledSpecialConsortValue(gameState,'yang_yuhuan',3)+scaledSpecialConsortValue(gameState,'da_qiao',1)-
+                  scaledSpecialConsortValue(gameState,'lu_zhi',2)+
+                  (allForeignStatesConquered(gameState)?scaledSpecialConsortValue(gameState,'wang_zhaojun',2):0)+taxPolicy.stability-challengeStabilityPenalty;
+              const yangStability=scaledSpecialConsortValue(gameState,'yang_yuhuan',3);
+              if(yangStability)newLogsAdd.push(`【盛世霓裳】楊玉環年度民心+${yangStability}，固定宮廷費+100兩。`);
               if(annualBudget.palaceDiscount)newLogsAdd.push(`【恭儉仁德】衛子夫使后妃與皇嗣宮廷費降低${annualBudget.palaceDiscount}%。`);
               const populationStart=roundPopulation(gameState.population);
               const populationBaseGrowthRate=Math.min(3,1+(gameState.provinces||[]).length*.5);
               const agriculturalGrowthMultiplier=(gameState.unlockedTechs||[]).includes('agricultural_reform')?1.2:1;
-              const populationNaturalGrowthRate=populationBaseGrowthRate*agriculturalGrowthMultiplier;
+              const populationNaturalGrowthRate=populationBaseGrowthRate*agriculturalGrowthMultiplier*
+                  (1+scaledSpecialConsortPercent(gameState,'da_qiao',20)/100);
               const populationTotalGrowthRate=populationNaturalGrowthRate+taxPolicy.populationGrowth;
               let populationEnd=roundPopulation(populationStart*(1+populationTotalGrowthRate/100));
               const disasterSettlement=settleDisasterYearlyLoss({...gameState,population:populationEnd,stability:newStability},targetDynastyYear);
@@ -2479,7 +2523,8 @@
               // 選秀與戰爭、宮鬥共用年度佇列。選秀資料可存入 localStorage，重新整理不會消失。
               const draftCandidate=(gameState.year+1)%3===0?drawConsortCandidate(gameState,'selection'):null;
               const draftId=draftCandidate?royalNewId('draft'):null;
-              const draftOffer=draftCandidate?{...draftCandidate,id:draftId,personId:`consort_${draftId}`,year:gameState.year+1}:null;
+              const draftOffer=draftCandidate?{...draftCandidate,id:draftId,personId:`consort_${draftId}`,year:gameState.year+1,
+                  revealSeen:draftCandidate.specialConsortId?false:true}:null;
 
               newLogsAdd.forEach(l => addLog(l));
 
@@ -2512,6 +2557,7 @@
               const finalMinisterIds = new Set(finalMinisters.map(m=>String(m.id)));
               const finalMinisterTrainingRoster = Object.fromEntries(Object.entries(ministerTraining.roster||{})
                   .filter(([id])=>finalMinisterIds.has(String(id))));
+              const emperorGrowth=specialEmperorAnnualGrowth(gameState,academy.emperorCivil,academy.emperorMilitary);
               let nextState = {
                 ...activeAppointments,
                 royalFamily: oldFamily.map(r => ({...r,
@@ -2550,7 +2596,8 @@
                  crownPrinceId:newChildren.some(child=>String(child.id)===String(gameState.crownPrinceId)&&
                      child.gender==='male'&&child.alive!==false&&!child.expelled&&Number(child.age)>=16)
                      ?gameState.crownPrinceId:null,
-                civil:academy.emperorCivil,military:academy.emperorMilitary,
+                civil:emperorGrowth.civil,military:emperorGrowth.military,
+                specialCivilFraction:emperorGrowth.specialCivilFraction,specialMilitaryFraction:emperorGrowth.specialMilitaryFraction,
                 academyCivilFraction:academy.emperorCivilFraction,academyMilitaryFraction:academy.emperorMilitaryFraction,
                 academyTuitionVersion:1,
                 academyRecords:academy.academyRecords,academyAnnualReport:academy.summary,
@@ -2695,11 +2742,12 @@
             if(!enemy||!gift)return;
             if((gameState.conqueredEnemies||[]).some(index=>Number(index)===ENEMIES.findIndex(item=>item.id===enemyId))){showMessage(`${enemy.name}已被征服，不再進行邦交`,'error');return;}
             if(Number(current.lastGiftYear)===Number(gameState.dynastyYear)){showMessage(`本年度已向${enemy.name}贈禮`,'error');return;}
-            if(gameState.treasury<gift.silver){showMessage(`國庫不足，需要${gift.silver}兩`,'error');return;}
+            const silverCost=diplomaticSilverCost(gameState,gift.silver);
+            if(gameState.treasury<silverCost){showMessage(`國庫不足，需要${silverCost}兩`,'error');return;}
             const relationGain=Math.round(gift.relation*calculateTechBonuses(gameState).diplomacyGiftMultiplier);
-            setGameState(prev=>{const diplomacy=normalizeEnemyDiplomacy(prev.enemyDiplomacy),old=diplomacy[enemyId];return {...prev,treasury:prev.treasury-gift.silver,
+            setGameState(prev=>{const diplomacy=normalizeEnemyDiplomacy(prev.enemyDiplomacy),old=diplomacy[enemyId];return {...prev,treasury:prev.treasury-silverCost,
                 enemyDiplomacy:{...diplomacy,[enemyId]:{...old,relation:Math.min(100,old.relation+relationGain),lastGiftYear:prev.dynastyYear}}};});
-            addLog(`【禮部】向${enemy.name}贈送${gift.label}，支出${gift.silver}兩，邦交+${relationGain}。`);
+            addLog(`【禮部】向${enemy.name}贈送${gift.label}，支出${silverCost}兩，邦交+${relationGain}。`);
         };
         const marryPrincessToEnemy = (princessId,enemyId) => {
             const princess=(gameState.royalFamily||[]).find(p=>String(p.id)===String(princessId)),enemy=enemyById(enemyId);
@@ -2739,10 +2787,11 @@
             const marriage=(gameState.royalMarriages||[]).find(m=>m.kind==='foreign'&&m.enemyId===enemyId&&m.status==='suspended');
             if((gameState.conqueredEnemies||[]).some(index=>Number(index)===ENEMIES.findIndex(item=>item.id===enemyId))){showMessage('該國已被征服，不再進行議和','error');return;}
             const relation=normalizeEnemyDiplomacy(gameState.enemyDiplomacy)[enemyId]?.relation||0;
-            if(!marriage||Number(gameState.dynastyYear)<Number(marriage.breachedAtDynastyYear||0)+2||relation<60||gameState.treasury<500||
+            const silverCost=diplomaticSilverCost(gameState,500);
+            if(!marriage||Number(gameState.dynastyYear)<Number(marriage.breachedAtDynastyYear||0)+2||relation<60||gameState.treasury<silverCost||
                 (gameState.pendingBattleLines||[]).some(line=>(line.attackers||[]).some(a=>a.enemyId===enemyId))){showMessage('尚未符合重新議和條件','error');return;}
-            setGameState(prev=>({...prev,treasury:prev.treasury-500,royalMarriages:(prev.royalMarriages||[]).map(m=>m.id===marriage.id?{...m,status:'active',protectionSuspended:false,reconciledAtDynastyYear:prev.dynastyYear}:m)}));
-            addLog(`【禮部】支付500兩與${enemyById(enemyId)?.name}重新議和，恢復和親保障。`);
+            setGameState(prev=>({...prev,treasury:prev.treasury-silverCost,royalMarriages:(prev.royalMarriages||[]).map(m=>m.id===marriage.id?{...m,status:'active',protectionSuspended:false,reconciledAtDynastyYear:prev.dynastyYear}:m)}));
+            addLog(`【禮部】支付${silverCost}兩與${enemyById(enemyId)?.name}重新議和，恢復和親保障。`);
         };
 
         const confirmLowEnergySpend = async (energyCost, actionName='此操作') => {
@@ -2802,66 +2851,87 @@
             }finally{deathDecisionRef.current=false;}
         };
 
+        const createBeautyEncounterEvent=beautyCandidate=>{
+            const candidateName=beautyCandidate.name;
+            const special=beautyCandidate.specialConsortId?SPECIAL_CONSORT_MAP[beautyCandidate.specialConsortId]:null;
+            return {
+                title:'偶遇佳人',
+                desc:`在江南小巷偶遇${special?`${special.rarity==='legendary'?'傳奇':'歷史'}佳人「${candidateName}」；${special.skillName}：${special.skillEffect}`:`才貌雙全的女子「${candidateName}」`}，侍從請旨是否迎入後宮？`,
+                consortCandidate:beautyCandidate,
+                options:[
+                    {text:`迎入後宮（${special?'特殊佳人':'新增答應1人'}）`,effect:s=>{
+                        const newConsort=consortFromCandidate(beautyCandidate,'微服私訪偶遇',50);
+                        return {...s,pendingAdventureCandidate:null,consorts:[...s.consorts,newConsort],
+                            acquiredSpecialConsortIds:newConsort.specialConsortId?[...acquiredSpecialConsortIds(s),newConsort.specialConsortId]:s.acquiredSpecialConsortIds,
+                            logsAdd:`微服私訪，迎${newConsort.name}入後宮，初封答應。`};
+                    }},
+                    {text:'婉拒，送她平安返家（無數值變化）',effect:s=>({...s,pendingAdventureCandidate:null,
+                        logsAdd:`微服私訪偶遇${candidateName}，婉言謝絕並送其返家。`})}
+                ]
+            };
+        };
+        useEffect(()=>{
+            const candidate=gameState.pendingAdventureCandidate;
+            if(!isGameStarted||!candidate||currentEvent||currentView!=='THRONE'||(gameState.pendingBattleLines||[]).length)return;
+            const event=createBeautyEncounterEvent(candidate);
+            setCurrentEvent({id:candidate.personId,title:event.title,description:event.desc,
+                consortCandidate:candidate,options:event.options});
+            setCurrentView('MEMORIAL');
+        },[isGameStarted,gameState.pendingAdventureCandidate,currentEvent,currentView,gameState.pendingBattleLines]);
         const handleAdventure = async () => {
-          const cost = val(Math.max(1,15-scaledSpecialConsortValue(gameState,'xi_shi',2)));
+          const cost = val(Math.max(1,15-scaledSpecialConsortValue(gameState,'xi_shi',4)));
           if (gameState.energy < cost) { showMessage("體力不足以微服出巡", 'error'); return; }
           if(!await confirmLowEnergySpend(cost,'微服私訪'))return;
-          const specialAdventure=Math.random()<.15;
+          const specialAdventure=Math.random()<.15+scaledSpecialConsortPercent(gameState,'li_shishi',3)/100;
+          const assassinChance=.03*(1-scaledSpecialConsortPercent(gameState,'li_shishi',50)/100);
+          const ordinaryScale=(1-assassinChance)/.97;
+          const positive=(base)=>Math.round(base*(1+scaledSpecialConsortPercent(gameState,'li_shishi',15)/100));
           const roll = Math.random();
-          const drawnBeautyCandidate=!specialAdventure&&roll<.12?drawConsortCandidate(gameState,'folk'):null;
+          const drawnBeautyCandidate=!specialAdventure&&roll<.12*ordinaryScale?drawConsortCandidate(gameState,'folk'):null;
           const beautyCandidate=drawnBeautyCandidate?{...drawnBeautyCandidate,
-              personId:`consort_candidate_${Date.now()}_${drawnBeautyCandidate.specialConsortId||drawnBeautyCandidate.name||'person'}`}:null;
+              personId:`consort_candidate_${Date.now()}_${drawnBeautyCandidate.specialConsortId||drawnBeautyCandidate.name||'person'}`,
+              revealSeen:drawnBeautyCandidate.specialConsortId?false:true}:null;
           setGameState(prev => ({...prev, energy: prev.energy - cost,
+              pendingAdventureCandidate:beautyCandidate||prev.pendingAdventureCandidate,
               beautyPity:beautyCandidate?beautyCandidate.nextBeautyPity:prev.beautyPity}));
           let result;
           if(specialAdventure){
               result=createSpecialAdventureEvent(gameState);
-          } else if (roll < .12) {
-              const candidateName = beautyCandidate.name;
-              const special=beautyCandidate.specialConsortId?SPECIAL_CONSORT_MAP[beautyCandidate.specialConsortId]:null;
-              result = {
-                  title: '偶遇佳人',
-                  desc: `在江南小巷偶遇${special?`${special.rarity==='legendary'?'傳奇':'歷史'}佳人「${candidateName}」；${special.skillName}：${special.skillEffect}`:`才貌雙全的女子「${candidateName}」`}，侍從請旨是否迎入後宮？`,
-                  consortCandidate: beautyCandidate,
-                  options: [
-                      { text: `迎入後宮（${special?'特殊佳人':'新增答應1人'}）`, effect: s => {
-                          const newConsort = consortFromCandidate(beautyCandidate,'微服私訪偶遇',50);
-                          return {...s, consorts: [...s.consorts, newConsort], logsAdd: `微服私訪，迎${newConsort.name}入後宮，初封答應。`};
-                      } },
-                      { text: '婉拒，送她平安返家（無數值變化）', effect: s => ({...s, logsAdd: `微服私訪偶遇${candidateName}，婉言謝絕並送其返家。`}) }
-                  ]
-              };
-          } else if (roll < .24) {
-              const loot=400+Math.floor(Math.random()*800);
-              result={title:'查辦貪官',desc:`地方貪官欺壓百姓，查獲贓銀 ${loot} 兩。`,impact:`銀兩+${loot}、民心+5；20%額外珍寶`,effect:s=>maybeGrantInventoryItem({...s,treasury:s.treasury+loot,stability:s.stability+5,logsAdd:`抄沒贓銀 ${loot} 兩，民心+5。`},['imperial_gold','jade_ruyi'],'微服・查辦貪官')};
-          } else if (roll < .36) {
-              result={title:'體察民情',desc:'下田與農夫交談，百姓感念聖恩。',impact:'民心+10',effect:s=>({...s,stability:s.stability+10,logsAdd:'體察民情，民心+10。'})};
-          } else if (roll < .48) {
+          } else if (roll < .12*ordinaryScale) {
+              result=createBeautyEncounterEvent(beautyCandidate);
+          } else if (roll < .24*ordinaryScale) {
+              const loot=positive(400+Math.floor(Math.random()*800));
+              const favor=positive(5);result={title:'查辦貪官',desc:`地方貪官欺壓百姓，查獲贓銀 ${loot} 兩。`,impact:`銀兩+${loot}、民心+${favor}；20%額外珍寶`,effect:s=>maybeGrantInventoryItem({...s,treasury:s.treasury+loot,stability:s.stability+favor,logsAdd:`抄沒贓銀 ${loot} 兩，民心+${favor}。`},['imperial_gold','jade_ruyi'],'微服・查辦貪官')};
+          } else if (roll < .36*ordinaryScale) {
+              const gain=positive(10);result={title:'體察民情',desc:'下田與農夫交談，百姓感念聖恩。',impact:`民心+${gain}`,effect:s=>({...s,stability:s.stability+gain,logsAdd:`體察民情，民心+${gain}。`})};
+          } else if (roll < .48*ordinaryScale) {
               result={title:'市井遊玩',desc:'品嚐民間小食，身心愉悅。',impact:'健康最多+5',effect:s=>({...s,health:Math.min(100,s.health+5),logsAdd:'遊歷市井，健康+5。'})};
-          } else if (roll < .59) {
-              const income=150+Math.floor(Math.random()*450);
+          } else if (roll < .59*ordinaryScale) {
+              const income=positive(150+Math.floor(Math.random()*450));
               result={title:'商賈獻策',desc:`商人獻上海貿之策，進獻白銀 ${income} 兩。`,impact:`銀兩+${income}；20%額外珍寶`,effect:s=>maybeGrantInventoryItem({...s,treasury:s.treasury+income,logsAdd:`商賈獻銀 ${income} 兩。`},['imperial_silk','imperial_gold','jade_ruyi'],'微服・商賈獻策')};
-          } else if (roll < .70) {
+          } else if (roll < .70*ordinaryScale) {
               const talent=withMinisterEducationTalent({id:royalNewId('minister'),name:generateName(true,gameState.ministers.map(m=>m.name)),
                   age:rollMinisterAge(20,40),civil:65+Math.floor(Math.random()*31),military:35+Math.floor(Math.random()*46),
                    loyalty:75+Math.floor(Math.random()*21),aptitude:35+Math.floor(Math.random()*46),recruitType:'文武人才',rarityLabel:'普通',avatar:getGenericAvatar(true,true)});
+              const recruitFavor=positive(4),encourageFavor=positive(2);
               result={title:'私訪書院・獲得賢才',desc:`在書院遇見士子「${talent.name}」，文治 ${talent.civil}、武力 ${talent.military}、忠誠 ${talent.loyalty}。是否將其收入中央百官名冊？`,
-                  options:[{text:'延攬入朝（新增官員1人、民心+4；20%贈書）',recruits:[talent],recruitTitle:'微服訪賢・新官入朝',effect:s=>maybeGrantInventoryItem({...s,ministers:[...s.ministers,talent],
-                      stability:s.stability+4,logsAdd:`微服私訪延攬${talent.name}入朝（文${talent.civil}／武${talent.military}／忠${talent.loyalty}），可至吏部任命官職。`},['primer','art_of_war'],'微服書院・延攬士子')},
-                      {text:'勉勵士子，暫不任官（民心+2；20%贈書）',effect:s=>maybeGrantInventoryItem({...s,stability:s.stability+2,logsAdd:`賞識士子${talent.name}，但未將其任官。`},['primer'],'微服書院・勉勵士子')},
+                  options:[{text:`延攬入朝（新增官員1人、民心+${recruitFavor}；20%贈書）`,recruits:[talent],recruitTitle:'微服訪賢・新官入朝',effect:s=>maybeGrantInventoryItem({...s,ministers:[...s.ministers,talent],
+                      stability:s.stability+recruitFavor,logsAdd:`微服私訪延攬${talent.name}入朝（文${talent.civil}／武${talent.military}／忠${talent.loyalty}），可至吏部任命官職。`},['primer','art_of_war'],'微服書院・延攬士子')},
+                      {text:`勉勵士子，暫不任官（民心+${encourageFavor}；20%贈書）`,effect:s=>maybeGrantInventoryItem({...s,stability:s.stability+encourageFavor,logsAdd:`賞識士子${talent.name}，但未將其任官。`},['primer'],'微服書院・勉勵士子')},
                       {text:'接受山長贈書（20%獲得啟蒙書冊）',effect:s=>maybeGrantInventoryItem(appendStateLog(s,'接受山長贈書。'),['primer'],'微服書院・山長贈書')},
                       {text:'與兵學先生切磋（20%獲得孫子兵法）',effect:s=>maybeGrantInventoryItem(appendStateLog(s,'與兵學先生切磋兵法。'),['art_of_war'],'微服書院・切磋兵法')} ]};
-          } else if (roll < .79) {
+          } else if (roll < .79*ordinaryScale) {
+              const relief=positive(8),comfort=positive(1);
               result={title:'賑濟孤老',desc:'在鄉間遇見飢寒孤老，可開倉賑助或在國庫不足時親自安撫。',options:[
-                  {text:'開倉賑助（銀-120、民心+8）',disabled:gameState.treasury<120,effect:s=>({...s,treasury:s.treasury-120,stability:s.stability+8,logsAdd:'賑助孤老，銀-120，民心+8。'})},
-                  {text:'親自安撫並請鄉里照料（免費、民心+1）',effect:s=>({...s,stability:s.stability+1,logsAdd:'國庫無力賑助，皇上親自安撫孤老並請鄉里照料，民心+1。'})}
+                  {text:`開倉賑助（銀-120、民心+${relief}）`,disabled:gameState.treasury<120,effect:s=>({...s,treasury:s.treasury-120,stability:s.stability+relief,logsAdd:`賑助孤老，銀-120，民心+${relief}。`})},
+                  {text:`親自安撫並請鄉里照料（免費、民心+${comfort}）`,effect:s=>({...s,stability:s.stability+comfort,logsAdd:`國庫無力賑助，皇上親自安撫孤老並請鄉里照料，民心+${comfort}。`})}
               ]};
-          } else if (roll < .87) {
-              result={title:'訪察河道',desc:'巡視河堤，提出治水辦法，各地百姓稱頌。',impact:'民心+6',effect:s=>({...s,stability:s.stability+6,logsAdd:'訪察河道，民心+6。'})};
-          } else if (roll < .94) {
+          } else if (roll < .87*ordinaryScale) {
+              const gain=positive(6);result={title:'訪察河道',desc:'巡視河堤，提出治水辦法，各地百姓稱頌。',impact:`民心+${gain}`,effect:s=>({...s,stability:s.stability+gain,logsAdd:`訪察河道，民心+${gain}。`})};
+          } else if (roll < .94*ordinaryScale) {
               result={title:'良醫獻方',desc:'鄉間名醫獻上養生良方。',impact:'健康最多+8；20%獲得人參',effect:s=>maybeGrantInventoryItem({...s,health:Math.min(100,s.health+8),logsAdd:'獲良醫獻方，健康+8。'},['ginseng','century_ginseng'],'微服・良醫獻方')};
-          } else if (roll < .97) {
-              result={title:'民間節慶',desc:'巧遇燈會，與民同樂，百姓歡欣。',impact:'民心+5；20%獲得節慶贈禮',effect:s=>maybeGrantInventoryItem({...s,stability:s.stability+5,logsAdd:'與民同樂，民心+5。'},['gold_hairpin','imperial_silk'],'微服・民間節慶')};
+          } else if (roll < .97*ordinaryScale) {
+              const gain=positive(5);result={title:'民間節慶',desc:'巧遇燈會，與民同樂，百姓歡欣。',impact:`民心+${gain}；20%獲得節慶贈禮`,effect:s=>maybeGrantInventoryItem({...s,stability:s.stability+gain,logsAdd:`與民同樂，民心+${gain}。`},['gold_hairpin','imperial_silk'],'微服・民間節慶')};
           } else {
               result={title:'遭遇刺客',desc:'刺客趁夜襲擊，幸有護衛力保聖駕。',impact:'健康-10',effect:s=>({...s,health:Math.max(0,s.health-10),logsAdd:'出訪遇刺，健康-10。'})};
           }
@@ -3075,7 +3145,8 @@
             setCurrentView('COURT');
         };
         const handleCourtCategory = category => {
-            const prepared=ensureCurrentCourtAnnual(gameState),cost=val(10);
+            const prepared=ensureCurrentCourtAnnual(gameState),cost=val(specialConsortReducedCost(gameState,10,
+                [['diao_chan',30],['zhangsun',20]]));
             const opened=courtOpenNext(prepared,category,cost);
             if(opened.error){showMessage(opened.error,'error');return;}
             setCourtResolution(null);
@@ -3217,7 +3288,7 @@
         const decideAnnualDraft=async accept=>{
             const offer=gameState.pendingAnnualDraft;
             if(!offer)return;
-            const cost=val(10);
+            const cost=val(specialConsortReducedCost(gameState,10,[['zhao_feiyan',30]]));
             if(accept && (gameState.treasury<500||gameState.energy<cost)) {
                 showMessage(`選秀入宮需要500兩及${cost}體力，資源不足可選擇遣散`);return;
             }
@@ -3231,7 +3302,8 @@
                         name:collectConsortNames(next).has(pending.name)?generateConsortName(next,'selection'):pending.name};
                     const newConsort=consortFromCandidate(candidate,'選秀入宮',30);
                     next={...next,treasury:next.treasury-500,energy:Math.max(0,next.energy-cost),
-                        consorts:[...(next.consorts||[]),newConsort]};
+                        consorts:[...(next.consorts||[]),newConsort],
+                        acquiredSpecialConsortIds:newConsort.specialConsortId?[...acquiredSpecialConsortIds(next),newConsort.specialConsortId]:next.acquiredSpecialConsortIds};
                     return palaceNote(next,`【三年選秀】奉旨納${newConsort.name}入宮，初封答應。`);
                 }
                 return palaceNote({...next,stability:next.stability+5},

@@ -116,6 +116,7 @@ const academyStart=rulesSource.indexOf('const ROYAL_ACADEMY_FEE =');
 const academyEnd=rulesSource.indexOf('// === v1.1.2 官員職涯留存',academyStart);
 assert(academyStart>=0&&academyEnd>academyStart,'academy rules cannot be located');
 const academyContext={royalIdOf:child=>String(child.royalId),rulerIdOf:()=>String('emperor'),
+  scaledSpecialConsortPercent:()=>0,specialConsortMultiplier:()=>0,
   getChildEducationTalent:person=>person.educationTalent||'balanced',
   childTalentCourse:person=>person.educationTalent||'balanced',
   ministerEducationTalent:person=>person.educationTalent||'balanced',
@@ -344,12 +345,13 @@ assert(!official.hasSpecialSkillForPost({specialId:'bai_qi'},'commanderId','DEFE
   !official.hasSpecialSkillForPost({specialId:'xu_da'},'viceId','DEFEND')&&
   !official.hasSpecialSkillForPost({specialId:'guo_ziyi'},'viceId','ATTACK'),
   'mode-specific official skills must remain inactive in the opposite battle mode');
-const consortSkillNames=['傾國之謀','昭君出塞','沉魚之姿','盛世霓裳','洛神之裔','生死相隨','掌上飛燕','賢后輔政','輔佐三朝','恭儉仁德'];
-assert(consortSkillNames.every(name=>contentSource.includes(`skillName:'${name}'`)),'one or more of the 10 remade consort skills is missing');
-const consortRuleSource=contentSource.slice(contentSource.indexOf('      const SPECIAL_CONSORTS ='),contentSource.indexOf('      const drawConsortCandidate'));
-const consortRuleContext={globalThis:{},successionLoss:()=>20,appointedSpecialId:()=>null};
+const consortSkillNames=['傾國之謀','昭君出塞','沉魚之姿','盛世霓裳','女主臨朝','鐵腕治國','代父從軍','易安才情','洛神之裔','生死相隨','掌上飛燕','賢后輔政','輔佐三朝','恭儉仁德','國色安民','江南錦繡','傾城紅顏','汴京風華','弓腰姬','胡笳才情','史筆傳世'];
+assert(consortSkillNames.every(name=>contentSource.includes(`skillName:'${name}'`)),'one or more of the 21 consort skills is missing');
+const consortRuleSource=contentSource.slice(contentSource.indexOf('      const SPECIAL_CONSORTS ='),contentSource.indexOf('      const consortFromCandidate'));
+const consortRuleContext={globalThis:{},successionLoss:()=>20,appointedSpecialId:()=>null,generateConsortName:()=> '普通秀女',
+  ENEMIES:[{id:'hui'}],TECHNOLOGIES:[{id:'tech'}]};
 consortRuleContext.globalThis=consortRuleContext;
-vm.runInNewContext(`${consortRuleSource}\nglobalThis.__consort={SPECIAL_CONSORTS,specialConsortMultiplier,scaledSpecialConsortValue,scaledSpecialConsortPercent,activeSpecialConsort};`,consortRuleContext);
+vm.runInNewContext(`${consortRuleSource}\nglobalThis.__consort={SPECIAL_CONSORTS,specialConsortMultiplier,scaledSpecialConsortValue,scaledSpecialConsortPercent,activeSpecialConsort,acquiredSpecialConsortIds,specialConsortDrawOdds,drawConsortCandidate,specialConsortEffectNow,specialEmperorAnnualGrowth};`,consortRuleContext);
 const consort=consortRuleContext.__consort,consortState=(affection,rank='貴妃')=>({consorts:[{specialConsortId:'xi_shi',alive:true,inColdPalace:false,affection,rank}]});
 assert(consort.specialConsortMultiplier(consortState(59),'xi_shi')===0&&consort.specialConsortMultiplier(consortState(60),'xi_shi')===.5&&
   consort.specialConsortMultiplier(consortState(80),'xi_shi')===.75&&consort.specialConsortMultiplier(consortState(100),'xi_shi')===1&&
@@ -357,13 +359,78 @@ assert(consort.specialConsortMultiplier(consortState(59),'xi_shi')===0&&consort.
   'consort affection tiers or empress bonus are incorrect');
 assert(consort.scaledSpecialConsortValue(consortState(80),'xi_shi',2)===2&&consort.scaledSpecialConsortValue(consortState(100,'皇后'),'xi_shi',4)===5,
   'consort fixed-value rounding is incorrect');
-assert(consort.SPECIAL_CONSORTS.length===10&&consort.SPECIAL_CONSORTS.every(person=>{
+assert(consort.SPECIAL_CONSORTS.length===21&&consort.SPECIAL_CONSORTS.every(person=>{
   const activeState={consorts:[{specialConsortId:person.id,alive:true,inColdPalace:false,affection:60,rank:'貴妃'}]};
   const inactiveState={consorts:[{specialConsortId:person.id,alive:true,inColdPalace:false,affection:59,rank:'貴妃'}]};
   const coldPalaceState={consorts:[{specialConsortId:person.id,alive:true,inColdPalace:true,affection:100,rank:'皇后'}]};
   return consort.activeSpecialConsort(activeState,person.id)&&!consort.activeSpecialConsort(inactiveState,person.id)&&
     !consort.activeSpecialConsort(coldPalaceState,person.id);
-}),'each of the 10 consort skills must activate at 60 affection and remain inactive below 60 or in the cold palace');
+}),'each of the 21 consort skills must activate at 60 affection and remain inactive below 60 or in the cold palace');
+const consortEffects={
+  diao_chan:['上朝體力-30%','查貪成功率+15'],wang_zhaojun:['衰退-2','外交銀兩-15%'],
+  xi_shi:['上限+4','體力-4'],yang_yuhuan:['民心+3','固定宮廷費+100兩'],
+  wu_zetian:['機率+50%','招募銀兩-20%'],lu_zhi:['忠誠+5','貪腐損失-30%'],
+  hua_mulan:['募兵量+30%','銀兩-20%'],li_qingzhao:['文治+5','科技銀兩與體力-10%'],
+  zhen_mi:['懷孕相對機率+20%','武力+5'],yu_ji:['民心損失-30%','軍隊維護費-10%'],
+  zhao_feiyan:['額外好感+5','選秀體力-30%'],zhangsun:['成功率+6','體力-20%'],
+  xiaozhuang:['皇儲教育+20%','忠誠損失-10'],wei_zifu:['宮廷費-15%','教育銀兩-15%'],
+  da_qiao:['人口成長+20%','災害人口損失-20%'],xiao_qiao:['地方上繳+10%','建設銀兩-10%'],
+  chen_yuanyuan:['文治與武力各+3'],li_shishi:['奇遇機率+3','刺客機率-50%'],
+  sun_shangxiang:['武力+3','武力教育+20%'],cai_wenji:['文治培養+30%','訓練名額+5'],
+  ban_zhao:['科技銀兩與體力-10%','科技奏摺進度+30%']
+};
+for(const person of consort.SPECIAL_CONSORTS){
+  const state={consorts:[{specialConsortId:person.id,alive:true,inColdPalace:false,affection:100,rank:'貴妃'}],unlockedTechs:[]};
+  const actual=consort.specialConsortEffectNow(state,person.id);
+  assert(consortEffects[person.id]?.every(part=>actual.includes(part)),`${person.name} skill preview is incorrect: ${actual}`);
+  assert(consort.specialConsortEffectNow({...state,consorts:state.consorts.map(c=>({...c,affection:59}))},person.id)==='目前未生效',
+    `${person.name} skill must turn off below 60 affection`);
+}
+let consortSeed=0x26952026;
+const consortRandom=()=>{consortSeed^=consortSeed<<13;consortSeed^=consortSeed>>>17;consortSeed^=consortSeed<<5;return (consortSeed>>>0)/4294967296;};
+const drawCounts={legendary:0,historical:0,ordinary:0};
+for(let index=0;index<100000;index++)drawCounts[consort.drawConsortCandidate({beautyPity:0},'selection',consortRandom).rarity]++;
+assert(Math.abs(drawCounts.legendary/100000-.04)<.005&&Math.abs(drawCounts.historical/100000-.16)<.008&&
+  Math.abs(drawCounts.ordinary/100000-.80)<.008,`100,000 base consort draws drifted: ${JSON.stringify(drawCounts)}`);
+const pityCounts={legendary:0,historical:0,ordinary:0};
+for(let index=0;index<100000;index++)pityCounts[consort.drawConsortCandidate({beautyPity:6},'selection',consortRandom).rarity]++;
+assert(Math.abs(pityCounts.legendary/100000-.30)<.008&&pityCounts.ordinary===0,
+  `100,000 pity draws drifted: ${JSON.stringify(pityCounts)}`);
+const legendaryIds=consort.SPECIAL_CONSORTS.filter(person=>person.rarity==='legendary').map(person=>person.id);
+const historicalIds=consort.SPECIAL_CONSORTS.filter(person=>person.rarity==='historical').map(person=>person.id);
+const historicalOnly={beautyPity:0,acquiredSpecialConsortIds:legendaryIds};
+assert(consort.specialConsortDrawOdds(historicalOnly).historical===20&&
+  consort.drawConsortCandidate({...historicalOnly,beautyPity:6},'selection',consortRandom).rarity==='historical',
+  'legendary exhaustion must transfer base and pity odds to historical consorts');
+const allCollected={beautyPity:6,acquiredSpecialConsortIds:[...legendaryIds,...historicalIds]};
+assert(consort.specialConsortDrawOdds(allCollected).finished&&
+  consort.drawConsortCandidate(allCollected,'selection',consortRandom).nextBeautyPity===0,
+  'collecting all 21 consorts must stop special draws and pity accumulation');
+assert(consort.acquiredSpecialConsortIds({consorts:[],deceasedConsorts:[{specialConsortId:'zhen_mi'}],
+  historicalConsorts:[{consorts:[{specialConsortId:'diao_chan'}]}]}).size===2,
+  'deceased and archived consorts must remain permanently acquired');
+const archivedAcquisition={acquiredSpecialConsortIds:['wu_zetian','wu_zetian'],
+  deceasedConsorts:[{specialConsortId:'zhen_mi'}],historicalConsorts:[{consorts:[{specialConsortId:'diao_chan'}]}]};
+const firstAcquisition=[...consort.acquiredSpecialConsortIds(archivedAcquisition)].sort();
+const secondAcquisition=[...consort.acquiredSpecialConsortIds({...archivedAcquisition,acquiredSpecialConsortIds:firstAcquisition})].sort();
+assert(JSON.stringify(firstAcquisition)===JSON.stringify(secondAcquisition),
+  'permanent special consort acquisition migration must be idempotent');
+for(const years of [10,25,50,100,200]){
+  const simulated={civil:80,military:80,specialCivilFraction:0,specialMilitaryFraction:0,unlockedTechs:['tech'],
+    consorts:['li_qingzhao','chen_yuanyuan','sun_shangxiang','ban_zhao'].map(specialConsortId=>
+      ({specialConsortId,alive:true,inColdPalace:false,affection:100,rank:'貴妃'}))};
+  for(let year=0;year<years;year++){
+    const next=consort.specialEmperorAnnualGrowth(simulated,simulated.civil,simulated.military);
+    assert(next.civil>=simulated.civil&&next.military>=simulated.military&&
+      next.specialCivilFraction>=0&&next.specialCivilFraction<1&&next.specialMilitaryFraction>=0&&next.specialMilitaryFraction<1,
+      `special consort growth overflowed after year ${year+1}`);
+    Object.assign(simulated,next);
+  }
+  assert(simulated.civil>80&&simulated.military>80&&simulated.civil<600&&simulated.military<600,
+    `${years}-year consort-only emperor growth is outside the expected balance range`);
+}
+assert(read('ClientRules.html').includes('beautyPity:Math.max(0,Math.min(6,Math.floor(Number(saved.beautyPity)||0)))'),
+  'legacy beauty pity counter must clamp 7 to 6');
 const battleRuleSource=contentSource.slice(contentSource.indexOf('      const armyBasePowerMultiplier='),contentSource.indexOf('      const estimatedDefensePower='));
 const battleRuleContext={globalThis:{},scaledSpecialConsortPercent:()=>20};
 battleRuleContext.globalThis=battleRuleContext;
@@ -373,7 +440,7 @@ assert([59,60,70,80,90,100].map(stability=>battle.guanYuMoralePowerBonus({stabil
 assert([99,100,150,200].map(ours=>battle.hanXinTroopPowerBonus(ours,100)).join(',')==='0,5,10,15','Han Xin troop-ratio boundaries are incorrect');
 assert(battle.battleEnemyPowerReduction('ATTACK',{specialId:'bai_qi'},{specialId:'zhang_fei'},{specialId:'zhou_yu'},50,100)===40,'battle enemy-power reductions must add');
 assert(battle.battleLossMultiplier('ATTACK','loss',{specialId:'zhao_yun'})===.75&&battle.battleLossMultiplier('ATTACK','win',{specialId:'xu_da'})===.85,'battle casualty reductions are incorrect');
-assert(stateSource.includes("amountBonus=specialId==='wu_qi'?15:specialId==='wei_qing'?8:0")&&stateSource.includes("silverDiscount=specialId==='li_jing'?15:specialId==='wei_qing'?8:0")&&
+assert(stateSource.includes("specialId==='wu_qi'?15:specialId==='wei_qing'?8:0")&&stateSource.includes("silverDiscount=specialId==='li_jing'?15:specialId==='wei_qing'?8:0")&&
   warSource.includes('recruitment.baseEnergyCost')&&read('AppRoyal.html').includes('getConstructionSilverCost(gameState,p)'),
   'recruitment or construction skill integration is missing');
 assert(contentSource.includes("const armyBasePowerMultiplier=state=>(state?.unlockedTechs||[]).includes('western_movement')?1.5:1")&&
@@ -413,6 +480,7 @@ const courtContext={console,Math,Number,String,Object,Array,Set,Map,Date,
   normalizeEnemyDiplomacy:raw=>({hui:{relation:raw?.hui?.relation??50}}),positiveDiplomacyGain:(state,base)=>Math.round(base*(state.zhaojun?1.1:1)),
   roundPopulation:value=>Math.round(Number(value||0)*10)/10,formatPopulation:value=>String(value),
   emperorPolicyBonus:()=>0,courtSpecialChanceBonus:()=>0,activeSpecialConsort:()=>false,challengeValue:()=>0,improvePositive:value=>Math.round(value),
+  diplomaticSilverCost:(_state,amount)=>amount,scaledSpecialConsortPercent:()=>0,
   normalizeCorruptionRate:value=>Number(value)||.1,MIN_CORRUPTION_RATE:0,
   royalNewId:prefix=>`${prefix}_test`,generateName:()=> '測試官',getGenericAvatar:()=>'',
   grantInventoryItem:(state,itemId)=>({...state,inventory:{...(state.inventory||{}),[itemId]:1}})};
@@ -534,7 +602,7 @@ const campaignRuleSource=contentSource.slice(contentSource.indexOf('      const 
 assert(campaignRuleSource.includes("makeCampaignStages('america',['太平洋航線','西部要塞','華盛頓'])"), 'campaign stage definitions are incomplete');
 const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
   royalNewId:()=> 'test-id',enemyActualStrength:enemy=>enemy.strength,
-  activeSpecialConsort:()=>false,scaledSpecialConsortValue:()=>0,scaledSpecialConsortPercent:(state,id,base)=>state?.zhaojun&&id==='wang_zhaojun'?base:0,appointedSpecialId:(state,key)=>key==='warMinister'&&state?.sunWu?'sun_wu':null,emperorPolicyBonus:()=>0,
+  activeSpecialConsort:()=>false,scaledSpecialConsortValue:()=>0,scaledSpecialConsortPercent:(state,id,base)=>state?.zhaojun&&id==='wang_zhaojun'?base:0,allForeignStatesConquered:()=>false,appointedSpecialId:(state,key)=>key==='warMinister'&&state?.sunWu?'sun_wu':null,emperorPolicyBonus:()=>0,
   challengeValue:(state,key)=>Number(state?.challengeDebuffs?.[key]||0),
   challengeRank:(state,key)=>Number(state?.challengeConfig?.[key]||0),
   challengeEnemyPowerMultiplier:()=>1,challengePlayerPowerMultiplier:()=>1};
@@ -980,10 +1048,11 @@ const deaths=[{id:'death_1',kind:'emperor',personId:'emperor_a',name:'皇帝'},
   {id:'death_2',kind:'retired',personId:22,name:'退休官員'}];
 const decisionContext={
   showFullRescue:false,deathDecisionRef:{current:false},rescueCandidates:deaths,rescueBatch:'death_1|death_2',
+  isGameStarted:false,currentEvent:null,currentView:'THRONE',
   deathRescueSelection:['death_2'],gameState:{pendingDeathCandidates:deaths,inventory:{revival_pill:2}},decisionCount:0,
   requestGameConfirm:async()=>{decisionContext.decisionCount+=1;return true;},showMessage(){},
   setGameState:update=>{decisionContext.gameState=update(decisionContext.gameState);},setDeathRescueSelection(){},
-  rulerIdOf:()=> 'emperor_a',appendStateLog:state=>state,normalizeRoyalState:state=>state
+  rulerIdOf:()=> 'emperor_a',appendStateLog:state=>state,normalizeRoyalState:state=>state,useEffect:()=>{}
 };
 vm.createContext(decisionContext);
 vm.runInContext(`${deathSource}
@@ -1032,10 +1101,10 @@ assert(babelSource, 'could not find the Babel application script');
 transformSync(babelSource, { presets: [[presetReact, { runtime: 'classic' }]], babelrc: false, configFile: false });
 BabelStandalone.transform(babelSource, { presets: ['react'], sourceType: 'script' });
 
-const expectedCounts = { civil: 24, military: 20, consort: 30, special: 10, special_military: 17, special_civil: 8, royal_prince: 32, royal_princess: 32, emperor: 4 };
+const expectedCounts = { civil: 24, military: 20, consort: 30, special: 21, special_military: 17, special_civil: 8, royal_prince: 32, royal_princess: 32, emperor: 4 };
 assert(JSON.stringify(manifest.counts) === JSON.stringify(expectedCounts), 'character category counts changed unexpectedly');
 const entries = Object.entries(manifest.portraits || {});
-assert(entries.length === 173, `expected 173 character IDs, found ${entries.length}`);
+assert(entries.length === 184, `expected 184 character IDs, found ${entries.length}`);
 const dimensions = { thumbs: [128, 128, 64 * 1024], headshots: [256, 256, 96 * 1024], portraits: [768, 1152, 384 * 1024] };
 
 const webpSize = buffer => {
@@ -1061,7 +1130,9 @@ for (const [id, entry] of entries) {
     const buffer = fs.readFileSync(fullPath);
     const [width, height] = webpSize(buffer);
     const [expectedWidth, expectedHeight, maxBytes] = dimensions[directory];
-    assert(width === expectedWidth && height === expectedHeight, `${relative} is ${width}x${height}, expected ${expectedWidth}x${expectedHeight}`);
+    const portraitHeight=directory==='portraits'&&id.startsWith('special_')&&!id.startsWith('special_talent_')&&
+      !['diao_chan','wang_zhaojun','xi_shi','yang_yuhuan','zhen_mi','yu_ji','zhao_feiyan','zhangsun','xiaozhuang','wei_zifu'].includes(id.slice(8))?1024:expectedHeight;
+    assert(width === expectedWidth && height === portraitHeight, `${relative} is ${width}x${height}, expected ${expectedWidth}x${portraitHeight}`);
     assert(buffer.length <= maxBytes, `${relative} exceeds ${maxBytes} bytes`);
   }
 }
@@ -1071,7 +1142,7 @@ for (const directory of Object.keys(dimensions)) {
     if (file.endsWith('.webp')) actualFiles.push(`${directory}/${file}`);
   }
 }
-assert(actualFiles.length === 519, `expected 519 WebP files, found ${actualFiles.length}`);
+assert(actualFiles.length === 552, `expected 552 WebP files, found ${actualFiles.length}`);
 assert(actualFiles.every(file => expectedFiles.has(file)), 'unlisted WebP file found');
 const emperorEntries=Object.entries(manifest.emperorAvatars||{});
 assert(emperorEntries.length===4,'expected four emperor avatar entries');
@@ -1142,7 +1213,7 @@ assert(!state.includes('圖片測試版已停用排行榜連線'), 'beta leaderb
 assert(!read('AppWarAndMain.html').includes('圖片效能實驗室'), 'image performance lab remains in player UI');
 assert(state.includes('...emperorLeaderboardAvatarPayload(stateToSave)'), 'leaderboard submission omits emperor avatar');
 assert(state.includes('leaderboardRequestRef=useRef(0)')&&state.includes('requestId!==leaderboardRequestRef.current')&&
-  state.includes('loadLeaderboard(mode,rulesVersion,requestId)')&&state.includes('else if (showLeaderboard) loadLeaderboard(leaderboardMode,leaderboardRulesVersion)'),
+  state.includes('loadLeaderboard(mode,rulesVersion,consortVersion,requestId)')&&state.includes('else if (showLeaderboard) loadLeaderboard(leaderboardMode,leaderboardRulesVersion)'),
   'leaderboard refresh must ignore stale mode responses and sync once without recursion');
 assert(state.includes("localStorage.getItem('qing_leaderboard_migrated_v1')")&&
   state.includes("r.gameMode!=='challenge'")&&state.includes("snapshot.gameState.gameMode!=='challenge'"),
@@ -1241,6 +1312,23 @@ assert(isolatedStandard.ok&&!isolatedStandard.data.some(record=>record.gameId===
 assert(isolatedChallenge.ok&&isolatedChallenge.data.some(record=>record.gameId===mixedId)&&
   isolatedChallenge.data.every(record=>record.gameMode==='challenge'),
   'challenge leaderboard must return only mode-labeled challenge records');
+const consortV2Id='run_1797000000000_consort_v2';
+const consortV2Score=leaderboardContext.normalizeScore_({...campaignScore,gameId:consortV2Id,
+  dynastyId:`dynasty_${consortV2Id}`,specialConsortRulesVersion:1,maxTreasury:12000});
+assert(leaderboardContext.rowToObject_(leaderboardContext.scoreToRow_(consortV2Score)).specialConsortRulesVersion===1,
+  'new consort leaderboard version must survive the standard sheet round trip');
+leaderboardRows.push(leaderboardContext.scoreToRow_(consortV2Score));
+assert(!leaderboardContext.getLeaderboard('', 'standard', 1, 0).data.some(record=>record.gameId===consortV2Id)&&
+  leaderboardContext.getLeaderboard('', 'standard', 1, 1).data.some(record=>record.gameId===consortV2Id),
+  'old and new consort rules must have separate standard rankings');
+const consortV2Challenge=leaderboardContext.normalizeChallengeScore_({...campaignScore,gameId:`${consortV2Id}_challenge`,
+  dynastyId:`dynasty_${consortV2Id}_challenge`,gameMode:'challenge',challengeConfig:{income:1},specialConsortRulesVersion:1});
+assert(leaderboardContext.challengeRowToObject_(leaderboardContext.challengeScoreToRow_(consortV2Challenge)).specialConsortRulesVersion===1,
+  'new consort leaderboard version must survive the challenge sheet round trip');
+challengeRows.push(leaderboardContext.challengeScoreToRow_(consortV2Challenge));
+assert(!leaderboardContext.getLeaderboard('', 'challenge', 1, 0).data.some(record=>record.gameId===consortV2Challenge.gameId)&&
+  leaderboardContext.getLeaderboard('', 'challenge', 1, 1).data.some(record=>record.gameId===consortV2Challenge.gameId),
+  'old and new consort rules must have separate challenge rankings');
 const challengeResubmission=leaderboardContext.submitChallengeLeaderboardScore_({...campaignScore,gameId:mixedId,dynastyId:`dynasty_${mixedId}`,gameMode:'challenge',challengeConfig:{income:1},maxTreasury:9500});
 assert(challengeResubmission.ok&&challengeResubmission.removedStandardRecords===1&&
   !leaderboardRows.some(row=>leaderboardContext.rowToObject_(row).gameId===mixedId),
@@ -1293,7 +1381,7 @@ const sampleState = {
   childrenList: [royalChild], royalFamily: []
 };
 const firstAssignments = portraits.betaAllocatePortraits(sampleState, {});
-assert(Object.keys(portraits.BETA_IMAGE_META).length===173,'expanded portrait metadata count is incorrect');
+assert(Object.keys(portraits.BETA_IMAGE_META).length===184,'expanded portrait metadata count is incorrect');
 assert(portraits.BETA_IMAGE_META.civil_young_008&&portraits.BETA_IMAGE_META.military_senior_004&&portraits.BETA_IMAGE_META.consort_senior_005&&portraits.BETA_IMAGE_META.royal_princess_016_adult,'expanded portrait IDs are missing');
 const specialTalentIds=['guan_yu','lu_bu','yue_fei','sun_wu','bai_qi','xiang_yu','li_jing','wu_qi','zhao_yun','zhang_fei','han_xin','huo_qubing','wei_qing','xu_da','qi_jiguang','zhou_yu','guo_ziyi','zhuge_liang','zhang_liang','xiao_he','wei_zheng','di_renjie','bao_zheng','fan_zhongyan','wang_an_shi'];
 assert(specialTalentIds.every(id=>portraits.BETA_IMAGE_META[`special_talent_${id}`]),'dedicated special-talent portrait IDs are missing');

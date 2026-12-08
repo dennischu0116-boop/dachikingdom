@@ -19,7 +19,7 @@
           });
           return labels;
       };
-      const processAnnualCorruption = (state, annualIncome, rate, dynastyYear) => {
+      const processAnnualCorruption = (state, annualIncome, rate, dynastyYear,actualLoss=null) => {
           const records={...(state.corruptionRecords||{})};
           let cases=[...(state.corruptionCases||[])];
           let groups=[...(state.corruptionGroups||[])];
@@ -31,7 +31,7 @@
           ]);
           const appointed=(state.ministers||[]).filter(m=>appointedIds.has(String(m.id)));
           const activeRate=normalizeCorruptionRate(rate,state);
-          const pool=calculateAnnualCorruptionCost(annualIncome,activeRate);
+          const pool=actualLoss==null?calculateAnnualCorruptionCost(annualIncome,activeRate):Math.max(0,Math.floor(actualLoss));
           let offenders=[];
 
           // 每年只擲一次全國案件骰：機率直接等於同一個國家貪腐率。
@@ -230,6 +230,8 @@
           balanced:{name:'文武兼修',civil:4,military:4}
       };
       const MINISTER_TRAINING_LIMIT = 10;
+      const ministerTrainingCapacity=state=>MINISTER_TRAINING_LIMIT+
+          Math.round(5*specialConsortMultiplier(state,'cai_wenji'));
       const MINISTER_TRAINING_COURSES = {
           civil:{name:'文治專修',civil:4,military:0},
           military:{name:'武力專修',civil:0,military:4},
@@ -241,10 +243,11 @@
           return talent==='balanced' ? (courseKey==='balanced'?1.1:1) : talent===courseKey?1.1:courseKey==='balanced'?1:.9;
       };
       const academyDecayMultiplier = ability => ability<=120?1:ability<=150?.8:ability<=180?.6:.4;
-      const academyTuition = (person,minister=false) => {
+      const academyTuition = (person,minister=false,state=null) => {
           const highest=Math.max(safeAcademyAbility(person?.civil),safeAcademyAbility(person?.military));
           const fee=minister?30+.5*highest+Math.pow(Math.max(0,highest-120),2)/80:70+.8*highest;
-          return Number.isFinite(fee)?Math.min(Number.MAX_SAFE_INTEGER,Math.ceil(fee)):Number.MAX_SAFE_INTEGER;
+          return Number.isFinite(fee)?Math.min(Number.MAX_SAFE_INTEGER,
+              Math.max(1,Math.floor(Math.ceil(fee)*(minister?1:1-scaledSpecialConsortPercent(state,'wei_zifu',15)/100)))):Number.MAX_SAFE_INTEGER;
       };
       const academyFeeNodes=[[120,1],[150,2],[170,4],[200,10],[250,40],[300,150]];
       const academyHighAbilityFeeMultiplier = ability => {
@@ -271,8 +274,13 @@
           const base = courses[courseKey] || courses.balanced;
           const multiplier = ((state?.unlockedTechs || []).includes('modern_academy') ? 1.2 : 1)*
               (person?academyAptitudeMultiplier(person)*academyTalentMultiplier(person,courseKey):1);
-          return {...base,civil:base.civil*multiplier*(person?academyDecayMultiplier(safeAcademyAbility(person.civil)):1),
-              military:base.military*multiplier*(person?academyDecayMultiplier(safeAcademyAbility(person.military)):1)};
+          const crown=(state?.childrenList||[]).find(child=>String(child.id)===String(state?.crownPrinceId));
+          const isCrown=!minister&&!!crown&&!!person&&String(person.royalId||person.id)===String(crown.royalId||crown.id);
+          return {...base,civil:base.civil*multiplier*(person?academyDecayMultiplier(safeAcademyAbility(person.civil)):1)*
+              (minister?1+scaledSpecialConsortPercent(state,'cai_wenji',30)/100:isCrown?1+scaledSpecialConsortPercent(state,'xiaozhuang',20)/100:1),
+              military:base.military*multiplier*(person?academyDecayMultiplier(safeAcademyAbility(person.military)):1)*
+              (!minister?(1+scaledSpecialConsortPercent(state,'sun_shangxiang',20)/100)*
+                  (isCrown?1+scaledSpecialConsortPercent(state,'xiaozhuang',20)/100:1):1)};
       };
       const applyAcademyGrowth = (person,growth,fields=['academyCivilFraction','academyMilitaryFraction']) => {
           const [civilField,militaryField]=fields;
@@ -304,7 +312,8 @@
           const validIds = new Set((ministers || []).filter(m => Number(m.age) >= 16).map(m => String(m.id)));
           const roster = Object.fromEntries(Object.entries(sourceRoster)
               .filter(([id, course]) => validIds.has(String(id)) && !!MINISTER_TRAINING_COURSES[course])
-              .slice(0, MINISTER_TRAINING_LIMIT));
+              .slice(0, MINISTER_TRAINING_LIMIT+6));
+          const activeIds=new Set(Object.keys(roster).slice(0,ministerTrainingCapacity(state)));
           if (lastSettled >= targetYear) {
               return {ministers, roster, nextCourses:state.ministerTrainingNextCourses||{},lastSettledYear:lastSettled,
                   summary:state.ministerTrainingAnnualReport || {trained:[],totalCivil:0,totalMilitary:0,dynastyYear:lastSettled}};
@@ -318,6 +327,7 @@
               const course = MINISTER_TRAINING_COURSES[courseKey];
               if (!course || Number(minister.age) < 16) return minister;
               nextRoster[id]=courseKey;
+              if(!activeIds.has(id)){summary.paused.push(minister.name);return minister;}
               const tuition=academyTuition(minister,true);
               if(state.academyTuitionVersion===1){
                   if(silver<tuition){summary.paused.push(minister.name);return minister;}
@@ -414,7 +424,7 @@
               const courseKey=ACADEMY_COURSES[rec.nextCourse]?rec.nextCourse:ACADEMY_COURSES[rec.course]?rec.course:childTalentCourse(person);
               const prog=getAcademyCourseGrowth(state,courseKey,false,{...person,royalId:key});
               const missed=Number(person.injuredUntil||0)>=Number(nextDynastyYear);
-              const tuition=academyTuition(person);
+              const tuition=academyTuition(person,false,state);
               const canPay=missed || state.academyTuitionVersion!==1 || silver>=tuition;
               if(!missed && canPay && state.academyTuitionVersion===1){silver-=tuition;summary.tuitionPaid+=tuition;}
               const growth=missed||!canPay?{civilGain:0,militaryGain:0,person}:applyAcademyGrowth(person,prog);
@@ -606,7 +616,7 @@
               (state.consorts||[]).some(c=>String(c.id)===String(mother.id));
           const aptitude=Math.min(100,Math.round(20+fertility*.55+Math.random()*25)+(specialMother?scaledSpecialConsortValue(state,'zhen_mi',6):0));
           const civil=Math.round(5+fertility/9+Math.random()*5)+(specialMother?scaledSpecialConsortValue(state,'zhen_mi',8):0);
-          const military=Math.round(5+fertility/9+Math.random()*5);
+          const military=Math.round(5+fertility/9+Math.random()*5)+(specialMother?scaledSpecialConsortValue(state,'zhen_mi',5):0);
           const educationTalent=rollNewChildEducationTalent(aptitude);
           const child={id:childId,royalId,fatherId:preg.fatherId,motherId:preg.motherId,
               generation:father?.generation!=null?father.generation+1:null,name:childName,
@@ -952,6 +962,7 @@
               gameState: normalizeTechnologyState(normalizeCourtSystemState(normalizeChallengeState(normalizeCampaignState(normalizeEmperorAvatarState(normalizeRoyalState({
                   ...INITIAL_STATE, ...saved,
                   campaignVersion:campaignRulesVersionOf(saved),
+                  specialConsortRulesVersion:SPECIAL_CONSORT_RULES_VERSION,
                   // 相容 v1.0.3 舊存檔：進度保留，但體力不得高於目前健康允許的上限。
                   energy: Math.max(0, Math.min(getMaxEnergy(saved.health ?? INITIAL_STATE.health,saved),
                       Number.isFinite(Number(saved.energy)) ? Math.round(Number(saved.energy)) : INITIAL_STATE.energy)),
@@ -998,7 +1009,11 @@
                   corruptionReductionYear:Number(saved.corruptionReductionYear)||Number(saved.dynastyYear)||Number(saved.year)||1,
                   corruptionReductionThisYear:Math.max(0,Number(saved.corruptionReductionThisYear)||0),
                   recruitPity:Math.max(0,Math.min(99,Number.isFinite(Number(saved.recruitPity))?Number(saved.recruitPity):((Number(saved.civilRecruitPity)||0)+(Number(saved.militaryRecruitPity)||0)))),
-                  beautyPity:Math.max(0,Math.min(7,Number(saved.beautyPity)||0)),
+                  beautyPity:Math.max(0,Math.min(6,Math.floor(Number(saved.beautyPity)||0))),
+                  pendingAdventureCandidate:saved.pendingAdventureCandidate?.personId?saved.pendingAdventureCandidate:null,
+                  acquiredSpecialConsortIds:[...acquiredSpecialConsortIds(saved)],
+                  specialCivilFraction:Math.max(0,Math.min(.999999,Number(saved.specialCivilFraction)||0)),
+                  specialMilitaryFraction:Math.max(0,Math.min(.999999,Number(saved.specialMilitaryFraction)||0)),
                   recruitedSpecialIds:[...new Set([...(Array.isArray(saved.recruitedSpecialIds)?saved.recruitedSpecialIds:[]),...((saved.ministers||[]).map(m=>m.specialId).filter(Boolean))])],
                   recruitableSpecialIds:[...new Set((Array.isArray(saved.recruitableSpecialIds)?saved.recruitableSpecialIds:[])
                       .filter(id=>SPECIAL_PERSON_BY_KEY[id] && !(saved.ministers||[]).some(m=>m.specialId===id)))],
@@ -1039,7 +1054,7 @@
                       const rawRoster = saved.ministerTrainingRoster && typeof saved.ministerTrainingRoster==='object' ? saved.ministerTrainingRoster : {};
                       return Object.fromEntries(Object.entries(rawRoster)
                           .filter(([id,course])=>valid.has(String(id)) && !!MINISTER_TRAINING_COURSES[course])
-                          .slice(0,MINISTER_TRAINING_LIMIT));
+                          .slice(0,MINISTER_TRAINING_LIMIT+6));
                   })(),
                   ministerTrainingLastSettledYear:Math.max(1,Number(saved.ministerTrainingLastSettledYear)||Number(saved.dynastyYear)||Number(saved.year)||1),
                   ministerTrainingAnnualReport:saved.ministerTrainingAnnualReport||null,

@@ -143,6 +143,16 @@
         }
 
         /* v1.3.4：科舉名帖與敬事房翻牌動畫。 */
+        .special-consort-reveal { position:fixed; inset:0; z-index:230; display:flex; align-items:center; justify-content:center; padding:20px; overflow:hidden; background:radial-gradient(circle at 50% 45%,#71320c,#180d0a 70%); }
+        .special-consort-reveal.is-historical { background:radial-gradient(circle at 50% 45%,#62417b,#1c1127 70%); }
+        .special-consort-reveal::before,.special-consort-reveal::after { content:'✿　✿　✿　✿　✿'; position:absolute; top:-12%; left:10%; font-size:32px; letter-spacing:2vw; color:rgba(243,191,211,.35); animation:special-petals 2s ease-in forwards; pointer-events:none; }
+        .special-consort-reveal.is-legendary::before,.special-consort-reveal.is-legendary::after { content:'✦　✦　✦　✦　✦'; color:rgba(252,211,77,.42); animation-duration:3s; }
+        .special-consort-reveal::after { left:45%; animation-delay:.35s; }
+        .special-consort-reveal-card { position:relative; z-index:1; width:min(420px,95vw); max-height:90dvh; display:flex; flex-direction:column; align-items:center; gap:5px; text-align:center; animation:special-arrive .8s ease-out both; }
+        .special-consort-reveal-art { display:block; width:min(350px,78vw); height:min(65dvh,590px); object-fit:contain; filter:drop-shadow(0 12px 22px rgba(0,0,0,.5)); }
+        .special-consort-reveal.is-still * { animation:none!important; }
+        @keyframes special-arrive { from { opacity:0; transform:translateY(25px) scale(.88); } to { opacity:1; transform:translateY(0) scale(1); } }
+        @keyframes special-petals { from { transform:translateY(-10vh) rotate(-15deg); opacity:0; } 25% {opacity:1;} to {transform:translateY(110vh) rotate(35deg); opacity:0;} }
         .recruit-reveal-shell {
           background:
             radial-gradient(circle at 50% 0%,rgba(180,83,9,.30),transparent 38%),

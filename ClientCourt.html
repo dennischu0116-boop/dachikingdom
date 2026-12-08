@@ -284,13 +284,20 @@
         if(effect.military)next.military=Math.min(200,(Number(next.military)||0)+effect.military);
         if(effect.corruption){const year=Number(next.dynastyYear||next.year)||1,used=Number(next.corruptionReductionYear)===year?(Number(next.corruptionReductionThisYear)||0):0;const requested=-effect.corruption;if(effect.weiZheng&&hasCentralSpecial(next,'wei_zheng'))next.stability=(Number(next.stability)||0)+2;const reduction=Math.min(requested,Math.max(0,.03-used),Math.max(0,normalizeCorruptionRate(next.corruptionRate,next)-Math.max(MIN_CORRUPTION_RATE,challengeValue(next,'corruptionFloor')/100)));next.corruptionRate=normalizeCorruptionRate(normalizeCorruptionRate(next.corruptionRate,next)-reduction,next);next.corruptionReductionYear=year;next.corruptionReductionThisYear=used+reduction;}
         let completedTechnologyId=null;
-        if(effect.tech){const tech=courtTechnologyTarget(next,effect.techGroup,instance.techId);if(tech){const before=technologyProgressOf(next,tech.id),progress=Math.min(100,before+effect.tech),gain=progress-before;next.techProgress={...(next.techProgress||{}),[tech.id]:progress};if(progress>=100){next.unlockedTechs=[...new Set([...(next.unlockedTechs||[]),tech.id])];completedTechnologyId=tech.id;}details.push(`${tech.name}進度+${gain}%`);}}
+        if(effect.tech){const tech=courtTechnologyTarget(next,effect.techGroup,instance.techId);if(tech){const before=technologyProgressOf(next,tech.id),progress=Math.min(100,before+
+          Math.round(effect.tech*(1+scaledSpecialConsortPercent(next,'ban_zhao',30)/100))),gain=progress-before;next.techProgress={...(next.techProgress||{}),[tech.id]:progress};if(progress>=100){next.unlockedTechs=[...new Set([...(next.unlockedTechs||[]),tech.id])];completedTechnologyId=tech.id;}details.push(`${tech.name}進度+${gain}%`);}}
         let recruits=[];
         if(effect.recruit){const minister=courtRecruit(next,effect.recruit);next.ministers=[...(next.ministers||[]),minister];recruits=[minister];details.push(`${minister.name}入朝候任`);}
         let itemId=null;
         if(effect.itemChance==null||Math.random()<effect.itemChance){if(effect.itemWeighted)itemId=courtWeightedPick(effect.itemWeighted.map(([id,weight])=>({id,weight}))).id;else if(effect.itemPool?.length)itemId=effect.itemPool[Math.floor(Math.random()*effect.itemPool.length)];}
         if(itemId)next=grantInventoryItem(next,itemId,event.title);
         return {state:next,detail:details.join('、')||'已依聖旨處置。',recruits,before,completedTechnologyId};
+      };
+      const courtOptionCost=(state,annual,instance,option,event)=>{
+        const populationCost=option.populationCost?Math.round(option.populationCost[0]+(Number(instance?.affectedPopulationWan)||Number(annual.baseline.population)||0)*option.populationCost[1]):0;
+        const dynamicCost=option.effect?.dynamicCost?Math.round(Number(option.effect.dynamicCost.base)+(Number(annual.baseline.revenue)||0)*Number(option.effect.dynamicCost.rate||0)):0;
+        const amount=Math.max(Number(option.cost)||0,populationCost,dynamicCost);
+        return event?.category==='diplomacy'?diplomaticSilverCost(state,amount):amount;
       };
       const resolveCourtEvent=(state,optionIndex,random=Math.random)=>{
         const annual=normalizeCourtAnnual(state.courtAnnual,state),pending=annual.pendingEvent;
@@ -300,9 +307,7 @@
         if(event.category==='diplomacy'&&!courtDiplomacyTargets(state).some(enemy=>enemy.id===instance.targetEnemyId))return {state,error:'請先選擇仍符合條件的外交目標'};
         const technologyEffect=[option.effect,option.success,option.failure].find(effect=>effect?.tech);
         if(technologyEffect&&!courtTechnologyTarget(state,technologyEffect.techGroup,instance.techId))return {state,error:'請先選擇一項符合年份的未完成科技'};
-        const populationCost=option.populationCost?Math.round(option.populationCost[0]+(Number(instance.affectedPopulationWan)||Number(annual.baseline.population)||0)*option.populationCost[1]):0;
-        const dynamicCost=option.effect?.dynamicCost?Math.round(Number(option.effect.dynamicCost.base)+(Number(annual.baseline.revenue)||0)*Number(option.effect.dynamicCost.rate||0)):0;
-        const cost=Math.max(Number(option.cost)||0,populationCost,dynamicCost);
+        const cost=courtOptionCost(state,annual,instance,option,event);
         if((Number(state.treasury)||0)<cost)return {state,error:`國庫不足，需要${cost}兩`};
         let working=cost?{...state,treasury:Math.max(0,Number(state.treasury)-cost)}:state;
         let success=true,effect=option.effect,chance=null;
@@ -414,7 +419,8 @@
       const courtDisasterChance=(state,def)=>Math.min(95,courtChance(state,{base:def.base,stat:'civil'})+courtDisasterTechnologyBonus(state,def.id));
       const courtDisasterLossMultipliers=(state,type)=>({
         population:((state.unlockedTechs||[]).includes('waterworks')&&['E01','E02'].includes(type) ? .7 : 1)*
-          ((state.unlockedTechs||[]).includes('grain_transport')&&['E02','E03'].includes(type) ? .75 : 1),
+          ((state.unlockedTechs||[]).includes('grain_transport')&&['E02','E03'].includes(type) ? .75 : 1)*
+          (1-scaledSpecialConsortPercent(state,'da_qiao',20)/100),
         stability:((state.unlockedTechs||[]).includes('waterworks')&&['E01','E02'].includes(type) ? .7 : 1)*
           ((state.unlockedTechs||[]).includes('ever_normal_granary') ? .8 : 1)
       });

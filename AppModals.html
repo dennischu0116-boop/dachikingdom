@@ -106,6 +106,27 @@
             </div>;
         };
 
+        const SpecialConsortRevealModal = () => {
+            const reveal=specialConsortReveal;
+            useEffect(()=>{
+                if(!reveal||reduceMotion)return;
+                const timer=setTimeout(()=>setSpecialConsortReveal(null),reveal.rarity==='legendary'?3000:2000);
+                return ()=>clearTimeout(timer);
+            },[reveal,reduceMotion]);
+            if(!reveal)return null;
+            const legendary=reveal.rarity==='legendary';
+            return <div className={`special-consort-reveal ${legendary?'is-legendary':'is-historical'} ${reduceMotion?'is-still':''}`} role="dialog" aria-modal="true" aria-label={`特殊佳人 ${reveal.name} 登場`}>
+                <button type="button" className="absolute right-4 top-4 rounded border border-amber-300 px-4 py-2 text-amber-50 font-bold" onClick={()=>setSpecialConsortReveal(null)}>跳過動畫</button>
+                <div className="special-consort-reveal-card">
+                    <p className="text-amber-200 tracking-[.3em] text-sm">{legendary?'傳奇佳人':'歷史佳人'}・初見</p>
+                    <BetaPortrait detail portraitId={`special_${reveal.id}`} label={reveal.name} className="special-consort-reveal-art" />
+                    <h2 className="font-serif text-3xl text-amber-50 font-bold">{reveal.name}</h2>
+                    <p className="text-amber-100/80 text-sm">佳人候選已鎖定，請決定是否納入後宮。</p>
+                    {reduceMotion&&<button type="button" className="mt-3 rounded bg-amber-600 px-5 py-2 text-white font-bold" onClick={()=>setSpecialConsortReveal(null)}>繼續</button>}
+                </div>
+            </div>;
+        };
+
         const RecruitRevealModal = () => {
             const results=Array.isArray(recruitReveal?.results)?recruitReveal.results:[];
             const hasResults=results.length>0;
@@ -274,7 +295,7 @@
                 ?CHALLENGE_DEBUFFS.flatMap(item=>{const rank=Number(entry.challengeConfig?.[item.id])||0;return rank?[`${item.name}${['Ⅰ','Ⅱ','Ⅲ'][rank-1]}：${item.description}`]:[]}) : [];
             const leaderboardAvatar=entry=>{
                 const id=String(entry.gameId||''),kind=String(entry.avatarKind||'');
-                const cacheKey=`${leaderboardMode}:${leaderboardRulesVersion}:${id}`;
+                const cacheKey=`${leaderboardMode}:${leaderboardRulesVersion}:${leaderboardConsortRulesVersion}:${id}`;
                 if(id&&id===String(gameState.gameId||''))return <EmperorAvatar avatar={gameState.emperorAvatar} assets={gameState.emperorAvatarAssets} label={`${entry.name||'玩家'}頭像`} className="w-28 h-28 rounded-xl border-2 border-amber-400"/>;
                 if(kind==='custom'){
                     const value=leaderboardAvatarCache[cacheKey];
@@ -295,6 +316,7 @@
                         </div>
                         <div className="grid grid-cols-2 gap-2 max-w-sm mx-auto mb-3"><button onClick={()=>{setLeaderboardTab('WORLD');fetchLeaderboard('standard');}} className={`rounded py-2 text-xs font-bold ${leaderboardMode==='standard'?'bg-blue-800 text-white':'bg-stone-200'}`}>一般排行榜</button><button onClick={()=>{setLeaderboardTab('MERIT');fetchLeaderboard('challenge');}} className={`rounded py-2 text-xs font-bold ${leaderboardMode==='challenge'?'bg-red-800 text-white':'bg-stone-200'}`}>挑戰排行榜</button></div>
                         <div className="grid grid-cols-2 gap-2 max-w-sm mx-auto mb-3"><button onClick={()=>fetchLeaderboard(leaderboardMode,CAMPAIGN_RULES_VERSION)} className={`rounded py-2 text-xs font-bold ${leaderboardRulesVersion===CAMPAIGN_RULES_VERSION?'bg-amber-700 text-white':'bg-stone-200'}`}>新版25關戰役制</button><button onClick={()=>fetchLeaderboard(leaderboardMode,0)} className={`rounded py-2 text-xs font-bold ${leaderboardRulesVersion===0?'bg-stone-700 text-white':'bg-stone-200'}`}>經典10國單戰制</button></div>
+                        <div className="grid grid-cols-2 gap-2 max-w-sm mx-auto mb-3"><button onClick={()=>fetchLeaderboard(leaderboardMode,leaderboardRulesVersion,SPECIAL_CONSORT_RULES_VERSION)} className={`rounded py-2 text-xs font-bold ${leaderboardConsortRulesVersion===SPECIAL_CONSORT_RULES_VERSION?'bg-pink-800 text-white':'bg-stone-200'}`}>特殊妃子 V2</button><button onClick={()=>fetchLeaderboard(leaderboardMode,leaderboardRulesVersion,0)} className={`rounded py-2 text-xs font-bold ${leaderboardConsortRulesVersion===0?'bg-stone-700 text-white':'bg-stone-200'}`}>舊版妃子規則</button></div>
                         <p className="text-xs text-center text-stone-500 mb-3">{leaderboardMode==='challenge'?'挑戰總分＝（進度＋生存＋發展＋統一獎勵）×難度倍率；生存分30年封頂。新版與經典制分開排名。':leaderboardRulesVersion===CAMPAIGN_RULES_VERSION?'新版與經典制紀錄分開；統一年數使用王朝累計年份。':'經典制排行榜不與25關戰役制混排。'}</p>
                         <div className="flex gap-2 overflow-x-auto justify-start sm:justify-center pb-1">
                             {tabs.map(tab => <button key={tab.id} onClick={()=>setLeaderboardTab(tab.id)}
@@ -948,16 +970,17 @@
                 avatar:getGenericAvatar(true,civil>=military),rarity:'common',rarityLabel:'普通人才',
                 isSpecial:false,specialId:null,recruitType:civil>=military?'文官':'武將'};
         };
-        const drawRecruitCandidate = ({pity,owned,usedInBatch,usedNames,qualityBonus,idPrefix}) => {
+        const drawRecruitCandidate = ({pity,owned,usedInBatch,usedNames,qualityBonus,idPrefix,skillState}) => {
             const available=SPECIAL_PERSONS_ALL.filter(person=>!owned.has(person.key)&&!usedInBatch.has(person.key));
             const remainingLegend=available.filter(person=>person.rarity==='legendary');
             const remainingHistorical=available.filter(person=>person.rarity==='historical');
             const pityTarget=remainingLegend.length?'legendary':remainingHistorical.length?'historical':null;
             const roll=Math.random();
+            const specialRate=1+scaledSpecialConsortPercent(skillState,'wu_zetian',50)/100;
             let tier='common';
             if(pityTarget&&pity>=99)tier=pityTarget;
-            else if(roll<0.01)tier='legendary';
-            else if(roll<0.10)tier='historical';
+            else if(roll<0.01*specialRate)tier='legendary';
+            else if(roll<0.10*specialRate)tier='historical';
             const specialPool=tier==='legendary'?remainingLegend:tier==='historical'?remainingHistorical:[];
             let candidate=null;
             if(specialPool.length){
@@ -981,7 +1004,7 @@
             const pmStats = getOfficialStats(gameState.centralOfficials?.primeMinister);
             const qualityBonus = Math.min(5,Math.floor((Number(pmStats.civil)||0)/20));
             const draw=drawRecruitCandidate({pity:Math.max(0,Math.min(99,Number(gameState.recruitPity)||0)),
-                owned:getUnavailableSpecialIds(gameState),usedInBatch:new Set(),usedNames:(gameState.ministers||[]).map(m=>m.name),qualityBonus,idPrefix:'minister'});
+                owned:getUnavailableSpecialIds(gameState),usedInBatch:new Set(),usedNames:(gameState.ministers||[]).map(m=>m.name),qualityBonus,idPrefix:'minister',skillState:gameState});
             const newMinister={...draw.candidate,recruitedYear:gameState.dynastyYear||gameState.year,postHistory:[]};
             setGameState(prev => {
                 if (Number(prev.treasury) < silverCost) return prev;
