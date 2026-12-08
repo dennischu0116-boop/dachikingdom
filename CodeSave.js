@@ -47,7 +47,8 @@ function setupCloudSaves() {
       DriveApp.getFolderById(folderId).getName(); // 確認管理者仍可存取資料夾
     }
     qcsSheet_();
-    return { ok: true, folderId, spreadsheetId: QING_SPREADSHEET_ID, redirectUri: qcsRedirectUri_() };
+    const announcementAdminRegistered = qcsRegisterAnnouncementAdmin_();
+    return { ok: true, folderId, spreadsheetId: QING_SPREADSHEET_ID, redirectUri: qcsRedirectUri_(), announcementAdminRegistered };
   } finally { lock.releaseLock(); }
 }
 
@@ -145,7 +146,7 @@ function qcsOAuthCallback_(e) {
     }
 
     const sessionToken = qcsCreateSession_(
-      String(info.sub), String(info.name || info.email || 'Google 玩家').slice(0, 60)
+      String(info.sub), String(info.name || info.email || 'Google 玩家').slice(0, 60), String(info.email || '')
     );
     // handoff 只可兌換一次，5 分鐘後失效；Session Token 不放在 URL。
     props.setProperty(QCS_HANDOFF_PREFIX + state, JSON.stringify({
@@ -220,10 +221,10 @@ function consumeCloudLoginHandoff(state) {
   }
 }
 
-function qcsCreateSession_(userId, name) {
+function qcsCreateSession_(userId, name, email) {
   const token = qcsRandom_() + qcsRandom_();
   const now = Date.now();
-  const value = { userId, name, createdAt: now, expiresAt: now + QCS_SESSION_TTL_MS };
+  const value = { userId, name, email: String(email || '').toLowerCase(), createdAt: now, expiresAt: now + QCS_SESSION_TTL_MS };
   qcsProperties_().setProperty(QCS_SESSION_PREFIX + qcsSha256_(token), JSON.stringify(value));
   qcsCleanupSessions_();
   return token;
@@ -262,7 +263,7 @@ function qcsUser_(sessionToken) {
   // 使用中的 Session 採滑動期限，最長每次延長 30 天。
   session.expiresAt = Date.now() + QCS_SESSION_TTL_MS;
   qcsProperties_().setProperty(key, JSON.stringify(session));
-  return { id: String(session.userId), name: String(session.name || 'Google 玩家') };
+  return { id: String(session.userId), name: String(session.name || 'Google 玩家'), email: String(session.email || '') };
 }
 function logoutCloudSession(sessionToken) {
   try {
@@ -474,7 +475,7 @@ function listCloudSaves(sessionToken) {
         try { slots.push(qcsReadFile_(matches[0], false).record); }
         catch (error) { slots.push(qcsNeedsReview_(slot, error.reviewCode ? error.message : undefined)); }
       }
-      return { ok:true, user:{id:user.id, name:user.name}, slots };
+      return { ok:true, user:{id:user.id, name:user.name, email:user.email}, slots, serverNow:Date.now() };
     });
   });
 }
@@ -493,21 +494,22 @@ function loadCloudSave(sessionToken, slot, expectedRevision, expectedIdentity, r
           (recoverLocal === true && (!expectedIdentity || expectedRevision == null))) {
         return qcsConflict_('槽位的復原狀態已變更，請重新整理後再操作。');
       }
-      return { ok:true, userId:user.id, ...current.record, payload:current.payload };
+      return { ok:true, userId:user.id, ...current.record, payload:current.payload, serverNow:Date.now() };
     });
   });
 }
 function qcsSaveReply_(record, userId) {
-  return { ok:true, userId, ...record, summary:record };
+  return { ok:true, userId, ...record, summary:record, serverNow:Date.now() };
 }
-function saveCloudGame(sessionToken, slot, name, payload, expectedRevision, expectedGameId, expectedIdentity, creationId) {
+function saveCloudGame(sessionToken, slot, name, payload, expectedRevision, expectedGameId, expectedIdentity, creationId, replaceExisting) {
   return qcsResult_(() => {
     const user = qcsUser_(sessionToken), n = qcsSlot_(slot), label = qcsName_(name);
     const game = qcsRequirePayload_(payload), summary = qcsSummary_(game);
     if (JSON.stringify(payload).length > 7000000) throw new Error('存檔過大，超過 7MB 限制');
     const expected = Number(expectedRevision);
     if (!Number.isInteger(expected) || expected < 0) throw new Error('存檔版本無效');
-    const requestId = expected === 0 ? String(creationId || summary.gameId) : '';
+    const replace = replaceExisting === true;
+    const requestId = expected === 0 || replace ? String(creationId || summary.gameId) : '';
     if (requestId.length > 160) throw new Error('建立識別無效');
     return qcsLocked_(() => {
       const sheet = qcsSheet_(), rows = qcsRows_(sheet, user.id), matches = qcsSlotRows_(rows, n);
@@ -515,15 +517,22 @@ function saveCloudGame(sessionToken, slot, name, payload, expectedRevision, expe
       const old = matches[0];
       const current = old ? qcsReadFile_(old, false) : null;
       if (current?.record.status === 'recoverable') return qcsConflict_('此槽位只能恢復到本機，原檔已保留。');
+      if (replace && (!old || expected < 1 || !expectedIdentity)) return qcsConflict_('找不到可安全取代的原槽位，請重新整理。');
       if (current && expected === 0 && current.creationId === requestId && current.record.dynastyId === summary.dynastyId) {
         return {...qcsSaveReply_(current.record, user.id), payload:qcsReadFile_(old, true).payload};
       }
+      if (replace && current && current.creationId === requestId && current.record.dynastyId === summary.dynastyId && current.record.gameId === summary.gameId) {
+        return {...qcsSaveReply_(current.record, user.id), payload:qcsReadFile_(old, true).payload};
+      }
       if ((old && old.revision !== expected) || (!old && expected !== 0)) return qcsConflict_('雲端槽位已變更，請重新整理或讀取最新存檔。');
-      if (current && (current.record.dynastyId !== summary.dynastyId ||
+      if (replace && (current.record.slotIdentity !== expectedIdentity ||
+          (expectedGameId && current.record.gameId !== String(expectedGameId)))) return qcsConflict_('原槽位識別或版本已變更，已停止取代。');
+      if (!replace && current && (current.record.dynastyId !== summary.dynastyId ||
           (expectedGameId && current.record.gameId !== String(expectedGameId)) ||
           (expectedIdentity && current.record.slotIdentity !== expectedIdentity))) return qcsConflict_('此槽位屬於另一份存檔，已停止覆蓋。');
-      if (!old) {
+      if (!old || replace) {
         for (const row of rows) {
+          if (old && row.row === old.row) continue;
           if (row.gameId === summary.gameId) return qcsConflict_('此遊戲已存在於另一個雲端槽位。');
           let other;
           try { other = qcsReadFile_(row, false); } catch (error) { continue; }
@@ -535,7 +544,7 @@ function saveCloudGame(sessionToken, slot, name, payload, expectedRevision, expe
       const folder = DriveApp.getFolderById(folderId), revision = expected + 1, updatedAt = Date.now();
       let slotIdentity = current?.record.slotIdentity;
       const envelope = {cloudSaveFormat:1, userId:user.id, slot:n, dynastyId:summary.dynastyId,
-        fileRevision:revision, creationId:current?.creationId || requestId, payload};
+        fileRevision:revision, creationId:replace ? requestId : current?.creationId || requestId, payload};
       // 若索引寫入結果不明，重試可沿用相同的待提交檔案。
       const filename = qcsFilePrefix_(user.id, n) + '_' + qcsSha256_(JSON.stringify({...envelope, slotIdentity})) + '.json';
       const candidates = folder.getFilesByName(filename);
@@ -703,4 +712,106 @@ function qprComplete_(claimId, transactionId) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// 遊戲公告獨立存放在 Script Properties，不與玩家存檔或排行榜資料混用。
+const QCS_ANNOUNCEMENT_PREFIX = 'QING_ANNOUNCEMENT_ITEM_';
+const QCS_ANNOUNCEMENT_ADMINS_PROPERTY = 'QING_ANNOUNCEMENT_ADMIN_EMAILS';
+function qcsAnnouncementAdmin_(sessionToken) {
+  const user = qcsUser_(sessionToken);
+  const allowed = qcsAnnouncementAdminEmails_();
+  if (!user.email || !allowed.includes(user.email.toLowerCase())) throw new Error('此 Google 帳號沒有公告管理權限');
+  return user;
+}
+function qcsAnnouncementAdminEmails_() {
+  const configured = String(qcsProperties_().getProperty(QCS_ANNOUNCEMENT_ADMINS_PROPERTY) || '')
+    .split(/[\s,;]+/).map(value => value.trim().toLowerCase()).filter(Boolean);
+  // Web App 設定為 USER_DEPLOYING 時，部署者本人自動擁有管理權；屬性可額外加入共同管理者。
+  try {
+    const owner = String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase();
+    if (owner) configured.push(owner);
+  } catch (error) { console.warn('無法取得 GAS 部署者 email；公告管理仍可使用明確白名單'); }
+  return [...new Set(configured)];
+}
+function qcsRegisterAnnouncementAdmin_() {
+  // 僅由 Apps Script 編輯器執行 setupCloudSaves() 時將執行帳號加入白名單。
+  // 網頁端不可直接呼叫此底線函式，玩家不能自行授予公告管理權。
+  let email = '';
+  try { email = String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase(); }
+  catch (error) { console.warn('此執行環境無法取得 GAS 管理者 email'); }
+  if (!email) return false;
+  const props = qcsProperties_();
+  const allowed = String(props.getProperty(QCS_ANNOUNCEMENT_ADMINS_PROPERTY) || '')
+    .split(/[\s,;]+/).map(value => value.trim().toLowerCase()).filter(Boolean);
+  if (!allowed.includes(email)) allowed.push(email);
+  props.setProperty(QCS_ANNOUNCEMENT_ADMINS_PROPERTY, [...new Set(allowed)].join(', '));
+  return true;
+}
+function qcsAnnouncementCleanText_(value, maxLength, fallback) {
+  const text = String(value == null ? '' : value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim();
+  if (!text && fallback) return fallback;
+  if (text.length > maxLength) throw new Error('公告欄位超過字數限制');
+  return text;
+}
+function qcsAnnouncementRows_() {
+  const properties = qcsProperties_().getProperties();
+  return Object.keys(properties).filter(key => key.indexOf(QCS_ANNOUNCEMENT_PREFIX) === 0).map(key => {
+    try { return JSON.parse(properties[key]); } catch (error) { return null; }
+  }).filter(Boolean).sort((a, b) => Number(b.updatedAt || b.createdAt || 0) - Number(a.updatedAt || a.createdAt || 0));
+}
+function getAnnouncements() {
+  return qcsResult_(() => {
+    const now = Date.now();
+    const announcements = qcsAnnouncementRows_().filter(item => item.status === 'published' &&
+      (!Number(item.startAt) || Number(item.startAt) <= now) && (!Number(item.endAt) || Number(item.endAt) >= now))
+      .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
+      .slice(0, 50).map(({ id, title, body, pinned, createdAt, updatedAt, startAt, endAt }) =>
+        ({ id, title, body, pinned, createdAt, updatedAt, startAt, endAt }));
+    return { ok: true, announcements };
+  });
+}
+function listAnnouncementAdmin(sessionToken) {
+  return qcsResult_(() => {
+    qcsAnnouncementAdmin_(sessionToken);
+    return { ok: true, announcements: qcsAnnouncementRows_().slice(0, 100) };
+  });
+}
+function saveAnnouncement(sessionToken, input) {
+  return qcsResult_(() => qcsLocked_(() => {
+    const admin = qcsAnnouncementAdmin_(sessionToken);
+    const data = input && typeof input === 'object' ? input : {};
+    const id = String(data.id || Utilities.getUuid()).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
+    if (!id) throw new Error('公告識別碼無效');
+    const props = qcsProperties_(), key = QCS_ANNOUNCEMENT_PREFIX + id;
+    const oldRaw = props.getProperty(key);
+    const old = oldRaw ? JSON.parse(oldRaw) : null;
+    if (!old && qcsAnnouncementRows_().length >= 50) throw new Error('公告數量已達上限，請先封存或刪除舊公告');
+    const title = qcsAnnouncementCleanText_(data.title, 100, '');
+    const body = qcsAnnouncementCleanText_(data.body, 1500, '');
+    if (!title || !body) throw new Error('請填寫公告標題與內容');
+    const status = ['draft', 'published', 'archived'].includes(data.status) ? data.status : 'draft';
+    const startAt = Math.max(0, Number(data.startAt) || 0), endAt = Math.max(0, Number(data.endAt) || 0);
+    if (startAt && endAt && endAt < startAt) throw new Error('下架時間不可早於發布時間');
+    const item = { id, title, body, status, pinned: !!data.pinned, startAt, endAt,
+      createdAt: old ? Number(old.createdAt) || Date.now() : Date.now(), updatedAt: Date.now(),
+      updatedBy: admin.email };
+    props.setProperty(key, JSON.stringify(item));
+    return { ok: true, announcement: item };
+  }));
+}
+function deleteAnnouncement(sessionToken, id) {
+  return qcsResult_(() => qcsLocked_(() => {
+    qcsAnnouncementAdmin_(sessionToken);
+    const safeId = String(id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
+    if (!safeId) throw new Error('公告識別碼無效');
+    qcsProperties_().deleteProperty(QCS_ANNOUNCEMENT_PREFIX + safeId);
+    return { ok: true };
+  }));
+}
+function canManageAnnouncements(sessionToken) {
+  return qcsResult_(() => {
+    const user = qcsUser_(sessionToken);
+    const allowed = qcsAnnouncementAdminEmails_();
+    return { ok: true, allowed: !!user.email && allowed.includes(user.email.toLowerCase()) };
+  });
 }

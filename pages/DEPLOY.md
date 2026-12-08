@@ -11,7 +11,7 @@
 | Build output directory | `dist/pages` |
 | Root directory | 留空（repository 根目錄） |
 
-## v1.5.3 版位預覽
+## Pages 廣告版位預覽
 
 - `preview/v1.5.3-ad-layout` 分支會由 `CF_PAGES_BRANCH` 自動開啟展示廣告版位預覽，不需要加入正式廣告變數。
 - 預覽卡不載入 AdSense、不產生曝光或收益。1536px 以上的朝堂使用左右各一個 160px 直式版位；較窄畫面改用底部單一橫幅，只用於核對行動／桌面版面。

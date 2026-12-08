@@ -1,13 +1,13 @@
 {
   "name": "dachikingdom-tools",
   "private": true,
-  "version": "1.5.3",
+  "version": "1.6.9",
   "scripts": {
     "build:pages": "node scripts/build-pages.mjs",
     "build:beta-preview": "node scripts/build-beta-preview.mjs && tailwindcss -i scripts/beta-preview-tailwind.css -o .beta-preview/tailwind.css --content .beta-preview/index.html --minify",
     "build:gas-production": "node scripts/build-gas-production.mjs",
     "verify:pages": "node scripts/verify-pages.mjs",
-    "verify:production": "node scripts/verify-production.mjs && npm run build:gas-production && node scripts/verify-gas-build.mjs"
+    "verify:production": "node scripts/verify-opening-cinematic.mjs && node scripts/verify-production.mjs && npm run build:gas-production && node scripts/verify-gas-build.mjs"
   },
   "devDependencies": {
     "@babel/core": "7.28.5",

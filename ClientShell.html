@@ -115,7 +115,7 @@
           <div>{QING_SITE_CONTENT_LINKS.map(([href,label])=><a key={href} href={href} target="_blank" rel="noopener">{label}</a>)}</div>
       </nav> : null;
 
-      const StartScreen = ({ onStart, onSettings, onHelp, onUpdates, onCloud, cloudStatus, pendingCloudSlot, onCancelCloud, cloudBusy, cloudDraft, cloudOperation, audioMuted, onToggleAudio }) => {
+      const StartScreen = ({ onStart, onSettings, onHelp, onUpdates, onAnnouncements, announcementCount, onCloud, cloudStatus, pendingCloudSlot, replacingCloudSlot, onCancelCloud, cloudBusy, cloudDraft, cloudOperation, audioMuted, onToggleAudio }) => {
           const [era, setEra] = useState(() => cloudDraft?.payload?.gameState?.eraName||generateRandomEraName());
           const [name, setName] = useState(() => cloudDraft?.payload?.gameState?.playerName||generateRandomEmperorName());
           const [avatar,setAvatar]=useState(()=>cloudDraft?.payload?.gameState?.emperorAvatar||emperorBuiltinAvatar(EMPEROR_AVATAR_IDS[0]));
@@ -134,13 +134,14 @@
                         <div className="start-screen-title-row"><Crown /><div><h1 className="text-3xl md:text-4xl font-serif font-bold text-yellow-100">大清帝國模擬器</h1><p className="text-amber-200/80 text-sm">治國平天下，開創萬世基業</p></div><p className="start-screen-version text-xs text-amber-200/70">遊戲版本 {APP_VERSION}</p></div>
                       <div className="start-screen-toolbar flex flex-wrap justify-center gap-2">
                           <button onClick={onUpdates} className="bg-amber-600/60 text-white text-sm px-3 py-2 rounded">📜 更新說明</button>
+                          <button onClick={onAnnouncements} className="relative bg-amber-700 text-white text-sm px-3 py-2 rounded">📣 遊戲公告{announcementCount>0&&<span className="ml-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px]">{announcementCount}</span>}</button>
                           <button onClick={onHelp} className="bg-amber-600/60 text-white text-sm px-3 py-2 rounded">❓ 玩法說明</button>
                           <button onClick={onSettings} className="bg-stone-700 text-white text-sm px-3 py-2 rounded">⚙ 系統設定／存檔</button>
                           <button onClick={onCloud} className="bg-blue-700 text-white text-sm px-3 py-2 rounded">☁️ {cloudStatus || 'Google 登入／雲端存檔'}</button>
                           <button onClick={onToggleAudio} aria-pressed={!audioMuted} className="bg-stone-700 text-white text-sm px-3 py-2 rounded">{audioMuted?'🔇 開啟音訊':'🔊 靜音'}</button>
                       </div>
                       </header>
-                      {pendingCloudSlot&&<div className="start-screen-cloud-note rounded border border-sky-400 bg-sky-950/60 p-3 text-sm text-sky-100">☁️ 新遊戲目標為雲端槽位 {pendingCloudSlot}。成功建立後才會切換目前遊戲。</div>}
+                      {pendingCloudSlot&&<div className="start-screen-cloud-note rounded border border-sky-400 bg-sky-950/60 p-3 text-sm text-sky-100">☁️ {replacingCloudSlot?`新遊戲將沿用並覆蓋雲端槽位 ${pendingCloudSlot}`:`新遊戲目標為雲端槽位 ${pendingCloudSlot}`}。雲端寫入成功後才會取代目前進度。</div>}
                       <fieldset disabled={cloudBusy||!!cloudDraft} className="start-screen-fieldset text-left">
                         <div className="start-screen-layout">
                           <div className="start-screen-primary">
@@ -189,15 +190,15 @@
                           </aside>
                         </div>
                       </fieldset>
-                      <div className="start-screen-actions"><button disabled={cloudBusy||(gameMode==='challenge'&&challengePoints<=0)} onClick={() => onStart(era,name,{avatar,assets:avatarAssets,gameMode,challengeConfig,campaignVersion})} className="w-full bg-yellow-600 text-white py-3 rounded font-bold text-lg shadow-lg hover:bg-yellow-500 transition-transform hover:scale-[1.01] disabled:opacity-40 disabled:cursor-not-allowed">{cloudBusy?cloudOperation:pendingCloudSlot?(cloudDraft?'重試建立雲端存檔':gameMode==='challenge'?`開始${challengeTier.label}挑戰（建立雲端新遊戲）`:'登基大典（建立雲端新遊戲）'):gameMode==='challenge'?(challengePoints?`開始${challengeTier.label}挑戰（${challengePoints}分）`:'請先選擇至少一項挑戰條件'):'登基大典（開始新遊戲）'}</button>
-                      {pendingCloudSlot&&<button type="button" disabled={cloudBusy} onClick={onCancelCloud} className="mt-2 w-full rounded border border-amber-500 px-3 py-2 text-sm disabled:opacity-50">取消建立</button>}</div>
+                      <div className="start-screen-actions"><button disabled={cloudBusy||(gameMode==='challenge'&&challengePoints<=0)} onClick={() => onStart(era,name,{avatar,assets:avatarAssets,gameMode,challengeConfig,campaignVersion})} className="w-full bg-yellow-600 text-white py-3 rounded font-bold text-lg shadow-lg hover:bg-yellow-500 transition-transform hover:scale-[1.01] disabled:opacity-40 disabled:cursor-not-allowed">{cloudBusy?cloudOperation:pendingCloudSlot?(replacingCloudSlot?'登基並覆蓋原槽位':cloudDraft?'重試建立雲端存檔':gameMode==='challenge'?`開始${challengeTier.label}挑戰（建立雲端新遊戲）`:'登基大典（建立雲端新遊戲）'):gameMode==='challenge'?(challengePoints?`開始${challengeTier.label}挑戰（${challengePoints}分）`:'請先選擇至少一項挑戰條件'):'登基大典（開始新遊戲）'}</button>
+                      {pendingCloudSlot&&<button type="button" disabled={cloudBusy} onClick={onCancelCloud} className="mt-2 w-full rounded border border-amber-500 px-3 py-2 text-sm disabled:opacity-50">{replacingCloudSlot?'保留原結局並取消':'取消建立'}</button>}</div>
                       <QingSiteContentNav />
                   </div>
               </div>
           );
       };
 
-      const SystemSettingsModal = ({ onClose, onSave, onLoad, onExport, onDownload, onImport, onRestart, onAvatarChange, emperorAvatar, emperorAvatarAssets, autoSaveStatus, isGameStarted, preferences, setPreferences, preferenceGame, gameState }) => (
+      const SystemSettingsModal = ({ onClose, onSave, onLoad, onExport, onDownload, onImport, onRestart, onReplayOpening, onAvatarChange, emperorAvatar, emperorAvatarAssets, autoSaveStatus, isGameStarted, preferences, setPreferences, preferenceGame, gameState }) => (
           <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-[85] p-4 animate-in fade-in">
               <div className="bg-stone-100 rounded-xl border-4 border-amber-600 shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5">
                   <div className="screen-modal-header flex items-center justify-between gap-3 mb-2">
@@ -215,6 +216,7 @@
                       <p className="mt-2 text-xs text-stone-600">目前狀態：{qingDisplayAdPreviewMode?'v1.5.3 版位預覽・不載入正式廣告':qingRewardTestMode?'Google 獎勵廣告測試模式':'正式廣告未啟用'}</p>
                       <a href="/privacy" target="_blank" rel="noopener" className="mt-2 inline-block font-bold text-red-900 underline">查看隱私權政策</a>
                   </section>}
+                  {isGameStarted&&<button onClick={onReplayOpening} className="mb-4 w-full rounded-lg border border-amber-500 bg-amber-100 p-3 font-bold text-amber-950">🎬 重播開局動畫</button>}
                   {isGameStarted&&<div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-3 mb-4 text-sm text-red-950">
                       <div className="flex justify-between gap-2"><b>⚔️ 戰爭規則</b><b>{campaignRulesLabel(gameState)}</b></div>
                       <p className="text-xs mt-1">此規則已在登基時鎖定，繼位與讀取存檔後仍持續生效。</p>
@@ -242,15 +244,16 @@
           </div>
       );
 
-      const RestartConfirmModal = ({ onCancel, onConfirm }) => (
+      const RestartConfirmModal = ({ onCancel, onConfirm, onLocal, cloudSlot }) => (
           <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[95] p-4 animate-in fade-in">
               <div className="bg-stone-100 rounded-xl border-4 border-red-800 shadow-2xl max-w-md w-full p-6">
                   <h3 className="text-2xl font-bold text-red-950 text-center mb-3">確定重新開始？</h3>
                   <p className="text-sm text-stone-700 leading-6">這會清除目前王朝、皇室、官員、土地、國庫、科技、起居注及已解鎖成就，並返回開局命名畫面。</p>
-                  <p className="text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded p-3 mt-3">雲端排行榜的舊局成績會保留；新局會建立新的遊戲 ID，獨立累積排行榜成績。已下載到電腦的備份檔不會被刪除。</p>
-                  <div className="flex gap-2 mt-5">
+                  <p className="text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded p-3 mt-3">{cloudSlot?`預設沿用雲端槽位 ${cloudSlot}，新局寫入成功後才覆蓋舊結局；也可以改為只在本機開始。`:'雲端排行榜的舊局成績會保留；新局會建立新的遊戲 ID，獨立累積排行榜成績。'} 已下載到電腦的備份檔不會被刪除。</p>
+                  <div className={`grid gap-2 mt-5 ${cloudSlot?'grid-cols-1 sm:grid-cols-3':'grid-cols-2'}`}>
                       <button onClick={onCancel} className="flex-1 py-3 rounded bg-stone-300 text-stone-800 font-bold">取消</button>
-                      <button onClick={onConfirm} className="flex-1 py-3 rounded bg-red-900 text-white font-bold">確認重新開始</button>
+                      {cloudSlot&&<button onClick={onLocal} className="flex-1 py-3 rounded bg-stone-700 text-white font-bold">改用本機新遊戲</button>}
+                      <button onClick={onConfirm} className="flex-1 py-3 rounded bg-red-900 text-white font-bold">{cloudSlot?`沿用槽位 ${cloudSlot}`:'確認重新開始'}</button>
                   </div>
               </div>
           </div>
@@ -273,7 +276,10 @@
               setError('');
               const reader = new FileReader();
               reader.onload = () => {
-                  setInputVal(String(reader.result || ''));
+                  const text=String(reader.result || '');
+                  setInputVal(text);
+                  const result=onImport(text);
+                  if(result&&!result.ok)setError(result.error||'讀檔失敗');
                   setReading(false);
               };
               reader.onerror = () => {
@@ -285,6 +291,7 @@
           };
           return (
               <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[70] p-4 animate-in fade-in">
+                  {reading&&<div className="fixed inset-0 z-[300] flex flex-col items-center justify-center gap-4 bg-amber-50 text-amber-950" role="status" aria-live="polite"><div className="h-12 w-12 animate-spin rounded-full border-4 border-amber-200 border-t-red-900"></div><h2 className="font-serif text-2xl font-bold">大清帝國載入中</h2><p>正在讀取並驗證備份檔…</p></div>}
                   <div className="bg-stone-100 p-6 rounded-lg max-w-lg w-full border-4 border-yellow-600 shadow-2xl">
                       <h3 className="text-2xl font-bold mb-4 text-yellow-900 font-serif text-center">導入存檔</h3>
                       <p className="text-sm text-gray-600 mb-2">貼上完整的存檔代碼，或選擇先前下載的備份檔（支援舊版 Base64、新版代碼與 JSON）。</p>
@@ -388,8 +395,10 @@
                           onCompositionEnd={event=>{composing.current=false;lastCompositionEnd.current=event.timeStamp;}}
                           onKeyDown={onPromptKey} className="mt-4 w-full rounded border-2 border-amber-300 bg-white p-3 text-stone-900 outline-none focus:border-amber-600" />}
                   </div>
-                  <div className="grid grid-cols-2 gap-3 border-t bg-white p-4">
+                  <div className={`grid ${dialog.alternateLabel?'grid-cols-2':dialog.thirdLabel?'grid-cols-1 sm:grid-cols-3':'grid-cols-2'} gap-3 border-t bg-white p-4`}>
                       <button onClick={()=>onResolve(isPrompt?null:false)} className="rounded bg-stone-200 px-4 py-3 font-bold text-stone-800">{dialog.cancelLabel||'取消'}</button>
+                      {dialog.thirdLabel&&<button onClick={()=>onResolve('third')} className="rounded bg-indigo-700 px-4 py-3 font-bold text-white">{dialog.thirdLabel}</button>}
+                      {dialog.alternateLabel&&<button onClick={()=>onResolve('alternate')} className="rounded bg-stone-700 px-4 py-3 font-bold text-white">{dialog.alternateLabel}</button>}
                       <button onPointerDown={event=>{if(composing.current)event.preventDefault();}} onClick={submit} className={`rounded px-4 py-3 font-bold text-white ${danger?'bg-red-900':'bg-amber-700'}`}>{dialog.confirmLabel||'確定'}</button>
                   </div>
               </div>

@@ -1,5 +1,153 @@
       const PALACE_RELEASE_NOTES = [
-          {version:'v1.5.3',title:'古典宮廷配樂・廣告送審內容',details:[
+          {version:'v1.6.9',title:'特殊佳人 V2・二十一位后妃與同系列立繪',details:[
+              '特殊佳人由10位擴充為21位，重製既有10位技能並新增11位人物與技能；原有特殊妃子ID、年齡、生育能力、好感與人物圖片保留。',
+              '選秀與微服偶遇共用候選池：傳奇4%、歷史16%、普通80%；連續6次普通後，第7次保底為傳奇30%、歷史70%。單一稀有度收錄完畢後，其機率轉給另一類；正式納入過的佳人不再重複出現。',
+              '妃子技能依好感與皇后位分計算倍率，接入年度財政、外交、上朝、招募、戰爭、教育、科技與皇帝文武成長；年度文武成長依能力六階段遞減，未兌現小數跨年保留。',
+              '佳人錄改為21人收藏，顯示取得機率與保底進度，可搜尋及篩選；已取得人物顯示當前技能效果。新增傳奇與歷史佳人初遇動畫，可跳過，候選與動畫觀看狀態隨存檔保留。',
+              '新增11位與原有人物同系列畫風的透明全身立繪及縮圖；未取得人物維持剪影，圖片載入失敗亦可退回剪影。',
+              '舊存檔保留現任、歷代、已故人物與全部遊戲進度，舊保底計數轉為0至6；排行榜依妃子規則版本分開顯示，新舊紀錄互不覆蓋。玩法說明已同步更新。'
+          ]},
+          {version:'v1.6.8',title:'天災續報・皇家書院退學・軍機密查平衡',details:[
+              '新年危機通知新增持續未治理天災的逐年提醒，區分新發生與持續中，顯示已生效損失或持續影響、治理進度，並可直接前往上朝治理；查看通知不重複結算損失。',
+              '在學皇子可從上書房取消上學，立即停止後續書院學費與年度自動培養；既有能力及履歷保留，已繳費用不退。6～15歲可再次繳交500兩束脩入學。',
+              '誣告密奏年度出現率由25%降至10%；真貪腐案證據不足強判的冤案風險由35%降至15%。誣告案強判必為冤案，判刑前明示風險並再次確認。',
+              '宗人府上方分頁及功能按鈕改為等寬排列，長名冊捲動與窄視窗下保持對齊；既有存檔學籍、案件和已結案結果保持相容，玩法說明同步更新。'
+          ]},
+          {version:'v1.6.7',title:'奉天承運・開局動畫',details:[
+              '新王朝在本機建立或雲端槽位寫入成功後播放約15秒開局動畫，依序呈現山河、紫禁城、登基、落印及大清帝國片尾；舊存檔不補播，未播完的進度可在重新讀取後繼續處理。',
+              '五幕插畫以推拉運鏡、交叉淡化、晨光薄霧、金色粒子、玉璽落印、朱紅印記及片尾文字揭示演出。字幕與控制項由遊戲介面顯示，直式手機完整保留16:9畫面；沿用現有開場配樂、靜音與音量設定。',
+              '可隨時跳過，並可在系統設定手動重播。裝置啟用減少動態效果時先顯示靜態片尾，玩家仍可主動播放；單幕圖片載入失敗會標示幕數並繼續下一幕，也可直接進入遊戲。',
+              '動畫不改變玩法數值、獎勵、戰爭規則或存檔格式；完成及跳過共用單次結束流程，玩法說明已同步更新。'
+          ]},
+          {version:'v1.6.6',title:'六類上朝與外交調整・新年危機通知',details:[
+              '上朝移除「特殊進獻」分類，財政「遠方使臣進貢」與外交「外邦使節獻上方物」不再抽出；真實敵國進貢只依高邦交的年度事件取得，原有資格及機率不變。',
+              '外交贈禮200／500／1,000兩改為邦交+8／+15／+24。上朝外交奏摺文治成功比原規則多2點、失敗為+3；厚加禮遇多2點，從簡接待或依禮接見多1點。',
+              '新年若發生天災、一次性邊境掠奪或持續邊境危機，關閉年度報表後先顯示合併通知，再處理既有戰爭與善後；通知列明事件和已生效損失，確認後不重複顯示。',
+              '舊存檔已呈上的退役奏摺可照常裁定或放棄；未呈上的同類奏摺不再出現。既有邦交、進貢、天災與邊境危機保持原資料。玩法說明同步更新。'
+          ]},
+          {version:'v1.6.5',title:'皇家書院與官員培養改版・公告與書院介面補修',details:[
+              '同版補修：公告管理入口移至視窗上方，明確顯示登入與管理權錯誤；公開公告不回傳管理者信箱。新公告在頁面重新聚焦及每五分鐘更新，玩家逐則標為已讀。',
+              '官員書院與上書房改為可同頁瀏覽多人的精簡表格，頂部列出在學名單，提供搜尋、篩選、排序及逐列操作；既有學籍、費用、培養效果與存檔保持相容。',
+              '新增遊戲公告中心，玩家可在開始畫面或遊戲上方查看公告，並以未讀提示辨識尚未查看的公告。公告管理者可新增、編輯、儲存草稿、發布、置頂、排程顯示、設定下架時間、封存或刪除公告；公告資料獨立保存，GAS 管理者執行 setupCloudSaves() 登記管理權，也可設定共同管理者 email。',
+              '皇嗣與官員可自由安排下一學年課程；資質、固定天賦、科技與高能力遞減共同決定年度成長，小數進度跨年保存。',
+              '皇家入學費降為500兩，兩類書院按人收取年度學費；皇家優先，付不起者保留學籍並停課。舊存檔首個過渡年度免收新學費。',
+              '太傅培養與官員進修加入能力及同年次數費用倍率，提供1次、5次和最大操作；批次逐次計價，資源不足保留已完成成果。',
+              '上書房與官員書院以可搜尋、篩選、排序的多人表格顯示課程、學費及培養操作；手機可左右滑動，詳細學業資訊按需展開。',
+              '退休官員完成最後一學年訓練後離任，財報列出學費、停課及文武成長；舊存檔課程、天賦與資質保留。玩法說明同步更新。'
+          ]},
+          {version:'v1.6.4',title:'天災分期治理與邊境善後平衡',details:[
+              '十種天災治理保留基礎費，降低每萬受影響人口單價；受影響人口已隨災情規模增加，治理費不再重複乘上規模倍率。京城糧價騰貴改為固定200兩判定或400兩撥款。',
+              '新增分期治理：每年每場最多一次，支付全面撥款原價約四分之一、消耗一次治理體力，保證進度增加25%；四期合計等於一次付清原價，未解除期間持續損失。',
+              '地方商路遭劫與地方稅收遭侵吞改按人口比例計價；朝廷可多付銀兩免除民心損失，地方處理較省銀但承擔民心損失。國庫不足時仍可選擇地方處理。',
+              '天災卡顯示費用拆解、分期進度與按鈕不可用原因；邊境事件選項與處理紀錄省略實際為零的損失。',
+              '舊存檔的未解除天災保留受影響人口及進度並適用新費用；未裁定的邊境掠奪保留事件資料，按當前人口重算尚未支付的選項。完整玩法說明同步更新。'
+          ]},
+          {version:'v1.6.3',title:'外交政務與邊境危機',details:[
+              '上朝新增外交政務分類與八種奏摺，每年抽出一至兩份；玩家指定未征服的目標國，所有選項按實際邦交上限結算。',
+              '邦交低於40的外國可能觸發邊境掠奪；五種一次性事件可免費善後，或支付150兩免除事件銀兩損失並減半其他損失。',
+              '敵對國可能造成持續邊境危機；可調查、撥款、派兵或暫緩，治理進度降低下年損失。',
+              '天災與邊境危機分開結算收入、人口與民心，財報及預算分別顯示；新危機從下一次年結開始產生持續損失。',
+              '舊存檔補齊邊境危機欄位，待處理掠奪可存讀；上朝、外交、年度收支及危機治理的玩法說明同步更新。'
+          ]},
+          {version:'v1.6.2',title:'五類科技樹全面重製',details:[
+              '科技由11項擴充為17項，重整為財政經濟、民生建設、軍事國防、行政吏治、文教外交五類；所有科技取消前置科技，只依王朝年份解鎖。',
+              '新增商稅改革、常平倉、農政改良、邊防整備、監察制度與科舉革新，並調整既有科技的開放年份、成本、說明及完整效果。',
+              '研發每次最多推進20%，最後不足20%時按剩餘進度比例收費；王安石、諸葛亮、軍機處及挑戰模式修正各只套用一次，進度最高100%。',
+              '工部科技頁改為五類響應式科技樹，清楚顯示完成、研究中、可研究及年份未到狀態；桌面與橫向畫面提供分類、科技清單與詳情三區。',
+              '六種上朝科技奏摺改由玩家選擇符合年份的未完成科技，成功與失敗均依事件推進指定進度；既有已呈奏摺仍可沿用。',
+              '完成科技時新增一次性完成提示、完整效果說明、音效、起居注及成就檢查；「革新先驅」改為完成全部17項科技。',
+              '舊存檔保留既有完成項目及研究進度，超過100%的進度自動校正為100%，新增科技由0%開始；不改動玩家其他資料。',
+              '完整玩法說明同步更新科技效果、研發成本、上朝科技事件、年度財政、災害、軍事、調查、科舉與皇家書院規則。'
+          ]},
+          {version:'v1.6.1',title:'特殊人物專屬技能全面重製',details:[
+              '重製25名特殊官員與10名特殊佳人的具名技能；保留人物ID、稀有度、能力、招募紀錄與一般人物規則，舊存檔中的既有人物直接使用新版技能。',
+              '關羽新增民心階梯戰力；呂布強化直接戰力；項羽保留弱勢翻盤；韓信依實際兵力比統軍，周瑜在以少敵多時削弱敵軍，戰爭預估與正式結算共用同一套計算。',
+              '岳飛防守獲勝可延長參戰敵國個別冷卻；戚繼光可削弱其下次入侵戰力；孫武擔任兵部尚書會使城市入侵與戰役反攻機率乘以0.9。',
+              '李靖、吳起、衛青新增兵部募兵能力；兵部即時顯示技能修正後的兵力、銀兩、體力、人口與挑戰減益。',
+              '諸葛亮、張良、蕭何、魏徵、狄仁傑、包拯、范仲淹與王安石擴充建設、科技、上朝、年度財政、貪腐調查及地方治理能力。',
+              '特殊佳人改採好感60／80／100三級倍率，現任皇后再增加25個百分點；死亡、冷宮或好感不足60時停用，長孫皇后不再要求先冊后才能啟用。',
+              '西施提高年度體力上限，王昭君改善邦交，楊玉環與衛子夫改變年度宮廷收支，甄宓、虞姬、趙飛燕、孝莊等技能依實際倍率與事件時點結算。',
+              '新增敵國技能冷卻與下次入侵削弱存檔欄位；舊存檔預設無額外威懾，不追溯皇嗣出生、年度財政與已完成戰役。',
+              '存讀檔流程新增「資料已同步／同步中／未同步／等待重新登入／需要核對」狀態；登入逾期仍保留原帳號與槽位綁定，不再誤示為未連結。',
+              '雲端與本機分歧時不做欄位級自動合併：系統先以 revision 判定因果，再於雙方皆修改時比較最後儲存時間，推薦用較新進度覆蓋較舊進度；玩家仍可改選另一份，下載備份為選用。',
+              '本機檔案、雲端讀取與手動同步新增載入畫面；備份檔驗證成功後直接進入遊戲。滅亡後重新開始預設沿用原雲端槽位，舊結局會保留到新局寫入成功。'
+          ]},
+          {version:'v1.6.0',title:'上朝政務全面改版・跨年危機治理',details:[
+              '上朝改為免費進入總覽，再由玩家選擇財政、軍事、民生、吏治、人才與科技、特殊進獻六類政務；正式呈上奏摺時才消耗體力。',
+              '六類各有10種事件，共60種一般奏摺。各類每年依獨立配額不放回生成，玩家只先看到類別與剩餘數，不會預知下一份奏摺。',
+              '一般奏摺鎖定年初正常收入、軍力、人口、受惠規模、官員與科技目標；重新載入不會重抽、重扣體力或重複發放獎勵。',
+              '已呈上的奏摺可以暫離後返回，但結束本年前必須處理或明確放棄；未開啟奏摺年底自然失效，不造成懲罰。',
+              '財政收益依年初正常收入、軍事收益依年初軍力計算；成功率沿用文治／武力、長孫皇后與5%至95%防護。',
+              '民生事件顯示實際涉及人數，存檔人口仍以萬人為單位；所有支出依相同單位換算，避免早期人口規模造成不合理巨額成本。',
+              '人才事件只新增候任官員，不自動占用官職；科技事件優先推進正在研究且符合類別的項目，沒有有效目標時不允許誤付研究費。',
+              '新增10種緊急政務。王朝前兩年免疫，其後每年最多新增一件、最多同時三件；危機立即造成初始損失並跨年保留，不阻擋年結。',
+              '每場危機保存嚴重度、受影響人口、治理進度與累計支出。付費判定成功立即解除，失敗增加25%進度；第四次失敗仍會完成，全面撥款可直接解除。',
+              '未解除危機會降低對應農業、商業或一般財政收入並造成跨年人口與民心損失；農業與商業各封頂30%，總收入減益封頂40%，年度民心與人口損失另有上限。',
+              '真實敵國邦交進貢維持原本關係效果；特殊進獻只作為背景事件，不暗改外交。入侵、退休、後宮、出生與其他年度流程保持原規則。',
+              '舊版待裁定天災載入後自動轉為跨年危機並只套用一次初始損失；舊邦交進貢、人物、物品、戰線、城市及其他存檔內容完整保留。'
+          ]},
+          {version:'v1.5.7',title:'天災進貢・雲端回饋・案件分類',details:[
+              '王朝前兩年免受主動入侵；每次入侵後下一個完整年度全國休兵，同一敵國另有兩個完整年度冷卻。每年最多兩國進攻，可聯軍或分線。',
+              '邦交50時符合資格各國合計基礎入侵率28%。敵軍／估計防衛戰力比不高於1.25、1.26～1.75、高於1.75時，機率倍率為100%、80%、60%；弱國不另降機率。',
+              '估計防衛戰力採軍隊、最佳可用三軍職、目標省發展、洋務運動與挑戰修正，不預算條件式武將技能；洋務運動現於所有攻守與戰役實際把軍隊基礎戰力乘以1.5。',
+              '邦交新增七級名稱；新版戰役制一般年衰退2、經典制3，有效和親均為1，同文館與王昭君各再減1。兩種制度主動出征均邦交-20。',
+              '敵國入侵一般邦交-15；有效和親背盟合計-25並暫停保障。防守談和成功仍+5；已征服國家凍結外交。',
+              '邦交80以上的合資格國家可能主動進貢，每年最多一國；親善、親密、至交在抽中後分別有25%、40%、60%機率，可選歲幣、珍寶或與民同賀。',
+              '新增水災、旱災、蝗災、地震、疫病；前兩年不發生、無入侵時以12%判定、不連續兩年且每年最多一場。賑濟提供全力、地方辦理與永久可用的免費自救選項。',
+              '年度事件改用可存檔佇列，依入侵、天災、進貢、一般事件順序處理；重新載入不遺失或互相覆蓋。',
+              '禮部顯示邦交等級、下年入侵率、威脅比、倍率、休兵／冷卻、進貢資格及最近紀錄；朝堂顯示休兵與待辦。',
+              '舊存檔缺少新欄位時自動補為無紀錄；既有邦交、婚姻、戰線、城池、兵力、物品及人物完整保留。',
+              '雲端槽位的「立即同步」改為明確的手動流程：同步期間按鈕顯示「同步中…」並停用其他槽位操作，避免重複送出。',
+              '玩家手動同步成功後會顯示綠色「雲端槽位同步完成」通知並於3秒後自動消失；背景自動同步、登出前同步及其他內部同步不會重複跳出成功通知。',
+              '同步失敗仍保留既有紅色錯誤通知、雲端防衝突暫停與重新同步入口，不會把失敗誤顯示成完成。',
+              '軍機處案件新增「待調查、待裁決、已完成」三個分類頁籤，各自顯示件數；既有案件依保存的案件狀態自動歸類。',
+              '尚未調查與調查中的案件列入待調查；取得確切罪證或查明誣告後移入待裁決；從寬、定罪、強行判刑、冤案及昭雪結案後移入已完成。',
+              '案件在調查或裁決後離開目前分類時，畫面會自動顯示同分類的下一件案件；已完成案件仍可查看官員快照、證據、裁決與贓款資料。',
+              '正式定罪但尚有剩餘贓款的已完成案件，仍可在詳細資料中執行追繳，不會因歸檔而失去操作。',
+              '朝堂軍機處入口分別顯示待調查與待裁決件數，避免把已有證據、只差御前裁決的案件誤認為仍待調查。',
+              '本版不修改貪腐率、調查成功率、裁決效果或雲端存檔格式；既有本機、備份與雲端存檔可直接沿用。'
+          ]},
+          {version:'v1.5.6',title:'桌面自適應・挑戰總榜・年度收支預估',details:[
+              '桌面版主畫面會依瀏覽器視窗的寬度、高度、縮放比例及文字大小自動調整；1280px以上固定為對齊的三欄，中等寬度改為兩欄，玩家既有的單欄朝堂偏好仍優先保留。',
+              '頂端、資源列與朝堂共用同一個加寬容器；寬螢幕由中央朝堂獨立捲動，平板與手機改用完整頁面捲動，避免下方功能被裁切。',
+              '頂端工具與健康／體力資訊在空間不足時會分行；國庫、人口、民心、軍力與省份依寬度顯示五、三或兩欄，長數字不再被省略。',
+              '全螢幕視窗與固定底部批次操作列依視窗高度限制內容並保留捲動空間，不再遮擋名單最下方的資料或按鈕。',
+              '戶部新增可即時展開的「下次年結預算」，顯示收入、支出、收支淨額、結算後國庫、各項收入與軍隊／宮廷／俸祿／貪腐支出，以及最大支出占比。',
+              '下次年結預算明細預設收合並保留總額摘要；起居注設有最低可視高度，不再被右欄操作按鈕或較矮視窗壓縮遮擋。',
+              '朝堂的官職空缺預設收合為單一鈴鐺圖示，點擊後可查看完整空缺與任命入口；本年摘要與生死待決按鈕不再因通知數量改變而被拉長變形。',
+              '本年摘要改放在右側朝堂操作欄並維持完整寬度；不再占用戶部上方的格線列，也不會與戶部內容重疊。',
+              '挑戰模式的「挑戰功勳」改為「挑戰總榜」，未統一的挑戰局也能依戰役進度、生存時間與國家發展取得成績；在位時間前10年每年2分、第11至30年每年1分，30年後封頂。',
+              '挑戰總分＝（0～100進度分＋0～40生存分＋0～60發展分＋20統一獎勵）×（1＋挑戰積分÷27）；發展分由國庫、人口、軍力及治理四項各15分組成。',
+              '挑戰總榜依總分、完成進度、發展分、挑戰積分、較少年度與提交時間排序；25關與經典10國仍分榜，統一速通榜及在位最久榜保留。',
+              '既有25關紀錄會沿用已保存的關卡進度；經典制已統一紀錄視為10/10，未統一的舊紀錄在下次提交後補入征服進度、人口、軍力、民心及科技峰值。',
+              '年度預估與正式年結共用同一套固定收支計算；調整人口稅率、軍隊、官員、后妃、皇嗣、科技或相關特殊人物後會立即更新。預估破產時會顯示紅色警告。',
+              '預算只計入目前可確定的固定年結收支，不預測隨機事件、戰爭、退休裁決或尚未執行的臨時操作，畫面與玩法說明均明確標示。',
+              '本版不修改收入、支出、稅率、貪腐、戰爭或人物數值公式，也不改變存檔格式；既有存檔、系統偏好、朝堂單欄設定與音量設定均原樣相容。'
+          ]},
+          {version:'v1.5.5',title:'年度結算防卡死・邊疆強制應戰',details:[
+              '邊疆入侵改為年度強制階段：告急奏摺確認後必須完成全部戰線，重新讀取本機或雲端存檔也會自動回到兵部；處理完畢前不能前往其他玩法頁面，系統設定、音量、說明與存檔功能仍可使用。',
+              '兵部新增醒目的強制處理提示與剩餘戰線數；每條戰線仍可迎戰、談和或免費棄守，零兵力、無官員或銀兩不足時都保留可完成流程的出口。',
+              '讀檔、領土變動與結算前會重新清理不存在省份、重複目標、重複敵軍、失效敵軍及已非最新進度的戰役反攻；若已無有效戰線會自動解除封鎖。',
+              '修正舊版逐人退休待決可能讓「結束本年」永久停用的問題；舊資料讀取後自動轉成現行老臣告老總覽，仍可免費准退。',
+              '國庫破產門檻統一為0兩以下，與玩法說明一致；破產、民變、人口耗盡及疆土全失會優先觸發結局，不再要求先處理後宮事件或邊疆待辦。皇帝健康歸零仍先進入還魂與繼位流程。',
+              '修正負國庫時將0兩選項誤判為付不起的問題；妃嬪省親、病危救治、後宮危機、內廷簡查等免費選項在任何國庫數值下都可執行。',
+              '一般奏摺既有的免費事件保底完整保留，無法辨識的舊版宮廷待決也新增免費暫緩退路並扣民心2點，避免異常存檔阻塞年度流程。',
+              '本版不調整入侵機率、敵軍戰力、戰爭勝率、談和機率、事件費用或人物數值；不改變存檔格式，既有兵力、銀兩、官員、城池與戰爭紀錄均原樣保留。'
+          ]},
+          {version:'v1.5.4',title:'遣使談和・醒目戰果戰報',details:[
+              '敵軍入侵、聯軍防守及新版前線反攻新增戰前談和；主動出征仍可直接取消，不另外提供談和。每條戰線只能嘗試一次，聯軍視為同一條戰線。',
+              '談和可選銀300／600／1,000的薄禮、厚禮或重禮，成功率依使臣文治、忠誠、禮金、攻擊國平均邦交、聯軍數量及挑戰模式「強敵環伺」等級計算，最低10%、最高90%，畫面顯示完整加減項。',
+              '地方總督與巡撫不得離開駐地；已擔任軍職者不能出使，同一官員在一次多線危機中只能出使一條戰線。出使後直到本次危機結算前不能改任軍職。',
+              '談和成功時敵軍撤退，省份或前線保留，不損兵、不變動民心且不收防守費，各攻擊國邦交+5；失敗仍扣禮金且不能重試，必須迎戰或棄守。既有和親背盟仍須依原條件重新議和。',
+              '戰爭結果改用專屬大型戰報：大獲全勝、各級勝利、相持、戰敗、光復失土、談和及棄守以不同色彩與文字標籤顯示，並拆分勝率、兵力、傷亡、銀兩、民心、邦交、軍職及領土結果。',
+              '多線防守新增全線告捷、勝敗互見、全線失利、議和息兵及邊疆已定的整體結論，每條戰線另有獨立結果卡。手機採單欄、寬螢幕採雙欄；減少動態效果時停用戰報進場動畫。',
+              '談和成功與失敗沿用現有事件提示音，戰鬥勝敗與平手沿用既有戰果音效，不增加音訊素材。',
+              '以EBU R128重新校準三首配樂與全部八類提示音的實際響度；三首配樂在預設設定下約為-31.5～-32.1 LUFS，長提示音約為-31 LUFS，戰事、登基、上朝結果、科舉與戰果不再因原始母帶差異突然放大。',
+              '裁除開始畫面配樂約1.87秒及朝堂配樂約8.50秒的首尾近靜音空窗，重製平順循環點；非按鈕提示音加入100毫秒柔和起音，播放時配樂降至原音量45%，結束後以300毫秒恢復。按鈕聲維持立即回饋且不壓低配樂。',
+              '音效仍採單一互斥聲道，不會疊加或排隊；既有音訊開關、背景音樂／音效百分比及首次靜音設定完整保留。音訊素材manifest、檔案雜湊與剪輯紀錄同步更新為v1.5.4。',
+              '除新增談和外，不修改戰鬥勝率、九種戰果、傷亡率、戰利品、民心、敵軍強度、排行榜或人物數值。舊存檔缺少談和欄位時自動視為尚未嘗試。'
+          ]},
+          {version:'v1.5.3',title:'古典宮廷配樂・真人演奏事件音效',details:[
               '修正按鈕聲在手機觸控及部分瀏覽器落後操作的問題：滑鼠與觸控改在按下時立即播放，鍵盤於正式啟用按鈕時播放，且同一次操作不會重複發聲。',
               '按鈕聲改用預載且重複使用的專用播放器，不再為每次操作建立新播放器；音檔移除前導靜音並改為無MP3編碼起點延遲的單聲道PCM WAV，尚未載妥時會略過而不延後補播。',
               '修正連續事件、快速操作或戰果結算時多個音效同時疊加的問題；事件與按鈕音效改用單一互斥聲道，新音效會停止上一個，不排隊累積，背景音樂仍獨立播放。',
@@ -15,7 +163,7 @@
               '寬螢幕未來可在朝堂左右空白區各顯示一個直式版位；空間不足時兩側全部隱藏，改在朝堂最下方顯示單一橫幅，不壓縮遊戲內容或同時混用。',
               '一般廣告不浮動、不遮住遊戲按鈕；沒有廣告可顯示時會收起整個區域。戰爭、招募、後宮動畫及重要裁決畫面不安排廣告。',
               '朝堂外框入口改稱「御前賞賜」，獎勵式廣告只由玩家主動選擇；測試獎勵只在目前瀏覽器工作階段有效。',
-              '系統設定新增廣告與贊助說明及隱私權政策入口；廣告送審內容與音效更新都不修改存檔格式、遊戲數值、排行榜或雲端存檔。'
+              '系統設定新增廣告與贊助說明及隱私權政策入口；廣告送審內容不修改存檔格式、遊戲數值、排行榜或雲端存檔。'
           ]},
           {version:'v1.5.2',title:'開始畫面雙欄・新舊戰爭規則並行',details:[
               '開始畫面在桌機改用左右雙欄：遊戲模式、戰爭規則、年號、姓名與挑戰條件置於左側，皇帝頭像與上傳入口置於右側，充分利用原本留白的橫向空間。',
@@ -157,7 +305,7 @@
           ]},
           {version:'v1.2.7', title:'年度稅率・人口國力與募兵連動', details:[
               '地方與中央官職任命選單統一顯示姓名、年齡、文治、武力及可生效特殊技能★，原有職位排序與推薦方式不變。',
-              '新增每年一至十成的人口稅率設定，預設三成並維持原人口稅收入；稅率可在結束本年前免費調整，直接顯示預估人口稅、年度民心及人口成長影響。',
+              '新增每年一至十成的人口稅率設定，預設三成；稅率可在結束本年前免費調整，直接顯示預估人口稅、年度民心及人口成長影響。提高人口稅基數25%，並將新遊戲開局國庫提高至3,000兩。',
               '一至五成提供較低或適度的民心與人口影響；六成起標示苛稅，八成起以紅色警示嚴重懲罰。稅率只改變人口稅，不重複放大基礎撥款、地方上繳及其他收入。',
               '強徵稅賦改為每個王朝累計年只能使用一次，皇帝繼位不重置；收入沿用原公式且不受年度稅率影響，代價維持體力5、民心5。',
               '人口正式顯示於主畫面與各玩法頁，單位為萬人；年度人口基礎成長率依城市數量計算，並套用稅率造成的成長加減。人口耗盡會觸發國家崩潰結局。',
@@ -400,7 +548,7 @@
           const years=Math.max(0,Math.floor((Number(state.dynastyYear||state.year)-Number(caseRecord?.dynastyYear||state.dynastyYear||state.year))));
           const loss=Math.min(40,Math.floor(years/5)*10);
           const clue=caseRecord?.clueAvailable?20:0;
-          const special=activeSpecialConsort(state,'diao_chan')?10:0;
+          const special=scaledSpecialConsortPercent(state,'diao_chan',15);
           return {years,clue,special, simple:Math.min(95,Math.max(10,50-loss)+clue+special),full:Math.min(95,Math.max(45,85-loss)+clue+special)};
       };
       const applyLongTermPalaceConsequences=state=>{
@@ -459,16 +607,27 @@
           drawDistinctConsortName(collectConsortNames(state), source, family);
 
       const SPECIAL_CONSORTS = [
-          {id:'diao_chan',name:'貂蟬',rarity:'legendary',avatar:'🌙',age:18,fertility:86,affection:68,skillName:'閉月',skillEffect:'內廷案件簡查與徹查成功率各提高10個百分點。'},
-          {id:'wang_zhaojun',name:'王昭君',rarity:'legendary',avatar:'❄️',age:19,fertility:82,affection:66,skillName:'和親之姿',skillEffect:'所有尚未征服國家的年度邦交衰退再減少1點。'},
-          {id:'xi_shi',name:'西施',rarity:'legendary',avatar:'🌊',age:18,fertility:88,affection:65,skillName:'浣紗',skillEffect:'微服私訪的基礎體力消耗降低2點。'},
-          {id:'yang_yuhuan',name:'楊玉環',rarity:'legendary',avatar:'🌺',age:20,fertility:84,affection:70,skillName:'霓裳',skillEffect:'每年民心增加2，但宮廷年度費用增加50兩。'},
-          {id:'zhen_mi',name:'甄宓',rarity:'historical',avatar:'💠',age:19,fertility:80,affection:64,skillName:'洛神',skillEffect:'她誕下的皇嗣出生時文治+8、資質+5。'},
-          {id:'yu_ji',name:'虞姬',rarity:'historical',avatar:'🗡️',age:18,fertility:78,affection:66,skillName:'垓下情深',skillEffect:'防守戰敗或棄守造成的民心損失減少3點。'},
-          {id:'zhao_feiyan',name:'趙飛燕',rarity:'historical',avatar:'🕊️',age:18,fertility:76,affection:67,skillName:'掌中舞',skillEffect:'翻牌額外增加5好感；替她診脈少消耗1體力。'},
-          {id:'zhangsun',name:'長孫皇后',rarity:'historical',avatar:'👑',age:20,fertility:80,affection:72,skillName:'賢后',skillEffect:'冊立為皇后時，上朝事件成功率提高5個百分點。'},
-          {id:'xiaozhuang',name:'孝莊',rarity:'historical',avatar:'🦅',age:21,fertility:79,affection:70,skillName:'輔政',skillEffect:'皇位交接時百官忠誠損失減少5點。'},
-          {id:'wei_zifu',name:'衛子夫',rarity:'historical',avatar:'🎵',age:18,fertility:85,affection:65,skillName:'椒房儉德',skillEffect:'后妃與皇嗣的年度宮廷費用降低10%。'}
+          {id:'diao_chan',name:'貂蟬',rarity:'legendary',avatar:'🌙',age:18,fertility:86,affection:68,skillName:'傾國之謀',skillEffect:'上朝體力-30%；內廷簡查、徹查及官員查貪成功率各+15個百分點。'},
+          {id:'wang_zhaojun',name:'王昭君',rarity:'legendary',avatar:'❄️',age:19,fertility:82,affection:66,skillName:'昭君出塞',skillEffect:'未統一時邦交年度衰退-2、正向提升+15%、外交銀兩-15%；統一後年度民心+2。'},
+          {id:'xi_shi',name:'西施',rarity:'legendary',avatar:'🌊',age:18,fertility:88,affection:65,skillName:'沉魚之姿',skillEffect:'年度體力上限+4；微服私訪基礎體力-4。'},
+          {id:'yang_yuhuan',name:'楊玉環',rarity:'legendary',avatar:'🌺',age:20,fertility:84,affection:70,skillName:'盛世霓裳',skillEffect:'年度民心+3、正常人口稅+5%；技能啟用時宮廷年費固定+100兩。'},
+          {id:'wu_zetian',name:'武則天',rarity:'legendary',avatar:'🐉',age:20,fertility:82,affection:65,skillName:'女主臨朝',skillEffect:'特殊人才出現機率相對+50%；招募銀兩-20%；官員任命體力-30%。'},
+          {id:'lu_zhi',name:'呂雉',rarity:'legendary',avatar:'⚖️',age:21,fertility:80,affection:62,skillName:'鐵腕治國',skillEffect:'在任官員年度忠誠+5；貪腐損失-30%；俸祿-15%；年度民心-2。'},
+          {id:'hua_mulan',name:'花木蘭',rarity:'legendary',avatar:'🏹',age:20,fertility:78,affection:65,skillName:'代父從軍',skillEffect:'募兵量+30%；募兵銀兩-20%；募兵體力-20%。'},
+          {id:'li_qingzhao',name:'李清照',rarity:'legendary',avatar:'📜',age:19,fertility:80,affection:68,skillName:'易安才情',skillEffect:'皇帝年度基礎文治+5；御書房文治進修效果+20%；科技銀兩、體力-10%。'},
+          {id:'zhen_mi',name:'甄宓',rarity:'historical',avatar:'💠',age:19,fertility:80,affection:64,skillName:'洛神之裔',skillEffect:'本人懷孕機率相對+20%；親生新生皇嗣文治+8、武力+5、資質+6。'},
+          {id:'yu_ji',name:'虞姬',rarity:'historical',avatar:'🗡️',age:18,fertility:78,affection:66,skillName:'生死相隨',skillEffect:'防守戰敗與棄守民心損失-30%；年度軍隊維護費-10%。'},
+          {id:'zhao_feiyan',name:'趙飛燕',rarity:'historical',avatar:'🕊️',age:18,fertility:76,affection:67,skillName:'掌上飛燕',skillEffect:'所有妃子翻牌額外好感+5；翻牌體力-3、診脈體力-3、選秀體力-30%。'},
+          {id:'zhangsun',name:'長孫皇后',rarity:'historical',avatar:'👑',age:20,fertility:80,affection:72,skillName:'賢后輔政',skillEffect:'上朝事件成功率+6個百分點；上朝體力-20%。'},
+          {id:'xiaozhuang',name:'孝莊',rarity:'historical',avatar:'🦅',age:21,fertility:79,affection:70,skillName:'輔佐三朝',skillEffect:'現任皇儲教育效果+20%；繼位時官員忠誠損失-10。'},
+          {id:'wei_zifu',name:'衛子夫',rarity:'historical',avatar:'🎵',age:18,fertility:85,affection:65,skillName:'恭儉仁德',skillEffect:'年度宮廷費-15%；皇嗣教育銀兩-15%；妃嬪賞賜銀兩-15%。'},
+          {id:'da_qiao',name:'大喬',rarity:'historical',avatar:'🌿',age:19,fertility:84,affection:70,skillName:'國色安民',skillEffect:'正向自然人口成長+20%；年度民心+1；災害人口損失-20%。'},
+          {id:'xiao_qiao',name:'小喬',rarity:'historical',avatar:'🪡',age:18,fertility:86,affection:68,skillName:'江南錦繡',skillEffect:'正常年度地方上繳+10%；地方建設銀兩-10%。'},
+          {id:'chen_yuanyuan',name:'陳圓圓',rarity:'historical',avatar:'🪷',age:19,fertility:83,affection:67,skillName:'傾城紅顏',skillEffect:'皇帝年度基礎文治、武力各+3。'},
+          {id:'li_shishi',name:'李師師',rarity:'historical',avatar:'🎼',age:20,fertility:80,affection:66,skillName:'汴京風華',skillEffect:'微服特殊奇遇機率+3個百分點；一般微服正向銀兩、民心收益+15%；刺客機率減半。'},
+          {id:'sun_shangxiang',name:'孫尚香',rarity:'historical',avatar:'🏹',age:18,fertility:82,affection:64,skillName:'弓腰姬',skillEffect:'皇帝年度基礎武力+3；皇嗣武力教育效果+20%。'},
+          {id:'cai_wenji',name:'蔡文姬',rarity:'historical',avatar:'🎻',age:20,fertility:79,affection:67,skillName:'胡笳才情',skillEffect:'官員書院年度文治培養+30%；官員訓練名額+5。'},
+          {id:'ban_zhao',name:'班昭',rarity:'historical',avatar:'📚',age:21,fertility:78,affection:70,skillName:'史筆傳世',skillEffect:'科技銀兩、體力-10%；上朝科技奏摺進度+30%；科技全完成後年度文治+3。'}
       ];
       const SPECIAL_CONSORT_MAP=Object.fromEntries(SPECIAL_CONSORTS.map(c=>[c.id,c]));
       const allConsortRecords=state=>[
@@ -476,12 +635,77 @@
           ...(state?.historicalConsorts||[]).flatMap(group=>group.consorts||[]),
           ...(state?.deceasedConsorts||[])
       ];
-      const acquiredSpecialConsortIds=state=>new Set(allConsortRecords(state).map(c=>c.specialConsortId).filter(Boolean));
-      const activeSpecialConsort=(state,id,options={})=>(state?.consorts||[]).some(c=>
-          c.specialConsortId===id && c.alive!==false && !c.inColdPalace && Number(c.affection)>=60 &&
-          (!options.empressOnly||c.rank==='皇后'));
-      const successionLossForState=(state,heir)=>Math.max(0,successionLoss(heir)-
-          (activeSpecialConsort(state,'xiaozhuang')?5:0));
+      const acquiredSpecialConsortIds=state=>new Set([
+          ...(Array.isArray(state?.acquiredSpecialConsortIds)?state.acquiredSpecialConsortIds:[]),
+          ...allConsortRecords(state).map(c=>c.specialConsortId).filter(Boolean)
+      ].filter(id=>SPECIAL_CONSORT_MAP[id]));
+      const specialConsortPerson=(state,id)=>(state?.consorts||[]).find(c=>c.specialConsortId===id&&c.alive!==false&&!c.inColdPalace)||null;
+      const specialConsortMultiplier=(state,id)=>{
+          const person=specialConsortPerson(state,id),affection=Number(person?.affection)||0;
+          if(!person||affection<60)return 0;
+          const base=affection>=100?1:affection>=80?.75:.5;
+          return base+(person.rank==='皇后'?.25:0);
+      };
+      const activeSpecialConsort=(state,id)=>specialConsortMultiplier(state,id)>0;
+      const scaledSpecialConsortValue=(state,id,base)=>Math.round(Math.max(0,Number(base)||0)*specialConsortMultiplier(state,id));
+      const scaledSpecialConsortPercent=(state,id,base)=>Math.max(0,Number(base)||0)*specialConsortMultiplier(state,id);
+      const specialConsortEffectNow=(state,id)=>{
+          if(!activeSpecialConsort(state,id))return '目前未生效';
+          const fixed=base=>scaledSpecialConsortValue(state,id,base);
+          const percent=base=>`${Math.round(scaledSpecialConsortPercent(state,id,base)*100)/100}%`;
+          const points=base=>Math.round(scaledSpecialConsortPercent(state,id,base)*100)/100;
+          switch(id){
+              case 'diao_chan':return `上朝體力-${percent(30)}；內廷與官員查貪成功率+${points(15)}個百分點`;
+              case 'wang_zhaojun':return allForeignStatesConquered(state)?`年度民心+${fixed(2)}`:`邦交年度衰退-${fixed(2)}；正向提升+${percent(15)}；外交銀兩-${percent(15)}`;
+              case 'xi_shi':return `年度體力上限+${fixed(4)}；微服基礎體力-${fixed(4)}`;
+              case 'yang_yuhuan':return `年度民心+${fixed(3)}；人口稅+${percent(5)}；固定宮廷費+100兩`;
+              case 'wu_zetian':return `特殊人才相對機率+${percent(50)}；招募銀兩-${percent(20)}；官員任命體力-${percent(30)}`;
+              case 'lu_zhi':return `官員年度忠誠+${fixed(5)}；貪腐損失-${percent(30)}；俸祿-${percent(15)}；年度民心-${fixed(2)}`;
+              case 'hua_mulan':return `募兵量+${percent(30)}；銀兩-${percent(20)}；體力-${percent(20)}`;
+              case 'li_qingzhao':return `年度基礎文治+${Math.round(scaledSpecialConsortPercent(state,id,5)*100)/100}（依能力遞減）；御書房文治+${percent(20)}；科技銀兩與體力-${percent(10)}`;
+              case 'zhen_mi':return `本人懷孕相對機率+${percent(20)}；親生新生皇嗣文治+${fixed(8)}、武力+${fixed(5)}、資質+${fixed(6)}`;
+              case 'yu_ji':return `防守戰敗與棄守民心損失-${percent(30)}；軍隊維護費-${percent(10)}`;
+              case 'zhao_feiyan':return `翻牌額外好感+${fixed(5)}；翻牌與診脈體力-${fixed(3)}；選秀體力-${percent(30)}`;
+              case 'zhangsun':return `上朝事件成功率+${points(6)}個百分點；體力-${percent(20)}`;
+              case 'xiaozhuang':return `皇儲教育+${percent(20)}；繼位忠誠損失-${fixed(10)}`;
+              case 'wei_zifu':return `妃嬪與皇嗣宮廷費-${percent(15)}；皇嗣教育銀兩-${percent(15)}；妃嬪賞賜銀兩-${percent(15)}`;
+              case 'da_qiao':return `正向自然人口成長+${percent(20)}；年度民心+${fixed(1)}；災害人口損失-${percent(20)}`;
+              case 'xiao_qiao':return `地方上繳+${percent(10)}；地方建設銀兩-${percent(10)}`;
+              case 'chen_yuanyuan':return `年度基礎文治與武力各+${Math.round(scaledSpecialConsortPercent(state,id,3)*100)/100}（依能力遞減）`;
+              case 'li_shishi':return `特殊奇遇機率+${points(3)}個百分點；一般微服正向銀兩與民心+${percent(15)}；刺客機率-${percent(50)}`;
+              case 'sun_shangxiang':return `年度基礎武力+${Math.round(scaledSpecialConsortPercent(state,id,3)*100)/100}（依能力遞減）；皇嗣武力教育+${percent(20)}`;
+              case 'cai_wenji':return `官員書院文治培養+${percent(30)}；訓練名額+${Math.round(5*specialConsortMultiplier(state,id))}`;
+              case 'ban_zhao':return (TECHNOLOGIES.every(tech=>(state?.unlockedTechs||[]).includes(tech.id))?
+                  `年度基礎文治+${Math.round(scaledSpecialConsortPercent(state,id,3)*100)/100}（依能力遞減）`:
+                  `科技銀兩與體力-${percent(10)}；科技奏摺進度+${percent(30)}`);
+              default:return '目前生效';
+          }
+      };
+      const specialConsortReducedCost=(state,base,discountIds=[])=>{
+          const amount=Math.max(0,Number(base)||0);
+          if(!amount)return 0;
+          const discounted=discountIds.reduce((value,[id,percent])=>value*(1-scaledSpecialConsortPercent(state,id,percent)/100),amount);
+          return Math.max(1,Math.floor(discounted));
+      };
+      const allForeignStatesConquered=state=>(state?.conqueredEnemies||[]).length>=ENEMIES.length;
+      const diplomaticSilverCost=(state,base)=>allForeignStatesConquered(state)?Math.max(0,Number(base)||0):
+          specialConsortReducedCost(state,base,[['wang_zhaojun',15]]);
+      const specialEmperorDecay=ability=>ability<=120?1:ability<=150?.8:ability<=180?.6:ability<=200?.4:ability<=250?.2:.1;
+      const applySpecialEmperorGain=(state,ability,baseGain,fractionKey)=>{
+          const raw=Math.max(0,Number(baseGain)||0)*specialEmperorDecay(ability)+Math.max(0,Number(state?.[fractionKey])||0);
+          const gain=Math.floor(raw+1e-9);
+          return {ability:ability+gain,fraction:raw-gain,gain};
+      };
+      const specialEmperorAnnualGrowth=(state,civil,military)=>{
+          const civilBase=scaledSpecialConsortPercent(state,'li_qingzhao',5)+scaledSpecialConsortPercent(state,'chen_yuanyuan',3)+
+              (TECHNOLOGIES.every(tech=>(state?.unlockedTechs||[]).includes(tech.id))?scaledSpecialConsortPercent(state,'ban_zhao',3):0);
+          const militaryBase=scaledSpecialConsortPercent(state,'chen_yuanyuan',3)+scaledSpecialConsortPercent(state,'sun_shangxiang',3);
+          const c=applySpecialEmperorGain(state,civil,civilBase,'specialCivilFraction');
+          const m=applySpecialEmperorGain(state,military,militaryBase,'specialMilitaryFraction');
+          return {civil:c.ability,military:m.ability,specialCivilFraction:c.fraction,specialMilitaryFraction:m.fraction,civilGain:c.gain,militaryGain:m.gain};
+      };
+      const courtSpecialChanceBonus=state=>(appointedSpecialId(state,'primeMinister')==='zhang_liang'?5:0)+scaledSpecialConsortPercent(state,'zhangsun',6);
+      const successionLossForState=(state,heir)=>Math.max(0,successionLoss(heir)-scaledSpecialConsortValue(state,'xiaozhuang',10));
       const specialConsortStatus=(state,id)=>{
           const current=(state?.consorts||[]).find(c=>c.specialConsortId===id);
           if(current)return {status:'current',label:current.inColdPalace?'冷宮中':'現任后妃',person:current};
@@ -489,24 +713,38 @@
           if(deceased)return {status:'dead',label:'已故',person:deceased};
           const historical=(state?.historicalConsorts||[]).flatMap(g=>g.consorts||[]).find(c=>c.specialConsortId===id);
           if(historical)return {status:'historical',label:'歷代后妃',person:historical};
+          if(acquiredSpecialConsortIds(state).has(id))return {status:'historical',label:'曾納入後宮',person:null};
           return {status:'unknown',label:'尚未相遇',person:null};
+      };
+      const specialConsortDrawOdds=state=>{
+          const acquired=acquiredSpecialConsortIds(state);
+          const legendary=SPECIAL_CONSORTS.some(person=>person.rarity==='legendary'&&!acquired.has(person.id));
+          const historical=SPECIAL_CONSORTS.some(person=>person.rarity==='historical'&&!acquired.has(person.id));
+          const pity=Math.max(0,Math.min(6,Math.floor(Number(state?.beautyPity)||0)));
+          if(!legendary&&!historical)return {legendary:0,historical:0,ordinary:100,pity,finished:true};
+          if(pity===6)return {legendary:legendary?(historical?30:100):0,historical:historical?(legendary?70:100):0,ordinary:0,pity,finished:false};
+          return {legendary:legendary?(historical?4:20):0,historical:historical?(legendary?16:20):0,ordinary:80,pity,finished:false};
       };
       const drawConsortCandidate=(state,source='folk',random=Math.random)=>{
           const acquired=acquiredSpecialConsortIds(state);
           const remaining=SPECIAL_CONSORTS.filter(c=>!acquired.has(c.id));
-          const pity=Math.max(0,Math.min(7,Math.floor(Number(state?.beautyPity)||0)));
+          const pity=Math.max(0,Math.min(6,Math.floor(Number(state?.beautyPity)||0)));
           let pool=[];
-          if(remaining.length&&pity>=7)pool=remaining;
-          else if(remaining.length){
+          if(remaining.length&&pity>=6){
+              const legendary=remaining.filter(c=>c.rarity==='legendary');
+              const historical=remaining.filter(c=>c.rarity==='historical');
+              pool=!historical.length?legendary:!legendary.length?historical:random()<.30?legendary:historical;
+          }else if(remaining.length){
               const roll=random();
-              const rarity=roll<.02?'legendary':roll<.10?'historical':null;
-              if(rarity)pool=remaining.filter(c=>c.rarity===rarity);
+              const legendary=remaining.filter(c=>c.rarity==='legendary');
+              const historical=remaining.filter(c=>c.rarity==='historical');
+              if(roll<.20)pool=!historical.length?legendary:!legendary.length?historical:roll<.04?legendary:historical;
           }
           if(pool.length){
               const special=pool[Math.floor(random()*pool.length)];
               return {...special,specialConsortId:special.id,source,nextBeautyPity:0};
           }
-          return {name:generateConsortName(state,source),source,rarity:'ordinary',nextBeautyPity:remaining.length?Math.min(7,pity+1):0};
+          return {name:generateConsortName(state,source),source,rarity:'ordinary',nextBeautyPity:remaining.length?Math.min(6,pity+1):0};
       };
       const consortFromCandidate=(candidate,bio,ordinaryAffection=50)=>{
           const special=candidate?.specialConsortId&&SPECIAL_CONSORT_MAP[candidate.specialConsortId];
@@ -568,6 +806,7 @@
         { id:'america', name: '美利堅', strength: 1600, loot: 3000, aggression:1 },
       ];
       const CAMPAIGN_RULES_VERSION=1;
+      const SPECIAL_CONSORT_RULES_VERSION=1;
       // v1.5.1 上線前建立的王朝原本只有10國單戰；v1.5.1 曾誤把它們寫成戰役制。
       const CAMPAIGN_RULES_INTRODUCED_AT=1795936543000;
       const dynastyCreatedAt=state=>{
@@ -650,10 +889,15 @@
           ?campaignEnemyComplete(state,enemy)
           :(state.conqueredEnemies||[]).some(value=>Number(value)===index)||hasEnemyHomeland(state,enemy.name);
       const DIPLOMACY_GIFTS = [
-          {silver:200,relation:5,label:'薄禮'},
-          {silver:500,relation:12,label:'厚禮'},
-          {silver:1000,relation:20,label:'國禮'}
+          {silver:200,relation:8,label:'薄禮'},
+          {silver:500,relation:15,label:'厚禮'},
+          {silver:1000,relation:24,label:'國禮'}
       ];
+      const DEFENSE_PEACE_OFFERS = Object.freeze([
+          {silver:300,bonus:5,label:'薄禮'},
+          {silver:600,bonus:15,label:'厚禮'},
+          {silver:1000,bonus:30,label:'重禮'}
+      ]);
       const COALITION_RATIOS=[1,.7,.5,.3];
       const normalizeBattleLines = (raw,provinces=null) => {
           const validProvinceMap=Array.isArray(provinces)
@@ -668,14 +912,23 @@
               const enemy=enemyById(attacker?.enemyId)||ENEMIES.find(item=>item.name===attacker?.name)||ENEMIES[0];
               const strength=Math.max(1,Number(attacker?.strength)||enemy.strength);
               const ratio=Number.isFinite(Number(attacker?.ratio))?Number(attacker.ratio):(COALITION_RATIOS[rank]??.2);
-              return {...attacker,enemyId:enemy.id,name:attacker?.name||enemy.name,strength,ratio,contribution:Math.round(strength*ratio)};
+              const invasionPowerMultiplier=Math.max(.5,Math.min(1,Number(attacker?.invasionPowerMultiplier)||1));
+              return {...attacker,enemyId:enemy.id,name:attacker?.name||enemy.name,strength,ratio,invasionPowerMultiplier,contribution:Math.round(strength*ratio*invasionPowerMultiplier)};
           });
           if(!attackers.length)return;
+          const peaceAttempted=!!line?.peaceAttempted;
           const normalized={...line,kind:isCampaign?'campaign':'province',id:line?.id||royalNewId(`battle_line_${lineIndex}`),provinceId:isCampaign?null:provinceId,
               campaignEnemyId:isCampaign?campaignStage.enemyId:null,campaignStageId:isCampaign?campaignStage.id:null,attackers,
-              coalitionStrength:Math.max(1,Math.round(attackers.reduce((sum,item)=>sum+item.strength*item.ratio,0))||Number(line?.coalitionStrength)||1),
+              coalitionStrength:Math.max(1,Math.round(attackers.reduce((sum,item)=>sum+item.strength*item.ratio*item.invasionPowerMultiplier,0))||Number(line?.coalitionStrength)||1),
               assignedTroops:Math.max(0,Number(line?.assignedTroops)||0),commanderId:line?.commanderId??null,
-              viceId:line?.viceId??null,strategistId:line?.strategistId??null,abandon:!!line?.abandon};
+              viceId:line?.viceId??null,strategistId:line?.strategistId??null,abandon:!!line?.abandon,
+              peaceAttempted,peaceSucceeded:peaceAttempted&&!!line?.peaceSucceeded,
+              peaceEnvoyId:line?.peaceEnvoyId??null,peaceEnvoyName:String(line?.peaceEnvoyName||''),
+              peaceSilver:peaceAttempted?Math.max(0,Math.floor(Number(line?.peaceSilver)||0)):
+                  DEFENSE_PEACE_OFFERS.some(offer=>offer.silver===Number(line?.peaceSilver))?Number(line.peaceSilver):300,
+              peaceOfferSilver:DEFENSE_PEACE_OFFERS.some(offer=>offer.silver===Number(line?.peaceOfferSilver))?Number(line.peaceOfferSilver):
+                  DEFENSE_PEACE_OFFERS.some(offer=>offer.silver===Number(line?.peaceSilver))?Number(line.peaceSilver):300,
+              peaceChance:Math.max(0,Math.min(100,Math.round(Number(line?.peaceChance)||0)))};
           const key=isCampaign?`campaign:${campaignStage.enemyId}`:`province:${String(provinceId)}`,existing=grouped.get(key);
           if(!existing){grouped.set(key,{...normalized,_merged:false});return;}
           grouped.set(key,{...existing,_merged:true,attackers:[...existing.attackers,...normalized.attackers]});
@@ -694,17 +947,74 @@
               const province=line.kind==='campaign'?null:validProvinceMap?.get(String(line.provinceId));
               const merged=!!line._merged;
               const {_merged,...clean}=line;
+              const peaceSucceeded=!merged&&!!line.peaceSucceeded;
               return {...clean,provinceName:campaignStage?`前線・${campaignStage.name}`:(province?.name||line.provinceName),attackers,
                   coalitionStrength:Math.max(1,Math.round(attackers.reduce((sum,item)=>sum+item.contribution,0))),
-                  assignedTroops:merged?0:line.assignedTroops,commanderId:merged?null:line.commanderId,
-                  viceId:merged?null:line.viceId,strategistId:merged?null:line.strategistId,abandon:merged?false:line.abandon};
+                  assignedTroops:merged||peaceSucceeded?0:line.assignedTroops,commanderId:merged||peaceSucceeded?null:line.commanderId,
+                  viceId:merged||peaceSucceeded?null:line.viceId,strategistId:merged||peaceSucceeded?null:line.strategistId,
+                  abandon:merged||peaceSucceeded?false:line.abandon,peaceAttempted:merged?false:line.peaceAttempted,
+                  peaceSucceeded,peaceEnvoyId:merged?null:line.peaceEnvoyId,peaceEnvoyName:merged?'':line.peaceEnvoyName,
+                  peaceSilver:merged?300:line.peaceSilver,peaceOfferSilver:merged?300:line.peaceOfferSilver,
+                  peaceChance:merged?0:line.peaceChance};
           });
       };
-      const initialEnemyDiplomacy = () => Object.fromEntries(ENEMIES.map(enemy=>[enemy.id,{relation:50,lastGiftYear:null}]));
+      // 強制防守前統一清理舊存檔與中斷結算留下的失效戰線，避免玩家被困在無法完成的兵部畫面。
+      const sanitizePendingBattleLines = (raw,state) => normalizeBattleLines(raw,state?.provinces).filter(line=>{
+          if(line.kind!=='campaign')return true;
+          if(!usesCampaignRules(state))return false;
+          const latest=campaignLastClearedStage(state,line.campaignEnemyId);
+          return !!latest&&latest.id===line.campaignStageId;
+      });
+      const initialEnemyDiplomacy = () => Object.fromEntries(ENEMIES.map(enemy=>[enemy.id,{relation:50,lastGiftYear:null,lastInvasionYear:null,lastTributeYear:null,invasionCooldownUntilYear:null,nextInvasionPowerReduction:0}]));
       const normalizeEnemyDiplomacy = raw => Object.fromEntries(ENEMIES.map(enemy=>{
           const saved=raw&&raw[enemy.id]||{};
-          return [enemy.id,{relation:Math.max(0,Math.min(100,Number.isFinite(Number(saved.relation))?Number(saved.relation):50)),lastGiftYear:saved.lastGiftYear??null}];
+          const yearOrNull=value=>value!=null&&Number.isFinite(Number(value))?Number(value):null;
+          return [enemy.id,{relation:Math.max(0,Math.min(100,Number.isFinite(Number(saved.relation))?Number(saved.relation):50)),
+              lastGiftYear:yearOrNull(saved.lastGiftYear),lastInvasionYear:yearOrNull(saved.lastInvasionYear),lastTributeYear:yearOrNull(saved.lastTributeYear),
+              invasionCooldownUntilYear:yearOrNull(saved.invasionCooldownUntilYear),nextInvasionPowerReduction:Math.max(0,Math.min(.5,Number(saved.nextInvasionPowerReduction)||0))}];
       }));
+      const enemyInvasionCooldownUntil=record=>Math.max(Number(record?.lastInvasionYear)||-Infinity,(Number(record?.lastInvasionYear)||-Infinity)+2,Number(record?.invasionCooldownUntilYear)||-Infinity);
+      const diplomacyRelationTier=relation=>{const value=Math.max(0,Math.min(100,Number(relation)||0));return value>=100?'至交':value>=90?'親密':value>=80?'親善':value>=60?'友好':value>=40?'普通':value>=20?'緊張':'敵對';};
+      const diplomacyAnnualDecay=(state,marriageProtected=false)=>{
+          const base=marriageProtected?1:(usesCampaignRules(state)?2:3);
+          const reduction=((state.unlockedTechs||[]).includes('translation_school')?1:0)+
+              (allForeignStatesConquered(state)?0:scaledSpecialConsortValue(state,'wang_zhaojun',2));
+          return Math.max(0,base-reduction);
+      };
+      const positiveDiplomacyGain=(state,base)=>Math.max(0,Math.round((Number(base)||0)*
+          (1+(allForeignStatesConquered(state)?0:scaledSpecialConsortPercent(state,'wang_zhaojun',15))/100)));
+      const defensePeaceBreakdown=(state,line,minister,offerSilver)=>{
+          const offer=DEFENSE_PEACE_OFFERS.find(item=>item.silver===Number(offerSilver))||DEFENSE_PEACE_OFFERS[0];
+          const civilBonus=Math.floor(Math.max(0,Number(minister?.civil)||0)*.35);
+          const loyaltyBonus=Math.floor(Math.max(0,Number(minister?.loyalty)||0)*.10);
+          const diplomacy=normalizeEnemyDiplomacy(state?.enemyDiplomacy);
+          const relations=(line?.attackers||[]).map(attacker=>Number(diplomacy[attacker.enemyId]?.relation??50));
+          const averageRelation=relations.length?Math.round(relations.reduce((sum,value)=>sum+value,0)/relations.length):50;
+          const relationBonus=Math.max(-10,Math.min(10,Math.round((averageRelation-50)/5)));
+          const coalitionPenalty=Math.max(0,((line?.attackers||[]).length-1)*10);
+          const challengePenalty=Math.max(0,challengeRank(state,'enemyPower')*5);
+          const chance=Math.max(10,Math.min(90,10+civilBonus+loyaltyBonus+offer.bonus+relationBonus-coalitionPenalty-challengePenalty));
+          return {chance,offer,civilBonus,loyaltyBonus,averageRelation,relationBonus,coalitionPenalty,challengePenalty};
+      };
+      const WAR_RESULT_PRESENTATIONS=Object.freeze({
+          glorious:{headline:'大獲全勝',badge:'勝利',icon:'🏆',panel:'from-amber-100 to-red-100 border-amber-500',accent:'text-red-900'},
+          major_win:{headline:'大勝敵軍',badge:'勝利',icon:'⚔️',panel:'from-emerald-100 to-amber-50 border-emerald-600',accent:'text-emerald-900'},
+          win:{headline:'勝利',badge:'勝利',icon:'✅',panel:'from-emerald-50 to-white border-emerald-500',accent:'text-emerald-900'},
+          narrow_win:{headline:'險勝',badge:'勝利',icon:'🛡️',panel:'from-amber-50 to-white border-amber-500',accent:'text-amber-900'},
+          costly_win:{headline:'慘勝',badge:'勝利',icon:'🩸',panel:'from-orange-50 to-red-50 border-orange-500',accent:'text-orange-900'},
+          draw:{headline:'兩軍相持',badge:'平手',icon:'⚖️',panel:'from-slate-100 to-blue-50 border-slate-500',accent:'text-slate-900'},
+          defeat:{headline:'戰敗',badge:'敗北',icon:'⚠️',panel:'from-red-50 to-white border-red-500',accent:'text-red-900'},
+          rout:{headline:'全軍潰敗',badge:'敗北',icon:'🏳️',panel:'from-red-100 to-stone-100 border-red-700',accent:'text-red-950'},
+          crushing_defeat:{headline:'慘敗',badge:'敗北',icon:'☠️',panel:'from-stone-200 to-red-100 border-stone-800',accent:'text-stone-950'},
+          recovery:{headline:'光復失土',badge:'勝利',icon:'🏯',panel:'from-emerald-100 to-amber-50 border-amber-600',accent:'text-emerald-950'},
+          peace:{headline:'談和息兵',badge:'談和',icon:'🤝',panel:'from-cyan-50 to-emerald-50 border-cyan-600',accent:'text-cyan-950'},
+          abandon:{headline:'主動棄守',badge:'棄守',icon:'🚪',panel:'from-stone-100 to-white border-stone-500',accent:'text-stone-900'},
+          mixed:{headline:'勝敗互見',badge:'多線戰報',icon:'📜',panel:'from-amber-50 to-red-50 border-amber-700',accent:'text-stone-950'},
+          all_win:{headline:'全線告捷',badge:'多線勝利',icon:'🏆',panel:'from-amber-100 to-emerald-50 border-amber-600',accent:'text-red-900'},
+          all_loss:{headline:'全線失利',badge:'多線敗北',icon:'🏳️',panel:'from-red-100 to-stone-100 border-red-800',accent:'text-red-950'},
+          secured:{headline:'邊疆已定',badge:'勝利／談和',icon:'🕊️',panel:'from-emerald-50 to-cyan-50 border-emerald-600',accent:'text-emerald-950'}
+      });
+      const warResultPresentation=(key,kind='draw')=>WAR_RESULT_PRESENTATIONS[key]||WAR_RESULT_PRESENTATIONS[kind==='win'?'win':kind==='loss'?'defeat':'draw'];
       const enemyById = id => ENEMIES.find(enemy=>enemy.id===id);
       const dynastyEnemyGrowth = year => {
           const y=Math.max(1,Math.floor(Number(year)||1));
@@ -719,15 +1029,70 @@
           return Math.max(-.15,Math.min(.15,(armyRatio*.5+landRatio*.35+moneyRatio*.15-1)*.15));
       };
       const enemyActualStrength = (enemy,state,year) => Math.max(1,Math.round((enemy.strength+dynastyEnemyGrowth(year))*(1+playerResourceModifier(state,year))));
+      const armyBasePowerMultiplier=state=>(state?.unlockedTechs||[]).includes('western_movement')?1.5:1;
+      const armyDefensePowerMultiplier=state=>armyBasePowerMultiplier(state)*((state?.unlockedTechs||[]).includes('frontier_defense')?1.15:1);
+      const guanYuMoralePowerBonus=state=>{const value=Number(state?.stability)||0;return value>=100?10:value>=90?8:value>=80?6:value>=70?4:value>=60?2:0;};
+      const hanXinTroopPowerBonus=(ourTroops,enemyTroops)=>{
+          const ours=Math.max(0,Number(ourTroops)||0),enemy=Math.max(0,Number(enemyTroops)||0);
+          if(!enemy||ours<enemy)return 0;
+          const ratio=ours/enemy;
+          return ratio>=2?15:ratio>=1.5?10:5;
+      };
+      const battleLineEnemyTroops=line=>(line?.attackers||[]).reduce((sum,attacker)=>sum+Math.max(0,Number(attacker.strength)||0),0)||Math.max(0,Number(line?.coalitionStrength)||0);
+      const battlePlayerSpecialPowerBonus=(state,commander,strategist,ourTroops,enemyTroops)=>Math.min(60,
+          (commander?.specialId==='lu_bu'?18:0)+(commander?.specialId==='guan_yu'?guanYuMoralePowerBonus(state):0)+
+          (commander?.specialId==='han_xin'||strategist?.specialId==='han_xin'?hanXinTroopPowerBonus(ourTroops,enemyTroops):0));
+      const battleEnemyPowerReduction=(mode,commander,vice,strategist,ourTroops,enemyTroops)=>Math.min(50,
+          (vice?.specialId==='zhang_fei'?10:0)+(strategist?.specialId==='sun_wu'?10:0)+
+          (mode==='ATTACK'&&commander?.specialId==='bai_qi'?15:0)+
+          (strategist?.specialId==='zhou_yu'&&Number(ourTroops)<Number(enemyTroops)?15:0));
+      const battleLossMultiplier=(mode,outcomeKind,vice)=>1-Math.min(60,
+          (outcomeKind==='loss'&&vice?.specialId==='zhao_yun'?25:0)+(mode==='ATTACK'&&vice?.specialId==='xu_da'?15:0))/100;
+      const defenseMoraleWithSkills=(state,rawMorale,vice,{abandon=false}={})=>{
+          let morale=Number(rawMorale)||0;
+          if(morale<0){const year=Number(state?.dynastyYear)||1;morale=Math.round(morale*(year<=5?.5:year<=10?.75:1));}
+          if(morale<0){const reduction=Math.min(80,scaledSpecialConsortPercent(state,'yu_ji',30));morale=Math.min(0,Math.round(morale*(1-reduction/100)));}
+          if(morale<0&&!abandon&&vice?.specialId==='guo_ziyi')morale=Math.min(0,morale+5);
+          if(morale>0&&vice?.specialId==='guo_ziyi')morale+=3;
+          return morale;
+      };
+      const estimatedDefensePower=(state,province=null)=>{
+          const localIds=new Set((state?.provinces||[]).flatMap(item=>(item.officials||[]).filter(Boolean).map(String)));
+          const available=(state?.ministers||[]).filter(minister=>!localIds.has(String(minister.id)));
+          const takeBest=(list,score)=>list.slice().sort((a,b)=>score(b)-score(a))[0]||{id:null,civil:0,military:0};
+          const commander=takeBest(available,item=>Number(item.military)||0);
+          const afterCommander=available.filter(item=>String(item.id)!==String(commander.id));
+          const vice=takeBest(afterCommander,item=>Number(item.military)||0);
+          const afterVice=afterCommander.filter(item=>String(item.id)!==String(vice.id));
+          const strategist=takeBest(afterVice,item=>(Number(item.civil)||0)+(Number(item.military)||0));
+          const raw=(Number(commander.military)||0)*1.2+(Number(vice.military)||0)*.8+
+              ((Number(strategist.civil)||0)+(Number(strategist.military)||0))*.5;
+          const fallbackDevelopment=(state?.provinces||[]).length?(state.provinces.reduce((sum,item)=>sum+(Number(item.development)||0),0)/state.provinces.length):0;
+          const development=Number(province?.development??fallbackDevelopment)||0;
+          const defenseBonus=Math.min(.3,Math.max(0,development)/400);
+          const power=Math.floor(Math.max(0,Number(state?.army)||0)*armyDefensePowerMultiplier(state)*(1+raw/100)*(1+defenseBonus)*challengePlayerPowerMultiplier(state));
+          return {power,raw,defenseBonus,commander,vice,strategist};
+      };
+      const invasionPowerModifier=ratio=>ratio>1.75?.6:ratio>1.25?.8:1;
       const relationMultiplier = relation => Math.pow(Math.max(0,(100-Math.max(0,Math.min(100,Number(relation)||0)))/50),1.064);
-      const enemyInvasionChance = (enemy,state,eligibleEnemies) => {
+      const enemyInvasionBreakdown = (enemy,state,eligibleEnemies,targetYear=state?.dynastyYear,province=null) => {
+          const year=Math.max(1,Number(targetYear)||1);
           const diplomacy=normalizeEnemyDiplomacy(state.enemyDiplomacy)[enemy.id];
           const marriage=(state.royalMarriages||[]).find(m=>m.kind==='foreign'&&m.enemyId===enemy.id&&m.status==='active');
           const totalWeight=Math.max(1,(eligibleEnemies||[]).reduce((sum,item)=>sum+(Number(item.aggression)||1),0));
           const marriageMultiplier=marriage&&!marriage.protectionSuspended ? .5 : 1;
           const exponent=(Number(enemy.aggression)||1)*relationMultiplier(diplomacy.relation)*marriageMultiplier/totalWeight;
-          return Math.max(0,Math.min(.95,1-Math.pow(1-.35,exponent)));
+          const rawChance=Math.max(0,Math.min(.95,1-Math.pow(1-.28,exponent)));
+          const baseEnemyPower=enemyActualStrength(enemy,state,year),enemyPower=baseEnemyPower*challengeEnemyPowerMultiplier(state),defense=estimatedDefensePower(state,province);
+          const threatRatio=enemyPower/Math.max(1,defense.power),powerModifier=invasionPowerModifier(threatRatio);
+          const openingProtection=year<=2;
+          const nationalTruce=state.lastNationalInvasionYear!=null&&year<=Number(state.lastNationalInvasionYear)+1;
+          const cooldownUntil=enemyInvasionCooldownUntil(diplomacy),enemyCooldown=year<=cooldownUntil;
+          const sunWuMultiplier=appointedSpecialId(state,'warMinister')==='sun_wu'?.9:1;
+          const chance=openingProtection||nationalTruce||enemyCooldown?0:Math.max(0,Math.min(.95,rawChance*powerModifier*sunWuMultiplier));
+          return {chance,rawChance,powerModifier,sunWuMultiplier,threatRatio,enemyPower,baseEnemyPower,defensePower:defense.power,openingProtection,nationalTruce,enemyCooldown,cooldownUntil,marriageMultiplier};
       };
+      const enemyInvasionChance = (enemy,state,eligibleEnemies,targetYear=state?.dynastyYear,province=null) => enemyInvasionBreakdown(enemy,state,eligibleEnemies,targetYear,province).chance;
       const battleOutcome = (winRate,random=Math.random) => {
           const rate=Math.max(0,Math.min(95,Number(winRate)||0));
           if(random()*100<rate){
@@ -757,57 +1122,60 @@
           ENEMIES.forEach((enemy,index)=>{
               if(warEnemyDefeated(campaignState,enemy,index))return;
               const protectedMarriage=marriages.find(m=>m.kind==='foreign'&&m.enemyId===enemy.id&&m.status==='active'&&!m.protectionSuspended);
-              const decayReduction=((sourceState.unlockedTechs||[]).includes('translation_school')?1:0)+
-                  (activeSpecialConsort(sourceState,'wang_zhaojun')?1:0);
-              const baseDecay=campaignMode?(protectedMarriage?1:3):(protectedMarriage?2:5);
-              diplomacy[enemy.id]={...diplomacy[enemy.id],relation:Math.max(0,diplomacy[enemy.id].relation-Math.max(0,baseDecay-decayReduction))};
+              const decay=diplomacyAnnualDecay(sourceState,!!protectedMarriage);
+              diplomacy[enemy.id]={...diplomacy[enemy.id],relation:Math.max(0,diplomacy[enemy.id].relation-decay)};
           });
           const threshold=150+targetYear*40;
           const eligible=ENEMIES.filter((enemy,index)=>enemy.strength<=threshold&&!warEnemyDefeated(campaignState,enemy,index));
+          const chanceEligible=eligible.filter(enemy=>targetYear>enemyInvasionCooldownUntil(diplomacy[enemy.id]));
           const temp=normalizeCampaignState({...sourceState,enemyDiplomacy:diplomacy,royalMarriages:marriages});
           const attacks=[];
-          if((sourceState.provinces||[]).length)eligible.forEach(enemy=>{
-              const chance=enemyInvasionChance(enemy,temp,eligible);
-              if(random()>=chance)return;
-              const province=sourceState.provinces[Math.floor(random()*sourceState.provinces.length)];
-              const strength=enemyActualStrength(enemy,temp,targetYear);
-              attacks.push({enemyId:enemy.id,name:enemy.name,strength,chance,provinceId:province.id,provinceName:province.name});
+          const recordInvasion=enemy=>{
               const marriage=marriages.find(m=>m.kind==='foreign'&&m.enemyId===enemy.id&&m.status==='active'&&!m.protectionSuspended);
               if(marriage){
                   marriages=marriages.map(m=>m.id===marriage.id?{...m,status:'suspended',protectionSuspended:true,breachedAtDynastyYear:targetYear}:m);
-                  diplomacy[enemy.id]={...diplomacy[enemy.id],relation:Math.max(0,diplomacy[enemy.id].relation-25)};
-              }
-          });
+                  diplomacy[enemy.id]={...diplomacy[enemy.id],relation:Math.max(0,diplomacy[enemy.id].relation-25),lastInvasionYear:targetYear,nextInvasionPowerReduction:0};
+              }else diplomacy[enemy.id]={...diplomacy[enemy.id],relation:Math.max(0,diplomacy[enemy.id].relation-15),lastInvasionYear:targetYear,nextInvasionPowerReduction:0};
+          };
+          const shuffled=chanceEligible.slice();
+          for(let index=shuffled.length-1;index>0;index--){const swap=Math.floor(random()*(index+1));[shuffled[index],shuffled[swap]]=[shuffled[swap],shuffled[index]];}
+          if((sourceState.provinces||[]).length)for(const enemy of shuffled){
+              if(attacks.length>=2)break;
+              const province=sourceState.provinces[Math.floor(random()*sourceState.provinces.length)];
+              const detail=enemyInvasionBreakdown(enemy,temp,chanceEligible,targetYear,province);
+              if(random()>=detail.chance)continue;
+              const invasionPowerMultiplier=1-Math.max(0,Number(diplomacy[enemy.id]?.nextInvasionPowerReduction)||0);
+              attacks.push({enemyId:enemy.id,name:enemy.name,strength:detail.baseEnemyPower,invasionPowerMultiplier,chance:detail.chance,
+                  threatRatio:detail.threatRatio,powerModifier:detail.powerModifier,provinceId:province.id,provinceName:province.name});
+              recordInvasion(enemy);
+          }
           const grouped=new Map();
           attacks.forEach(attack=>{const key=String(attack.provinceId);if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(attack);});
           const lines=[...grouped.values()].map((items,index)=>{
               const attackers=items.slice().sort((a,b)=>b.strength-a.strength||ENEMIES.findIndex(e=>e.id===a.enemyId)-ENEMIES.findIndex(e=>e.id===b.enemyId));
               let coalition=0;
-              const detailed=attackers.map((attacker,rank)=>{const ratio=COALITION_RATIOS[rank]??.2;const contribution=attacker.strength*ratio;coalition+=contribution;return {...attacker,ratio,contribution:Math.round(contribution)};});
+              const detailed=attackers.map((attacker,rank)=>{const ratio=COALITION_RATIOS[rank]??.2,powerMultiplier=Math.max(.5,Math.min(1,Number(attacker.invasionPowerMultiplier)||1));const contribution=attacker.strength*ratio*powerMultiplier;coalition+=contribution;return {...attacker,ratio,invasionPowerMultiplier:powerMultiplier,contribution:Math.round(contribution)};});
               return {id:`battle_${targetYear}_${index}_${items[0].provinceId}`,provinceId:items[0].provinceId,provinceName:items[0].provinceName,
                   attackers:detailed,coalitionStrength:Math.round(coalition),assignedTroops:0,commanderId:null,viceId:null,strategistId:null,abandon:false};
           });
           // 城市入侵優先；若本年沒有城市戰線，最多產生一場原敵國收復最前線據點的反攻。
           if(campaignMode&&!lines.length){
-              const frontCandidates=eligible.filter(enemy=>{
+              const frontCandidates=chanceEligible.filter(enemy=>{
                   const progress=campaignEnemyProgress(temp,enemy);
                   return progress.cleared.length>0&&!campaignEnemyComplete(temp,enemy);
               });
               for(const enemy of frontCandidates){
-                  const chance=enemyInvasionChance(enemy,temp,eligible);
-                  if(random()>=chance)continue;
                   const stage=campaignLastClearedStage(temp,enemy);
                   if(!stage)continue;
-                  const strength=campaignStageStrength(enemy,stage,temp,targetYear);
+                  const detail=enemyInvasionBreakdown(enemy,temp,chanceEligible,targetYear,null);
+                  if(random()>=detail.chance)continue;
+                  const strength=campaignStageStrength(enemy,stage,temp,targetYear),invasionPowerMultiplier=1-Math.max(0,Number(diplomacy[enemy.id]?.nextInvasionPowerReduction)||0);
                   lines.push({id:`campaign_${targetYear}_${enemy.id}`,kind:'campaign',provinceId:null,
                       provinceName:`前線・${stage.name}`,campaignEnemyId:enemy.id,campaignStageId:stage.id,
-                      attackers:[{enemyId:enemy.id,name:enemy.name,strength,ratio:1,contribution:strength}],
-                      coalitionStrength:strength,assignedTroops:0,commanderId:null,viceId:null,strategistId:null,abandon:false});
-                  const marriage=marriages.find(m=>m.kind==='foreign'&&m.enemyId===enemy.id&&m.status==='active'&&!m.protectionSuspended);
-                  if(marriage){
-                      marriages=marriages.map(m=>m.id===marriage.id?{...m,status:'suspended',protectionSuspended:true,breachedAtDynastyYear:targetYear}:m);
-                      diplomacy[enemy.id]={...diplomacy[enemy.id],relation:Math.max(0,diplomacy[enemy.id].relation-25)};
-                  }
+                      attackers:[{enemyId:enemy.id,name:enemy.name,strength,ratio:1,invasionPowerMultiplier,contribution:Math.round(strength*invasionPowerMultiplier),chance:detail.chance,
+                          threatRatio:detail.threatRatio,powerModifier:detail.powerModifier}],
+                      coalitionStrength:Math.round(strength*invasionPowerMultiplier),assignedTroops:0,commanderId:null,viceId:null,strategistId:null,abandon:false});
+                  recordInvasion(enemy);
                   break;
               }
           }
@@ -822,7 +1190,132 @@
               });
               lines[0]={...lines[0],...savedRoles,assignedTroops:lines.length===1?Math.max(0,Number(sourceState.army)||0):0};
           }
-          return {enemyDiplomacy:diplomacy,royalMarriages:marriages,pendingBattleLines:lines};
+          return {enemyDiplomacy:diplomacy,royalMarriages:marriages,pendingBattleLines:lines,
+              lastNationalInvasionYear:lines.length?targetYear:(sourceState.lastNationalInvasionYear??null)};
+      };
+
+      const ANNUAL_DISASTERS=Object.freeze([
+          {id:'flood',name:'水災',icon:'🌊',development:10,populationRate:.0015,stability:6},
+          {id:'drought',name:'旱災',icon:'☀️',development:6,populationRate:.0025,stability:6},
+          {id:'locust',name:'蝗災',icon:'🦗',development:4,populationRate:.0030,stability:7},
+          {id:'earthquake',name:'地震',icon:'🌋',development:12,populationRate:.0020,stability:5},
+          {id:'epidemic',name:'疫病',icon:'🦠',development:2,populationRate:.0040,stability:8}
+      ]);
+      const disasterById=id=>ANNUAL_DISASTERS.find(item=>item.id===id)||ANNUAL_DISASTERS[0];
+      const annualDisasterCost=year=>Math.min(2000,600+Math.max(1,Number(year)||1)*20);
+      const disasterLocalChance=(state,province,disasterId)=>{
+          const governor=(state.ministers||[]).find(item=>String(item.id)===String(province?.officials?.[0]));
+          const inspector=(state.ministers||[]).find(item=>String(item.id)===String(province?.officials?.[1]));
+          const technologyBonus=((state.unlockedTechs||[]).includes('ever_normal_granary')?5:0)+
+              ((state.unlockedTechs||[]).includes('waterworks')&&['flood','drought'].includes(disasterId)?10:0)+
+              ((state.unlockedTechs||[]).includes('grain_transport')&&['drought','locust'].includes(disasterId)?10:0);
+          return Math.min(90,45+Math.floor((Number(state.civil)||0)*.10)+Math.floor((Number(governor?.civil)||0)*.20)+
+              Math.floor((Number(inspector?.civil)||0)*.10)+technologyBonus);
+      };
+      const disasterLosses=(state,affair,factor=1)=>{
+          const disaster=disasterById(affair.disasterId),province=(state.provinces||[]).find(item=>String(item.id)===String(affair.provinceId));
+          let development=disaster.development,populationRate=disaster.populationRate,stability=disaster.stability;
+          if((state.unlockedTechs||[]).includes('waterworks')&&['flood','drought'].includes(disaster.id)){
+              development*=.7;populationRate*=.7;stability*=.7;
+          }
+          if((state.unlockedTechs||[]).includes('grain_transport')&&['drought','locust'].includes(disaster.id))populationRate*=.75;
+          if((state.unlockedTechs||[]).includes('ever_normal_granary'))stability*=.8;
+          return {province,development:Math.max(0,Math.round(development*factor)),
+              population:Math.max(0,Math.round((Number(state.population)||0)*populationRate*factor*10)/10),
+              stability:Math.max(0,Math.round(stability*factor))};
+      };
+      const tributeChanceForRelation=relation=>Number(relation)>=100?.60:Number(relation)>=90?.40:Number(relation)>=80?.25:0;
+      const prepareAnnualAffair=(state,targetYear,random=Math.random)=>{
+          const year=Math.max(1,Number(targetYear)||1);
+          if(year<=2||(state.pendingBattleLines||[]).length)return null;
+          // v1.6.0：天災由 activeDisasters 獨立生成與跨年治理；本函式只保留真實邦交進貢。
+          const diplomacy=normalizeEnemyDiplomacy(state.enemyDiplomacy);
+          const eligible=ENEMIES.filter((enemy,index)=>!warEnemyDefeated(state,enemy,index)&&diplomacy[enemy.id].relation>=80&&
+              (diplomacy[enemy.id].lastInvasionYear==null||year>Number(diplomacy[enemy.id].lastInvasionYear)+2)&&
+              !(state.pendingBattleLines||[]).some(line=>(line.attackers||[]).some(attacker=>attacker.enemyId===enemy.id))&&
+              Number(diplomacy[enemy.id].lastTributeYear)!==year-1);
+          if(!eligible.length)return null;
+          const total=eligible.reduce((sum,enemy)=>sum+Math.max(1,diplomacy[enemy.id].relation),0);
+          let roll=random()*total,chosen=eligible[eligible.length-1];
+          for(const enemy of eligible){roll-=Math.max(1,diplomacy[enemy.id].relation);if(roll<=0){chosen=enemy;break;}}
+          if(random()>=tributeChanceForRelation(diplomacy[chosen.id].relation))return null;
+          return {id:`annual_tribute_${year}_${chosen.id}`,kind:'tribute',year,enemyId:chosen.id,enemyName:chosen.name};
+      };
+      const completeAnnualAffair=(state,id)=>({...state,pendingAnnualAffairs:(state.pendingAnnualAffairs||[]).filter(item=>item.id!==id)});
+      const borderRaidChoiceLosses=(state,affair,paid)=>{
+          const def=BORDER_RAID_MAP[affair.type],stored=affair.losses||{},factor=paid?.5:1;
+          const silverEvent=affair.type==='R02'||affair.type==='R03';
+          const scaledSilver=silverEvent?Math.round(def.silver*Math.max(1,(Number(state.population)||0)/3000)):0;
+          const silver=paid?(silverEvent?Math.round(scaledSilver*1.25):150):Math.min(Math.max(0,Number(state.treasury)||0),silverEvent?scaledSilver:Math.max(0,Number(stored.silver)||0));
+          const province=(state.provinces||[]).find(item=>String(item.id)===String(affair.provinceId));
+          return {silver,
+              population:Math.min(Number(state.population)||0,roundPopulation((Number(stored.population)||0)*factor)),
+              stability:Math.min(Number(state.stability)||0,silverEvent?(paid?0:affair.type==='R03'?2:1):Math.round((Number(stored.stability)||0)*factor)),
+              army:Math.min(Number(state.army)||0,Math.round((Number(stored.army)||0)*factor)),
+              development:province?Math.min(Number(province.development)||0,Math.round((Number(stored.development)||0)*factor)):0};
+      };
+      const borderRaidLossSummary=loss=>[
+          loss.silver>0?`銀-${loss.silver}`:null,
+          loss.population>0?`人口-${formatPopulation(loss.population)}萬`:null,
+          loss.stability>0?`民心-${loss.stability}`:null,
+          loss.army>0?`軍力-${loss.army}千`:null,
+          loss.development>0?`發展-${loss.development}`:null
+      ].filter(Boolean).join('、')||'無額外損失';
+      const applyBorderRaidChoice=(state,affair,paid)=>{
+          const def=BORDER_RAID_MAP[affair.type];if(!def)return state;
+          const loss=borderRaidChoiceLosses(state,affair,paid);
+          if(paid&&Number(state.treasury)<loss.silver)return state;
+          const next=completeAnnualAffair({...state,treasury:Math.max(0,(Number(state.treasury)||0)-loss.silver),
+              population:roundPopulation((Number(state.population)||0)-loss.population),stability:Math.max(0,(Number(state.stability)||0)-loss.stability),
+              army:Math.max(0,(Number(state.army)||0)-loss.army),provinces:(state.provinces||[]).map(item=>String(item.id)===String(affair.provinceId)?{...item,development:Math.max(0,(Number(item.development)||0)-loss.development)}:item)},affair.id);
+          return {...next,logsAdd:`【邊境掠奪】${affair.enemyName}${def.title}，${paid?'撥銀善後':'地方自行善後'}；${borderRaidLossSummary(loss)}。`};
+      };
+      const applyAnnualDisasterChoice=(state,affair,choice,random=Math.random)=>{
+          const fullCost=annualDisasterCost(affair.year),localCost=Math.floor(fullCost/2);
+          const localChance=disasterLocalChance(state,(state.provinces||[]).find(item=>String(item.id)===String(affair.provinceId)),affair.disasterId);
+          const success=choice!=='local'||random()*100<localChance;
+          const factor=choice==='full'?.25:choice==='local'&&success?.5:1;
+          const cost=choice==='full'?fullCost:choice==='local'?localCost:0,loss=disasterLosses(state,affair,factor);
+          const disaster=disasterById(affair.disasterId);
+          const next=completeAnnualAffair({...state,treasury:(Number(state.treasury)||0)-cost,
+              provinces:(state.provinces||[]).map(item=>String(item.id)===String(affair.provinceId)?{...item,development:Math.max(0,(Number(item.development)||0)-loss.development)}:item),
+              population:roundPopulation((Number(state.population)||0)-loss.population),stability:(Number(state.stability)||0)-loss.stability,
+              lastDisasterYear:affair.year},affair.id);
+          const method=choice==='full'?'朝廷全力賑濟':choice==='local'?(success?'地方官辦理成功':'地方官辦理失敗'):'各地自救';
+          return {...next,logsAdd:`【${disaster.name}】${affair.provinceName}${method}，銀-${cost}、發展-${loss.development}、人口-${formatPopulation(loss.population)}萬、民心-${loss.stability}。`};
+      };
+      const annualAffairToEvent=(state,affair)=>{
+          if(!affair)return null;
+          if(affair.kind==='border_raid'){
+              const def=BORDER_RAID_MAP[affair.type];if(!def)return null;
+              const paidLoss=borderRaidChoiceLosses(state,affair,true),freeLoss=borderRaidChoiceLosses(state,affair,false);
+              return {id:affair.id,title:`⚠️ ${affair.enemyName}・${def.title}`,description:`${affair.enemyName}襲擾${affair.provinceName||'邊境'}，請裁定善後。未處理前無法進入下一年。`,options:[
+                  {text:`撥銀善後（${borderRaidLossSummary(paidLoss)}）`,disabled:Number(state.treasury)<paidLoss.silver,effect:s=>applyBorderRaidChoice(s,affair,true)},
+                  {text:`地方自行善後（${borderRaidLossSummary(freeLoss)}）`,effect:s=>applyBorderRaidChoice(s,affair,false)}
+              ]};
+          }
+          if(affair.kind==='tribute'){
+              const relation=normalizeEnemyDiplomacy(state.enemyDiplomacy)[affair.enemyId]?.relation??50;
+              const silver=600+Math.max(0,relation-80)*10;
+              const finish=(source,gain,patch)=>{const diplomacy=normalizeEnemyDiplomacy(source.enemyDiplomacy),old=diplomacy[affair.enemyId];
+                  const actualGain=positiveDiplomacyGain(source,gain);
+                  diplomacy[affair.enemyId]={...old,relation:Math.min(100,old.relation+actualGain),lastTributeYear:affair.year};
+                  return completeAnnualAffair({...source,...patch,enemyDiplomacy:diplomacy,lastForeignTributeYear:affair.year},affair.id);};
+              return {id:affair.id,title:`🎁 ${affair.enemyName}遣使進貢`,description:`${affair.enemyName}因邦交深厚，遣使入京進貢。\n目前邦交 ${Math.round(relation)}（${diplomacyRelationTier(relation)}），請決定如何接納。`,options:[
+                  {text:`收納歲幣（銀+${silver}、邦交+${positiveDiplomacyGain(state,2)}）`,effect:s=>({...finish(s,2,{treasury:(Number(s.treasury)||0)+silver}),logsAdd:`【邦交進貢】${affair.enemyName}進獻歲幣${silver}兩，邦交+${positiveDiplomacyGain(s,2)}。`})},
+                  {text:`收納珍寶（隨機貢品、邦交+${positiveDiplomacyGain(state,3)}）`,effect:s=>{const item=drawInventoryItem(['imperial_silk','imperial_gold','jade_ruyi','night_pearl']);return {...grantInventoryItem(finish(s,3,{}),item,`${affair.enemyName}進貢`),logsAdd:`【邦交進貢】${affair.enemyName}進獻珍寶，邦交+${positiveDiplomacyGain(s,3)}。`};}},
+                  {text:`厚加撫慰、與民同賀（民心+6、邦交+${positiveDiplomacyGain(state,6)}）`,effect:s=>({...finish(s,6,{stability:(Number(s.stability)||0)+6}),logsAdd:`【邦交進貢】厚加撫慰${affair.enemyName}使團，民心+6、邦交+${positiveDiplomacyGain(s,6)}。`})}
+              ]};
+          }
+          const disaster=disasterById(affair.disasterId),fullCost=annualDisasterCost(affair.year),localCost=Math.floor(fullCost/2);
+          const province=(state.provinces||[]).find(item=>String(item.id)===String(affair.provinceId));
+          const chance=disasterLocalChance(state,province,affair.disasterId),full=disasterLosses(state,affair,.25),local=disasterLosses(state,affair,.5),base=disasterLosses(state,affair,1);
+          const summary=loss=>`發展-${loss.development}、人口-${formatPopulation(loss.population)}萬、民心-${loss.stability}`;
+          return {id:affair.id,title:`${disaster.icon} ${affair.provinceName}${disaster.name}`,description:`${affair.provinceName}急報${disaster.name}，必須立即裁定賑濟方式。\n完整損失：${summary(base)}`,options:[
+              {text:`朝廷全力賑濟（銀-${fullCost}；${summary(full)}）`,disabled:Number(state.treasury)<fullCost,effect:s=>applyAnnualDisasterChoice(s,affair,'full')},
+              {text:`交地方官辦理（銀-${localCost}；成功率${chance}%；成功時${summary(local)}）`,disabled:Number(state.treasury)<localCost,effect:s=>applyAnnualDisasterChoice(s,affair,'local')},
+              {text:`令各地自救（免費；${summary(base)}）`,effect:s=>applyAnnualDisasterChoice(s,affair,'self')}
+          ]};
       };
 
       // === 戰爭領土保護 ===
@@ -902,19 +1395,42 @@
           return {...state,provinces,lostProvinces,conqueredEnemies:[...conquered]};
       };
 
+      const TECHNOLOGY_CATEGORIES = Object.freeze([
+          {id:'finance',name:'財政經濟',icon:'💰',description:'改善稅制、商業與地方上繳'},
+          {id:'livelihood',name:'民生建設',icon:'🌾',description:'強化賑災、人口與地方建設'},
+          {id:'military',name:'軍事國防',icon:'⚔️',description:'整備邊防、軍制與軍隊戰力'},
+          {id:'governance',name:'行政吏治',icon:'⚖️',description:'提升決策、監察與百官考核'},
+          {id:'education',name:'文教外交',icon:'📚',description:'革新取士、教育與對外交流'}
+      ]);
       const TECHNOLOGIES = [
-          { id: 'tax_reform', name: '攤丁入畝', desc: '廢除人頭稅，按地畝徵銀。稅收效率+20%。', totalSilver: 2500, totalEnergy: 100, reqYear: 5 },
-          { id: 'waterworks', name: '河工水利', desc: '整治河道與灌溉。每次地方建設的基礎發展效果提高25%。', totalSilver: 3000, totalEnergy: 100, reqYear: 8 },
-          { id: 'grand_council', name: '軍機處', desc: '中樞決策機構。所有行動體力消耗減少 20%。', totalSilver: 4000, totalEnergy: 150, reqYear: 10 },
-          { id: 'official_assessment', name: '考成法', desc: '定期考核百官。每年結算後貪腐率降低0.5個百分點，最低5%。', totalSilver: 4500, totalEnergy: 140, reqYear: 12 },
-          { id: 'grain_transport', name: '漕運整頓', desc: '整頓漕糧與地方運輸。地方上繳收入增加20%。', totalSilver: 5000, totalEnergy: 150, reqYear: 18 },
-          { id: 'western_movement', name: '洋務運動', desc: '師夷長技以制夷。軍隊基礎戰力+50%，但每年民心-2。', totalSilver: 6000, totalEnergy: 200, reqYear: 20 },
-          { id: 'translation_school', name: '同文館', desc: '培養通曉外務的人才。外交贈禮邦交效果提高25%，每年邦交衰退少1點。', totalSilver: 5500, totalEnergy: 160, reqYear: 22 },
-          { id: 'new_army', name: '編練新軍', desc: '採用西式操典。徵兵數量+50%，軍費開支+30%。', totalSilver: 5000, totalEnergy: 150, reqYear: 25 },
-          { id: 'military_farms', name: '屯田制度', desc: '軍民並耕以供軍需。年度軍隊維持費降低20%。', totalSilver: 6500, totalEnergy: 180, reqYear: 28 },
-          { id: 'railway', name: '鐵路建設', desc: '修築鐵路，通達四方。各地發展度增長速度翻倍。', totalSilver: 10000, totalEnergy: 250, reqYear: 30 },
-          { id: 'modern_academy', name: '新式學堂', desc: '革新皇家教育。皇嗣與百官皇家書院的年度能力成長提高20%（四捨五入）。', totalSilver: 8000, totalEnergy: 220, reqYear: 30 },
+          {id:'tax_reform',name:'攤丁入畝',category:'finance',reqYear:3,totalSilver:2500,totalEnergy:100,desc:'廢除人頭稅，按地畝徵銀。',effects:['正常年度基礎歲入提高20%','不影響事件、戰利品等一次性收入']},
+          {id:'commercial_tax_reform',name:'商稅改革',category:'finance',reqYear:10,totalSilver:4500,totalEnergy:125,desc:'整頓商稅與工料採買。',effects:['地方上繳收入提高10%','地方建設銀兩成本降低10%']},
+          {id:'grain_transport',name:'漕運整頓',category:'finance',reqYear:15,totalSilver:5000,totalEnergy:150,desc:'整頓漕糧與地方運輸。',effects:['地方上繳收入提高20%','旱災、蝗災地方處理成功率提高10個百分點','旱災、蝗災人口損失降低25%']},
+          {id:'ever_normal_granary',name:'常平倉',category:'livelihood',reqYear:3,totalSilver:2000,totalEnergy:100,desc:'平糴糧價並儲糧備荒。',effects:['所有天災造成的民心損失降低20%','地方處理天災成功率提高5個百分點']},
+          {id:'waterworks',name:'河工水利',category:'livelihood',reqYear:5,totalSilver:3000,totalEnergy:100,desc:'整治河道與灌溉。',effects:['地方建設的基礎發展提高25%','水災、旱災地方處理成功率提高10個百分點','水災、旱災的發展、人口與民心損失降低30%']},
+          {id:'agricultural_reform',name:'農政改良',category:'livelihood',reqYear:12,totalSilver:5000,totalEnergy:150,desc:'推廣農法並改善地方耕作。',effects:['正常年度自然人口成長量提高20%','不放大稅率、事件、戰爭或征服造成的人口變化']},
+          {id:'railway',name:'鐵路建設',category:'livelihood',reqYear:27,totalSilver:10000,totalEnergy:250,desc:'修築鐵路，通達四方。',effects:['地方建設基礎發展翻倍','可與河工水利疊加，范仲淹額外加成最後計入']},
+          {id:'frontier_defense',name:'邊防整備',category:'military',reqYear:5,totalSilver:3000,totalEnergy:100,desc:'修築邊防並整備守軍。',effects:['防守基礎戰力提高15%','影響敵國威脅評估與實際防守，不提高主動出征戰力']},
+          {id:'military_farms',name:'屯田制度',category:'military',reqYear:8,totalSilver:6500,totalEnergy:180,desc:'軍民並耕以供軍需。',effects:['年度軍隊維持費降低20%','編練新軍增加的軍費先計入，再套用屯田減免']},
+          {id:'western_movement',name:'洋務運動',category:'military',reqYear:20,totalSilver:6000,totalEnergy:200,desc:'師夷長技以制夷。',effects:['攻擊、防守與戰役的軍隊基礎戰力提高50%','每年民心降低2點']},
+          {id:'new_army',name:'編練新軍',category:'military',reqYear:23,totalSilver:5000,totalEnergy:150,desc:'採用新式操典整建軍隊。',effects:['募兵數量提高50%','年度軍隊維持費提高30%']},
+          {id:'inspection_system',name:'監察制度',category:'governance',reqYear:6,totalSilver:3000,totalEnergy:100,desc:'建立常設監察與密查制度。',effects:['貪腐案件調查成功率提高10個百分點','簡查、徹查與追查同黨的體力消耗降低20%','不改變證據、裁決及貪腐率降低規則']},
+          {id:'grand_council',name:'軍機處',category:'governance',reqYear:10,totalSilver:4000,totalEnergy:150,desc:'建立中樞決策機構。',effects:['所有原本需要體力的主動行動消耗降低20%','每次成本只套用一次減免']},
+          {id:'official_assessment',name:'考成法',category:'governance',reqYear:12,totalSilver:4500,totalEnergy:140,desc:'定期考核百官政績。',effects:['每年結算後貪腐率降低0.5個百分點','仍受一般或挑戰模式的貪腐率下限限制']},
+          {id:'imperial_exam_reform',name:'科舉革新',category:'education',reqYear:5,totalSilver:3000,totalEnergy:100,desc:'改革科舉取士與評閱制度。',effects:['科舉單抽與十連銀兩成本降低10%','新招募的一般人才資質提高5點，最高100','不影響特殊人才機率、數值與保底']},
+          {id:'translation_school',name:'同文館',category:'education',reqYear:7,totalSilver:5500,totalEnergy:160,desc:'培養通曉外務的人才。',effects:['外交贈禮的邦交增加量提高25%','每年邦交衰退減少1點','可與王昭君的邦交加成疊加']},
+          {id:'modern_academy',name:'新式學堂',category:'education',reqYear:20,totalSilver:8000,totalEnergy:220,desc:'革新皇家與百官教育。',effects:['皇嗣與百官皇家書院年度能力成長提高20%','每項成長四捨五入，不新增手動訓練']}
       ];
+      const TECHNOLOGY_MAP=Object.fromEntries(TECHNOLOGIES.map(technology=>[technology.id,technology]));
+      const technologyProgressOf=(state,id)=>Math.max(0,Math.min(100,Number(state?.techProgress?.[id])||0));
+      const technologyEligible=(state,technology)=>!!technology&&Number(state?.dynastyYear||state?.year||1)>=Number(technology.reqYear||1)&&!(state?.unlockedTechs||[]).includes(technology.id);
+      const normalizeTechnologyState=state=>{
+          const validIds=new Set(TECHNOLOGIES.map(technology=>technology.id));
+          const unlocked=[...new Set((Array.isArray(state?.unlockedTechs)?state.unlockedTechs:[]).filter(id=>validIds.has(id)))];
+          const progress=Object.fromEntries(TECHNOLOGIES.map(technology=>[technology.id,
+              unlocked.includes(technology.id)?100:technologyProgressOf(state,technology.id)]));
+          return {...state,unlockedTechs:unlocked,techProgress:progress};
+      };
 
       const ACHIEVEMENTS = [
           { id: 'rich', name: '多財善賈', desc: '國庫超過 20,000 兩', condition: (s) => s.treasury >= 20000, title: '富有四海' },
@@ -964,7 +1480,7 @@
         year: 1,
         eraName: '天命', 
         playerName: '',  
-        treasury: 1000,
+        treasury: 3000,
         population: 3000,
         annualTaxRate: 3,
         lastForcedTaxDynastyYear: null,
@@ -975,8 +1491,8 @@
         age: 16,
         civil: 60, military: 60, // 帝王進修數值：原始皇帝採用60／60，歷代人物獨立保存
         imperialStudyYear: 1, imperialStudyCount: 0,
-        academyRecords: {}, academyAnnualReport: null,
-        ministerTrainingRoster: {}, ministerTrainingLastSettledYear: 1, ministerTrainingAnnualReport: null,
+        academyRecords: {}, academyAnnualReport: null, academyTuitionVersion:1,
+        ministerTrainingRoster: {}, ministerTrainingNextCourses:{}, ministerTrainingLastSettledYear: 1, ministerTrainingAnnualReport: null,
         bulkAppointmentScope: {primeMinister:true,revenueMinister:true,warMinister:true,provinceGovernor:true,provinceMagistrate:true},
         autoAppointmentIdleIds: [],
         pendingRetirementPlan: null, retirementPreparedYear: null, retirementPreparedRolls: null,
@@ -988,7 +1504,9 @@
         corruptionReductionYear: 1,
         corruptionReductionThisYear: 0,
         recruitPity: 0, // 科舉單抽與文武十連共用保底進度
-        beautyPity: 0, // 選秀與微服佳人共用：連續7次普通後，第8次保證特殊佳人
+        beautyPity: 0, // 選秀與微服佳人共用：連續6次普通後，第7次保證特殊佳人
+        acquiredSpecialConsortIds: [],
+        specialCivilFraction: 0, specialMilitaryFraction: 0,
         recruitedSpecialIds: [],
         recruitableSpecialIds: [], // 退休後已故的特殊人才，可再次進入單抽與十連招募池
         pendingRecruitDraw: null,
@@ -1017,6 +1535,7 @@
         pendingBabyNames: [], // 已出生但尚待皇帝賜名；存檔保留，不能跳過
         pendingHaremNews: [], pendingConsortCrises: [], pendingConsortIllnesses: [], palaceTruces: [],
         pendingAnnualDraft: null,
+        pendingAdventureCandidate: null,
         inventory: {},
         imperialShopYear: null,
         imperialShopStock: [],
@@ -1039,7 +1558,16 @@
         enemyDiplomacy: initialEnemyDiplomacy(),
         royalMarriages: [],
         pendingBattleLines: [],
+        pendingAnnualAffairs: [],
+        courtAnnual: null,
+        activeDisasters: [],
+        activeBorderCrises: [],
+        lastBorderRaidYear: null,
+        lastNationalInvasionYear: null,
+        lastDisasterYear: null,
+        lastForeignTributeYear: null,
         campaignVersion: CAMPAIGN_RULES_VERSION,
+        specialConsortRulesVersion: SPECIAL_CONSORT_RULES_VERSION,
         campaignProgress: {},
         campaignStats: emptyCampaignStats(),
         
@@ -1067,41 +1595,56 @@
 
       const TUTORIAL_CONTENT = {
           CHALLENGE: {title:'挑戰模式・負面條件與獨立榜',desc:'開始新遊戲時可選擇挑戰模式，並至少啟用一項條件。每項有三級，登基後永久鎖定，不能在進行中取消或降級。\n\n● 募兵困難：實際募兵數降低15%/30%/45%；銀兩與體力不變，人口依實際入伍人數扣除。\n● 稅收不振：正常年度正向歲入降低10%/20%/30%；事件、物品及強徵稅賦等一次性獲得不受影響。\n● 軍力受限：攻守戰我軍最終有效戰力降低10%/20%/30%。\n● 強敵環伺：攻守戰敵軍最終有效戰力提高10%/20%/30%。\n● 政務繁重：所有原本需要體力的主動行動消耗提高10%/20%/30%，套用科技減免後無條件進位。\n● 貪腐難治：國家貪腐率最低值改為10%/15%/20%，政策與查辦不能降到下限以下。\n● 民心動盪：每年完成其他結算後額外扣除2/4/6點民心。\n\n積分1～4為艱難、5～9為嚴苛、10～16為地獄、17～27為絕境。挑戰局只提交到獨立挑戰榜；功勳榜只收錄已完成統一的挑戰局，先比積分，再比統一年數。既有與缺少挑戰欄位的存檔自動視為一般模式。'},
-          INTRO: { title: "皇上吉祥", desc: "歡迎登基！\n\n🏆 遊戲目標：【征服天下】，消滅所有敵對勢力！\n\n【國庫】歸零則破產\n【民心】歸零則起義；民心可以超過100，但人口稅收最多按100民心計算\n【健康】歸零則駕崩\n\n每年會恢復【體力】，但健康越低，體力上限會從100逐漸降至80；養生亦十分重要。王朝累計年份不會因皇帝繼位重置，會持續影響敵國解鎖、敵軍成長與前期戰敗民心保護。\n\n【事件資源保底】所有必須裁決才能繼續的事件，在銀兩或體力不足時都至少保留一個免費選項。若舊存檔或未來事件意外出現全部選項不可用，系統會追加「資源不足，暫緩處理」的免費退路並扣民心2點，確保遊戲不會卡死。\n\n【世界排行榜】七種榜單各顯示前20名；視窗底部固定顯示本局玩家在目前榜單的實際名次及成績，即使未進入前20名也能查看。" },
+          INTRO: { title: "皇上吉祥", desc: "歡迎登基！\n\n🏆 遊戲目標：【征服天下】，消滅所有敵對勢力！\n\n【國庫】0兩以下立即破產\n【民心】歸零則起義；民心可以超過100，但人口稅收最多按100民心計算\n【健康】歸零則先進行還魂或繼位判定\n\n破產、民變、人口耗盡及疆土全失會優先進入結局，不必再處理尚未完成的年度事件。每年會恢復【體力】，但健康越低，體力上限會從100逐漸降至80；養生亦十分重要。王朝累計年份不會因皇帝繼位重置，會持續影響敵國解鎖、敵軍成長與前期戰敗民心保護。\n\n【事件資源保底】所有必須裁決才能繼續的事件，在銀兩或體力不足時都至少保留一個免費選項；0兩選項即使國庫為負數仍可使用。若舊存檔或未來事件資料異常，系統會提供免費暫緩退路並扣民心2點，確保遊戲不會卡死。\n\n【世界排行榜】七種榜單各顯示前20名；視窗底部固定顯示本局玩家在目前榜單的實際名次及成績，即使未進入前20名也能查看。" },
           CLOUD: { title: "Google 登入與五槽雲端存檔", desc: "每個 Google 帳號有 5 個槽位。主畫面及雲端面板標示目前是本機進度、已連結哪個槽位，或原槽位仍待核對。沒有綁定的本機進度可離線遊玩。\n\n● 點選空白槽的「建立新遊戲」，輸入年號與皇帝姓名後再按登基大典。建立成功前可保留原局；可取消，也可重試同一次建立。若槽位已被占用，面板會更新清單並保留已輸入的開局設定。\n● 遊戲中可把尚未綁定的進度存入空白槽。讀取雲端前會要求確認。核對版本並保存本機資料後才切換，失敗時仍保留目前進度。切換前可先從面板下載本機備份。\n● 已綁定的王朝會自動同步，繼位仍沿用同一槽位。版本變更或帳號不符時暫停寫入，請核對原槽位，必要時先下載本機備份。\n● 檔案遺失、損毀或歸屬無法確認的槽位會顯示「需核對」。可重新整理，問題持續時請保留本機備份並聯絡管理員。\n● 健康槽位可改名或刪除，刪除須確認。登出會保留存檔資料。槽位摘要依實際檔案顯示年號、年份、皇帝和進度。" },
           TREASURY: { title:'皇家寶庫・背包、商店與物品', desc:'皇家寶庫分為背包與皇家商店。\n\n【背包】\n● 背包最多100格，依持有的物品種類計算；同一種物品不論數量只占一格。物品預設按稀世、珍貴、普通排序，可篩選健康藥品、賞賜物品、文武培養及特殊物品。\n● 使用一件物品不消耗體力，也沒有年度次數限制。皇帝健康、官員忠誠及妃嬪好感上限100；皇嗣文武沿用999上限，官員文武沿用既有無硬上限規則。\n● 普通人參、百年人參、宮廷秘製靈藥分別使現任皇帝健康+2、+5、+15。御賜錦緞與御賜金錠使在世官員忠誠+5、+12。金簪、玉如意、夜明珠使現任後宮在世妃嬪好感+5、+10、+25，冷宮妃嬪也可使用。\n● 啟蒙書冊使在世皇嗣文治+3；孫子兵法使官員或皇嗣武力+5；帝王治世秘典使官員或皇嗣文治+12；武穆遺書使官員或皇嗣武力+12。九轉還魂丹不能在背包主動使用。\n● 使用前須選擇人物並確認；已達上限的人物仍會顯示但不可選。丟棄物品永久生效且不退款，稀世物品須二次確認。\n\n【皇家商店】\n● 每個王朝年度只進貨一次，繼位不刷新。一張商品卡等於一件庫存，購買後該卡標示已售出。\n● 御賜錦緞、金簪、啟蒙書冊每種3至8件；御賜金錠、玉如意、孫子兵法每種1至3件。普通人參每年獨立10%機率上架一件；稀世物品不販售。\n\n【事件取得】\n● 每次微服有15%進入6種物品事件；每次上朝有10%進入4種物品事件。年度物品事件只在原有30%年度事件門檻通過後，占事件池10%，不另外增加年度事件。\n● 查辦貪官、商賈獻策、私訪書院、良醫獻方、民間節慶及藩屬進貢的指定正面結果有20%取得合理物品；其他未指定舊事件不強行掉落。\n● 滿100格又抽到新種類時，原物品固定進入待領佇列。整理出空格後可領取同一件物品，不能重抽；放棄付費取物事件時只退該次交易銀兩，體力及其他事件結果不退。\n\n【九轉還魂】\n● 九轉還魂丹只在人物正在判定死亡、尚未正式死亡時使用；已故人物不能事後復活。自然死亡會合併列出，事件致死、妃嬪病危及皇帝健康歸零會在死亡提交前裁定。\n● 每救一人消耗一顆；皇帝獲救後健康固定30並取消該次駕崩，其他人物保留原ID、身分、年齡、能力、官職、婚姻與親屬資料。獲救者當年不重複死亡，未來年度恢復正常判定。\n● 奉旨處死、賜死及依法行刑是玩家主動裁決，不可使用還魂丹。背包、商店、待領獎勵及救治流程都會寫入本機與五槽雲端存檔。' },
           FINANCE: { title: "戶部 - 歲入與貪腐", desc: "每年會收到基礎撥款、人口稅收、地方上繳與戶部／科技加成。實際民心可以超過100，但人口稅收倍率最多只按100民心計算。\n\n● 國家貪腐率同時代表年度歲入損耗比例與新貪污案件觸發機率；新遊戲初始10%，最低5%，最高30%。\n● 每年只擲一次全國案件判定；案件觸發後，才依官員忠誠加權抽選涉案者。忠誠越低，抽選權重越高；官員人數不會提高全國觸發機率。\n● 貪腐損耗 = 當年歲入 × 國家貪腐率，只扣一次；個別案件金額只是該筆損耗分帳，不會再額外扣國庫。\n● 軍機處可簡查、徹查、追查同黨及重查退休／離職／死亡官員舊案；案件會保存犯案時職位與文、武、忠誠、資質及年齡。\n● 簡查消耗2體力、徹查5體力、追查同黨4體力；銀兩成本及調查成功率公式維持不變。\n● 小案、中案、大案正式定罪分別降低貪腐率0.5、1、2個百分點；每年查貪最多降低3個百分點，且不可低於5%。\n● 從寬發落不降低貪腐率；證據不足強行判刑可能造成冤案，且不降低貪腐率。\n● 追贓只追回案件剩餘未追回金額，不會重複入庫或重複扣款。\n● 年度財報限制在螢幕高度內，中央內容可用滾輪或手機滑動；關閉鍵與底部「朕知道了」固定可見。\n● 財報中的百官皇家書院結果會逐人顯示訓練前數值、實際增加量及訓練後文治／武力總值。\n● 科舉單抽銀300、十連銀3,000，兩者皆不消耗體力，並共用招募池及100抽保底。" },
           CORRUPTION: { title: '軍機處・貪官密查', desc: '年度結算時，任職官員依忠誠進行貪污判定；貪污金額計入國家年度貪腐損耗，不額外扣款。軍機處可調查、揭露同黨、御前裁決及追贓。每個貪腐集團最多3人；退休、離職、死亡後仍保留歷史案件。正式處罰且有確切罪證才降低貪腐率，每年上限3個百分點。從寬不降低；證據不足強行判刑有冤案風險。'},
           RECRUIT: { title: '吏部招賢・文武綜合招募', desc: '招募入口位於吏部的「人才招募」分頁。\n\n● 科舉單抽銀300，文武合併十連銀3,000；兩者都不消耗體力。\n● 單抽與十連使用同一招募池：傳奇1%、歷史9%、普通90%，並共用100抽保底。\n● 十連依序結算10次；若在中途觸發保底，剩餘抽數會從新一輪重新累積。十名候選人全部展示後，可自由選擇1至10人，也可一鍵全部收下。\n● 十連錄取多人後只顯示一個「本次錄取名單」，集中列出所有能力、資質及特殊技能；單抽仍顯示單人結果。\n● 尚有未招募傳奇時，保底目標為傳奇；傳奇皆不可招募後，改保底可招募的歷史人才。\n● 任職中的特殊人才不會重複出現；健在退休、辭官或遭逐出的特殊人才也不會回到招募池。只有退休後已故的特殊人才會重新加入。\n● 暫時沒有任何可招募特殊人才時，保底進度原值保留，普通抽取不會浪費進度。\n● 已在十連出現但未選擇的人才，之後仍可再次出現。\n● 普通人才會隨機成為文官或武將專精：主能力45～85、副能力30～70、忠誠60～89、資質35～80。丞相每20點文治提供1點招募加成，最多5點，因此主能力最高約90。\n● 特殊人才使用固定初始能力與專屬技能；技能不升級，但人物仍可進修及參加皇家書院訓練。'} ,
-          COURT: { title: '上朝聽政・御前裁決', desc: '每次上朝聽政消耗10點體力，從14類朝政事件中隨機出現一件，包含人才舉薦、藩屬進貢、海貿、御史死諫、河道水患、糧價、地方豪強、工部獻策、邊關急報、軍餉短缺、水師操練、將領爭功、外邦求和及京營火器事故。\n\n● 皇帝文治影響政務事件成功率：每10點文治增加1個百分點，部分正面收益也隨能力提高，最高加成20%。\n● 皇帝武力影響軍務事件成功率：每10點武力增加1個百分點，部分正面收益也隨能力提高，最高加成20%。\n● 各事件會顯示依皇帝能力計算的成功率，判定成功率最高95%。\n● 部分事件可選擇直接支出銀兩處理，避免承擔隨機判定風險。\n● 黃河決堤及京畿糧價在國庫不足時可選擇免費處置，但會分別損失民心8點與4點。其他朝政事件也至少有一個不需要額外銀兩的選項。\n● 軍餉核查失敗最多只會動用現有銀兩，不會使國庫因隱性事件支出降成負數。\n● 御史死諫降低貪腐率時，與其他年度查貪效果共用每年最多3個百分點的降低上限。' },
-          MINISTERS: { title: "吏部 - 知人善任", desc: "吏部分為「官職任命、官員清單、皇家書院、人才招募」四個分頁。\n\n【官職任命】\n● 丞相、戶部尚書主要看文治；兵部尚書主要看武力。任命會消耗體力，同一官員不能同時擔任兩個常設官職。\n● 百官統籌任命可勾選中央三職、地方總督與地方巡撫；先顯示合併總詔，再一次套用並按實際異動數計算體力，不花銀兩，也不改動戰時軍職。\n\n【官員清單與批次操作】\n● 詳細清單顯示類型、官職、年齡、文治、武力、忠誠、資質及特殊能力；可搜尋姓名，篩選人才類型、任職狀態、近告老或忠誠危險官員。\n● 清單使用80×80正方形縮圖。可按文治、武力、資質、忠誠、年齡或文武合計排序；點擊官員可查看高清立繪與詳細資料，手機可左右滑動表格。\n● 勾選多名官員可批次賞賜、進修或逐出。賞賜每人銀100、基礎體力5並忠誠+10；進修依每人目前能力計算銀兩、每人消耗基礎體力5，且各自依資質獨立判定成長。\n● 批次逐出不花銀兩或體力，但會先列出所有人再次確認，並同步解除中央、地方與軍職；離任資料保存在名人堂。\n\n【人才招募與特殊人才】\n● 科舉單抽銀300、十連銀3,000；兩者都不消耗體力，機率相同並共用100抽保底。特殊人才技能固定，只在符合職位及戰況時生效。\n\n【百官皇家書院】\n● 改為詳細清單，集中顯示姓名、官職、年齡、文治、武力、忠誠、資質、課程、訓練後總值與特殊技能；手機可左右滑動。\n● 最多同時訓練10名16歲以上官員。經世之學文+6、騎射之學武+6、文武兼修文+3／武+3；每人每年總成長固定6點。\n● 年度訓練不受資質影響，不收銀兩或體力，也不設100點能力上限；財報會列出訓練前、增加量及訓練後總值。\n\n【離任、退休與名人堂】\n● 官員滿70歲上疏告老，可支付2,000兩慰留一次至73歲；退休官員每年依年齡判定自然死亡。\n● 特殊人才只有退休後已故才重新加入招募池；健在退休、辭官或逐出者不會再入池。名人堂保存任職、退休、已故、辭官及逐出資料。" },
+          COURT: { title: '上朝政務・年度奏摺與緊急治理', desc: '進入上朝總覽與瀏覽內容免費。玩家從財政、軍事、民生、吏治、人才與科技、特殊進獻六類中選擇；正式呈上下一份奏摺時消耗10點體力，軍機處為8點，挑戰條件仍會調整消耗。\n\n【年度奏摺】\n● 六類各10種，共60種。財政每年1～3件、軍事與民生2～4件、吏治與人才1～3件、特殊進獻0～2件；同一事件當年不重複。\n● 分類卡只顯示剩餘件數及主要收益，不提前顯示事件。開啟後會保存事件、規模與目標，重新載入不重抽。\n● 已呈上的奏摺可暫離，但結束本年前必須處理或明確放棄，體力不退；未開啟的奏摺年底自然失效且沒有懲罰。\n● 成功率＝事件基礎率＋每10點文治或武力1個百分點（最多20）＋符合條件的特殊人物加成，最後限制在5%～95%。\n● 財政與軍事動態收益使用年初鎖定基準，不會因先花光國庫或臨時增兵而重算。人才只加入候任名單，不自動任官。\n\n【緊急政務】\n● 王朝前兩年不發生；其後每年12%機率新增一件，同類不重複、每年最多一件、同時最多三件。危機初始損失在發生時立即生效。\n● 危機不占一般奏摺配額，也不阻擋結束本年。未解除時會跨年造成收入、人口與民心損失。\n● 每次判定治理均消耗一次上朝體力及畫面所列銀兩；成功立即解除，失敗增加25%進度，達100%仍完成。全面撥款直接解除；暫緩免費但減益繼續。\n● 農業與商業收入減益各最多30%，全部危機合計最多降低40%正常收入；跨年民心最多損失15點、人口最多損失結算前人口1%。' },
+          MINISTERS: { title: "吏部 - 知人善任", desc: "吏部分為「官職任命、官員清單、皇家書院、人才招募」四個分頁。\n\n【官職任命】\n● 丞相、戶部尚書主要看文治；兵部尚書主要看武力。任命會消耗體力，同一官員不能同時擔任兩個常設官職。\n● 百官統籌任命可勾選中央三職、地方總督與地方巡撫；先顯示合併總詔，再一次套用並按實際異動數計算體力，不花銀兩，也不改動戰時軍職。\n\n【官員清單與批次操作】\n● 詳細清單顯示類型、官職、年齡、文治、武力、忠誠、資質及特殊能力；可搜尋姓名，篩選人才類型、任職狀態、近告老或忠誠危險官員。\n● 清單使用80×80正方形縮圖。可按文治、武力、資質、忠誠、年齡或文武合計排序；點擊官員可查看高清立繪與詳細資料，手機可左右滑動表格。\n● 勾選多名官員可批次賞賜、進修或逐出。賞賜每人銀100、基礎體力5並忠誠+10；進修依每人目前能力計算銀兩、每人消耗基礎體力5，且各自依資質獨立判定成長。\n● 批次逐出不花銀兩或體力，但會先列出所有人再次確認，並同步解除中央、地方與軍職；離任資料保存在名人堂。\n\n【人才招募與特殊人才】\n● 科舉單抽銀300、十連銀3,000；兩者都不消耗體力，機率相同並共用100抽保底。特殊人才技能固定，只在符合職位及戰況時生效。\n\n【百官皇家書院】\n● 書院名冊可搜尋姓名、篩選學籍或天賦、依文治／武力／資質／年齡排序；頂部顯示在學官員，表格可直接安排入學、調課或進修，手機可左右滑動。\n● 最多同時安排10名16歲以上官員。可免費更換下學年課程；年度訓練依課程、資質、天賦、高能力遞減與科技計算。\n● 年度學費按人收取，國庫不足者停課但保留學籍；手動進修另消耗銀兩與體力，費用依能力及本年次數增加。\n\n【離任、退休與名人堂】\n● 官員滿70歲上疏告老，可支付2,000兩慰留一次至73歲；退休官員每年依年齡判定自然死亡。\n● 特殊人才只有退休後已故才重新加入招募池；健在退休、辭官或逐出者不會再入池。名人堂保存任職、退休、已故、辭官及逐出資料。" },
           PROVINCES: { title: "戶部 - 疆域建設", desc: "管理大清版圖、地方建設與各省官員。\n\n● 每座城市有總督與巡撫兩個常設職位；同一官員不能同時擔任其他中央或地方官職。\n● 總督看文治，會提高地方稅收；巡撫看武力，年度結算時提高治安與軍事加成。任命消耗體力。\n● 城市建設消耗銀兩與體力，基礎增加5點發展度；范仲淹擔任該省總督時額外+1。\n● 官職空缺提示會依城市分組。點擊「前往某地任命」會直接捲到該城市、短暫標示城市卡片，並聚焦第一個空缺選單。\n● 百官統籌任命可分別決定是否重排地方總督與巡撫；地方依發展度由高至低優先配置。" },
           WAR: { title: "兵部 - 開疆拓土與多線防守", desc: "配置主將、副將與軍師，進攻敵國或抵禦入侵。中央官員可以領兵，地方任職官員不能離開駐地；同一人不能兼任軍職，多線防守時也不能跨戰線重複出戰。\n\n【敵國解鎖與成長】\n● 入侵資格門檻＝150＋王朝累計年份×40；已征服且沒有佔領大清失土的敵國不再一般入侵。每個合資格敵國各自擲骰並隨機選一個現有省份，同年可多國來犯。\n● 敵軍年份成長：第1～20年每年+5，第21～60年每年+3，第61年起每年+1。玩家軍隊、疆域發展與國庫按50%／35%／15%形成最多±15%戰力修正；只改變敵軍強度，不改變入侵意願。\n\n【聯軍與分兵】\n● 多國攻擊同一省份時，按實際戰力由高至低以100%／70%／50%／30%／其後各20%合併為一條聯軍戰線；攻擊不同省份則形成多條戰線。\n● 所有戰線必須先分配兵力與不重複將領，或明確棄守，再一次統一結算。投入兵力總和不得超過全國兵力；預備兵不參戰也不承受傷亡。\n● 城市守城加成＝發展度÷400，最高30%。每條實際防守戰線費用200兩，國庫不足時最多扣到現有銀兩；棄守免費、不擲勝率、不損兵，但省份直接失守。\n\n【戰力與勝率】\n● 將領加成＝主將武力×1.2＋副將武力×0.8＋軍師文武合計×0.5。韓信擔任軍師時權重0.65，李靖0.75。\n● 我軍總戰力＝投入兵力×（1＋將領加成÷100），再套用職位相符的技能與守城加成。基礎勝率＝我軍戰力÷（敵軍有效戰力×1.8）×100%，再加皇帝武力政策、關羽與張良加成，最高95%。\n● 主動進攻消耗銀500與基礎體力20；勝利可取得敵國舊地與戰利品。收復失土只歸還原城市，不建立重複領土。\n\n【九種戰果】\n● 先按畫面勝率判定正式勝利；勝率85以上勝利為輝煌大捷、70以上大勝、45以上普通勝利、25以上險勝，其餘為慘勝。基礎傷亡依序5%、10%、15%、20%、25%。\n● 未勝且勝率40～60時有25%成為兩軍相持，傷亡15%；防守保留省份，進攻不征服也無戰利品。其餘失敗依勝率分為普通戰敗40%、全軍潰敗45%、慘敗50%傷亡。\n● 防守民心依戰果為+10／+8／+5／+3／+1／-3／-20／-25／-30；進攻各級勝利-5、相持-5、失敗-10。第1～5王朝年只承受50%防守戰敗或棄守損失，第6～10年承受75%，第11年起完整計算。多場戰果完全累計，民心可超過100。\n\n【特殊武將技能】\n● 關羽主將勝率+5%；呂布主將最終戰力+15%；岳飛主將損兵-20%；趙雲防守副將先減少5點失敗民心損失再套前期倍率；張飛副將使敵軍有效戰力-10%；韓信軍師權重0.65；霍去病進攻主將勝利戰利品+20%；張良軍師勝率+5%。\n● 孫武軍師使敵軍有效戰力-10%；白起進攻主將使敵軍-15%；項羽主將在技能前勝率低於50%時戰力+25%；李靖軍師權重0.75；吳起副將戰力+12%。\n● 衛青進攻主將損兵-15%；徐達進攻副將使敵軍-8%；戚繼光防守主將損兵-20%；周瑜進攻軍師戰力+10%；郭子儀防守副將勝利時民心額外+3。軍職選單的★只在技能能實際觸發時顯示。" },
           HAREM: { title: "內廷 - 後宮管理", desc: "與妃嬪互動，延綿子嗣。\n\n● 後宮清單使用88×88金邊頭肩近景；點擊頭貼或姓名可查看大型全身立繪，以及位分、年齡、好感、人物背景、宮中狀態、生育能力、性格、皇嗣紀錄與特殊佳人能力。未診脈或尚未揭露的資料仍保持隱藏。\n● 妃嬪各有年齡，40歲起生育能力逐年下降；30年間總降幅平均30點、個人差異20～40點，每年扣減不固定；已診脈數值變動後必須重新請太醫診脈。\n● 70歲起有逐年提高的病危風險，御前可選太醫救治，成功救回也會永久降低生育能力。\n● 皇子、公主出生時會彈出免費賜名視窗，並顯示天生培養傾向、資質及初始文武；若同年多人出生，逐一賜名。\n● 冊封／調整位分、封號時會頒布聖旨，皇后不得重複。\n● 翻牌成功後成為孕妃，下一年生產；孕期翻牌增加好感，但不重複受孕。\n● 冷宮懷孕有20%流產風險，太醫安胎200兩可降為5%。\n● 每年有25%機率發生宮鬥，分一般／重大／致命三類。\n● 只有致命宮鬥可能直接致死；救治失敗後70%重傷、30%死亡。\n● 內廷案件簿可跨皇帝查看與重查，調查不會產生假證據。\n● 舊案每滿五年成功率減10個百分點，新線索下一次調查+20點；未破案影響相關后妃好感與後續宮鬥。\n● 翻牌未受孕不跳通知；宮鬥裁決及重大結果均由皇帝親自確認。" },
-          BEAUTIES: { title:'佳人錄・特殊后妃', desc:'選秀與微服私訪偶遇佳人共用特殊佳人池與保底。\n\n● 每次出現佳人候選時，傳奇2%、歷史8%、普通90%；連續7次普通後，第8次保證特殊佳人。候選一出現就重置保底，即使遣散或婉拒也相同。\n● 傳奇佳人為貂蟬、王昭君、西施、楊玉環；歷史佳人為甄宓、虞姬、趙飛燕、長孫皇后、孝莊、衛子夫。\n● 納入後以答應起步。已納入過的特殊佳人不會重複出現，死亡後也不會回到候選池；全部收錄後停止累積保底。\n● 技能共同條件為本人在世、仍屬現任皇帝後宮、未入冷宮且好感至少60；長孫皇后另須冊立為皇后。\n● 佳人錄顯示收錄數與現任、歷代、已故狀態。未相遇者只顯示剪影，不提前揭露技能數值。\n\n【專屬效果】\n● 貂蟬：內廷調查+10個百分點。王昭君：未征服國邦交年衰退-1。西施：微服體力-2。楊玉環：每年民心+2、宮廷費+50。\n● 甄宓：親生新生皇嗣文治+8、資質+5。虞姬：防守戰敗或棄守民心損失-3。趙飛燕：翻牌好感額外+5、本人診脈體力-1。\n● 長孫皇后：冊立皇后時上朝判定+5個百分點。孝莊：繼位忠誠損失-5。衛子夫：后妃與皇嗣宮廷費-10%。' },
+          BEAUTIES: { title:'佳人錄・特殊后妃', desc:'選秀與微服偶遇共用特殊佳人池：傳奇4%、歷史16%、普通80%。連續6次普通後，第7次保底為傳奇30%、歷史70%；任一類全部收錄後，該類機率轉給另一類。候選出現就重置保底，拒絕後仍可再相遇。\n\n● 共21位：傳奇8位、歷史13位；正式納入後永久記錄，死亡或歷代封存也不會重複取得。\n● 本人在世、仍屬現任後宮、未入冷宮且好感至少60時技能生效。好感60～79為50%、80～99為75%、100為100%；皇后另加25個百分點。\n● 佳人錄可搜尋及篩選；未取得人物僅顯示姓名與稀有度。\n\n【21位專屬技能・好感100且非皇后基準】\n'+SPECIAL_CONSORTS.map(person=>`● ${person.name}／${person.skillName}：${person.skillEffect}`).join('\n') },
           PALACE: {title:"深宮秘聞 - 宮鬥與案件",desc:"🏯 宮鬥在至少兩位可參與妃嬪時，每年25%機率觸發，最多一件。\n\n一般宮鬥：爭寵、口角、位分、流言；不直接致死。\n重大宮鬥：失竊、御膳、結黨、爭儲；可成立案件。\n致命宮鬥：毒酒、皇嗣遇險、胎動不安、深宮血案。\n\n救治失敗後70%重傷、30%死亡；胎動不安則以流產代替。\n\n內廷案件簿可重查未破案件，簡單查問50%，徹查內廷85%（銀200、體力10）；未查清不能賜死。\n\n舊案每擱置5年簡查／徹查成功率各減10點，最低10%／45%；新線索使下一次調查增加20點、最高95%。未破案件會持續留下好感與劇情影響，所有卷宗跨皇帝保存。"},
           BUREAU: { title: "宗人府 - 皇室血脈與婚姻", desc: "保存歷代皇帝、后妃、皇族成員與公主婚姻。皇位繼承優先由成年太子、皇子承繼；無成年皇子時可選擇符合資格的男性宗親。親緣不明的舊資料保留紀錄但不臆測關係。\n\n● 太子必須在世、年滿16歲、未被逐出且未曾登基；自然死亡、逐出或舊存檔資格失效時會自動撤銷太子身分。\n● 繼位者30歲以前登基健康100；31歲起每增加1歲降低1點，最低50。主動禪讓與駕崩繼位使用相同規則。\n● 婚姻紀錄分為外邦和親與國內賜婚，會保存成婚王朝年份、配偶及目前狀態；公主改名會同步更新婚姻紀錄。\n● 皇帝駕崩或繼位不會中斷公主婚姻。公主死亡時婚姻終止；國內駙馬死亡時公主守寡，均不可再嫁。\n● 已婚公主不可逐出宮廷；駙馬退休、辭官或逐出不會抹除婚姻歷史。" },
           DIPLOMACY: { title: "禮部 - 邦交、贈禮與和親", desc: "十個敵國各有獨立邦交值，初始50、範圍0～100。一般每年自然下降5；有效和親期間每年只下降2。\n\n【贈禮】\n● 每個敵國每個王朝年只能收禮一次。薄禮200兩／邦交+5，厚禮500兩／+12，國禮1,000兩／+20。\n\n【外邦和親】\n● 只有在世、未被逐出、年滿16歲且未婚的公主可以和親；有效期間該國入侵機率乘以50%。外嫁公主若已入仕，會解除全部官職並退出百官皇家書院。\n● 和親國仍會獨立判定入侵。一旦入侵即為背盟：邦交-25、婚姻保留、外交保障暫停；暫停期間再次入侵不重複扣25。\n● 背盟至少滿2個王朝年、邦交達60、國庫有500兩且該國沒有待結算戰線，才能重新議和並恢復原婚姻保障。\n● 公主死亡後保障永久終止；再次和親必須使用另一位合資格公主。\n\n【國內賜婚】\n● 成年未婚且未被逐出的公主可許配給一位非皇室在朝官員，立即忠誠+20、最高100，不花銀兩或體力。公主仍可入仕；官員離任不解除婚姻，死亡後公主守寡。" },
-          SCHOOL: { title: "上書房・皇家書院", desc: "皇子、公主和未成年皇帝可就讀皇家書院。清單集中顯示身分、年齡、文治、武力、資質、天賦、自動課程、預估訓練後總值、學籍、婚姻與可用操作。\n\n● 新生皇嗣永久獲得文治之才、武略之才或文武雙全天賦。資質0～39時雙全10%、40～59時15%、60～79時20%、80～100時30%；其餘機率由文、武均分。\n● 舊存檔文治高出武力至少15點判定文治，武力高出文治至少15點判定武略，差距14點內判定文武雙全；不重抽且不改動既有能力。\n● 快速培養每次先依年齡、資質與隨機決定總成長，再按文治75%／25%、武略25%／75%、雙全50%／50%分配，四捨五入後維持相同總點數。\n● 6～15歲入學，16歲畢業；每人一次費用1,500兩。文治自動修經世、武略自動修騎射、雙全自動文武兼修，不可手動選課或轉課。\n● 書院原始年度成長為文+12、武+12或文武各+6；新式學堂完成後每項+20%並四捨五入。既有學業成長與履歷保留，下一學年改按固定天賦。\n● 重傷停課且不補課；皇帝繼位後學籍照常保留。滿6歲才發合併入學通知，5歲不提前通知。\n● 出生免費賜名並顯示天賦、資質、初始文武；成年16歲自動入仕。成年未婚公主可許配官員，使忠誠+20。" },
+          SCHOOL: { title: "上書房・皇家書院", desc: "皇子、公主和未成年皇帝可就讀皇家書院。頂部顯示在學名單；多人表格可搜尋、篩選、排序，直接查看學籍、課程、能力並操作入學或培養。詳情可查看學業履歷與婚姻。\n\n● 新生皇嗣永久獲得文治之才、武略之才或文武雙全天賦。資質0～39時雙全10%、40～59時15%、60～79時20%、80～100時30%；其餘機率由文、武均分。\n● 舊存檔文治高出武力至少15點判定文治，武力高出文治至少15點判定武略，差距14點內判定文武雙全；不重抽且不改動既有能力。\n● 快速培養每次先依年齡、資質與隨機決定總成長，再按文治75%／25%、武略25%／75%、雙全50%／50%分配，四捨五入後維持相同總點數。\n● 6～15歲入學，16歲完成最後學年後畢業；每人入學費500兩，年度學費按人收取。初始課程依天賦安排，可免費調整下學年課程。\n● 書院原始年度成長為文+12、武+12或文武各+6；新式學堂完成後每項+20%並四捨五入。既有學業成長與履歷保留，下一學年改按固定天賦。\n● 重傷停課且不補課；皇帝繼位後學籍照常保留。滿6歲才發合併入學通知，5歲不提前通知。\n● 出生免費賜名並顯示天賦、資質、初始文武；成年16歲自動入仕。成年未婚公主可許配官員，使忠誠+20。" },
           IMPERIAL_STUDY: { title: '御書房・帝王進修',desc:'成年皇帝每年最多進修3次。每次300兩、10體力：經世文治+8、兵法武力+8、兼修各+4。\n每10點文治／武力使對應政務／軍事奏摺正面效果+1%，最多+20%；不減少負面影響及成本，後宮調查維持原機率。'},
-          WORKS: { title: "工部 - 改革變法", desc: "科技皆需分5階段投入，完成後永久生效；解鎖年份依目前皇帝在位年數判斷。\n\n● 攤丁入畝：稅收效率+20%。\n● 河工水利：城市建設基礎發展+25%。\n● 軍機處：行動體力消耗減少20%。\n● 考成法：每年結算後貪腐率-0.5個百分點，最低5%。\n● 漕運整頓：地方上繳收入+20%。\n● 洋務運動：軍隊基礎戰力+50%，每年民心-2。\n● 同文館：外交贈禮效果+25%，每年邦交衰退少1點。\n● 編練新軍：徵兵+50%，軍費+30%。\n● 屯田制度：計入編練新軍後的年度軍隊維持費再降低20%。\n● 鐵路建設：城市建設基礎發展翻倍，可與河工水利疊加。\n● 新式學堂：皇嗣及百官皇家書院年度成長+20%，各項四捨五入。\n\n革新先驅成就需完成全部11項科技。" },
+          WORKS: { title: "工部 - 五類科技樹", desc: "科技依王朝累計年份開放，皇帝繼位不會重算。17項科技全部沒有前置科技；達到年份後可自由選擇。每次手動研究最多增加20%，最後不足20%時依剩餘進度比例計算銀兩與體力，進度最多100%，完成後永久生效。\n\n【研究修正】\n● 王安石任中央官員：研究銀兩-15%。\n● 諸葛亮任丞相：研究體力-10%。\n● 軍機處：研究及其他主動行動體力-20%。\n● 挑戰模式的政務繁重最後計入；每項修正只套用一次。\n\n【財政經濟】\n● 攤丁入畝（第3年）：正常年度基礎歲入+20%，不影響事件與戰利品。\n● 商稅改革（第10年）：地方上繳+10%，地方建設銀兩-10%。\n● 漕運整頓（第15年）：地方上繳+20%；旱災、蝗災處理率+10點，人口損失-25%。\n\n【民生建設】\n● 常平倉（第3年）：所有天災民心損失-20%，地方處理率+5點。\n● 河工水利（第5年）：建設基礎發展+25%；水旱災處理率+10點，發展、人口、民心損失-30%。\n● 農政改良（第12年）：正常年度自然人口成長量+20%，不放大事件或戰爭人口變化。\n● 鐵路建設（第27年）：建設基礎發展翻倍，可與河工水利疊加；范仲淹額外+1最後計入。\n\n【軍事國防】\n● 邊防整備（第5年）：防守基礎戰力+15%，影響入侵評估與實際防守，不提高主動出征。\n● 屯田制度（第8年）：年度軍隊維持費-20%，在編練新軍加費後計算。\n● 洋務運動（第20年）：攻守與戰役基礎戰力+50%，每年民心-2。\n● 編練新軍（第23年）：募兵+50%，年度軍費+30%。\n\n【行政吏治】\n● 監察制度（第6年）：貪腐調查率+10點，簡查、徹查、追查同黨體力-20%，不改變證據與裁決。\n● 軍機處（第10年）：所有原本需要體力的主動行動體力-20%，只套用一次。\n● 考成法（第12年）：年結後貪腐率-0.5點，受貪腐率下限限制。\n\n【文教外交】\n● 科舉革新（第5年）：單抽與十連銀兩-10%；新招募一般人才資質+5，最高100，不影響特殊人才及保底。\n● 同文館（第7年）：贈禮邦交+25%，年度衰退少1點，可與王昭君疊加。\n● 新式學堂（第20年）：皇嗣與百官皇家書院年度成長+20%並四捨五入，不新增手動訓練。\n\n上朝的人才與科技奏摺會要求玩家自行選擇符合年份的未完成科技，不會自動改投其他項目。革新先驅成就需完成全部17項科技；舊存檔已解鎖的成就不會撤銷。" },
           ADVENTURE: { title: "微服私訪", desc: "皇上出宮體察民情，每次消耗基礎體力15；軍機處科技折扣照常生效。事件畫面會顯示本次體力成本，並在說明或選項直接列出實際數值影響。\n\n● 偶遇佳人：可新增1名初封答應、初始好感50，或婉拒且不改變數值。\n● 查辦貪官：銀兩+400～1,199、民心+5。\n● 體察民情：民心+10。\n● 市井遊玩：健康最多+5。\n● 商賈獻策：銀兩+150～599。\n● 私訪書院：可新增1名官員並使民心+4；不任官則免費且民心+2。\n● 賑濟孤老：支付120兩使民心+8；國庫不足時可免費親自安撫，使民心+1。\n● 訪察河道：民心+6。\n● 良醫獻方：健康最多+8。\n● 民間節慶：民心+5。\n● 遭遇刺客：健康-10。\n\n民心增加不再受100上限限制；本版不改變各事件原有出現機率。" }
       };
+      TUTORIAL_CONTENT.ANNOUNCEMENT = { title:'遊戲公告', desc:'開始畫面與遊戲上方均可開啟公告中心。新公告會在頁面重新聚焦或約每五分鐘更新；玩家閱讀後可逐則標為已讀。\n\n已授權的公告管理帳號須先於遊戲內登入 Google，然後在公告視窗上方切換「管理／編輯」，可新增、修改、排程、置頂、封存或刪除公告。若權限檢查失敗，畫面會顯示原因；共同管理者由 GAS 專案管理員設定 QING_ANNOUNCEMENT_ADMIN_EMAILS，玩家無法自行取得管理權。正式 /exec 由專案管理員手動部署。' };
+      TUTORIAL_CONTENT.CHALLENGE.desc = TUTORIAL_CONTENT.CHALLENGE.desc.replace(
+          '挑戰局只提交到獨立挑戰榜；功勳榜只收錄已完成統一的挑戰局，先比積分，再比統一年數。既有與缺少挑戰欄位的存檔自動視為一般模式。',
+          '挑戰局只提交到獨立挑戰榜；「挑戰總榜」同時收錄已統一與尚未統一的有效挑戰成績。既有與缺少挑戰欄位的存檔自動視為一般模式。');
+      TUTORIAL_CONTENT.CHALLENGE.desc += '\n\n【挑戰總榜計分】\n● 挑戰總分＝（進度分＋生存分＋發展分＋統一獎勵）×難度倍率，最後四捨五入為整數。難度倍率＝1＋挑戰積分÷27，1分約1.04倍，27分為2倍。\n● 進度分最高100：新版依完成關卡÷25，經典制依征服敵國÷10。完成統一額外加20分；未統一也可憑進度、生存與發展列入總榜。\n● 生存分最高40：在位前10年每年2分，第11～30年每年1分，超過30年不再增加，避免總榜變成單純比較在位長度。\n● 發展分最高60。國庫、人口、軍力、治理各15分：國庫由1,000兩起算並以20,000兩封頂的對數曲線計分；人口由3,000萬成長至6,000萬取得0～15分；軍力由50千成長至300千取得0～15分；治理由民心70至100取得10分、完成17項科技另取得5分。各項使用歷次提交的最高紀錄。\n● 排名依挑戰總分、完成進度、發展分、挑戰積分、達成年度較少、提交時間較早依序比較。統一速通與在位最久仍為獨立榜，不會取代挑戰總榜。\n● 新版25關與經典10國分開排名。舊25關紀錄可沿用既有進度；經典制已統一紀錄視為10/10，未統一舊紀錄缺少進度或發展資料時先按0計算，玩家下次提交後自動補齊。';
       TUTORIAL_CONTENT.INTRO.desc = TUTORIAL_CONTENT.INTRO.desc
           .replace('敵國解鎖、敵軍成長與前期戰敗民心保護','敵國解鎖、敵軍成長、科技開放與前期戰敗民心保護')
           .replace('【世界排行榜】七種榜單各顯示前20名；視窗底部固定顯示本局玩家在目前榜單的實際名次及成績，即使未進入前20名也能查看。','【世界排行榜】七種榜單各顯示前20名；詳細表格顯示帝號、年號、在位年數與榜單成績，並可展開同一局的其他保存成績。視窗底部固定顯示本局玩家在目前榜單的實際名次及成績，即使未進入前20名也能查看。');
       TUTORIAL_CONTENT.WORKS.desc = TUTORIAL_CONTENT.WORKS.desc.replace('解鎖年份依目前皇帝在位年數判斷','解鎖年份依王朝累計年份判斷；皇帝繼位不會重新計時');
       TUTORIAL_CONTENT.TREASURY.desc = TUTORIAL_CONTENT.TREASURY.desc.replace('使用前須選擇人物並確認；','使用前會以詳細清單顯示人物身分、年齡、文治、武力、相關數值及使用後結果，再選擇人物並確認；');
       TUTORIAL_CONTENT.RECRUIT.desc = TUTORIAL_CONTENT.RECRUIT.desc.replace('可自由選擇1至10人，也可一鍵全部收下','可自由選擇0至10人，也可一鍵全部收下；選擇0人須再次確認，已支付的3,000兩不退還，十次抽取仍計入保底');
+      TUTORIAL_CONTENT.COURT.desc += '\n\n【新年天災通知】\n● 關閉年度報表後，當年新發生的天災顯示初始損失；上一年仍未治理完的天災也會逐年提醒，顯示持續影響與治理進度，可從通知前往上朝。\n● 通知只展示已結算的結果，不再次扣除損失；舊存檔的持續天災從下一次跨年開始提醒，不追補過去通知。';
+      TUTORIAL_CONTENT.CORRUPTION.desc += '\n\n【誣告與強判】\n● 每年有至少兩名任職官員時，10%機率出現一宗誣告密奏；密奏只是嫌疑，需調查確認。\n● 證據不足仍強行判刑時，真貪腐案有15%冤案風險；若密奏其實是誣告，強判必然造成冤案。強判前會再次確認；已查明誣告者不可強判，應予昭雪。';
+      TUTORIAL_CONTENT.BUREAU.desc += '\n● 宗人府上方分頁與功能按鈕採等寬排列，窄視窗自動換行；宗室人數增加後仍可從固定位置切換清單。';
       TUTORIAL_CONTENT.MINISTERS.desc = TUTORIAL_CONTENT.MINISTERS.desc
           .replace('百官統籌任命可勾選中央三職、地方總督與地方巡撫；','百官統籌任命可事先勾選中央三職、地方總督與地方巡撫，選擇會保存；')
           .replace('不花銀兩，也不改動戰時軍職。','不花銀兩，也不改動未勾選職務及戰時軍職。')
           .replace('勾選多名官員可批次賞賜、進修或逐出。','勾選多名官員可批次賞賜、進修、逐出，或設定及解除「一鍵任命保留空閒」。被鎖定者不參與統籌自動分配；若其現職屬本次勾選範圍會解除並保持空閒，未勾選職務不動，且仍可手動任命或出征。');
-      TUTORIAL_CONTENT.INTRO.desc = TUTORIAL_CONTENT.INTRO.desc.replace('【健康】歸零則駕崩',
-          '【人口】歸零則國家崩潰；人口會隨城市、稅率、募兵與遣散變動\n【健康】歸零則駕崩');
-      TUTORIAL_CONTENT.CLOUD.desc += '\n\n【舊存檔讀取與恢復】\n● 可確認歸屬且內容完整的舊檔可直接讀取。若槽位顯示「可恢復到本機」，代表可確認為同一王朝的承繼進度；先保留本機備份，再使用該按鈕。復原會切換這台裝置的本機進度，原雲端槽位仍保留。\n● 「需核對」會顯示可判定的原因；必要時請管理員依畫面原因核對原檔。\n● 用注音或拼音改名時，先完成選字，再按 Enter 或「確定」儲存。';
+      TUTORIAL_CONTENT.INTRO.desc = TUTORIAL_CONTENT.INTRO.desc.replace('【健康】歸零則先進行還魂或繼位判定',
+          '【人口】歸零則國家崩潰；人口會隨城市、稅率、募兵與遣散變動\n【健康】歸零則先進行還魂或繼位判定');
+      TUTORIAL_CONTENT.CLOUD.desc += '\n\n【舊存檔讀取與恢復】\n● 可確認歸屬且內容完整的舊檔可直接讀取。若槽位顯示「可恢復到本機」，代表可確認為同一王朝的承繼進度；復原會切換這台裝置的本機進度，原雲端槽位仍保留。下載本機備份是選用，不會被強制。\n● 「需核對」會顯示可判定的原因；必要時請管理員依畫面原因核對原檔。\n● 用注音或拼音改名時，先完成選字，再按 Enter 或「確定」儲存。';
       TUTORIAL_CONTENT.BUREAU.desc += '\n● 上朝判定、後宮救治、查案及戰果結算會依結果播放提示；多線防守有勝有敗時使用獨立音效。事件與按鈕音效不會互相疊加，可用「事件與按鈕音效」控制音量或靜音。';
       TUTORIAL_CONTENT.FINANCE.desc += '\n\n【年度稅率與人口】\n● 每年可免費設定一至十成的人口稅率，預設三成；調整只影響人口稅，不改變基礎撥款、地方上繳與其他收入。\n● 一成至十成的人口稅分別為原三成稅收的33%、67%、100%、133%、167%、200%、233%、267%、300%、333%。一、二成提高民心與人口成長；四成起逐步降低；六成起屬苛稅，八成起有嚴重懲罰。\n● 強徵稅賦每個王朝累計年只能一次，繼位不重置；不受年度稅率影響，仍消耗5體力、民心-5。\n● 年度人口基礎成長率＝1%＋城市數×0.5%，最高3%，再加上稅率調整。人口以萬人為單位，人口耗盡即國家崩潰。';
+      TUTORIAL_CONTENT.FINANCE.desc += '\n\n【開倉賑糧】\n● 銀兩消耗＝300＋目前人口×0.1，再向上取整至10兩；人口越多，全面賑濟所需糧款越高，費用不設上限。\n● 每次基礎增加5民心，仍受皇帝文治加成影響；基礎消耗8體力，已解鎖的體力減免照常生效。';
+      TUTORIAL_CONTENT.WAR.desc = TUTORIAL_CONTENT.WAR.desc.replace(/\n\n【特殊武將技能】[\s\S]*$/,'\n\n【新版特殊武將技能】\n● 關羽主將勝率+5點，並依戰前民心60／70／80／90／100取得2／4／6／8／10%戰力；呂布主將戰力+18%；項羽在所有人物戰鬥技能套用前勝率低於50%時戰力+25%。\n● 韓信擔任主將或軍師時，實際兵力比達1／1.5／2倍使戰力+5／10／15%；周瑜軍師在我軍兵力少於敵軍時使敵軍-15%。敵軍兵力採未套用將領、技能及挑戰倍率的原始兵力，聯軍加總各國原始兵力。\n● 張飛副將使敵軍-10%；孫武軍師使敵軍-10%；白起進攻主將使敵軍-15%；李靖軍師權重0.75；張良軍師勝率+5點。\n● 趙雲副將戰敗損兵-25%；徐達進攻副將損兵-15%；霍去病進攻主將勝利戰利品+25%；郭子儀防守副將勝利民心額外+3、戰敗損失再少5點。\n● 岳飛防守主將獲勝使參戰敵國冷卻至戰後第5年；戚繼光防守主將獲勝使參戰敵國下次入侵有效戰力-15%。效果保存到期或消耗，不因人物卸任或死亡取消。\n● 同類特殊戰力加算；我軍戰力加成最高60%、敵軍削弱最高50%、損兵減免最高60%，勝率最高95%。部署畫面的技能戰力、敵軍削弱與勝率就是正式結算使用的數值。');
+      TUTORIAL_CONTENT.BEAUTIES.desc = TUTORIAL_CONTENT.BEAUTIES.desc.replace(/\n\n【專屬效果】[\s\S]*$/,'\n\n【好感與皇后倍率】\n● 本人在世、未入冷宮且好感至少60才啟用。好感60～79／80～99／100的一般倍率為50%／75%／100%；現任皇后各再增加25個百分點。長孫皇后不必先冊后也能啟用，冊后只提高倍率。\n● 固定點數套倍率後四捨五入；技能卡會顯示目前倍率與停用原因。\n\n【專屬效果】\n● 貂蟬：內廷調查基礎+12點。王昭君：未征服國邦交年衰退-1、正向邦交提升+10%。西施：微服體力-2、年度體力上限+4。楊玉環：年度民心+2、啟用時固定宮廷費+50兩。\n● 甄宓：親生新生皇嗣文治+8、資質+6。虞姬：防守戰敗或棄守民心損失-20%。趙飛燕：所有妃子翻牌好感額外+2、所有診脈體力-1。\n● 長孫皇后：上朝成功率+4點、年度民心+1。孝莊：繼位忠誠損失-5。衛子夫：后妃與皇嗣宮廷費-12%；不減免楊玉環固定增加的50兩。');
+      TUTORIAL_CONTENT.MINISTERS.desc += '\n\n【特殊官員新版內政能力】\n● 諸葛亮任丞相降低建設與科技體力；張良任丞相提高上朝成功率；蕭何任戶部提高年度歲入並降低建設銀兩；王安石任中央官員降低科技銀兩。\n● 魏徵任中央官員每年降低0.5個百分點貪腐率，死諫成功時只額外增加民心；狄仁傑提高密查率並降低調查體力；包拯減半舊案衰減且每案首次查實可增加民心。\n● 范仲淹只在本人治理的省份增加建設發展並降低銀兩；李靖、吳起、衛青及孫武的兵部能力只在本人實任兵部尚書時生效。官員詳情會顯示目前職務及技能條件。';
+      TUTORIAL_CONTENT.FINANCE.desc += '\n\n【特殊人物年度收支】\n● 蕭何任戶部尚書時，正常年度歲入小計增加8%，再一起套用挑戰與天災減收。魏徵任中央官員時每年貪腐率降低0.5個百分點，但不低於一般或挑戰模式下限。\n● 衛子夫依好感與皇后倍率降低后妃、皇嗣宮廷費；楊玉環啟用時另加固定50兩，不受衛子夫減免。年度預算與正式財報使用相同公式。';
+      TUTORIAL_CONTENT.DIPLOMACY.desc += '\n\n【特殊人物與入侵】\n● 王昭君依技能倍率減少未征服國家的年度邦交衰退，並提高贈禮、談和及進貢選項帶來的正向邦交增幅。\n● 孫武任兵部尚書時，現有城市入侵與戰役反攻機率乘以0.9；保護期、休兵或個別冷卻中的0%仍維持0%。\n● 岳飛延長的個別冷卻與戚繼光留下的下次入侵-15%會保存在敵國外交資料中；禮部顯示冷卻截止年及尚未消耗的威懾。';
+      TUTORIAL_CONTENT.COURT.desc += '\n\n【特殊人物加成】\n● 張良任丞相時所有上朝判定+5個百分點；長孫皇后依好感與皇后倍率提供基礎+4點。兩者加算後仍受5%～95%限制。';
       TUTORIAL_CONTENT.PROVINCES.desc += '\n● 地方任命選單同時顯示年齡、文治與武力；★代表該官員在目前職位有可生效的特殊能力。\n● 人口基礎成長率會依現有城市數量計算；失去或收復城市不會立即移動人口，但會影響下一次年度結算。';
       TUTORIAL_CONTENT.BUREAU.desc += '\n● 皇子與公主依永久皇室ID固定人物圖片：0～15歲顯示幼年圖，16歲起顯示同一人物的成年圖；賜名、讀檔、婚姻與繼位不會換人。';
       TUTORIAL_CONTENT.BUREAU.desc += '\n● 皇子與公主各有16組幼年／成年永久配對；成年入仕後仍沿用本人同組成年圖。既有存檔的皇室圖片分配不會因圖庫擴充而更換。';
@@ -1115,8 +1658,8 @@
       TUTORIAL_CONTENT.WAR.desc += '\n● 敵國舊地被第三國奪走時，原敵國關卡只顯示失土去向且不可再次攻打；必須攻打實際佔領者。勝利會一次收復該國佔領的全部原地塊，並保留土地ID、發展度與既有資料。';
       TUTORIAL_CONTENT.MINISTERS.desc += '\n\n【固定批次操作列】\n● 官員清單的賞賜、進修與逐出按鈕固定在遊戲畫面底部，捲動長清單後不必返回頁首。';
       TUTORIAL_CONTENT.CLOUD.desc += '\n\n【登入操作】\n● Google登入預設另開OAuth授權視窗；授權成功後視窗會自動關閉，原遊戲分頁自動取得登入結果，不需要再按完成按鈕。遊戲進行中可直接使用頂端「Google登入／槽位」按鈕。\n● 若瀏覽器阻擋彈窗，可按「重新開啟Google授權」，或選擇「改在目前頁面登入」；同頁授權完成後會自動返回遊戲並續接本機進度。App內建瀏覽器若禁止Google OAuth，請改用Safari或Chrome。';
-      TUTORIAL_CONTENT.INTRO.desc += '\n\n【換網址與廣告】\n● 使用舊網址遊玩的本機進度，請從系統設定下載備份，再到新網址的系統設定匯入。已存到雲端的進度可用同一個 Google 帳號讀取。\n● 寬螢幕朝堂會利用左右空白區顯示兩個直式一般廣告；空間不足時改在朝堂底部顯示單一橫幅，不會縮窄遊戲區或同時混用。沒有廣告可顯示時會收起。\n● 一般廣告不影響遊戲結果；戰爭、招募、後宮動畫及重要裁決畫面不顯示。\n● 獎勵廣告開放後，可在朝堂的「御前賞賜」主動選擇觀看。登入並完成一則後，伺服器驗證通過即可為帳號永久解鎖外框。提前關閉或暫無廣告時可繼續遊戲；若完成通知較慢，稍後重新登入即可查詢。';
       TUTORIAL_CONTENT.INTRO.desc += '\n\n【排行榜頭像】\n● 排行榜展開詳細資料時會顯示該局皇帝頭像。自訂圖片只公開96×96、最多12KB的裁切縮圖，原始檔不會上傳；圖片不參與排名或玩法計算。';
+      TUTORIAL_CONTENT.INTRO.desc += '\n\n【開局動畫】\n● 新王朝建立成功後在遊戲頁面內播放約15秒的五幕電影式轉場，包含推拉運鏡、晨光薄霧、金色粒子、玉璽落印與片尾文字揭示；先完成雲端槽位寫入才會顯示，讀取舊存檔不補播。動畫不影響開局數值、戰爭規則或任何獎勵。\n● 畫面隨時可按「跳過動畫」；個別插畫載入失敗時會標出失敗幕數並顯示備用片尾，可繼續觀看下一幕或按「進入遊戲」。玉璽載入失敗只會略過玉璽。\n● 若裝置啟用「減少動態效果」，開局先顯示靜態片尾，可按「播放動畫」主動觀看；系統設定中的「重播開局動畫」會直接播放。尚未完成的開局動畫會隨存檔保留；完成或跳過後不自動重播，不會修改目前進度。';
       TUTORIAL_CONTENT.CLOUD.desc = TUTORIAL_CONTENT.CLOUD.desc
           .replace('登出只清除本頁登入與槽位連結，不會刪除本機或雲端資料。','雲端槽位遊戲登出前會先強制同步；只有同步成功才會登出並返回開始頁面，同步失敗會取消登出。')
           + '\n\n【同步保護】\n● 已連結雲端的遊戲會在本機保存原帳號、槽位、遊戲編號、revision及待同步狀態；重新開頁或讀取本機存檔時仍會核對。v1.3.1舊存檔登入後若只有一個相同遊戲編號的槽位，會自動補上綁定；若多個槽位相符，會暫停並要求玩家自行選擇。\n● 登入逾期、帳號不符、同步失敗或版本衝突時，遊戲會暫停操作。玩家可重新登入、重新同步、檢查槽位或下載本機備份，但不能忽略錯誤轉為離線分支。\n● 從未連結雲端槽位的遊客本機遊戲不受限制，仍可離線遊玩。';
@@ -1127,7 +1670,11 @@
           .replace('已征服且沒有佔領大清失土的敵國不再一般入侵。', '已征服敵國完全退出年度入侵判定，即使仍佔有大清失土也不會主動來犯；失土須由玩家主動出征收復。')
           .replace('所有戰線必須先分配兵力與不重複將領，或明確棄守，再一次統一結算。投入兵力總和不得超過全國兵力；預備兵不參戰也不承受傷亡。', '同年只有一個目標城市時，不論單國或多國聯軍都以單一戰線投入全軍，沿用上次保存的主將、副將與軍師，不需分兵。只有不同城市同時受襲才需分配兵力與不重複將領，或明確棄守，再一次統一結算；預備兵不參戰也不承受傷亡。')
           + '\n\n【技能標示】\n● 進攻與防守軍職選單都以★標示目前職位真正能觸發的專屬技能；防守部署另集中顯示本戰線已生效技能。';
+      TUTORIAL_CONTENT.WAR.desc += '\n\n【遣使談和】\n● 敵軍入侵、聯軍及新版前線反攻可在交戰前談和；主動出征不提供此選項。每條戰線只能嘗試一次，聯軍視為同一條戰線。\n● 禮金可選300兩（+5）、600兩（+15）或1,000兩（+30）。成功率＝10＋使臣文治×35%向下取整＋忠誠×10%向下取整＋禮金修正＋邦交修正－每名額外敵國10－「強敵環伺」每級5，最低10%、最高90%。邦交修正以攻擊國平均邦交計算，每偏離50點的5點修正1，範圍-10至+10。\n● 使臣必須是在朝且未任地方總督／巡撫或本次軍職的官員；同次危機每人只能出使一次，出使後到全部戰線結算前不能參戰。無論成敗都支付禮金；成功時敵軍撤退、領土保全、攻擊國邦交各+5，且不損兵、不改民心、不收200兩防守費；失敗不能重試，只能迎戰或棄守。\n\n【醒目戰果】\n● 結算會以大型標題直接顯示大獲全勝、各級勝敗、兩軍相持、光復失土、談和或棄守，並列出勝率、兵力、傷亡、銀兩、民心、邦交、軍職與領土變化。多線戰事另顯示全線告捷、勝敗互見、全線失利、議和息兵或邊疆已定。';
       TUTORIAL_CONTENT.DIPLOMACY.desc += '\n\n【征服後外交】\n● 國家被征服後，邦交值停止增減並只保留為歷史紀錄；不可再贈禮、和親或重新議和，也不再進行年度入侵判定。若仍佔有大清失土，必須由玩家主動出征收復。';
+      TUTORIAL_CONTENT.DIPLOMACY.desc += '\n\n【入侵談和】\n● 被入侵時可在兵部派官員攜禮金談和。成功率會受攻擊國平均邦交影響；成功後各攻擊國邦交+5。這不等同恢復背盟和親，已暫停的婚姻保障仍須符合原條件另行重新議和。';
+      TUTORIAL_CONTENT.CHALLENGE.desc += '\n● 挑戰條件「強敵環伺」除提高敵軍戰力外，每級也使防守談和成功率降低5點。';
+      TUTORIAL_CONTENT.BUREAU.desc += '\n● 三首配樂與全部提示音已依EBU R128整合響度個別校準，並裁除開始及朝堂配樂循環時的首尾近靜音空窗。非按鈕提示音會柔和起音，播放期間配樂暫降至原音量45%，結束後平順恢復；按鈕聲維持立即回饋。系統設定中的既有音量百分比仍照常套用。';
       TUTORIAL_CONTENT.SCHOOL.desc += '\n\n【多選與底部操作】\n● 皇嗣清單可多選，批量培養、入學與逐出宮廷按鈕固定在遊戲畫面底部。批量培養支援每人1、5、10次，銀兩或體力不足時整批不執行；最大可培養次數保留為單人操作。\n● 批量入學會依每人天賦分別自動分班，並按每人1,500兩一次扣款；若名單含未滿6歲、已滿16歲、已入學、已畢業、已故或已逐出者，會在同一通知依原因分組列名，整批不入學也不扣款。國庫不足時會列出所需、現有與不足銀兩。\n● 批量逐出只確認一次，同步撤銷官職、太子身分與皇家書院學籍；已有國內賜婚或外邦和親紀錄的公主不可逐出。';
       TUTORIAL_CONTENT.RECRUIT.desc += '\n\n【錄取通知】\n● 科舉單抽、文武十連、微服書院及上朝舉薦統一使用新官入朝視窗。單人招募顯示姓名、年齡、文治、武力、忠誠、資質與特殊技能；十連只顯示一份合併名單，不逐人跳出。詳細資料仍寫入起居注。';
       TUTORIAL_CONTENT.RECRUIT.desc += '\n\n【金榜翻牌】\n● 科舉名帖會自動縮合並展開人物卡；十連的十張名帖同時揭曉。按「跳過動畫」或啟用系統的減少動態效果時，會直接顯示結果。單抽揭曉後按「收入朝中」，十連揭曉後按「前往挑選人才」進入候選清單。\n● 翻牌只是揭曉已固定的抽取結果，不會重新抽取，也不改變銀兩、機率或共用保底；牌背不會提前透露稀有度。';
@@ -1142,6 +1689,8 @@
       TUTORIAL_CONTENT.HAREM.desc += '\n● 一般妃嬪圖庫增為30位並按年齡穩定分配；特殊佳人仍使用各自固定立繪。既有妃嬪不會因圖庫擴充而更換圖片。';
       TUTORIAL_CONTENT.MINISTERS.desc += '\n● 底部批次操作列固定在整個遊戲畫面最下方，官員清單捲動到任何位置都不會消失；開啟玩法說明、更新說明或其他全螢幕視窗時會暫時隱藏，避免遮擋。';
       TUTORIAL_CONTENT.SCHOOL.desc += '\n● 皇嗣底部批次操作列在玩法說明、更新說明或其他全螢幕視窗開啟時會暫時隱藏，關閉視窗後恢復。';
+      TUTORIAL_CONTENT.FINANCE.desc += '\n\n【下次年結預算】\n● 朝堂戶部會即時顯示下一次年度結算的總收入、總支出、收支淨額及結算後國庫；展開後可查看基礎撥款、人口稅、地方上繳、戶部、科技、特殊人才、挑戰減收，以及軍隊、宮廷、俸祿與貪腐各項明細。\n● 預估與正式年結共用固定收支公式；人口稅率、軍力、官員、后妃、皇嗣、科技或相關特殊人物改變時會立即重算。若預估國庫為0兩以下會顯示破產警告。\n● 預算不預測隨機事件、戰爭結果、退休裁決或尚未執行的臨時操作，實際結算仍可能因此改變。';
+      TUTORIAL_CONTENT.BUREAU.desc += '\n\n【桌面視窗自適應】\n● 朝堂在1280px以上固定為對齊的三欄，中等寬度顯示兩欄，手機顯示單欄；玩家手動設定的單欄版面永遠優先。寬螢幕由中央朝堂獨立捲動，平板與手機則使用完整頁面捲動。\n● 頂端工具、健康與體力會在空間不足時分行；五項資源會依寬度改排為五、三或兩欄。起居注保留最低可視高度，固定底部批次操作列也會保留內容尾端空間，避免遮住最後一筆資料。\n● 朝堂的官職空缺以鈴鐺圖示提示；點擊可展開完整空缺、任命入口與說明，吏部任命頁仍會直接顯示完整提示。';
       TUTORIAL_CONTENT.SCHOOL.desc = TUTORIAL_CONTENT.SCHOOL.desc
           .replace('成年16歲即可依原官制入仕。','年滿16歲免費自動冊封為官，不消耗體力。')
           .replace('適齡與畢業通知只在年度摘要顯示，不強制跳窗。','皇嗣滿6歲時會合併顯示入學通知；畢業結果仍集中列於年度摘要。');
@@ -1150,6 +1699,14 @@
       TUTORIAL_CONTENT.FINANCE.desc += '\n\n【新增財政科技】\n● 漕運整頓使年度財報中的地方上繳收入增加20%；考成法在當年貪腐損耗及案件結算完成後，使下一年的貪腐率降低0.5個百分點，最低5%。\n● 屯田制度會在編練新軍30%額外軍費計入後，再將整筆年度軍隊維持費降低20%。';
       TUTORIAL_CONTENT.PROVINCES.desc += '\n\n【建設科技】\n● 河工水利使每次城市建設的5點基礎發展提高25%並四捨五入；鐵路建設使基礎發展翻倍，兩者可疊加，范仲淹的額外+1最後加入。';
       TUTORIAL_CONTENT.DIPLOMACY.desc += '\n\n【同文館】\n● 完成同文館後，所有贈禮的邦交增加量提高25%並四捨五入；一般與有效和親的年度邦交衰退都減少1點。畫面會直接顯示科技生效後數值。';
+      TUTORIAL_CONTENT.FINANCE.desc += '\n\n【科技重製補充】\n● 商稅改革使地方上繳再提高10%，可與漕運整頓相加為30%，並使地方建設銀兩降低10%。\n● 監察制度使貪腐簡查、徹查及追查同黨成功率提高10個百分點，並使這三種調查的基礎體力降低20%；證據與裁決規則不變。';
+      TUTORIAL_CONTENT.RECRUIT.desc += '\n\n【科舉革新】\n● 完成後單抽由300兩降為270兩，十連由3,000兩降為2,700兩。新產生的一般人才資質+5（最高100）；特殊人才固定數值、稀有度、抽取率與保底完全不變。';
+      TUTORIAL_CONTENT.FINANCE.desc = TUTORIAL_CONTENT.FINANCE.desc.replace('科舉單抽銀300、十連銀3,000，兩者皆不消耗體力','科舉基礎費用為單抽300兩、十連3,000兩；科舉革新完成後降為270兩／2,700兩，兩者皆不消耗體力');
+      TUTORIAL_CONTENT.RECRUIT.desc = TUTORIAL_CONTENT.RECRUIT.desc.replace('科舉單抽銀300，文武合併十連銀3,000','科舉基礎費用為單抽300兩、文武合併十連3,000兩；科舉革新完成後為270兩／2,700兩');
+      TUTORIAL_CONTENT.MINISTERS.desc = TUTORIAL_CONTENT.MINISTERS.desc.replace('科舉單抽銀300、十連銀3,000；兩者都不消耗體力','科舉基礎費用為單抽300兩、十連3,000兩；科舉革新完成後為270兩／2,700兩，兩者都不消耗體力');
+      TUTORIAL_CONTENT.COURT.desc = TUTORIAL_CONTENT.COURT.desc.replace('六類各10種，共60種。','財政、軍事、民生、吏治、特殊進獻各10種，人才與科技12種，共62種。');
+      TUTORIAL_CONTENT.COURT.desc += '\n\n【科技奏摺】\n● 人才與科技類共有12種新年度奏摺，其中六種可推進科技：財政、民生、軍事、吏治、文教與通用各一種。玩家必須自行選擇符合年份的未完成科技；成功與失敗依事件增加進度，溢出100%的部分不保留，也不會自動改投其他科技。\n● v1.6.1已呈上的舊科技奏摺保留原標題、選項與已鎖定目標；新年度才使用新版事件池。';
+      TUTORIAL_CONTENT.WAR.desc += '\n\n【軍事科技】\n● 邊防整備只使防守基礎戰力提高15%，會同時反映在敵國入侵威脅評估與實際防守預估；主動出征不增加。洋務運動的50%基礎戰力仍同時作用於攻擊、防守及戰役。';
       TUTORIAL_CONTENT.SCHOOL.desc += '\n\n【新式學堂】\n● 完成新式學堂後，皇嗣及百官皇家書院每項年度能力成長提高20%並四捨五入；皇嗣的自動課程、預估總值與財報都顯示實際成長。';
       TUTORIAL_CONTENT.MINISTERS.desc += '\n\n【新式學堂】\n● 百官皇家書院原始課程為文+6、武+6或文武各+3；完成新式學堂後各項提高20%並四捨五入，清單與財報顯示實際數值。';
       TUTORIAL_CONTENT.HAREM.desc += '\n\n【入口位置】\n● 內廷案件簿固定放在后宮管理頁面上方；主畫面不再顯示重複入口。';
@@ -1161,6 +1718,46 @@
       TUTORIAL_CONTENT.CLOUD.desc += '\n\n【閒置續玩保護】\n● 已連結雲端的遊戲在分頁重新可見或視窗重新取得焦點時，會先核對登入、帳號、槽位、遊戲編號及revision；核對完成前不能操作。登入逾期時必須重新登入原帳號，不可返回開始頁面另開同局分支。\n● 建立雲端新遊戲時，只有遠端槽位成功建立後才切換本機畫面；既有槽位會核對遊戲編號並更新同一份Drive檔案，不會因每次同步新增另一份存檔檔案。';
 
       TUTORIAL_CONTENT.WAR.desc += '\n\n【舊王朝相容】\n● v1.5.1的25關制度上線前已建立的王朝沿用經典10國制；系統依永久王朝建立時間判定，曾在v1.5.1被誤標為25關的本機、備份或雲端存檔會自動恢復。';
+      TUTORIAL_CONTENT.WAR.desc += '\n\n【年度邊疆強制處理】\n● 年度入侵告急後必須完成所有戰線，才能返回朝堂或前往其他玩法；重新讀取本機或雲端存檔仍會自動回到兵部。設定、音量、玩法說明及存檔功能仍可使用。\n● 每條戰線可迎戰、談和或免費棄守。零兵力、無官員或銀兩不足時仍可棄守完成；讀檔與結算前會自動移除不存在省份、重複敵軍及已失效的前線反攻。';
+      TUTORIAL_CONTENT.HAREM.desc += '\n\n【強制事件資源保底】\n● 妃嬪省親、病危、失寵危機與宮鬥裁決都保留0兩處置；即使國庫已是負數，免費選項仍可執行。無法辨識的舊版宮廷待決可免費暫緩並扣民心2點。';
+      TUTORIAL_CONTENT.MINISTERS.desc += '\n● 舊存檔若仍有逐人退休待決，讀取後會自動轉成現行老臣告老總覽；准退免費，不會因年結按鈕停用而卡住。';
+      TUTORIAL_CONTENT.DIPLOMACY.desc = TUTORIAL_CONTENT.DIPLOMACY.desc
+          .replace('一般每年自然下降5；有效和親期間每年只下降2。','新版戰役制一般每年自然下降2、經典制下降3；有效和親期間均下降1。')
+          .replace('新版25關戰役制的一般邦交每年下降3、有效和親下降1；','新版25關戰役制的一般邦交每年下降2、有效和親下降1；')
+          .replace('經典10國單戰制保留原規則：一般邦交每年下降5、有效和親下降2；主動出征本身不另外扣除邦交。','經典10國單戰制一般邦交每年下降3、有效和親下降1；主動出征同樣使目標國邦交-20並暫停有效和親保障。');
+      TUTORIAL_CONTENT.WAR.desc += '\n\n【入侵節奏與戰力】\n● 王朝第1、2年不會遭主動入侵；發生入侵後下一個完整王朝年度全國休兵，同一敵國再多冷卻一個完整年度。每年最多兩國進攻，玩家仍可在休兵期間主動出征。\n● 邦交50時，符合資格各國合計基礎入侵率為28%。敵軍／我國估計防衛戰力比不高於1.25、介於1.26～1.75、高於1.75時，機率倍率依序為1、0.8、0.6；弱國不另減機率。估計防衛戰力使用軍隊、最佳可用三軍職、目標省發展、洋務運動與挑戰修正，不計條件式武將技能。\n● 洋務運動把攻擊、防守與前線戰役的軍隊基礎戰力乘以1.5，不改兵力人數、傷亡或維持費。';
+      TUTORIAL_CONTENT.DIPLOMACY.desc += '\n\n【邦交等級、入侵與進貢】\n● 0～19敵對、20～39緊張、40～59普通、60～79友好、80～89親善、90～99親密、100至交。敵國入侵一般邦交-15；有效和親背盟合計-25，不重複加扣。\n● 禮部顯示下年入侵率、威脅比、機率倍率、冷卻、進貢資格與最近紀錄。未征服國家邦交80以上、近兩個完整年度未入侵、前一年未進貢且沒有待處理戰線時可成為候選。\n● 按邦交加權抽一國後，親善25%、親密40%、至交60%觸發，每年最多一次。三種免費選擇分別獲得歲幣與邦交+2、隨機珍寶與邦交+3，或民心+6與邦交+6。';
+      TUTORIAL_CONTENT.PROVINCES.desc += '\n\n【緊急政務】\n● v1.6.0起天災與民生危機集中到上朝政務總覽處理；省份頁不再產生另一套重複扣損失的年度天災。\n● 危機可與戰爭、邦交進貢同年發生，並跨年保留到治理完成；詳細進度、成本、收入減益與下次年結損失均在上朝總覽顯示。';
+      TUTORIAL_CONTENT.CLOUD.desc += '\n\n【立即同步】\n● 雲端槽位的「立即同步」會把目前進度立即寫入已連結槽位；同步期間按鈕顯示「同步中…」且不可重複操作。手動同步成功後會顯示綠色完成通知並自動消失。\n● 平常的背景自動同步仍會靜默執行，不會反覆顯示成功通知；若同步失敗，仍會顯示紅色錯誤並啟用既有的防衝突與重試流程。';
+      TUTORIAL_CONTENT.CLOUD.desc += '\n\n【同步狀態與版本選擇】\n● 「資料已同步」表示目前本機與已連結槽位相同；「同步中」表示正在寫入；「未同步」表示本機有較新的進度；「等待重新登入」表示登入逾期，但原帳號、槽位與版本綁定仍保留；「需要核對」表示雲端版本或槽位資料已改變。\n● 重新同步會把整份本機進度上傳到原槽位；檢查雲端槽位只開啟或重新整理清單；下載本機備份只匯出檔案，不會同步。\n● 本機與雲端不會自動逐欄合併。版本分歧時先比較 revision：若雲端 revision 未變而本機有未同步操作，判定本機較新；若本機未變而雲端 revision 增加，判定雲端較新；雙方都修改時再比較最後儲存時間。時間太接近、缺漏或裝置時間異常時不自動判定。\n● 比較畫面會列出雙方年號、年份、皇帝、國庫與儲存時間，推薦以較新整份進度覆蓋較舊進度；玩家仍可改用另一份或取消。不同帳號、錯誤槽位識別及過期 revision 不可覆蓋。\n● 滅亡後重新開始會預設沿用同一雲端槽位；系統先保留舊結局，等新遊戲成功寫入後才覆蓋。也可選擇改用本機新遊戲。';
+      TUTORIAL_CONTENT.CORRUPTION.desc += '\n\n【案件分類】\n● 「待調查」收錄尚未調查及調查中的案件；取得確切罪證或查明誣告後移到「待裁決」；從寬、定罪、強行判刑、冤案或昭雪後移到「已完成」。朝堂入口會分別顯示待調查與待裁決件數。\n● 案件移出目前分類後會顯示同分類的下一案。已完成卷宗仍可查看全部資料；正式定罪且仍有剩餘贓款時，仍可繼續追繳。既有存檔依原案件狀態自動分類。';
+
+      TUTORIAL_CONTENT.COURT.desc = TUTORIAL_CONTENT.COURT.desc.replace('特殊進獻六類中選擇','特殊進獻、外交政務七類中選擇').replace('共62種。','共62種，另有8種外交政務，共70種。');
+      TUTORIAL_CONTENT.COURT.desc += '\n\n【外交政務】\n● 外交政務新增8種奏摺，有合資格目標時每個王朝年抽1～2份；玩家自行選未征服、邦交未滿100且無待處理戰線的國家，同年可重複選同一國。呈奏耗體力10，軍機處與挑戰條件照常調整。\n● 文治判定成功邦交+6～8，失敗仍+2；另可支付150～500兩禮遇，或免費／低成本接待。王昭君提高正向邦交收益，同文館仍只加成贈禮；實際收益受邦交100上限限制。舊存檔當年既有奏摺不重抽，新分類從下年生成。\n\n【天災與邊境危機】\n● 天災與邊境危機分開治理、記錄和結算。天災收入減益最多40%、年度人口最多1%、民心最多15；邊境收入作用於天災後餘額，最多15%，年度人口最多1%、民心最多10。新邊境危機發生時只立即扣一次民心，持續損失從下次年結開始。\n● 邊境危機受影響人口固定為生成時全國人口1%。官員調查花銀180＋人口基數（萬）×20×剩餘比例、體力10；文治成功解除，失敗進度+25%。撥款花銀400＋人口基數（萬）×35×剩餘比例、體力10，可直接解除；派兵消耗依進度減少的1～5千軍力直接解除；暫緩免費。解除民心+3。B01每年另損失受影響人口0.5%。';
+      TUTORIAL_CONTENT.DIPLOMACY.desc += '\n\n【邊境掠奪】\n● 邦交40以上不觸發；20～39每年8%、10～19為18%、0～9為32%。每年先依低邦交加權選一個未征服的國家，再判定一次；當年有待處理戰線不新增掠奪，每年最多一件。這與正式入侵分開計算。\n● 一次性掠奪可能損失人口0.1%與民心3、銀180與民心1、銀220、省份發展3與民心2，或軍力5千與民心1。可免費承受全部損失，或付150兩免除事件銀兩損失並減半其他損失；須先善後才能進入下一年。\n● 邦交低於20的掠奪有45%機率改為持續危機，同一敵國最多一件。B01／B02／B03分別使下年收入減少3.5%／5%／6%、民心減少2／1／2；邦交低於10時損失乘1.4。治理進度按剩餘比例降低損失；危機不自動到期。';
+      TUTORIAL_CONTENT.FINANCE.desc += '\n\n【危機收支】\n● 年度預算與財報分別顯示天災和邊境危機減收。天災先扣，邊境危機再按剩餘收入扣減，國庫不會因收入減益直接再次扣款。';
+      TUTORIAL_CONTENT.COURT.desc += '\n\n【天災治理費與分期】\n● 判定治理與全面撥款費用＝四捨五入（基礎費＋發生時受影響人口〔萬〕×該災種人口單價×未完成比例）；災情規模已計入受影響人口，治理費不再額外乘規模倍率。京城糧價騰貴不按人口計價，判定200兩、全面撥款400兩。\n● 各災種判定／全面撥款每萬人口單價：黃河決堤3／5、大旱3／5、蝗災2／4、疫病4／6、地震4／7、暴雪2／4、沿海風災3／5、饑荒4／6、京城糧價0／0、山洪3／5兩；固定基礎費以治理卡顯示為準。\n● 分期治理以進度0%的全面撥款原價分四份；每年每場最多支付一份，消耗一次治理體力，保證進度+25%。四份合計恰為一次付清原價；若已由判定治理取得部分進度，只須支付剩餘進度的份額。分期期間的收入、人口與民心損失仍依剩餘進度結算。暫緩仍免費。\n● 舊存檔中的未解除天災保留種類、受影響人口、進度與累計支出，未來治理使用新費用；歷史支出不退還。';
+      TUTORIAL_CONTENT.DIPLOMACY.desc = TUTORIAL_CONTENT.DIPLOMACY.desc.replace('一次性掠奪可能損失人口0.1%與民心3、銀180與民心1、銀220、省份發展3與民心2，或軍力5千與民心1。可免費承受全部損失，或付150兩免除事件銀兩損失並減半其他損失；須先善後才能進入下一年。','一次性掠奪可能損失人口0.1%與民心3、商路銀兩與民心1、稅收銀兩與民心2、省份發展3與民心2，或軍力5千與民心1。商路與稅收銀損依人口倍率 max(1,當前人口萬數÷3000) 計算：地方善後基準分別為180／220兩並承受民心損失；朝廷撥銀分別為地方銀損的1.25倍，可免除民心損失。其他三種掠奪仍可付150兩減半非銀兩損失；須先善後才能進入下一年。國庫不足時地方善後仍可執行，最多扣除現有銀兩。');
+
+      // 以最後成稿覆蓋舊版累加說明，避免玩法頁仍顯示已移除的奏摺或舊數值。
+      TUTORIAL_CONTENT.COURT.desc = TUTORIAL_CONTENT.COURT.desc
+        .replace('特殊進獻、外交政務七類中選擇','外交政務六類中選擇')
+        .replace('財政、軍事、民生、吏治、特殊進獻各10種，人才與科技12種，共62種，另有8種外交政務，共70種。','財政9種、軍事10種、民生10種、吏治10種、人才與科技12種、外交7種，共58種。')
+        .replace('特殊進獻0～2件','外交1～2件（需有合資格目標）')
+        .replace('外交政務新增8種奏摺','外交政務共有7種奏摺')
+        .replace('文治判定成功邦交+6～8，失敗仍+2','文治判定成功邦交+8～10，失敗仍+3')
+        .replace('舊存檔當年既有奏摺不重抽，新分類從下年生成。','舊存檔已呈上的退役奏摺可完成，未呈上的退役奏摺不再出現。')
+        + '\n\n【新年告急】\n● 新年若產生天災、一次性邊境掠奪或持續邊境危機，年度報表關閉後先顯示合併通知，再處理既有戰爭與善後。通知只列出已生效的初始損失，不再次扣除；一次性掠奪的損失要在裁定善後時才結算。通知在確認前會隨存檔保留，舊存檔不追補通知。';
+      TUTORIAL_CONTENT.DIPLOMACY.desc = TUTORIAL_CONTENT.DIPLOMACY.desc
+        .replace('薄禮200兩／邦交+5，厚禮500兩／+12，國禮1,000兩／+20。','薄禮200兩／邦交+8，厚禮500兩／+15，國禮1,000兩／+24。')
+        + '\n\n【邦交來源】\n● 上朝不再提供特殊進獻、遠方使臣進貢或外邦使節獻上方物；維持高邦交的年度進貢仍按原資格、機率與每年一次上限運作。';
+      TUTORIAL_CONTENT.SCHOOL.desc = '皇子、公主及未成年皇帝可於6～15歲入皇家書院；16歲完成最後一學年後畢業。入學費每人500兩。上書房頂部列出目前在學者；同頁多人表格可搜尋姓名、篩選學籍，並按年齡、文治、武力或資質排序。表格可直接入學、調整下學年課程、培養1次；更多能力、學業、婚姻與操作按詳情展開，手機可左右滑動。批次逐出放在其他管理並再次確認。\n\n【天賦與課程】\n● 皇嗣出生時固定為文治、武略或文武雙全；舊存檔沿用已有天賦，缺少時按能力推定。天賦不限制選課。\n● 文治、武力、兼修三種課程基礎每年分別為文+8、武+8、文武各+4。可免費選擇下一學年的課程；目前課程保持至年結，已選課程讀檔不重設。\n● 年度成長＝課程基礎×(0.75+資質÷200)×天賦適性×新式學堂科技1.2（若有）×單項高能力遞減。適性相符1.1、不符0.9、兼修通常1；均衡天賦兼修1.1。單項能力120以下、121～150、151～180、181以上的遞減倍率為1／0.8／0.6／0.4，只影響年度書院。小數文武分別累積。\n\n【學費與停課】\n● 年度學費為向上取整(70+0.8×文武較高值)，只收當年；先付皇嗣再付官員。逐人收費，付不起者保留學籍停課，其他人照常上課。重傷停課不補課。舊存檔首個過渡年度免收新學費。\n\n【太傅培養】\n● 原有按年齡、資質、天賦與隨機成長的收益保留；每次消耗基礎體力5點，提供1次、5次、最大。費用＝向上取整[(30+0.6×文武合計)×高能力倍率×本年重複倍率]。高能力120／150／170／200／250／300時依序為1／2／4／10／40／150倍，節點間對數線性插值，300以上延續末段；同年第1～5次為1／1.5／3／5.5／9倍，第6次起每次再加3.5。批次逐次計價，資源不足時已完成成果保留。\n\n● 成年皇嗣自動入仕；成年未婚公主仍可許配官員。賜名、太子與婚姻規則維持原狀。';
+      TUTORIAL_CONTENT.SCHOOL.desc += '\n\n【皇子取消上學】\n● 在學皇子可於上書房取消上學，往後不收書院學費、不再獲得年度自動培養；既有文武能力與學業履歷保留，已繳束脩和學費不退。\n● 皇子6～15歲可再次繳交500兩束脩重新入學，從下一次年度結算恢復培養；16歲起不可重新入學。退學不影響太子身分或太傅手動培養，公主與幼帝的規則不變。';
+      TUTORIAL_CONTENT.MINISTERS.desc = TUTORIAL_CONTENT.MINISTERS.desc
+          .replace(/【百官皇家書院】[\s\S]*?(?=\n\n【離任、退休與名人堂】)/,'')
+          .replace(/【新式學堂】[\s\S]*?(?=\n\n【|$)/g,'');
+      TUTORIAL_CONTENT.MINISTERS.desc += '\n\n【官員書院與進修】\n● 16歲以上官員最多10名。書院頂部列出在學者；多人表格可搜尋姓名、篩選學籍或天賦，按年齡、文治、武力或資質排序，直接入學、調課及進修，手機可左右滑動。天賦永久固定；歷史與傳奇人物按原始人物能力決定，舊官員缺少天賦時依文武差距15以內為均衡推定一次。皇嗣任官沿用天賦。\n● 三門課程年度基礎為文+4、武+4、文武各+2；可免費更換下一學年課程。年度成長套用資質倍率、天賦適性、新式學堂1.2及各單項高能力遞減；文武小數分別累積。\n● 年度學費向上取整[30+0.5×M+max(0,M−120)²÷80]，M為文武較高值。皇家學費優先；國庫不足者停課、保留名額。官員退休當年完成最後學年訓練。\n● 手動進修每次文武各保證+1，再按資質÷100獨立判定7次；每次消耗基礎體力5點。費用向上取整[(100+1.5×文武合計)×高能力倍率×本年重複倍率]，倍率與太傅培養相同，只增加費用、不削弱成長。可進修1次、5次、最大；批次逐次計價並保留已完成成果。';
+      TUTORIAL_CONTENT.FINANCE.desc += '\n\n【書院年度支出】\n● 皇家書院與官員書院學費實際計入歲出，財報分別顯示支出、受訓和停課人數及文武成長；手動培養當下直接扣除銀兩與體力。';
 
       const generateName = (isBoy, existingNames = []) => {
         const n = isBoy ? ['弘', '永', '綿', '奕', '載', '胤', '福', '玄', '岳'] : ['固倫', '和碩', '榮壽', '莊靜'];

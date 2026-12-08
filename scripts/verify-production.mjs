@@ -14,18 +14,22 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.5.3', 'package.json must be v1.5.3');
-assert(manifest.version === 'v1.4.2' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.4.2');
-assert(audioManifest.version === 'v1.5.3' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.3');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.5.3"'), 'ClientCore version mismatch');
+assert(packageJson.version === '1.6.9', 'package.json must be v1.6.9');
+assert(manifest.version === 'v1.6.9' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.6.9');
+assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.9"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
 assert(read('ClientPreferences.html').includes('const PALACE_AUDIO_BASE=String(globalThis.QING_AUDIO_ASSET_BASE || "https://'), 'production audio base must use the GAS-safe single-line literal');
+assert(read('ClientPreferences.html').includes("const PALACE_AUDIO_REVISION='v1.5.4'")&&
+  read('ClientPreferences.html').includes('const PALACE_MUSIC_DUCK_GAIN=.45')&&
+  read('ClientPreferences.html').includes('const PALACE_CUE_ATTACK_MS=100'),
+  'production audio revision, ducking, or cue attack is missing');
 assert(read('scripts/build-beta-preview.mjs').includes('window.QING_AUDIO_ASSET_BASE="/assets/audio/"'), 'beta preview must use local audio assets');
 assert(!read('AppWarAndMain.html').includes("bg-[url('https://"), 'external background URLs must not be embedded in JSX utility classes');
 assert(read('AppWarAndMain.html').includes('className="game-main-surface ') && read('Styles.html').includes('.game-main-surface {'), 'main background must use the GAS-safe CSS class');
-assert(read('AppWarAndMain.html').includes("onClick={()=>setShowCloudPanel(true)}") && read('AppWarAndMain.html').includes("cloudSessionChecking?'雲端核對中…':currentSaveLocation"), 'in-game cloud slot button is missing');
+assert(read('AppWarAndMain.html').includes("onClick={()=>setShowCloudPanel(true)}") && read('AppWarAndMain.html').includes("cloudSessionChecking?'雲端核對中…':currentSaveLocation")&&read('AppWarAndMain.html').includes('cloudSyncUi.label'), 'in-game cloud slot button or sync status is missing');
 assert(read('AppWarAndMain.html').includes('appBooting&&<AppLoadingScreen message={appBootStatus}/>') && !read('AppWarAndMain.html').includes('appBooting||cloudSessionChecking'), 'cloud session checks must not trigger the full-screen loader');
 assert(read('AppWarAndMain.html').includes("cloudSessionChecking?'雲端核對中…'"), 'cloud session check needs a non-blocking status indicator');
 assert(read('AppState.html').includes('const bootRequiresCloudCheck=!!initialCloudBinding||!!initialCloudDraft')&&
@@ -37,18 +41,224 @@ assert(shellSource.includes('start-screen-layout')&&shellSource.includes('start-
 assert(startStyles.includes('grid-template-columns:minmax(0,1.15fr) minmax(340px,.85fr)')&&startStyles.includes('.start-screen-profile .emperor-avatar-options { grid-template-columns:repeat(2'), 'desktop start screen columns or 2x2 avatar grid are missing');
 assert(startStyles.includes('@media(max-width:1023px)')&&startStyles.includes('.start-screen-layout { grid-template-columns:1fr; }')&&startStyles.includes('@media(max-width:639px)'), 'tablet or mobile start screen fallback is missing');
 assert(startStyles.includes('.start-screen-fieldset { min-height:0; flex:1 1 auto; overflow:auto')&&startStyles.includes('.start-challenge-panel { max-height:clamp('), 'start screen overflow containment is missing');
+assert(startStyles.includes('scroll-padding-bottom:24px')&&startStyles.includes('background:#7f1d1d')&&
+  startStyles.includes('@media(min-width:1024px) and (max-height:900px)')&&startStyles.includes('max-width:140px'),
+  'start screen avatar upload must remain visible above the fixed action area');
 assert(shellSource.includes('新版25關戰役制')&&shellSource.includes('經典10國單戰制')&&shellSource.includes('campaignVersion})'), 'new-game war rules selector is missing');
 assert(read('AppWarAndMain.html').includes("usesCampaignRules(gameState)?CampaignWarView():<WarView mode=\"ATTACK\" />"), 'war screen does not route by the locked rules version');
+assert(read('AppState.html').includes("const syncCloudNow = async () =>")&&
+  read('AppState.html').includes("showMessage(`雲端槽位 ${cloudSlot} 同步完成`,'success')")&&
+  read('AppModals.html').includes("onClick={syncCloudNow}")&&read('AppModals.html').includes("manualCloudSyncing?'同步中…':'立即同步'"),
+  'manual cloud sync progress or success feedback is missing');
+assert(read('AppGovernment.html').includes("{id:'investigation',label:'待調查',cases:investigationCases}")&&
+  read('AppGovernment.html').includes("{id:'judgment',label:'待裁決',cases:judgmentCases}")&&
+  read('AppGovernment.html').includes("{id:'completed',label:'已完成',cases:completedCases}")&&
+  read('AppGovernment.html').includes("const completedStatuses=['lenient','convicted','convicted_no_rate','wrongful','cleared']"),
+  'corruption case classification tabs or final statuses are missing');
+assert(read('AppWarAndMain.html').includes('待調查 {(gameState.corruptionCases||[])')&&
+  read('AppWarAndMain.html').includes("待裁決 {(gameState.corruptionCases||[]).filter(c=>c.status==='evidence').length}"),
+  'throne corruption counts are not separated');
+assert(read('ClientContent.html').includes("version:'v1.6.9'")&&
+  read('ClientContent.html').includes('【官員書院與進修】')&&
+  read('ClientContent.html').includes('五類科技樹全面重製')&&read('ClientContent.html').includes('工部 - 五類科技樹')&&
+  read('ClientContent.html').includes('【新版特殊武將技能】'),
+  'v1.6.9 release notes or gameplay manual updates are missing');
+assert(read('ClientContent.html').includes('【天災治理費與分期】')&&read('ClientContent.html').includes('商路與稅收銀損依人口倍率'),
+  'disaster and border balance rules must appear in the game manual');
+assert(read('AppState.html').includes("synced:{label:'資料已同步'")&&
+  read('AppModals.html').includes('以本機進度覆蓋雲端')&&read('AppModals.html').includes('下載本機備份＝選用匯出'),
+  'cloud save status, overwrite action, or button explanation is missing');
+assert(read('AppState.html').includes("thirdLabel:'下載備份（選用）'")&&read('AppState.html').includes("alternateLabel:primarySide==='local'?'改用雲端進度':'改用本機進度'")&&
+  read('AppState.html').includes('compareLocalAndCloudProgress(slotRecord)')&&read('ClientShell.html').includes("onResolve('alternate')")&&
+  !read('AppState.html').includes('請確認備份已下載'), 'cloud loading must compare both snapshots and allow either one without forcing a backup');
+assert(read('AppWarAndMain.html').includes('blockingLoadMessage&&<AppLoadingScreen')&&read('ClientShell.html').includes('正在讀取並驗證備份檔')&&
+  read('AppWarAndMain.html').includes('replacingCloudSlot={!!pendingCloudReplace}'), 'save loading overlay or same-slot restart flow is missing');
 assert(read('CodeSave.js').includes('campaignRulesVersion: qcsCampaignRulesVersion_(g)')&&read('CodeSave.js').includes('QCS_CAMPAIGN_RULES_INTRODUCED_AT_'), 'cloud slot summary does not apply the legacy dynasty war-rules migration');
 const stateSource=read('AppState.html'),warSource=read('AppWarAndMain.html');
+const comparisonStart=stateSource.indexOf('        const compareLocalAndCloudProgress =');
+const comparisonEnd=stateSource.indexOf('        const loadCloudSlot =',comparisonStart);
+assert(comparisonStart>=0&&comparisonEnd>comparisonStart,'cloud progress comparison helper is missing');
+let comparisonSavedAt=200000;
+const comparisonContext={
+  cloudBindingRef:{current:{revision:2,dirty:true,clockOffsetMs:0}},cloudDirtyRef:{current:true},
+  readAutoSave:()=>({savedAt:comparisonSavedAt}),
+  gameState:{eraName:'本機朝',year:8,playerName:'本機帝',treasury:600}
+};
+vm.createContext(comparisonContext);
+vm.runInContext(`${stateSource.slice(comparisonStart,comparisonEnd)}\nglobalThis.__compare=compareLocalAndCloudProgress;`,comparisonContext);
+const comparisonSlot={revision:2,updatedAt:100000,eraName:'雲端朝',year:7,emperorName:'雲端帝',treasury:500};
+assert(comparisonContext.__compare(comparisonSlot).recommended==='local','a dirty local save based on the same cloud revision must be newer');
+comparisonContext.cloudBindingRef.current.revision=2;
+assert(comparisonContext.__compare({...comparisonSlot,revision:3}).recommended==='local','when both changed, a later local save must be recommended');
+comparisonSavedAt=100000;
+assert(comparisonContext.__compare({...comparisonSlot,revision:3,updatedAt:200000}).recommended==='cloud','when both changed, a later cloud save must be recommended');
+comparisonSavedAt=210000;
+assert(comparisonContext.__compare({...comparisonSlot,revision:3,updatedAt:200000}).recommended==='uncertain','near-equal timestamps must require an explicit player choice');
+delete comparisonContext.cloudBindingRef.current.clockOffsetMs;comparisonSavedAt=300000;
+assert(comparisonContext.__compare({...comparisonSlot,revision:3,updatedAt:100000}).recommended==='uncertain','missing server clock calibration must not guess which device is newer');
+comparisonContext.cloudBindingRef.current.clockOffsetMs=0;
+comparisonContext.cloudDirtyRef.current=false;comparisonContext.cloudBindingRef.current.dirty=false;
+assert(comparisonContext.__compare({...comparisonSlot,revision:3}).recommended==='cloud','an unchanged local save must follow a newer cloud revision');
+const rulesSource=read('ClientRules.html');
+const grainReliefRule=rulesSource.match(/const calculateGrainReliefCost = population => [^\n]+;/)?.[0];
+assert(grainReliefRule,'population-scaled grain-relief cost rule is missing');
+const grainReliefContext={globalThis:{}};
+grainReliefContext.globalThis=grainReliefContext;
+vm.runInNewContext(`${grainReliefRule}\nglobalThis.__calculateGrainReliefCost=calculateGrainReliefCost;`,grainReliefContext);
+assert(grainReliefContext.__calculateGrainReliefCost(3000)===600&&
+  grainReliefContext.__calculateGrainReliefCost(6000)===900&&
+  grainReliefContext.__calculateGrainReliefCost(10000)===1300&&
+  grainReliefContext.__calculateGrainReliefCost(30000)===3300&&
+  grainReliefContext.__calculateGrainReliefCost(60000)===6300&&
+  grainReliefContext.__calculateGrainReliefCost(60383.4)===6340,
+  'population-scaled grain-relief cost calculation is incorrect');
+const academyStart=rulesSource.indexOf('const ROYAL_ACADEMY_FEE =');
+const academyEnd=rulesSource.indexOf('// === v1.1.2 官員職涯留存',academyStart);
+assert(academyStart>=0&&academyEnd>academyStart,'academy rules cannot be located');
+const academyContext={royalIdOf:child=>String(child.royalId),rulerIdOf:()=>String('emperor'),
+  scaledSpecialConsortPercent:()=>0,specialConsortMultiplier:()=>0,
+  getChildEducationTalent:person=>person.educationTalent||'balanced',
+  childTalentCourse:person=>person.educationTalent||'balanced',
+  ministerEducationTalent:person=>person.educationTalent||'balanced',
+  withMinisterEducationTalent:person=>({...person,educationTalent:person.educationTalent||'balanced'})};
+vm.createContext(academyContext);
+vm.runInContext(`${rulesSource.slice(academyStart,academyEnd)}\nglobalThis.__academy={academyTuition,manualAcademyCost,academyRepeatFeeMultiplier,getAcademyCourseGrowth,settleAcademyYear,settleMinisterTrainingYear,applyAcademyGrowth,schoolEligible,withdrawRoyalAcademy,enrollRoyalAcademy};`,academyContext);
+const academyRules=academyContext.__academy;
+const techGrowth=academyRules.getAcademyCourseGrowth({unlockedTechs:['modern_academy']},'civil',false,
+  {royalId:'a',civil:130,military:20,aptitude:50,educationTalent:'civil'});
+assert(Math.abs(techGrowth.civil-8.448)<1e-9&&techGrowth.military===0,
+  'school growth must combine aptitude, talent, technology and per-stat high-ability decay');
+assert(academyRules.academyTuition({civil:50,military:30})===110&&
+  academyRules.academyTuition({civil:300,military:100},true)===585&&
+  academyRules.manualAcademyCost({civil:200,military:200},true)===7000&&
+  academyRules.academyRepeatFeeMultiplier(6)===12.5,
+  `academy tuition or manual fee nodes are incorrect: ${[academyRules.academyTuition({civil:50,military:30}),academyRules.academyTuition({civil:300,military:100},true),academyRules.manualAcademyCost({civil:200,military:200},true),academyRules.academyRepeatFeeMultiplier(6)].join(',')}`);
+const royalStudent={id:'a',royalId:'a',name:'甲',age:8,civil:20,military:20,aptitude:50,educationTalent:'civil',alive:true};
+const royalRecord={a:{royalId:'a',course:'civil',nextCourse:'military',lastSettledDynastyYear:1,history:[]}};
+const royalState={treasury:100,academyTuitionVersion:1,dynastyYear:1,year:1,childrenList:[royalStudent],academyRecords:royalRecord,royalFamily:[],age:30};
+const royalPaused=academyRules.settleAcademyYear(royalState,[royalStudent],2,31,85);
+const royalTrained=academyRules.settleAcademyYear(royalState,[royalStudent],2,31,100);
+assert(royalPaused.summary.tuitionPaid===0&&royalPaused.summary.tuitionPaused.length===1&&
+  royalTrained.summary.tuitionPaid===86&&royalTrained.children[0].military===27&&
+  royalTrained.academyRecords.a.course==='military',
+  'royal tuition pause or next-year course must be respected');
+const freeTransition=academyRules.settleAcademyYear({...royalState,academyTuitionVersion:0},[royalStudent],2,31,0);
+assert(freeTransition.summary.trained.length===1&&freeTransition.summary.tuitionPaid===0,
+  'old saves must receive one tuition-free transition year');
+const prince={...royalStudent,gender:'male'};
+const withdrawnState=academyRules.withdrawRoyalAcademy({...royalState,childrenList:[prince]},prince);
+const withdrawnYear=academyRules.settleAcademyYear(withdrawnState,[prince],2,31,100);
+assert(withdrawnState.academyRecords.a.withdrawn===true&&withdrawnYear.summary.tuitionPaid===0&&
+  withdrawnYear.children[0].military===prince.military&&academyRules.schoolEligible(withdrawnState,prince),
+  'withdrawn prince must retain history and ability without annual tuition or growth');
+const readmitted=academyRules.enrollRoyalAcademy({...withdrawnState,treasury:600},['a']);
+assert(readmitted.treasury===100&&!readmitted.academyRecords.a.withdrawn&&
+  readmitted.academyRecords.a.history.some(item=>item.kind==='取消上學')&&
+  readmitted.academyRecords.a.history.some(item=>item.kind==='重新入學')&&
+  !academyRules.schoolEligible(readmitted,prince)&&
+  !academyRules.schoolEligible(withdrawnState,{...prince,age:16}),
+  'readmission must charge 500, keep academic history, and obey age limits');
+const ministers=[{id:'m1',name:'甲',age:30,civil:50,military:50,aptitude:50,educationTalent:'balanced'},
+  {id:'m2',name:'乙',age:30,civil:50,military:50,aptitude:50,educationTalent:'balanced'}];
+const ministerYear=academyRules.settleMinisterTrainingYear({dynastyYear:1,academyTuitionVersion:1,
+  ministerTrainingLastSettledYear:1,ministerTrainingRoster:{m1:'balanced',m2:'balanced'}},ministers,2,55);
+assert(ministerYear.summary.trained.length===1&&ministerYear.summary.paused.length===1&&
+  ministerYear.summary.tuitionPaid===55,
+  'official tuition must be charged per person without pausing the whole school');
+const firstFraction=academyRules.applyAcademyGrowth({civil:20,military:20},{civil:.6,military:.6});
+const secondFraction=academyRules.applyAcademyGrowth(firstFraction.person,{civil:.6,military:.6});
+assert(firstFraction.person.civil===20&&secondFraction.person.civil===21&&
+  Math.abs(secondFraction.person.academyCivilFraction-.2)<1e-9&&
+  secondFraction.person.military===21,
+  'civil and military fractional school progress must carry over');
+assert(rulesSource.includes('const nextCourse=ACADEMY_COURSES[record?.nextCourse]?record.nextCourse:course;')&&
+  rulesSource.includes('academyTuitionVersion:saved.academyTuitionVersion===1?1:0'),
+  'save migration must preserve selected courses and grant one tuition-free transition year');
+assert(stateSource.includes('settleMinisterTrainingYear(gameState,ageingMinisters')&&
+  stateSource.includes('retiredTrainees=ministerTraining.summary.trained'),
+  'retiring officials must finish their last school year');
+assert(warSource.includes('handleAction(8, calculateGrainReliefCost(gameState.population), "賑糧"')&&
+  warSource.includes('treasury: s.treasury-calculateGrainReliefCost(s.population)')&&
+  warSource.includes('銀-{calculateGrainReliefCost(gameState.population)}')&&
+  read('ClientContent.html').includes('銀兩消耗＝300＋目前人口×0.1，再向上取整至10兩'),
+  'grain-relief action, live cost display, or gameplay manual is out of sync');
+assert(stateSource.includes('const calculateAnnualBudget = (currentState,specialState=currentState,academyPaid=null) =>')&&
+  stateSource.includes('const annualBudget = calculateAnnualBudget(tempStateForIncome,gameState,')&&
+  stateSource.includes('const academyExpense=academy.summary.tuitionPaid+ministerTraining.summary.tuitionPaid;')&&
+  stateSource.includes('const totalExpenses = annualBudget.expenses.total;'),
+  'annual projection and settlement must share one fixed-budget calculation');
+assert(warSource.includes('const budgetProjection=calculateAnnualBudget(gameState);')&&
+  warSource.includes('📊 下次年結預算')&&warSource.includes('結束本年將破產')&&
+  warSource.includes('隨機事件、戰爭、退休與臨時操作不計'),
+  'live annual budget summary, bankruptcy warning, or scope note is missing');
+assert(startStyles.includes('@media(min-width:1280px)')&&
+  startStyles.includes('.game-app-shell { height:100dvh; min-height:0; overflow:hidden; }')&&
+  startStyles.includes('.game-topbar-inner,.game-content-shell { width:min(100%,90rem); max-width:90rem; }')&&
+  startStyles.includes('@media(min-width:1024px) and (max-height:900px)')&&
+  startStyles.includes('@media(min-width:768px) and (max-width:1099px)')&&
+  startStyles.includes('.screen-fixed-actions-space { padding-bottom:calc(min(34dvh,230px) + 1rem); }'),
+  'wide desktop containment, shared width, compact-height mode, top-bar wrapping, or fixed-action clearance is missing');
+assert(warSource.includes('className="throne-columns grid gap-4 p-3 md:p-4"')&&
+  warSource.includes('throne-column throne-column-actions')&&
+  startStyles.includes('.throne-columns { grid-template-columns:repeat(2,minmax(0,1fr)); }')&&
+  startStyles.includes('.throne-columns { grid-template-columns:repeat(3,minmax(0,1fr)); height:100%; overflow-y:auto; scrollbar-gutter:stable; }')&&
+  startStyles.includes('.throne-log-panel { height:clamp(260px,42dvh,520px); min-height:260px; flex:1 1 260px; overflow:hidden; }')&&
+  startStyles.includes('align-content:start')&&startStyles.includes('.throne-summary-actions button { display:inline-flex; min-height:40px; align-items:center; }')&&
+  warSource.includes('throne-summary-actions col-span-full')&&warSource.includes('collapsed={!vacantPostsExpanded}')&&
+  stateSource.includes('const [vacantPostsExpanded,setVacantPostsExpanded]=useState(false)')&&
+  read('AppModals.html').includes('className={`throne-notice-icon ${className}`}')&&read('AppModals.html').includes('aria-controls="throne-vacant-posts-panel"')&&
+  !warSource.includes('annual-budget-card mb-2 rounded border p-2 ${budgetTone}`} open')&&
+  warSource.includes('grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5')&&
+  startStyles.includes(':root[data-palace-layout="single"] .throne-columns'),
+  'responsive throne layout, compact alerts, stable summary actions, visible chronicle, collapsed budget, or resource layout is missing');
+const actionsColumnIndex=warSource.indexOf('throne-column throne-column-actions');
+const annualSummaryIndex=warSource.indexOf('throne-annual-summary-button');
+assert(actionsColumnIndex>=0&&annualSummaryIndex>actionsColumnIndex&&
+  (warSource.match(/openAnnualSummary/g)||[]).length===1&&
+  startStyles.includes('.throne-annual-summary-button { position:relative; z-index:1; min-height:40px;'),
+  'annual summary must stay inside the action column and out of the finance grid row');
+const serverSource=read('程式碼.js');
+assert(serverSource.includes("'challengeProgress', 'challengeMaxPopulation', 'challengeMaxArmy'")&&
+  serverSource.includes('b.challengeTotalScore-a.challengeTotalScore')&&
+  stateSource.includes('challengeMaxTechCount:stateToSave.gameMode'),
+  'challenge progress, development peaks, or total-score ranking is missing');
+const challengePerformanceStart=serverSource.indexOf('function roundChallengeScore_');
+const challengePerformanceEnd=serverSource.indexOf('function normalizeChallengeScore_',challengePerformanceStart);
+assert(challengePerformanceStart>=0&&challengePerformanceEnd>challengePerformanceStart,'challenge performance calculator is missing');
+const challengeScoreContext={};
+vm.createContext(challengeScoreContext);
+vm.runInContext(`${serverSource.slice(challengePerformanceStart,challengePerformanceEnd)}\nglobalThis.__performance=challengePerformance_;`,challengeScoreContext);
+const maxChallenge={challengePoints:27,campaignRulesVersion:1,challengeProgress:25,years:30,gameWon:true,
+  maxTreasury:20000,challengeMaxPopulation:6000,challengeMaxArmy:300,challengeMaxStability:100,challengeMaxTechCount:17};
+const maxPerformance=challengeScoreContext.__performance(maxChallenge);
+assert(maxPerformance.challengeProgressScore===100&&maxPerformance.challengeSurvivalScore===40&&
+  maxPerformance.challengeDevelopmentScore===60&&maxPerformance.challengeVictoryBonus===20&&
+  maxPerformance.challengeMultiplier===2&&maxPerformance.challengeTotalScore===440,
+  'maximum challenge score must be 440 with the confirmed component caps');
+const cappedSurvival=challengeScoreContext.__performance({...maxChallenge,gameWon:false,challengeProgress:0,years:80,
+  maxTreasury:1000,challengeMaxPopulation:3000,challengeMaxArmy:50,challengeMaxStability:70,challengeMaxTechCount:0});
+assert(cappedSurvival.challengeSurvivalScore===40&&cappedSurvival.challengeTotalScore===80,
+  'challenge survival score must stop increasing after 30 years');
+const partialChallenge=challengeScoreContext.__performance({...maxChallenge,gameWon:false,challengeProgress:10,years:20,
+  maxTreasury:1000,challengeMaxPopulation:3000,challengeMaxArmy:50,challengeMaxStability:70,challengeMaxTechCount:0});
+assert(partialChallenge.challengeProgressScore===40&&partialChallenge.challengeSurvivalScore===30&&partialChallenge.challengeTotalScore===140,
+  'partial 27-point challenge runs must receive progress and survival credit without unification');
+assert(read('AppModals.html').includes("label:'挑戰總榜'")&&read('AppModals.html').includes('生存分30年封頂')&&
+  read('ClientContent.html').includes('挑戰總分＝（進度分＋生存分＋發展分＋統一獎勵）×難度倍率'),
+  'challenge total-board UI or full gameplay documentation is missing');
 const warRoleStart=stateSource.indexOf("        const WAR_ROLE_KEYS=['commanderId','viceId','strategistId'];");
 const warRoleEnd=stateSource.indexOf('        const isMinisterAvailable =',warRoleStart);
 assert(warRoleStart>=0&&warRoleEnd>warRoleStart, 'war-role collision guard is missing');
 const warRoleContext={};
 vm.createContext(warRoleContext);
-vm.runInContext(`${stateSource.slice(warRoleStart,warRoleEnd)}\nglobalThis.__isAssigned=isMinisterAssignedToOtherWarRole;`,warRoleContext);
+vm.runInContext(`${stateSource.slice(warRoleStart,warRoleEnd)}\nglobalThis.__isAssigned=isMinisterAssignedToOtherWarRole;globalThis.__compareWarRoleCandidates=compareWarRoleCandidates;`,warRoleContext);
 assert(warRoleContext.__isAssigned({targetIndex:2,commanderId:null,viceId:null,strategistId:null},'commanderId',2)===false,'enemy target index must not hide a minister with the same numeric ID');
 assert(warRoleContext.__isAssigned({targetIndex:2,commanderId:null,viceId:'2',strategistId:null},'commanderId',2)===true,'another military role must still exclude the same minister');
+const strategistCandidates=[{name:'范文程',civil:'95',military:'20'},{name:'周培公',civil:'94',military:'88'},{name:'姚啟聖',civil:'89',military:'70'}]
+  .sort((a,b)=>warRoleContext.__compareWarRoleCandidates(a,b,'strategistId','civil'));
+assert(strategistCandidates.map(item=>item.name).join(',')==='周培公,姚啟聖,范文程','strategists must sort by numeric civil plus military score');
+assert((warSource.match(/compareWarRoleCandidates\(a,b,(?:key|roleKey),sortKey|compareWarRoleCandidates\(a,b,key,stat/g)||[]).length===3,
+  'defense, classic attack, and campaign attack must share the military-role comparator');
 assert((warSource.match(/isMinisterAssignedToOtherWarRole\(gameState\.warSetup,roleKey,m\.id\)/g)||[]).length===2&&!warSource.includes('Object.values(gameState.warSetup)'), 'both attack screens must use only the three military roles when filtering ministers');
 const modalSource=read('AppModals.html');
 const dialogSource=read('ClientShell.html').slice(read('ClientShell.html').indexOf('      const GameDialogModal ='));
@@ -108,15 +318,297 @@ assert(territoryRuleContext.__enemyHomelandOccupation({provinces:[{id:'owned-a',
 assert(territoryRuleContext.__enemyHomelandOccupation({provinces:[],lostProvinces:[{id:'former-a',name:'甲國舊地',occupier:'甲國'}]},'甲國')===null, 'enemy reclaiming its own homeland must remain an actionable occupier');
 
 const contentSource=read('ClientContent.html');
+const skillCoreSource=read('ClientCore.html');
+const remadeSkillNames=['威震華夏','天下無雙','精忠報國','不戰而屈人之兵','殺神降世','破釜沉舟','文武兼備','治軍有方','七進七出','當陽震喝','多多益善','封狼居胥','長平威烈','開國之將','戚家軍','赤壁奇謀','再造大唐','鞠躬盡瘁','運籌帷幄','國士無雙','以人為鏡','明察秋毫','鐵面無私','先憂後樂','富國強兵'];
+assert(remadeSkillNames.every(name=>skillCoreSource.includes(`skillName:'${name}'`)),'one or more of the 25 remade official skills is missing');
+const officialRuleSource=skillCoreSource.slice(skillCoreSource.indexOf('      const SPECIAL_PERSONS ='),skillCoreSource.indexOf('      // v1.1.9：'));
+const officialRuleContext={globalThis:{}};
+officialRuleContext.globalThis=officialRuleContext;
+vm.runInNewContext(`${officialRuleSource}\nglobalThis.__official={SPECIAL_PERSONS_ALL,hasSpecialSkillForPost};`,officialRuleContext);
+const official=officialRuleContext.__official;
+const officialActivePosts={
+  guan_yu:['commanderId','ATTACK'],lu_bu:['commanderId','ATTACK'],yue_fei:['commanderId','DEFEND'],sun_wu:['warMinister','ATTACK'],
+  bai_qi:['commanderId','ATTACK'],xiang_yu:['commanderId','DEFEND'],li_jing:['strategistId','ATTACK'],wu_qi:['warMinister','ATTACK'],
+  zhao_yun:['viceId','DEFEND'],zhang_fei:['viceId','ATTACK'],han_xin:['strategistId','DEFEND'],huo_qubing:['commanderId','ATTACK'],
+  wei_qing:['warMinister','ATTACK'],xu_da:['viceId','ATTACK'],qi_jiguang:['commanderId','DEFEND'],zhou_yu:['strategistId','ATTACK'],
+  guo_ziyi:['viceId','DEFEND'],zhuge_liang:['primeMinister','ATTACK'],zhang_liang:['primeMinister','ATTACK'],xiao_he:['revenueMinister','ATTACK'],
+  wei_zheng:['warMinister','ATTACK'],di_renjie:['primeMinister','ATTACK'],bao_zheng:['revenueMinister','ATTACK'],fan_zhongyan:['provinceGovernor','ATTACK'],
+  wang_an_shi:['warMinister','ATTACK']
+};
+assert(official.SPECIAL_PERSONS_ALL.length===25&&official.SPECIAL_PERSONS_ALL.every(person=>{
+  const [post,mode]=officialActivePosts[person.key]||[];
+  return post&&official.hasSpecialSkillForPost({specialId:person.key},post,mode)&&
+    !official.hasSpecialSkillForPost({specialId:person.key},'provinceMagistrate',mode);
+}),'each of the 25 official skills must expose an active role and reject an inactive role');
+assert(!official.hasSpecialSkillForPost({specialId:'bai_qi'},'commanderId','DEFEND')&&
+  !official.hasSpecialSkillForPost({specialId:'yue_fei'},'commanderId','ATTACK')&&
+  !official.hasSpecialSkillForPost({specialId:'xu_da'},'viceId','DEFEND')&&
+  !official.hasSpecialSkillForPost({specialId:'guo_ziyi'},'viceId','ATTACK'),
+  'mode-specific official skills must remain inactive in the opposite battle mode');
+const consortSkillNames=['傾國之謀','昭君出塞','沉魚之姿','盛世霓裳','女主臨朝','鐵腕治國','代父從軍','易安才情','洛神之裔','生死相隨','掌上飛燕','賢后輔政','輔佐三朝','恭儉仁德','國色安民','江南錦繡','傾城紅顏','汴京風華','弓腰姬','胡笳才情','史筆傳世'];
+assert(consortSkillNames.every(name=>contentSource.includes(`skillName:'${name}'`)),'one or more of the 21 consort skills is missing');
+const consortRuleSource=contentSource.slice(contentSource.indexOf('      const SPECIAL_CONSORTS ='),contentSource.indexOf('      const consortFromCandidate'));
+const consortRuleContext={globalThis:{},successionLoss:()=>20,appointedSpecialId:()=>null,generateConsortName:()=> '普通秀女',
+  ENEMIES:[{id:'hui'}],TECHNOLOGIES:[{id:'tech'}]};
+consortRuleContext.globalThis=consortRuleContext;
+vm.runInNewContext(`${consortRuleSource}\nglobalThis.__consort={SPECIAL_CONSORTS,specialConsortMultiplier,scaledSpecialConsortValue,scaledSpecialConsortPercent,activeSpecialConsort,acquiredSpecialConsortIds,specialConsortDrawOdds,drawConsortCandidate,specialConsortEffectNow,specialEmperorAnnualGrowth};`,consortRuleContext);
+const consort=consortRuleContext.__consort,consortState=(affection,rank='貴妃')=>({consorts:[{specialConsortId:'xi_shi',alive:true,inColdPalace:false,affection,rank}]});
+assert(consort.specialConsortMultiplier(consortState(59),'xi_shi')===0&&consort.specialConsortMultiplier(consortState(60),'xi_shi')===.5&&
+  consort.specialConsortMultiplier(consortState(80),'xi_shi')===.75&&consort.specialConsortMultiplier(consortState(100),'xi_shi')===1&&
+  consort.specialConsortMultiplier(consortState(60,'皇后'),'xi_shi')===.75&&consort.specialConsortMultiplier(consortState(100,'皇后'),'xi_shi')===1.25,
+  'consort affection tiers or empress bonus are incorrect');
+assert(consort.scaledSpecialConsortValue(consortState(80),'xi_shi',2)===2&&consort.scaledSpecialConsortValue(consortState(100,'皇后'),'xi_shi',4)===5,
+  'consort fixed-value rounding is incorrect');
+assert(consort.SPECIAL_CONSORTS.length===21&&consort.SPECIAL_CONSORTS.every(person=>{
+  const activeState={consorts:[{specialConsortId:person.id,alive:true,inColdPalace:false,affection:60,rank:'貴妃'}]};
+  const inactiveState={consorts:[{specialConsortId:person.id,alive:true,inColdPalace:false,affection:59,rank:'貴妃'}]};
+  const coldPalaceState={consorts:[{specialConsortId:person.id,alive:true,inColdPalace:true,affection:100,rank:'皇后'}]};
+  return consort.activeSpecialConsort(activeState,person.id)&&!consort.activeSpecialConsort(inactiveState,person.id)&&
+    !consort.activeSpecialConsort(coldPalaceState,person.id);
+}),'each of the 21 consort skills must activate at 60 affection and remain inactive below 60 or in the cold palace');
+const consortEffects={
+  diao_chan:['上朝體力-30%','查貪成功率+15'],wang_zhaojun:['衰退-2','外交銀兩-15%'],
+  xi_shi:['上限+4','體力-4'],yang_yuhuan:['民心+3','固定宮廷費+100兩'],
+  wu_zetian:['機率+50%','招募銀兩-20%'],lu_zhi:['忠誠+5','貪腐損失-30%'],
+  hua_mulan:['募兵量+30%','銀兩-20%'],li_qingzhao:['文治+5','科技銀兩與體力-10%'],
+  zhen_mi:['懷孕相對機率+20%','武力+5'],yu_ji:['民心損失-30%','軍隊維護費-10%'],
+  zhao_feiyan:['額外好感+5','選秀體力-30%'],zhangsun:['成功率+6','體力-20%'],
+  xiaozhuang:['皇儲教育+20%','忠誠損失-10'],wei_zifu:['宮廷費-15%','教育銀兩-15%'],
+  da_qiao:['人口成長+20%','災害人口損失-20%'],xiao_qiao:['地方上繳+10%','建設銀兩-10%'],
+  chen_yuanyuan:['文治與武力各+3'],li_shishi:['奇遇機率+3','刺客機率-50%'],
+  sun_shangxiang:['武力+3','武力教育+20%'],cai_wenji:['文治培養+30%','訓練名額+5'],
+  ban_zhao:['科技銀兩與體力-10%','科技奏摺進度+30%']
+};
+for(const person of consort.SPECIAL_CONSORTS){
+  const state={consorts:[{specialConsortId:person.id,alive:true,inColdPalace:false,affection:100,rank:'貴妃'}],unlockedTechs:[]};
+  const actual=consort.specialConsortEffectNow(state,person.id);
+  assert(consortEffects[person.id]?.every(part=>actual.includes(part)),`${person.name} skill preview is incorrect: ${actual}`);
+  assert(consort.specialConsortEffectNow({...state,consorts:state.consorts.map(c=>({...c,affection:59}))},person.id)==='目前未生效',
+    `${person.name} skill must turn off below 60 affection`);
+}
+let consortSeed=0x26952026;
+const consortRandom=()=>{consortSeed^=consortSeed<<13;consortSeed^=consortSeed>>>17;consortSeed^=consortSeed<<5;return (consortSeed>>>0)/4294967296;};
+const drawCounts={legendary:0,historical:0,ordinary:0};
+for(let index=0;index<100000;index++)drawCounts[consort.drawConsortCandidate({beautyPity:0},'selection',consortRandom).rarity]++;
+assert(Math.abs(drawCounts.legendary/100000-.04)<.005&&Math.abs(drawCounts.historical/100000-.16)<.008&&
+  Math.abs(drawCounts.ordinary/100000-.80)<.008,`100,000 base consort draws drifted: ${JSON.stringify(drawCounts)}`);
+const pityCounts={legendary:0,historical:0,ordinary:0};
+for(let index=0;index<100000;index++)pityCounts[consort.drawConsortCandidate({beautyPity:6},'selection',consortRandom).rarity]++;
+assert(Math.abs(pityCounts.legendary/100000-.30)<.008&&pityCounts.ordinary===0,
+  `100,000 pity draws drifted: ${JSON.stringify(pityCounts)}`);
+const legendaryIds=consort.SPECIAL_CONSORTS.filter(person=>person.rarity==='legendary').map(person=>person.id);
+const historicalIds=consort.SPECIAL_CONSORTS.filter(person=>person.rarity==='historical').map(person=>person.id);
+const historicalOnly={beautyPity:0,acquiredSpecialConsortIds:legendaryIds};
+assert(consort.specialConsortDrawOdds(historicalOnly).historical===20&&
+  consort.drawConsortCandidate({...historicalOnly,beautyPity:6},'selection',consortRandom).rarity==='historical',
+  'legendary exhaustion must transfer base and pity odds to historical consorts');
+const allCollected={beautyPity:6,acquiredSpecialConsortIds:[...legendaryIds,...historicalIds]};
+assert(consort.specialConsortDrawOdds(allCollected).finished&&
+  consort.drawConsortCandidate(allCollected,'selection',consortRandom).nextBeautyPity===0,
+  'collecting all 21 consorts must stop special draws and pity accumulation');
+assert(consort.acquiredSpecialConsortIds({consorts:[],deceasedConsorts:[{specialConsortId:'zhen_mi'}],
+  historicalConsorts:[{consorts:[{specialConsortId:'diao_chan'}]}]}).size===2,
+  'deceased and archived consorts must remain permanently acquired');
+const archivedAcquisition={acquiredSpecialConsortIds:['wu_zetian','wu_zetian'],
+  deceasedConsorts:[{specialConsortId:'zhen_mi'}],historicalConsorts:[{consorts:[{specialConsortId:'diao_chan'}]}]};
+const firstAcquisition=[...consort.acquiredSpecialConsortIds(archivedAcquisition)].sort();
+const secondAcquisition=[...consort.acquiredSpecialConsortIds({...archivedAcquisition,acquiredSpecialConsortIds:firstAcquisition})].sort();
+assert(JSON.stringify(firstAcquisition)===JSON.stringify(secondAcquisition),
+  'permanent special consort acquisition migration must be idempotent');
+for(const years of [10,25,50,100,200]){
+  const simulated={civil:80,military:80,specialCivilFraction:0,specialMilitaryFraction:0,unlockedTechs:['tech'],
+    consorts:['li_qingzhao','chen_yuanyuan','sun_shangxiang','ban_zhao'].map(specialConsortId=>
+      ({specialConsortId,alive:true,inColdPalace:false,affection:100,rank:'貴妃'}))};
+  for(let year=0;year<years;year++){
+    const next=consort.specialEmperorAnnualGrowth(simulated,simulated.civil,simulated.military);
+    assert(next.civil>=simulated.civil&&next.military>=simulated.military&&
+      next.specialCivilFraction>=0&&next.specialCivilFraction<1&&next.specialMilitaryFraction>=0&&next.specialMilitaryFraction<1,
+      `special consort growth overflowed after year ${year+1}`);
+    Object.assign(simulated,next);
+  }
+  assert(simulated.civil>80&&simulated.military>80&&simulated.civil<600&&simulated.military<600,
+    `${years}-year consort-only emperor growth is outside the expected balance range`);
+}
+assert(read('ClientRules.html').includes('beautyPity:Math.max(0,Math.min(6,Math.floor(Number(saved.beautyPity)||0)))'),
+  'legacy beauty pity counter must clamp 7 to 6');
+const battleRuleSource=contentSource.slice(contentSource.indexOf('      const armyBasePowerMultiplier='),contentSource.indexOf('      const estimatedDefensePower='));
+const battleRuleContext={globalThis:{},scaledSpecialConsortPercent:()=>20};
+battleRuleContext.globalThis=battleRuleContext;
+vm.runInNewContext(`${battleRuleSource}\nglobalThis.__battle={guanYuMoralePowerBonus,hanXinTroopPowerBonus,battlePlayerSpecialPowerBonus,battleEnemyPowerReduction,battleLossMultiplier,defenseMoraleWithSkills};`,battleRuleContext);
+const battle=battleRuleContext.__battle;
+assert([59,60,70,80,90,100].map(stability=>battle.guanYuMoralePowerBonus({stability})).join(',')==='0,2,4,6,8,10','Guan Yu morale tiers are incorrect');
+assert([99,100,150,200].map(ours=>battle.hanXinTroopPowerBonus(ours,100)).join(',')==='0,5,10,15','Han Xin troop-ratio boundaries are incorrect');
+assert(battle.battleEnemyPowerReduction('ATTACK',{specialId:'bai_qi'},{specialId:'zhang_fei'},{specialId:'zhou_yu'},50,100)===40,'battle enemy-power reductions must add');
+assert(battle.battleLossMultiplier('ATTACK','loss',{specialId:'zhao_yun'})===.75&&battle.battleLossMultiplier('ATTACK','win',{specialId:'xu_da'})===.85,'battle casualty reductions are incorrect');
+assert(stateSource.includes("specialId==='wu_qi'?15:specialId==='wei_qing'?8:0")&&stateSource.includes("silverDiscount=specialId==='li_jing'?15:specialId==='wei_qing'?8:0")&&
+  warSource.includes('recruitment.baseEnergyCost')&&read('AppRoyal.html').includes('getConstructionSilverCost(gameState,p)'),
+  'recruitment or construction skill integration is missing');
+assert(contentSource.includes("const armyBasePowerMultiplier=state=>(state?.unlockedTechs||[]).includes('western_movement')?1.5:1")&&
+  contentSource.includes("const armyDefensePowerMultiplier=state=>armyBasePowerMultiplier(state)*((state?.unlockedTechs||[]).includes('frontier_defense')?1.15:1)")&&
+  (warSource.match(/armyBasePowerMultiplier\(gameState\)/g)||[]).length===2&&
+  (warSource.match(/armyDefensePowerMultiplier\(gameState\)/g)||[]).length===2,
+  'Western Movement or Frontier Defense power integration is missing');
+assert(contentSource.includes('pendingAnnualAffairs: []')&&read('ClientRules.html').includes('pendingAnnualAffairs:(Array.isArray(saved.pendingAnnualAffairs)')&&
+  stateSource.includes('prepareAnnualAffair(nextState,nextState.dynastyYear)')&&stateSource.includes('annualAffairToEvent(gameState,affair)'),
+  'persistent annual-affair defaults, migration, preparation, or reload delivery are missing');
+const courtSource=read('ClientCourt.html');
+assert((courtSource.match(/courtEvent\('[FMPOST]\d\d'/g)||[]).length===66&&
+  courtSource.includes("const COURT_DISASTERS=[")&&courtSource.includes("if(year<=2||active.length>=3||random()>=.12)"),
+  'the current release must define 62 current petitions, 4 preserved legacy petitions, and the capped 12% emergency system');
+assert(courtSource.includes('pendingEvent:null')&&courtSource.includes("status:'hidden'")&&
+  courtSource.includes('abandonPendingCourtEvent')&&stateSource.includes("setCurrentView('COURT')"),
+  'court event persistence, explicit abandonment, or court routing is missing');
+assert(courtSource.includes('courtEventStillUseful')&&courtSource.includes('courtTechnologyOptions(state,effect.techGroup)')&&
+  courtSource.includes('courtSelectTechnology')&&
+  read('AppGovernment.html').includes('courtCategoryCounts(annual,category,gameState)'),
+  'court petitions must be checked for a usable reward and allow player-selected technology targets');
+assert(stateSource.includes('legacyCourtTechnologyOptions')&&stateSource.includes('requiresTechnologyTarget:true')&&
+  warSource.includes('currentEvent?.technologyOptions')&&warSource.includes('opt.effect(cleanState,currentEvent?.technologyTargetId)'),
+  'legacy court technology events must also require an explicit player-selected target');
+assert(stateSource.includes('setCourtResolution({event:result.event')&&
+  read('AppGovernment.html').includes("courtResolution.kind==='check'?(courtResolution.success?'✓ 處理成功':'✕ 處理未成功')")&&
+  read('AppGovernment.html').includes('御前處理結果')&&read('AppGovernment.html').includes('本次數值變化')&&
+  read('AppGovernment.html').includes('onClick={()=>setCourtResolution(null)}')&&read('AppGovernment.html').includes('返回上朝政務總覽'),
+  'court decisions must remain on a structured result card until the player returns to court');
+assert(courtSource.includes('agriculture:Math.min(.3')&&courtSource.includes('commerce:Math.min(.3')&&
+  courtSource.includes('Number(income.total||0)*.4')&&courtSource.includes('Math.max(0,15-totalStabilityLoss)')&&
+  courtSource.includes('capPopulation=population*.01'),
+  'emergency income, stability, or population caps are missing');
+const courtContext={console,Math,Number,String,Object,Array,Set,Map,Date,
+  ENEMIES:[{id:'hui',name:'回疆'}],warEnemyDefeated:()=>false,
+  enemyById:id=>id==='hui'?{id:'hui',name:'回疆'}:null,
+  normalizeEnemyDiplomacy:raw=>({hui:{relation:raw?.hui?.relation??50}}),positiveDiplomacyGain:(state,base)=>Math.round(base*(state.zhaojun?1.1:1)),
+  roundPopulation:value=>Math.round(Number(value||0)*10)/10,formatPopulation:value=>String(value),
+  emperorPolicyBonus:()=>0,courtSpecialChanceBonus:()=>0,activeSpecialConsort:()=>false,challengeValue:()=>0,improvePositive:value=>Math.round(value),
+  diplomaticSilverCost:(_state,amount)=>amount,scaledSpecialConsortPercent:()=>0,
+  normalizeCorruptionRate:value=>Number(value)||.1,MIN_CORRUPTION_RATE:0,
+  royalNewId:prefix=>`${prefix}_test`,generateName:()=> '測試官',getGenericAvatar:()=>'',
+  grantInventoryItem:(state,itemId)=>({...state,inventory:{...(state.inventory||{}),[itemId]:1}})};
+vm.createContext(courtContext);
+const technologySource=contentSource.slice(contentSource.indexOf('      const TECHNOLOGY_CATEGORIES ='),contentSource.indexOf('      const ACHIEVEMENTS ='));
+vm.runInContext(`${technologySource}\n${courtSource}\nglobalThis.__court={COURT_CATEGORY_ORDER,COURT_EVENTS,COURT_DISASTERS,generateAnnualCourtEvents,normalizeCourtAnnual,courtOpenNext,resolveCourtEvent,courtSelectDiplomacyTarget,generateAnnualDisaster,applyDisasterIncomePenalty,applyBorderIncomePenalty,settleDisasterYearlyLoss,settleBorderYearlyLoss,prepareAnnualBorderRaid,resolveBorderCrisisAttempt,normalizeActiveBorderCrises,normalizeActiveDisasters,courtDisasterCost,courtDisasterInstallmentCost,resolveDisasterAttempt,TECHNOLOGIES,TECHNOLOGY_CATEGORIES,normalizeTechnologyState};`,courtContext);
+const court=courtContext.__court;
+assert(court.COURT_EVENTS.length===74&&court.COURT_EVENTS.filter(event=>!event.legacyOnly).length===70&&court.COURT_DISASTERS.length===10,'court tables must contain 70 current petitions, 4 legacy petitions, and 10 emergency definitions');
+assert(contentSource.includes("{silver:200,relation:8,label:'薄禮'}")&&contentSource.includes("{silver:500,relation:15,label:'厚禮'}")&&contentSource.includes("{silver:1000,relation:24,label:'國禮'}"),'diplomatic gifts must use the approved relation gains');
+const d01=court.COURT_EVENTS.find(event=>event.id==='D01');
+assert(d01.options[0].success.relation===8&&d01.options[0].failure.relation===3&&d01.options[1].effect.relation===7&&d01.options[2].effect.relation===3,'court diplomacy must apply the approved success, failure, paid, and free gains');
+assert(stateSource.includes('pendingNewYearAlert:newYearAlertItems.length')&&warSource.includes('gameState.pendingNewYearAlert?.items?.length')&&warSource.includes('pendingNewYearAlert:null'),'new-year alerts must persist until acknowledged');
+assert(court.TECHNOLOGIES.length===17&&court.TECHNOLOGY_CATEGORIES.length===5&&
+  court.TECHNOLOGIES.reduce((sum,technology)=>sum+technology.totalSilver,0)===80500&&
+  court.TECHNOLOGIES.reduce((sum,technology)=>sum+technology.totalEnergy,0)===2475&&
+  court.TECHNOLOGIES.every(technology=>!('prerequisite' in technology)&&!('requiresTech' in technology)),
+  'technology table must contain five categories, 17 prerequisite-free technologies, and the approved totals');
+const migratedTechnology=court.normalizeTechnologyState({unlockedTechs:['tax_reform','unknown'],techProgress:{tax_reform:20,waterworks:135,grand_council:-5}});
+assert(migratedTechnology.unlockedTechs.join(',')==='tax_reform'&&migratedTechnology.techProgress.tax_reform===100&&
+  migratedTechnology.techProgress.waterworks===100&&migratedTechnology.techProgress.grand_council===0&&
+  Object.keys(migratedTechnology.techProgress).length===17,'technology save migration must preserve completions, clamp progress, and add new technologies');
+const courtBase={dynastyYear:3,year:3,army:100,population:3000,energy:100,treasury:10000,stability:70,civil:60,military:60,ministers:[{id:1,name:'老臣',age:60,loyalty:70,civil:40,military:35,aptitude:50}],centralOfficials:{warMinister:1},unlockedTechs:[],techProgress:{},inventory:{}};
+const annualCourt=court.generateAnnualCourtEvents(courtBase,3,()=>.5,5000);
+assert(court.COURT_CATEGORY_ORDER.length===6&&Object.values(annualCourt.pools).flat().length===14,'the six court categories must produce the expected average 14 petitions');
+assert(new Set(Object.values(annualCourt.pools).flat().map(item=>item.eventId)).size===14,'annual court allocation must not duplicate an event');
+assert(!Object.values(annualCourt.pools).flat().some(item=>['F02','D02'].includes(item.eventId)),'retired tribute petitions must not be generated');
+const forcedAnnual={yearKey:3,baseline:{revenue:5000,army:100,population:3000},pools:{finance:[{instanceId:'i1',eventId:'F01',status:'hidden',energyPaid:false}],military:[],livelihood:[],governance:[],talent:[],tribute:[]},pendingEvent:null};
+assert(court.normalizeCourtAnnual(forcedAnnual,courtBase).pools.diplomacy.length===0,'old saves must keep the current-year petitions without retroactively generating diplomacy petitions');
+const retiredAnnual={...forcedAnnual,pools:{...forcedAnnual.pools,finance:[{instanceId:'f02',eventId:'F02',status:'hidden'},{instanceId:'f02-open',eventId:'F02',status:'open',energyPaid:true}],diplomacy:[{instanceId:'d02',eventId:'D02',status:'hidden'}],tribute:[{instanceId:'s01',eventId:'S01',status:'hidden'},{instanceId:'s01-open',eventId:'S01',status:'open',energyPaid:true}]},pendingEvent:{instanceId:'s01-open',eventId:'S01',category:'tribute'}};
+const migratedCourt=court.normalizeCourtAnnual(retiredAnnual,courtBase);
+assert(migratedCourt.pools.finance.length===1&&migratedCourt.pools.diplomacy.length===0&&migratedCourt.pools.tribute.length===1&&migratedCourt.pendingEvent?.instanceId==='s01-open','old open petitions must remain resolvable while hidden retired petitions disappear');
+assert(!court.resolveCourtEvent({...courtBase,courtAnnual:retiredAnnual},1).error,'a presented legacy tribute petition must remain resolvable');
+const openedCourt=court.courtOpenNext({...courtBase,courtAnnual:forcedAnnual},'finance',10);
+assert(openedCourt.state.energy===90&&openedCourt.state.courtAnnual.pendingEvent?.instanceId==='i1','presenting a petition must deduct energy once and persist the pending event');
+const resolvedCourt=court.resolveCourtEvent(openedCourt.state,1,()=>0);
+assert(!resolvedCourt.error&&resolvedCourt.state.courtAnnual.pendingEvent===null&&resolvedCourt.state.courtAnnual.pools.finance[0].status==='resolved','court resolution must be atomic and clear the pending event');
+const diplomacyAnnual={...forcedAnnual,pools:{...forcedAnnual.pools,finance:[],diplomacy:[{instanceId:'d1',eventId:'D01',status:'hidden',targetEnemyId:null}]}};
+const diplomacyOpened=court.courtOpenNext({...courtBase,enemyDiplomacy:{hui:{relation:97}},courtAnnual:diplomacyAnnual},'diplomacy',10);
+assert(court.resolveCourtEvent(diplomacyOpened.state,1).error,'diplomacy requires a selected target');
+const diplomacySelected=court.courtSelectDiplomacyTarget(diplomacyOpened.state,'d1','hui');
+const diplomacyResolved=court.resolveCourtEvent(diplomacySelected,1);
+assert(diplomacyResolved.state.enemyDiplomacy.hui.relation===100&&diplomacyResolved.detail.includes('邦交+3'),'diplomacy gain must stop at the relation cap');
+const unusableTechAnnual={...forcedAnnual,pools:{...forcedAnnual.pools,finance:[],talent:[{instanceId:'tech1',eventId:'T11',status:'hidden',energyPaid:false}]}};
+const allTechnologyIds=court.TECHNOLOGIES.map(technology=>technology.id);
+const skippedTechCourt=court.courtOpenNext({...courtBase,unlockedTechs:allTechnologyIds,courtAnnual:unusableTechAnnual},'talent',10);
+assert(skippedTechCourt.error&&skippedTechCourt.state.energy===100,'a technology petition with no unfinished technology must be skipped before charging energy');
+const trainingAnnual={...forcedAnnual,pools:{...forcedAnnual.pools,finance:[],talent:[{instanceId:'train1',eventId:'T06',status:'hidden',energyPaid:false,targetIds:['1']}]}};
+const openedTraining=court.courtOpenNext({...courtBase,courtAnnual:trainingAnnual},'talent',10);
+const resolvedTraining=court.resolveCourtEvent(openedTraining.state,1,()=>0);
+assert(resolvedTraining.detail.includes('老臣文治+2')&&resolvedTraining.state.ministers[0].civil===42,'official training results must name every official and show the exact civil gain');
+const disasterRolls=[0,0,0,0];
+const generatedDisaster=court.generateAnnualDisaster(courtBase,3,()=>disasterRolls.shift()??0);
+assert(generatedDisaster.disaster?.type==='E01'&&generatedDisaster.state.activeDisasters.length===1&&generatedDisaster.state.population<courtBase.population,'eligible emergency generation must persist one crisis and apply its initial loss');
+const disasterRates=[[3,5],[3,5],[2,4],[4,6],[4,7],[2,4],[3,5],[4,6],[0,0],[3,5]];
+assert(court.COURT_DISASTERS.every((def,index)=>def.checkPopulationCost===disasterRates[index][0]&&def.directPopulationCost===disasterRates[index][1]),
+  'all ten disaster population fees must match the approved balance');
+const oldActiveDisaster={id:'existing-flood',type:'E01',severityMultiplier:2,affectedPopulationWan:60,progress:0,totalSpent:900};
+assert(court.courtDisasterCost(oldActiveDisaster,'check')===480&&court.courtDisasterCost(oldActiveDisaster,'direct')===800&&
+  court.courtDisasterCost({...oldActiveDisaster,progress:.25},'direct')===725,
+  'old active disasters must use the new population fee without a second severity multiplier');
+assert(court.courtDisasterCost({...oldActiveDisaster,type:'E09',affectedPopulationWan:1200},'direct')===400,
+  'the grain-price crisis must have a flat direct cost');
+let installmentState={...courtBase,treasury:1000,activeDisasters:[oldActiveDisaster]};
+let installmentTotal=0;
+for(let year=3;year<=6;year++){
+  installmentState={...installmentState,dynastyYear:year,energy:100};
+  const installment=court.resolveDisasterAttempt(installmentState,oldActiveDisaster.id,'installment',10);
+  assert(!installment.error&&installment.cost===200,'each flood installment must cost a quarter of the new full price');
+  installmentTotal+=installment.cost;installmentState=installment.state;
+  if(year<6)assert(court.resolveDisasterAttempt(installmentState,oldActiveDisaster.id,'installment',10).error,
+    'a second installment in the same dynasty year must be rejected');
+}
+assert(installmentTotal===800&&installmentState.activeDisasters.length===0&&installmentState.stability===73&&
+  installmentState.treasury===200,'four annual installments must resolve an old disaster for exactly the full price');
+const penalizedIncome=court.applyDisasterIncomePenalty({total:1000,pop:300,prov:300},{activeDisasters:[{type:'E01',progress:0,severityMultiplier:10,affectedPopulationWan:100},{type:'E04',progress:0,severityMultiplier:10,affectedPopulationWan:100}]});
+assert(penalizedIncome.disasterLoss<=400&&penalizedIncome.total>=600,'combined emergency income loss must not exceed 40%');
+const borderState={...courtBase,enemyDiplomacy:{hui:{relation:0}},activeBorderCrises:[],pendingBattleLines:[],provinces:[{id:'p1',name:'京師',development:20}]};
+const generatedBorder=court.prepareAnnualBorderRaid(borderState,3,()=>0);
+assert(generatedBorder.crisis?.type==='B01'&&generatedBorder.state.activeBorderCrises.length===1&&generatedBorder.state.lastBorderRaidYear===3,'border crisis must be generated once and saved');
+assert(court.normalizeActiveBorderCrises([{...generatedBorder.crisis,affectedPopulationWan:Infinity,totalSpent:Infinity},
+  {...generatedBorder.crisis,id:'duplicate'}, {type:'unknown',enemyId:'hui',progress:0}]).length===1&&
+  court.normalizeActiveBorderCrises([{...generatedBorder.crisis,affectedPopulationWan:Infinity}])[0].affectedPopulationWan===0,
+  'invalid or duplicate saved border crises must normalize safely');
+const sameYearBorder=court.settleBorderYearlyLoss(generatedBorder.state,3);
+assert(sameYearBorder.populationLoss===0&&sameYearBorder.stabilityLoss===0,'new border crises must wait until the next annual settlement');
+const nextYearBorder=court.settleBorderYearlyLoss(generatedBorder.state,4);
+assert(nextYearBorder.populationLoss>0&&nextYearBorder.stabilityLoss>0&&court.settleBorderYearlyLoss(nextYearBorder.state,4).populationLoss===0,'border losses must settle only once per year');
+const combinedIncome=court.applyBorderIncomePenalty(penalizedIncome,generatedBorder.state);
+assert(combinedIncome.borderLoss===Math.round(penalizedIncome.total*.049)&&combinedIncome.total===penalizedIncome.total-combinedIncome.borderLoss,'border income loss must apply after the disaster loss');
+const failedInvestigation=court.resolveBorderCrisisAttempt(generatedBorder.state,generatedBorder.crisis.id,'check',10,()=>1);
+assert(failedInvestigation.state.activeBorderCrises[0].progress===.25&&failedInvestigation.state.treasury===courtBase.treasury-780,'failed investigation must deduct its cost and advance progress');
+const paidGovernance=court.resolveBorderCrisisAttempt(failedInvestigation.state,generatedBorder.crisis.id,'army',10);
+assert(paidGovernance.completed&&paidGovernance.state.activeBorderCrises.length===0&&paidGovernance.state.stability===generatedBorder.state.stability+3,'army governance must resolve a crisis and restore morale');
+const raided=court.prepareAnnualBorderRaid(borderState,3,(()=>{const rolls=[0,0,1,0];return ()=>rolls.shift()??0;})());
+assert(raided.affair?.type==='R01'&&raided.affair.losses.population===3&&court.prepareAnnualBorderRaid(raided.state,3,()=>0).affair===null,'one-off raids must store losses and cannot reroll in the same year');
+const raidChoiceSource=contentSource.slice(contentSource.indexOf('      const completeAnnualAffair='),contentSource.indexOf('      const applyAnnualDisasterChoice='));
+vm.runInContext(`${raidChoiceSource}\nglobalThis.__applyBorderRaidChoice=applyBorderRaidChoice;globalThis.__borderRaidChoiceLosses=borderRaidChoiceLosses;globalThis.__borderRaidLossSummary=borderRaidLossSummary;`,courtContext);
+const silverRaid={id:'raid-test',kind:'border_raid',type:'R02',enemyName:'回疆',provinceId:null,losses:{silver:180,stability:1,population:0,development:0,army:0}};
+const freeRaid=courtContext.__applyBorderRaidChoice({...borderState,treasury:0,pendingAnnualAffairs:[silverRaid]},silverRaid,false);
+assert(freeRaid.treasury===0&&freeRaid.pendingAnnualAffairs.length===0&&freeRaid.stability===69,'free raid handling must work with no treasury and clear the pending event');
+const paidRaid=courtContext.__applyBorderRaidChoice({...borderState,treasury:300,pendingAnnualAffairs:[silverRaid]},silverRaid,true);
+assert(paidRaid.treasury===75&&paidRaid.stability===70&&paidRaid.pendingAnnualAffairs.length===0,
+  'paying 225 silver for a trade raid must prevent the morale loss');
+const oldPendingTaxRaid={...silverRaid,type:'R03',losses:{...silverRaid.losses,silver:220,stability:0}};
+const scaledRaidState={...borderState,population:6000,treasury:1000,pendingAnnualAffairs:[oldPendingTaxRaid]};
+assert(courtContext.__borderRaidChoiceLosses(scaledRaidState,oldPendingTaxRaid,false).silver===440&&
+  courtContext.__borderRaidChoiceLosses(scaledRaidState,oldPendingTaxRaid,true).silver===550,
+  'unresolved old tax raids must recalculate both choices from current population');
+const taxRaidResult=courtContext.__applyBorderRaidChoice(scaledRaidState,oldPendingTaxRaid,false);
+assert(taxRaidResult.treasury===560&&taxRaidResult.stability===68&&
+  taxRaidResult.logsAdd.includes('銀-440、民心-2')&&!taxRaidResult.logsAdd.includes('-0'),
+  'the local tax-raid choice must trade money for morale and omit zero losses');
+assert(courtContext.__borderRaidLossSummary({silver:0,population:0,stability:0,army:0,development:0})==='無額外損失',
+  'zero-loss border event summaries must stay readable');
+assert(contentSource.includes("drawInventoryItem(['imperial_silk','imperial_gold','jade_ruyi','night_pearl'])")&&
+  contentSource.includes('lastTributeYear:affair.year')&&contentSource.includes('lastForeignTributeYear:affair.year'),
+  'tribute rewards or persistence markers are missing');
 const campaignRuleSource=contentSource.slice(contentSource.indexOf('      const ENEMIES ='),contentSource.indexOf('      const TECHNOLOGIES ='));
 assert(campaignRuleSource.includes("makeCampaignStages('america',['太平洋航線','西部要塞','華盛頓'])"), 'campaign stage definitions are incomplete');
 const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
   royalNewId:()=> 'test-id',enemyActualStrength:enemy=>enemy.strength,
-  activeSpecialConsort:()=>false,emperorPolicyBonus:()=>0,
+  activeSpecialConsort:()=>false,scaledSpecialConsortValue:()=>0,scaledSpecialConsortPercent:(state,id,base)=>state?.zhaojun&&id==='wang_zhaojun'?base:0,allForeignStatesConquered:()=>false,appointedSpecialId:(state,key)=>key==='warMinister'&&state?.sunWu?'sun_wu':null,emperorPolicyBonus:()=>0,
+  challengeValue:(state,key)=>Number(state?.challengeDebuffs?.[key]||0),
+  challengeRank:(state,key)=>Number(state?.challengeConfig?.[key]||0),
   challengeEnemyPowerMultiplier:()=>1,challengePlayerPowerMultiplier:()=>1};
 vm.createContext(campaignRuleContext);
 vm.runInContext(`${campaignRuleSource}
-globalThis.__campaign={ENEMIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,usesCampaignRules,hasConqueredAllEnemies};`,campaignRuleContext);
+globalThis.__campaign={ENEMIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,prepareAnnualAffair,diplomacyRelationTier,diplomacyAnnualDecay,positiveDiplomacyGain,normalizeEnemyDiplomacy,enemyInvasionCooldownUntil,enemyInvasionBreakdown,invasionPowerModifier,tributeChanceForRelation,annualDisasterCost,disasterLocalChance,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
 const campaign=campaignRuleContext.__campaign;
 assert(campaign.CAMPAIGN_TOTAL_STAGES===25,'campaign must contain exactly 25 stages');
 const freshCampaign=campaign.normalizeCampaignState({campaignVersion:1,campaignProgress:{},campaignStats:{},provinces:[],lostProvinces:[]});
@@ -147,16 +639,79 @@ assert(contentSource.includes('【舊王朝相容】')&&contentSource.includes('
   'war manual does not explain legacy dynasty classification');
 const annualBase=campaign.normalizeCampaignState({campaignVersion:1,campaignProgress:{},campaignStats:{},provinces:[],lostProvinces:[],enemyDiplomacy:{},royalMarriages:[],unlockedTechs:[],ministers:[],army:50});
 const quietAnnual=campaign.prepareAnnualInvasions(annualBase,1,()=>1);
-assert(quietAnnual.enemyDiplomacy.hui.relation===47,'normal annual relationship decay must be 3');
+assert(quietAnnual.enemyDiplomacy.hui.relation===48,'campaign annual relationship decay must be 2');
 const frontState=structuredClone(annualBase);
 frontState.campaignProgress.hui.cleared=['hui_1'];
-const frontAnnual=campaign.prepareAnnualInvasions(frontState,1,()=>0);
+const frontAnnual=campaign.prepareAnnualInvasions(frontState,3,()=>0);
 assert(frontAnnual.pendingBattleLines.length===1&&frontAnnual.pendingBattleLines[0].kind==='campaign'&&frontAnnual.pendingBattleLines[0].campaignStageId==='hui_1','front counterattack must target only the latest cleared stage');
 const classicAnnualBase=campaign.normalizeCampaignState({campaignVersion:0,provinces:[],lostProvinces:[],conqueredEnemies:[],enemyDiplomacy:{},royalMarriages:[],unlockedTechs:[],ministers:[],army:50});
 const classicQuietAnnual=campaign.prepareAnnualInvasions(classicAnnualBase,1,()=>1);
-assert(classicQuietAnnual.enemyDiplomacy.hui.relation===45,'classic annual relationship decay must remain 5');
-const classicAggressiveAnnual=campaign.prepareAnnualInvasions({...classicAnnualBase,provinces:[{id:'capital',name:'京師',officials:[null,null]}]},1,()=>0);
+assert(classicQuietAnnual.enemyDiplomacy.hui.relation===47,'classic annual relationship decay must be 3');
+const classicAggressiveAnnual=campaign.prepareAnnualInvasions({...classicAnnualBase,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]},3,()=>0);
 assert(classicAggressiveAnnual.pendingBattleLines.every(line=>line.kind!=='campaign'),'classic rules must never create campaign-front counterattacks');
+assert(classicAggressiveAnnual.pendingBattleLines.flatMap(line=>line.attackers).length<=2,'annual invasion must cap attacking countries at two');
+const openingProtected=campaign.prepareAnnualInvasions({...classicAnnualBase,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]},2,()=>0);
+assert(openingProtected.pendingBattleLines.length===0,'dynasty years one and two must be protected from invasion');
+const nationalTruce=campaign.prepareAnnualInvasions({...classicAnnualBase,lastNationalInvasionYear:3,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]},4,()=>0);
+assert(nationalTruce.pendingBattleLines.length===0,'the full year after an invasion must be a national truce');
+const deterredDiplomacy=campaign.normalizeEnemyDiplomacy(Object.fromEntries(campaign.ENEMIES.map(enemy=>[enemy.id,
+  enemy.id==='hui'?{relation:50,lastInvasionYear:3,invasionCooldownUntilYear:8,nextInvasionPowerReduction:.15}:{relation:50,invasionCooldownUntilYear:8}])));
+assert(campaign.enemyInvasionCooldownUntil(deterredDiplomacy.hui)===8&&deterredDiplomacy.hui.nextInvasionPowerReduction===.15,'saved Yue Fei or Qi Jiguang deterrence did not normalize');
+const deterredAnnual=campaign.prepareAnnualInvasions({...classicAnnualBase,enemyDiplomacy:deterredDiplomacy,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]},8,()=>0);
+assert(deterredAnnual.pendingBattleLines.length===0,'Yue Fei cooldown must block invasion through its stored final year');
+const weakenedDiplomacy=campaign.normalizeEnemyDiplomacy(Object.fromEntries(campaign.ENEMIES.map(enemy=>[enemy.id,enemy.id==='hui'?{relation:0,lastInvasionYear:null,nextInvasionPowerReduction:.15}:{relation:50,invasionCooldownUntilYear:3}])));
+const weakenedAnnual=campaign.prepareAnnualInvasions({...classicAnnualBase,enemyDiplomacy:weakenedDiplomacy,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]},3,()=>0);
+const weakenedAttacker=weakenedAnnual.pendingBattleLines.flatMap(line=>line.attackers).find(attacker=>attacker.enemyId==='hui');
+assert(weakenedAttacker?.invasionPowerMultiplier===.85&&weakenedAnnual.enemyDiplomacy.hui.nextInvasionPowerReduction===0,'Qi Jiguang deterrence must weaken and then clear on the next generated invasion');
+assert(campaign.invasionPowerModifier(1.25)===1&&campaign.invasionPowerModifier(1.5)===.8&&campaign.invasionPowerModifier(1.76)===.6,'invasion power bands are incorrect');
+const baseOddsState={...classicAnnualBase,dynastyYear:3,enemyDiplomacy:Object.fromEntries(campaign.ENEMIES.map(enemy=>[enemy.id,{relation:50,lastInvasionYear:null}])),provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]};
+const noInvasionProduct=campaign.ENEMIES.reduce((product,enemy)=>product*(1-campaign.enemyInvasionBreakdown(enemy,baseOddsState,campaign.ENEMIES,3,baseOddsState.provinces[0]).rawChance),1);
+assert(Math.abs((1-noInvasionProduct)-.28)<1e-9,'relation-50 eligible enemies must combine to a 28% raw annual invasion chance');
+const normalInvasion=campaign.enemyInvasionBreakdown(campaign.ENEMIES[0],baseOddsState,campaign.ENEMIES,3,baseOddsState.provinces[0]);
+const sunWuInvasion=campaign.enemyInvasionBreakdown(campaign.ENEMIES[0],{...baseOddsState,sunWu:true},campaign.ENEMIES,3,baseOddsState.provinces[0]);
+assert(Math.abs(sunWuInvasion.chance-normalInvasion.chance*.9)<1e-12&&sunWuInvasion.sunWuMultiplier===.9,'Sun Wu must multiply the final eligible invasion chance by 0.9');
+assert(campaign.diplomacyRelationTier(19)==='敵對'&&campaign.diplomacyRelationTier(80)==='親善'&&campaign.diplomacyRelationTier(100)==='至交','diplomacy relationship tiers are incorrect');
+assert(campaign.positiveDiplomacyGain({zhaojun:true},6)===7&&campaign.positiveDiplomacyGain({},6)===6,
+  'Wang Zhaojun must increase positive diplomacy gains by the active scaled percentage');
+assert(campaign.tributeChanceForRelation(80)===.25&&campaign.tributeChanceForRelation(90)===.4&&campaign.tributeChanceForRelation(100)===.6,'tribute relationship chances are incorrect');
+assert(campaign.annualDisasterCost(1)===620&&campaign.annualDisasterCost(100)===2000,'disaster relief cost curve is incorrect');
+const disasterAffair=campaign.prepareAnnualAffair({...classicAnnualBase,dynastyYear:3,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}],pendingBattleLines:[]},3,()=>0);
+assert(disasterAffair==null||disasterAffair.kind==='tribute','legacy annual-affair preparation must no longer create duplicate disasters');
+const peaceProvince={id:'capital',name:'京師',officials:[null,null]};
+const oldBattleLine=campaign.normalizeBattleLines([{id:'old',provinceId:'capital',provinceName:'京師',attackers:[{enemyId:'hui',strength:100}]}],[peaceProvince])[0];
+assert(!oldBattleLine.peaceAttempted&&!oldBattleLine.peaceSucceeded&&oldBattleLine.peaceEnvoyId===null&&oldBattleLine.peaceSilver===300,
+  'old battle-line saves must default to an unused peace attempt');
+const savedPeaceLine=campaign.normalizeBattleLines([{...oldBattleLine,peaceAttempted:true,peaceSucceeded:true,peaceEnvoyId:7,peaceEnvoyName:'張使臣',peaceSilver:600,peaceChance:65,assignedTroops:30,commanderId:8}],[peaceProvince])[0];
+assert(savedPeaceLine.peaceSucceeded&&savedPeaceLine.peaceEnvoyId===7&&savedPeaceLine.peaceSilver===600&&savedPeaceLine.peaceChance===65&&savedPeaceLine.assignedTroops===0&&savedPeaceLine.commanderId===null,
+  'successful peace state must persist while clearing the battle deployment');
+const mergedPeaceLine=campaign.normalizeBattleLines([
+  {...oldBattleLine,peaceAttempted:true,peaceSucceeded:true,peaceEnvoyId:7},
+  {...oldBattleLine,id:'duplicate',attackers:[{enemyId:'japan',strength:90}]}
+],[peaceProvince])[0];
+assert(!mergedPeaceLine.peaceAttempted&&!mergedPeaceLine.peaceSucceeded&&mergedPeaceLine.peaceEnvoyId===null&&mergedPeaceLine.attackers.length===2,
+  'repairing duplicate fronts must merge attackers and reset a stale peace resolution');
+const validFrontLine={id:'front',kind:'campaign',campaignEnemyId:'hui',campaignStageId:'hui_1',attackers:[{enemyId:'hui',strength:100}]};
+assert(campaign.sanitizePendingBattleLines([validFrontLine],frontState).length===1,
+  'latest campaign counterattack must survive battle-line sanitation');
+const advancedFrontState=structuredClone(frontState);
+advancedFrontState.campaignProgress.hui.cleared=['hui_1','hui_2'];
+assert(campaign.sanitizePendingBattleLines([validFrontLine],advancedFrontState).length===0,
+  'stale campaign counterattack must be removed instead of permanently blocking defense');
+assert(campaign.sanitizePendingBattleLines([oldBattleLine],{...classicAnnualBase,provinces:[]}).length===0,
+  'battle line targeting a missing province must be removed');
+const envoy={civil:90,loyalty:90};
+const normalPeaceState={enemyDiplomacy:{hui:{relation:50}},challengeConfig:{enemyPower:0}};
+assert(campaign.defensePeaceBreakdown(normalPeaceState,oldBattleLine,envoy,300).chance===55&&
+  campaign.defensePeaceBreakdown(normalPeaceState,oldBattleLine,envoy,600).chance===65&&
+  campaign.defensePeaceBreakdown(normalPeaceState,oldBattleLine,envoy,1000).chance===80,
+  'peace offers must use the confirmed civil, loyalty and silver bonuses');
+const hardestPeace=campaign.defensePeaceBreakdown({gameMode:'challenge',enemyDiplomacy:{hui:{relation:0},japan:{relation:0},russia:{relation:0}},challengeConfig:{enemyPower:3}},
+  {...oldBattleLine,attackers:[{enemyId:'hui'},{enemyId:'japan'},{enemyId:'russia'}]},{civil:0,loyalty:0},300);
+assert(campaign.defensePeaceBreakdown({enemyDiplomacy:{hui:{relation:100}}},oldBattleLine,{civil:100,loyalty:100},1000).chance===90&&
+  hardestPeace.challengePenalty===15&&hardestPeace.chance===10,
+  'peace chance must clamp to 10–90 after relationship, coalition and challenge modifiers');
+assert(campaign.warResultPresentation('glorious').headline==='大獲全勝'&&campaign.warResultPresentation('mixed').headline==='勝敗互見'&&
+  campaign.warResultPresentation('peace').headline==='談和息兵','war-result headline mapping is incomplete');
 const classicUnified={...classicAnnualBase,conqueredEnemies:campaign.ENEMIES.map((_,index)=>index),
   provinces:campaign.ENEMIES.map((enemy,index)=>({id:`homeland-${index}`,name:`${enemy.name}舊地`,officials:[null,null]})),pendingBattleLines:[]};
 assert(campaign.hasConqueredAllEnemies(classicUnified),'classic victory must require all ten conquered homelands');
@@ -248,7 +803,21 @@ const synced=saveCloudGame('player',1,'舊檔',successor,1,'run_old',legacySlot.
 assert(synced.ok&&synced.gameId==='run_heir'&&synced.slotIdentity===legacySlot.slotIdentity&&cloudFiles.size===fileCount,'succession must reuse the pending file and preserve slot identity');
 assert(loadCloudSave('player',1,1,synced.slotIdentity).conflict,'a stale list revision must not load a different snapshot');
 assert(saveCloudGame('player',1,'舊檔',legacyPayload,1,'run_old',synced.slotIdentity).conflict,'another tab must not overwrite a newer revision');
-assert(saveCloudGame('player',2,'重複',successor,0).conflict,'the same dynasty must not acquire a second slot');
+const restarted=cloudPayload('run_restart','dynasty_restart',1);
+assert(saveCloudGame('player',1,'重開',restarted,2,'run_heir',synced.slotIdentity,'restart-a').conflict,
+  'an occupied slot must reject a different dynasty without explicit replacement');
+assert(saveCloudGame('player',1,'重開',restarted,2,'run_heir','wrong-identity','restart-a',true).conflict,
+  'explicit replacement must reject a stale slot identity');
+const restartedSave=saveCloudGame('player',1,'重開',restarted,2,'run_heir',synced.slotIdentity,'restart-a',true);
+assert(restartedSave.ok&&restartedSave.revision===3&&restartedSave.slotIdentity===synced.slotIdentity&&
+  loadCloudSave('player',1,3,restartedSave.slotIdentity).payload.gameState.gameId==='run_restart',
+  'explicit same-slot replacement must atomically install the new dynasty and preserve slot identity');
+const replayedRestart=saveCloudGame('player',1,'重開',restarted,2,'run_heir',synced.slotIdentity,'restart-a',true);
+assert(replayedRestart.ok&&replayedRestart.payload.gameState.gameId==='run_restart',
+  'retrying a completed replacement must return the committed snapshot');
+assert(saveCloudGame('player',1,'其他',cloudPayload('run_other','dynasty_other',1),2,'run_heir',synced.slotIdentity,'restart-b',true).conflict,
+  'a stale replacement revision must not overwrite the committed new game');
+assert(saveCloudGame('player',2,'重複',restarted,0).conflict,'the same dynasty must not acquire a second slot');
 const fresh=cloudPayload('run_fresh','dynasty_fresh',1);
 failFlush=true;
 assert(!saveCloudGame('player',2,'新檔',fresh,0,'','','request-a').ok,'flush reply failure must be reported');
@@ -318,12 +887,12 @@ const cloudClientContext={
   cloudPauseRef:{current:false}, setTimeout(){}, cancelCloudNewGame(){},
   cloudBindingRef:{current:{userId:'player',slot:1,revision:1,gameId:'run_old',dirty:false}},
   cloudLatestRef:{current:{isGameStarted:true,gameState:successor.gameState}},
-  cloudContextRef:{current:{}},cloudSyncBlockedRef:{current:false},cloudDirtyRef:{current:false},
+  cloudContextRef:{current:{}},cloudClockOffsetRef:{current:0},cloudSyncBlockedRef:{current:false},cloudDirtyRef:{current:false},
   saveCloudBinding:binding=>clientWrites.push(['binding',binding]),
-  setCloudSlot:slot=>clientWrites.push(['slot',slot]),setCloudGuard:guard=>clientWrites.push(['guard',guard]),
+  setCloudSlot:slot=>clientWrites.push(['slot',slot]),setCloudGuard:guard=>clientWrites.push(['guard',guard]),setCloudSyncPhase:phase=>clientWrites.push(['phase',phase]),
   setGameState:state=>clientWrites.push(['game',state])
 };
-for(const name of ['BetaPortraitAssignments','Logs','IsGameStarted','CurrentView','CurrentEvent','YearReport','ShowVictoryModal',
+for(const name of ['BetaPortraitAssignments','Logs','IsGameStarted','CurrentView','CurrentEvent','TechnologyCompletion','YearReport','ShowVictoryModal',
   'ShowHeirSelection','RecruitReveal','ExamResult','DeathEvent','RetireEvent','ShowCloudPanel','ShowSystemSettings',
   'CloudRevision','CloudName','CloudSavedAt','CloudStatus']) cloudClientContext['set'+name]=()=>{};
 vm.createContext(cloudClientContext);
@@ -410,6 +979,10 @@ const flushAudioFades=()=>{
     [...liveAudioIntervals.values()].forEach(callback=>callback());
   }
 };
+const flushAudioStarts=async()=>{
+  for(let round=0;round<4;round++)await Promise.resolve();
+  flushAudioFades();
+};
 const playerAudio=createPalaceAudio(TestAudio);
 playerAudio.update(settingsDefault,'title',true);
 assert(TestAudio.instances.length===0,'muted audio must not load any media');
@@ -425,13 +998,14 @@ assert(TestAudio.instances.filter(audio=>audio.loaded).length===8,'enabling audi
 playerAudio.update({...settingsDefault,muted:false},'war',true);
 flushAudioFades();
 const warAudio=TestAudio.instances.find(audio=>audio.src.includes('/music/war-dragon-dance-loop.mp3'));
-assert(warAudio?.playCalls===1&&warAudio.loop&&warAudio.volume===.3&&titleAudio.paused&&titleAudio.currentTime===0,
-  'scene change must crossfade to the selected war recording and retire the old track');
+assert(warAudio?.playCalls===1&&warAudio.loop&&Math.abs(warAudio.volume-.159)<1e-9&&titleAudio.paused&&titleAudio.currentTime===0,
+  'scene change must crossfade to the loudness-balanced war recording and retire the old track');
 const beforeRecruit=TestAudio.instances.length;
 playerAudio.play('recruit');
-await Promise.resolve();
+await flushAudioStarts();
 const recruitAudio=TestAudio.instances.slice(beforeRecruit).find(audio=>audio.src.includes('/sfx/recruit-success.mp3'));
-assert(recruitAudio?.playCalls===1&&recruitAudio.volume===.45,'recruit should play one complete recorded event cue');
+assert(recruitAudio?.playCalls===1&&Math.abs(recruitAudio.volume-.189)<1e-9&&Math.abs(warAudio.volume-.159*.45)<1e-9,
+  `recruit should fade to its calibrated level while ducking the score to 45% (${recruitAudio?.volume}/${warAudio.volume})`);
 const beforeButton=TestAudio.instances.length;
 preparedButton.readyState=2;
 playerAudio.play('button');
@@ -439,16 +1013,17 @@ assert(preparedButton.playCalls===0&&TestAudio.instances.length===beforeButton,
   'an unready button cue must be skipped instead of playing after the interaction');
 preparedButton.readyState=4;
 playerAudio.play('button');
-await Promise.resolve();
+await Promise.resolve();flushAudioFades();
 playerAudio.play('button');
 assert(preparedButton.playCalls===1&&preparedButton.volume===.45*.55&&recruitAudio.paused&&recruitAudio.currentTime===0&&
-  TestAudio.instances.length===beforeButton,'button cue must reuse its preloaded player, replace the event cue, use 55% gain, and throttle rapid repeats');
+  Math.abs(warAudio.volume-.159)<1e-9&&TestAudio.instances.length===beforeButton,
+  'button cue must reuse its preloaded player, restore the score, replace the event cue, use 55% gain, and throttle rapid repeats');
 const beforePriorityCue=TestAudio.instances.length;
 playerAudio.play('win');
-await Promise.resolve();
+await flushAudioStarts();
 const priorityCue=TestAudio.instances.slice(beforePriorityCue).find(audio=>audio.src.includes('/sfx/victory.mp3'));
-assert(priorityCue?.playCalls===1&&preparedButton.paused&&preparedButton.currentTime===0,
-  'a new event cue must replace the button cue without overlapping');
+assert(priorityCue?.playCalls===1&&Math.abs(priorityCue.volume-.45*.43)<1e-9&&preparedButton.paused&&preparedButton.currentTime===0&&
+  Math.abs(warAudio.volume-.159*.45)<1e-9,'a calibrated event cue must replace the button cue and duck the score without overlapping');
 playerAudio.update({...settingsDefault,muted:false},'war',false);
 const beforeHiddenCue=TestAudio.instances.length;
 playerAudio.play('win');
@@ -457,9 +1032,9 @@ assert(warAudio.paused&&recruitAudio.paused&&TestAudio.instances.length===before
 playerAudio.update({...settingsDefault,muted:false,music:false,effects:true},'court',true);
 const beforeReport=TestAudio.instances.length;
 playerAudio.play('report');
-await Promise.resolve();
+await flushAudioStarts();
 const reportAudio=TestAudio.instances.slice(beforeReport).find(audio=>audio.src.includes('/sfx/annual-report.mp3'));
-assert(reportAudio?.playCalls===1&&!TestAudio.instances.some(audio=>audio.src.includes('/music/court-contemplation.mp3')),
+assert(reportAudio?.playCalls===1&&Math.abs(reportAudio.volume-.45*.49)<1e-9&&!TestAudio.instances.some(audio=>audio.src.includes('/music/court-contemplation.mp3')),
   'event recordings must work with background music disabled');
 assert(preferenceSource.includes("document.addEventListener('pointerdown',buttonPointerDown,true)")&&
   preferenceSource.includes("document.addEventListener('click',buttonClicked,true)")&&preferenceSource.includes('event.detail!==0')&&
@@ -473,10 +1048,11 @@ const deaths=[{id:'death_1',kind:'emperor',personId:'emperor_a',name:'皇帝'},
   {id:'death_2',kind:'retired',personId:22,name:'退休官員'}];
 const decisionContext={
   showFullRescue:false,deathDecisionRef:{current:false},rescueCandidates:deaths,rescueBatch:'death_1|death_2',
+  isGameStarted:false,currentEvent:null,currentView:'THRONE',
   deathRescueSelection:['death_2'],gameState:{pendingDeathCandidates:deaths,inventory:{revival_pill:2}},decisionCount:0,
   requestGameConfirm:async()=>{decisionContext.decisionCount+=1;return true;},showMessage(){},
   setGameState:update=>{decisionContext.gameState=update(decisionContext.gameState);},setDeathRescueSelection(){},
-  rulerIdOf:()=> 'emperor_a',appendStateLog:state=>state,normalizeRoyalState:state=>state
+  rulerIdOf:()=> 'emperor_a',appendStateLog:state=>state,normalizeRoyalState:state=>state,useEffect:()=>{}
 };
 vm.createContext(decisionContext);
 vm.runInContext(`${deathSource}
@@ -525,10 +1101,10 @@ assert(babelSource, 'could not find the Babel application script');
 transformSync(babelSource, { presets: [[presetReact, { runtime: 'classic' }]], babelrc: false, configFile: false });
 BabelStandalone.transform(babelSource, { presets: ['react'], sourceType: 'script' });
 
-const expectedCounts = { civil: 24, military: 20, consort: 30, special: 10, special_military: 17, special_civil: 8, royal_prince: 32, royal_princess: 32, emperor: 4 };
+const expectedCounts = { civil: 24, military: 20, consort: 30, special: 21, special_military: 17, special_civil: 8, royal_prince: 32, royal_princess: 32, emperor: 4 };
 assert(JSON.stringify(manifest.counts) === JSON.stringify(expectedCounts), 'character category counts changed unexpectedly');
 const entries = Object.entries(manifest.portraits || {});
-assert(entries.length === 173, `expected 173 character IDs, found ${entries.length}`);
+assert(entries.length === 184, `expected 184 character IDs, found ${entries.length}`);
 const dimensions = { thumbs: [128, 128, 64 * 1024], headshots: [256, 256, 96 * 1024], portraits: [768, 1152, 384 * 1024] };
 
 const webpSize = buffer => {
@@ -554,7 +1130,9 @@ for (const [id, entry] of entries) {
     const buffer = fs.readFileSync(fullPath);
     const [width, height] = webpSize(buffer);
     const [expectedWidth, expectedHeight, maxBytes] = dimensions[directory];
-    assert(width === expectedWidth && height === expectedHeight, `${relative} is ${width}x${height}, expected ${expectedWidth}x${expectedHeight}`);
+    const portraitHeight=directory==='portraits'&&id.startsWith('special_')&&!id.startsWith('special_talent_')&&
+      !['diao_chan','wang_zhaojun','xi_shi','yang_yuhuan','zhen_mi','yu_ji','zhao_feiyan','zhangsun','xiaozhuang','wei_zifu'].includes(id.slice(8))?1024:expectedHeight;
+    assert(width === expectedWidth && height === portraitHeight, `${relative} is ${width}x${height}, expected ${expectedWidth}x${portraitHeight}`);
     assert(buffer.length <= maxBytes, `${relative} exceeds ${maxBytes} bytes`);
   }
 }
@@ -564,7 +1142,7 @@ for (const directory of Object.keys(dimensions)) {
     if (file.endsWith('.webp')) actualFiles.push(`${directory}/${file}`);
   }
 }
-assert(actualFiles.length === 519, `expected 519 WebP files, found ${actualFiles.length}`);
+assert(actualFiles.length === 552, `expected 552 WebP files, found ${actualFiles.length}`);
 assert(actualFiles.every(file => expectedFiles.has(file)), 'unlisted WebP file found');
 const emperorEntries=Object.entries(manifest.emperorAvatars||{});
 assert(emperorEntries.length===4,'expected four emperor avatar entries');
@@ -606,21 +1184,49 @@ for(const directory of ['music','sfx']){
 assert(actualAudioPaths.length===11&&actualAudioPaths.every(file=>listedAudioPaths.has(file)),'unlisted production audio file found');
 assert(totalAudioBytes===audioManifest.totalBytes&&totalAudioBytes<6*1024*1024,'production audio total must match the manifest and stay below 6MB');
 const audioLicenses=read('assets/audio/LICENSES.md');
-assert(audioLicenses.includes('Hong Kong Music Miniatures')&&audioLicenses.includes('BiteMe Games')&&audioLicenses.includes('CC0'),'audio source and license record is incomplete');
+assert(audioLicenses.includes('Hong Kong Music Miniatures')&&audioLicenses.includes('BiteMe Games')&&audioLicenses.includes('CC0')&&
+  audioLicenses.includes('v1.5.4 響度與循環修整'),'audio source, license, or v1.5.4 edit record is incomplete');
 
 const state = read('AppState.html');
+const affordabilityMatch=coreSource.match(/      const canAffordSilver = \(state,cost\) => \{[\s\S]*?      \};/);
+assert(affordabilityMatch,'could not isolate zero-cost affordability guard');
+const affordabilityContext={globalThis:{},Math,Number};affordabilityContext.globalThis=affordabilityContext;
+vm.runInNewContext(`${affordabilityMatch[0]}\nglobalThis.__canAffordSilver=canAffordSilver;`,affordabilityContext);
+assert(affordabilityContext.__canAffordSilver({treasury:-500},0)&&!affordabilityContext.__canAffordSilver({treasury:0},1)&&
+  affordabilityContext.__canAffordSilver({treasury:100},100),'zero-cost options must work even with a negative treasury');
+assert(state.includes("if (Number(gameState.treasury)<=0) { endGame('破產'")&&
+  state.indexOf("if (Number(gameState.treasury)<=0) { endGame('破產'")<state.indexOf('if ((gameState.pendingDeathCandidates||[]).length'),
+  'bankruptcy at zero must take priority over blocking annual events');
+assert(state.includes('pendingRetirements:[],pendingRetirementPlan:{targetDynastyYear')&&
+  state.includes("if(currentView!=='DEFEND')setCurrentView('DEFEND')"),
+  'legacy retirement migration or mandatory defense routing is missing');
+assert(read('AppWarAndMain.html').includes('sanitizePendingBattleLines(prev.pendingBattleLines,prev)')&&
+  read('AppWarAndMain.html').includes('邊疆告急為年度強制階段')&&
+  read('AppWarAndMain.html').includes('資源或事件資料異常，暫緩處理'),
+  'defense recovery UI or palace fallback is missing');
+assert(read('ClientRules.html').includes('silver<0&&!canAffordSilver(next,-silver)')&&
+  state.includes('!canAffordSilver(gameState,cost.silver)'),
+  'free palace, illness, or consort-crisis choices can still be blocked by negative treasury');
 assert(state.includes('betaPortraitAssignments:latest.betaPortraitAssignments||{}'), 'cloud sync omits portrait assignments');
 assert(state.includes('setBetaPortraitAssignments(normalized.betaPortraitAssignments||{})'), 'cloud load omits portrait assignments');
 assert(!state.includes('圖片測試版已停用排行榜連線'), 'beta leaderboard guard remains');
 assert(!read('AppWarAndMain.html').includes('圖片效能實驗室'), 'image performance lab remains in player UI');
 assert(state.includes('...emperorLeaderboardAvatarPayload(stateToSave)'), 'leaderboard submission omits emperor avatar');
-assert(state.includes("submitScore(gameState, true,()=>loadLeaderboard(mode,rulesVersion))") && state.includes('else if (showLeaderboard) loadLeaderboard(leaderboardMode,leaderboardRulesVersion)'), 'leaderboard refresh must sync once without recursion');
+assert(state.includes('leaderboardRequestRef=useRef(0)')&&state.includes('requestId!==leaderboardRequestRef.current')&&
+  state.includes('loadLeaderboard(mode,rulesVersion,consortVersion,requestId)')&&state.includes('else if (showLeaderboard) loadLeaderboard(leaderboardMode,leaderboardRulesVersion)'),
+  'leaderboard refresh must ignore stale mode responses and sync once without recursion');
+assert(state.includes("localStorage.getItem('qing_leaderboard_migrated_v1')")&&
+  state.includes("r.gameMode!=='challenge'")&&state.includes("snapshot.gameState.gameMode!=='challenge'"),
+  'legacy leaderboard migration must run once and exclude challenge saves');
 assert(state.includes('submitScore(next,true)'), 'avatar changes must immediately update the leaderboard');
 assert(read('AppModals.html').includes("id===String(gameState.gameId||'')") && read('AppModals.html').includes('assets={gameState.emperorAvatarAssets}'), 'current leaderboard entry must use the local avatar');
 const leaderboardServer=read('程式碼.js');
 assert(leaderboardServer.includes("'avatarKind', 'avatarValue'"), 'leaderboard avatar columns are missing');
 assert(leaderboardServer.includes('function getLeaderboardAvatar(gameId)'), 'on-demand leaderboard avatar endpoint is missing');
 assert(leaderboardServer.includes("const QING_CHALLENGE_SHEET_NAME = '挑戰模式排行榜'")&&leaderboardServer.includes('function submitChallengeLeaderboardScore_'), 'independent challenge leaderboard is missing');
+assert(leaderboardServer.includes('challengeLeaderboardKeys_')&&leaderboardServer.includes('removeStandardLeaderboardRecord_')&&
+  leaderboardServer.includes("gameMode:gameMode==='challenge'?'challenge':'standard"),
+  'leaderboard mode isolation, contaminated-row cleanup, or public mode labels are missing');
 assert(leaderboardServer.includes("'campaignRulesVersion', 'campaignCompletedStages'")&&leaderboardServer.includes('record.campaignRulesVersion===rulesVersion'), 'legacy and campaign leaderboard records are not separated');
 assert(state.includes("gameMode:stateToSave.gameMode==='challenge'?'challenge':'standard'")&&state.includes('challengeConfig:stateToSave.gameMode'), 'challenge leaderboard payload is missing');
 assert(state.includes('campaignCompletedStages:campaignCompletedStageCount(stateToSave)')&&state.includes('dynastyWinYears:stateToSave.unificationGameId===stateToSave.gameId'), 'campaign leaderboard payload is missing');
@@ -682,6 +1288,55 @@ const repairedRow=leaderboardContext.rowToObject_(leaderboardRows[0]);
 assert(repairedSubmission.ok&&leaderboardRows.length===1&&repairedRow.campaignRulesVersion===0&&
   repairedRow.years===11&&repairedRow.maxTreasury===2500&&repairedRow.campaignCompletedStages===0,
   'submitting a legacy score must physically merge and remove duplicate leaderboard rows');
+const mixedId='run_1797000000000_mixed',standardId='run_1797000000000_standard';
+const mixedStandard=leaderboardContext.normalizeScore_({...campaignScore,gameId:mixedId,dynastyId:`dynasty_${mixedId}`,maxTreasury:9000});
+const legitimateStandard=leaderboardContext.normalizeScore_({...campaignScore,gameId:standardId,dynastyId:`dynasty_${standardId}`,maxTreasury:8000});
+leaderboardRows.push(leaderboardContext.scoreToRow_(mixedStandard),leaderboardContext.scoreToRow_(legitimateStandard));
+const mixedChallenge=leaderboardContext.normalizeChallengeScore_({...campaignScore,gameId:mixedId,dynastyId:`dynasty_${mixedId}`,gameMode:'challenge',challengeConfig:{income:1},maxTreasury:9000});
+const challengeRows=[leaderboardContext.challengeScoreToRow_(mixedChallenge)];
+const challengeSheet={
+  getLastRow:()=>challengeRows.length+1,
+  getRange:(start,column,count,width)=>({
+    getValues:()=>challengeRows.slice(start-2,start-2+count).map(row=>row.slice(column-1,column-1+width)),
+    setValues:([row])=>{challengeRows[start-2]=[...row];}
+  }),
+  appendRow:row=>challengeRows.push([...row]),
+  deleteRow:row=>challengeRows.splice(row-2,1)
+};
+leaderboardContext.getChallengeLeaderboardSheet_=()=>challengeSheet;
+const isolatedStandard=leaderboardContext.getLeaderboard('', 'standard', 1);
+const isolatedChallenge=leaderboardContext.getLeaderboard('', 'challenge', 1);
+assert(isolatedStandard.ok&&!isolatedStandard.data.some(record=>record.gameId===mixedId)&&
+  isolatedStandard.data.some(record=>record.gameId===standardId)&&isolatedStandard.data.every(record=>record.gameMode==='standard'),
+  'standard leaderboard must hide records that also exist in the challenge sheet');
+assert(isolatedChallenge.ok&&isolatedChallenge.data.some(record=>record.gameId===mixedId)&&
+  isolatedChallenge.data.every(record=>record.gameMode==='challenge'),
+  'challenge leaderboard must return only mode-labeled challenge records');
+const consortV2Id='run_1797000000000_consort_v2';
+const consortV2Score=leaderboardContext.normalizeScore_({...campaignScore,gameId:consortV2Id,
+  dynastyId:`dynasty_${consortV2Id}`,specialConsortRulesVersion:1,maxTreasury:12000});
+assert(leaderboardContext.rowToObject_(leaderboardContext.scoreToRow_(consortV2Score)).specialConsortRulesVersion===1,
+  'new consort leaderboard version must survive the standard sheet round trip');
+leaderboardRows.push(leaderboardContext.scoreToRow_(consortV2Score));
+assert(!leaderboardContext.getLeaderboard('', 'standard', 1, 0).data.some(record=>record.gameId===consortV2Id)&&
+  leaderboardContext.getLeaderboard('', 'standard', 1, 1).data.some(record=>record.gameId===consortV2Id),
+  'old and new consort rules must have separate standard rankings');
+const consortV2Challenge=leaderboardContext.normalizeChallengeScore_({...campaignScore,gameId:`${consortV2Id}_challenge`,
+  dynastyId:`dynasty_${consortV2Id}_challenge`,gameMode:'challenge',challengeConfig:{income:1},specialConsortRulesVersion:1});
+assert(leaderboardContext.challengeRowToObject_(leaderboardContext.challengeScoreToRow_(consortV2Challenge)).specialConsortRulesVersion===1,
+  'new consort leaderboard version must survive the challenge sheet round trip');
+challengeRows.push(leaderboardContext.challengeScoreToRow_(consortV2Challenge));
+assert(!leaderboardContext.getLeaderboard('', 'challenge', 1, 0).data.some(record=>record.gameId===consortV2Challenge.gameId)&&
+  leaderboardContext.getLeaderboard('', 'challenge', 1, 1).data.some(record=>record.gameId===consortV2Challenge.gameId),
+  'old and new consort rules must have separate challenge rankings');
+const challengeResubmission=leaderboardContext.submitChallengeLeaderboardScore_({...campaignScore,gameId:mixedId,dynastyId:`dynasty_${mixedId}`,gameMode:'challenge',challengeConfig:{income:1},maxTreasury:9500});
+assert(challengeResubmission.ok&&challengeResubmission.removedStandardRecords===1&&
+  !leaderboardRows.some(row=>leaderboardContext.rowToObject_(row).gameId===mixedId),
+  'challenge resubmission must physically remove the same record from the standard sheet');
+const rowsBeforeRejectedImport=leaderboardRows.length;
+const rejectedImport=leaderboardContext.importExistingLeaderboardScores([{...campaignScore,gameId:'run_rejected_challenge',gameMode:'challenge',challengeConfig:{income:1}}]);
+assert(rejectedImport.ok&&rejectedImport.skipped===1&&leaderboardRows.length===rowsBeforeRejectedImport,
+  'legacy import must reject challenge-mode records instead of writing them to the standard sheet');
 assert(read('ClientCore.html').includes("{id:'recruitment',name:'募兵困難'")&&read('ClientCore.html').includes('calculateChallengePoints'), 'challenge rules are missing');
 assert(read('ClientShell.html').includes('fullCanvas.width=256')&&read('ClientShell.html').includes('boardCanvas.width=96'), 'avatar upload resize rules are missing');
 
@@ -726,7 +1381,7 @@ const sampleState = {
   childrenList: [royalChild], royalFamily: []
 };
 const firstAssignments = portraits.betaAllocatePortraits(sampleState, {});
-assert(Object.keys(portraits.BETA_IMAGE_META).length===173,'expanded portrait metadata count is incorrect');
+assert(Object.keys(portraits.BETA_IMAGE_META).length===184,'expanded portrait metadata count is incorrect');
 assert(portraits.BETA_IMAGE_META.civil_young_008&&portraits.BETA_IMAGE_META.military_senior_004&&portraits.BETA_IMAGE_META.consort_senior_005&&portraits.BETA_IMAGE_META.royal_princess_016_adult,'expanded portrait IDs are missing');
 const specialTalentIds=['guan_yu','lu_bu','yue_fei','sun_wu','bai_qi','xiang_yu','li_jing','wu_qi','zhao_yun','zhang_fei','han_xin','huo_qubing','wei_qing','xu_da','qi_jiguang','zhou_yu','guo_ziyi','zhuge_liang','zhang_liang','xiao_he','wei_zheng','di_renjie','bao_zheng','fan_zhongyan','wang_an_shi'];
 assert(specialTalentIds.every(id=>portraits.BETA_IMAGE_META[`special_talent_${id}`]),'dedicated special-talent portrait IDs are missing');
@@ -764,4 +1419,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.5.3, ad review content and layout, precompiled GAS build, non-blocking guest boot, selectable 25-stage and classic war rules, responsive start screen, challenge mode, JSX syntax, automatic OAuth handoff, cloud save integrity, IME-safe prompts, legacy cloud recovery, low-latency exclusive palace event and button cues, responsive recruit cards, player preferences and annual notices, 173 character IDs, 523 WebP assets, and 11 production audio assets.');
+console.log('Production verification passed: v1.6.9 special consorts, opening storyboard, academy growth, technology, court petitions, cloud save integrity, Pages ad-review content and layout, character and audio assets.');

@@ -189,6 +189,6 @@ export const renderContentPage = (page, publisherId = '') => `<!doctype html>
     </article>
     <aside class="related"><h2>繼續了解遊戲</h2>${navHtml}</aside>
   </main>
-  <footer><p>大清帝國模擬器・版本 v1.5.3</p><p>本頁不放送廣告，內容可在未登入狀態下閱讀。</p></footer>
+  <footer><p>大清帝國模擬器・版本 v1.6.9</p><p>本頁不放送廣告，內容可在未登入狀態下閱讀。</p></footer>
 </body>
 </html>`;

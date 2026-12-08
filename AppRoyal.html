@@ -42,15 +42,15 @@
               <VacantPostsBanner kind="province" />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {gameState.provinces.map(p => {
-                  const buildSilverCost = 150 + (p.development * 3); 
+                  const constructionSilver=getConstructionSilverCost(gameState,p),buildSilverCost=constructionSilver.actual;
                   const governor=gameState.ministers.find(m=>String(m.id)===String(p.officials?.[0]));
                   const fanZhongyanBonus=governor?.specialId==='fan_zhongyan'?1:0;
                   const constructionGain=getConstructionDevelopmentGain(gameState,p);
                   return (
                       <div key={p.id} data-province-id={String(p.id)} className={`bg-white p-4 rounded shadow border transition-all duration-300 ${provinceAppointmentTarget&&String(provinceAppointmentTarget.provinceId)===String(p.id)?'border-amber-500 ring-4 ring-amber-300':'border-emerald-100'}`}>
                       <div className="flex justify-between mb-2"><h3 className="font-bold text-emerald-800">{p.name}</h3><span className="text-xs bg-emerald-100 px-2 py-1 rounded font-bold">發展: {p.development}</span></div>
-                      <button onClick={() => handleAction(constructionBaseCost, buildSilverCost, `建設${p.name}`, s => ({ ...s, treasury: s.treasury - buildSilverCost, provinces: s.provinces.map(prov => prov.id === p.id ? { ...prov, development: prov.development + getConstructionDevelopmentGain(s,prov) } : prov) }))} className="w-full mb-3 py-1 bg-emerald-600 text-white text-xs rounded hover:bg-emerald-700 flex items-center justify-center gap-1"><Hammer/> 建設 (銀-{buildSilverCost}, 體-{constructionCost}，發展+{constructionGain})</button>
-                      {fanZhongyanBonus>0&&<div className="text-[11px] text-emerald-700 mb-2">范仲淹「先憂後樂」生效：本省建設額外發展+1。</div>}
+                      <button onClick={() => handleAction(constructionBaseCost, buildSilverCost, `建設${p.name}`, s => { const latest=s.provinces.find(prov=>String(prov.id)===String(p.id)),cost=getConstructionSilverCost(s,latest).actual; return { ...s, treasury: s.treasury-cost, provinces: s.provinces.map(prov => prov.id === p.id ? { ...prov, development: prov.development + getConstructionDevelopmentGain(s,prov) } : prov) }; })} className="w-full mb-3 py-1 bg-emerald-600 text-white text-xs rounded hover:bg-emerald-700 flex items-center justify-center gap-1"><Hammer/> 建設 (銀-{buildSilverCost}{constructionSilver.discount>0&&`，技能-${constructionSilver.discount}%`}, 體-{constructionCost}，發展+{constructionGain})</button>
+                      {fanZhongyanBonus>0&&<div className="text-[11px] text-emerald-700 mb-2">范仲淹「先憂後樂」生效：本省建設發展+1、銀兩成本-5%。</div>}
                       <div className="grid grid-cols-2 gap-2">
                           {[0, 1].map(slotIndex => {
                               const officialId = p.officials[slotIndex];
@@ -106,79 +106,81 @@
         };
 
         // 上書房實際教導流程：先擲出一次隨機結果，再寫入狀態與通知，避免重複結算。
-        const royalTrainingCost=child=>{
-            const total=(Number(child.civil)||0)+(Number(child.military)||0);
-            const aptitude=Number(child.aptitude)||0;
-            let cost=Math.max(10,30+Math.floor(total*.5)-Math.floor(aptitude*.5));
-            if((Number(child.civil)||0)>100||(Number(child.military)||0)>100)cost=Math.floor(cost*1.5);
-            return cost;
+        const royalTrainingCount=child=>Number(child.manualTrainingYear)===Number(gameState.dynastyYear)?Number(child.manualTrainingCount)||0:0;
+        const royalTrainingCostFor=(state,child,count)=>specialConsortReducedCost(state,
+            manualAcademyCost(child,false,count),[['wei_zifu',15]]);
+        const royalTrainingCost=child=>royalTrainingCostFor(gameState,child,royalTrainingCount(child)+1);
+        const royalTrainingGrowthFor=(state,child,growth)=>{
+            const crown=String(child.id)===String(state.crownPrinceId);
+            const crownRate=crown?1+scaledSpecialConsortPercent(state,'xiaozhuang',20)/100:1;
+            return {civil:Math.round(growth.civil*crownRate),military:Math.round(growth.military*crownRate*
+                (1+scaledSpecialConsortPercent(state,'sun_shangxiang',20)/100))};
         };
         const doQuickTraining=async (child,countOption)=>{
             const chosen=gameState.childrenList.find(c=>String(c.id)===String(child.id));
             if(!chosen || chosen.alive===false || chosen.age>=16 || Number(chosen.injuredUntil||0)>Number(gameState.dynastyYear)){
                 showMessage('皇嗣已成年、身故或正在養傷，不能接受太傅教導');return;
             }
-            if(countOption==='max' && !await requestGameConfirm(`將為${chosen.name}使用目前可負擔的最大次數連續培養，可能耗盡剩餘體力，是否確定？`,{title:'確認連續培養'}))return;
+            if(!await requestGameConfirm(`為${chosen.name}培養${countOption==='max'?'最大可負擔次數':`${countOption}次`}？\n下一次需銀 ${royalTrainingCost(chosen)}、體力 ${val(5)}；後續逐次重新計價，資源不足時保留已完成成果。`,{title:'確認連續培養',danger:false}))return;
             let next={...gameState,childrenList:[...gameState.childrenList]};
-            const limit=countOption==='max'?250:Number(countOption);
+            const limit=countOption==='max'?Math.floor(gameState.energy/val(5)):Number(countOption);
             const energyCost=val(5);
             let done=0,spentSilver=0,spentEnergy=0,gainedCivil=0,gainedMartial=0;
             for(let i=0;i<limit;i++){
                 const original=next.childrenList.find(c=>String(c.id)===String(child.id));
                 if(!original || original.alive===false || Number(original.age)>=16 ||
-                    Number(original.injuredUntil||0)>Number(next.dynastyYear)||
-                    (Number(original.civil)||0)>=ROYAL_ABILITY_CAP&&
-                    (Number(original.military)||0)>=ROYAL_ABILITY_CAP)break;
-                const cost=royalTrainingCost(original);
+                    Number(original.injuredUntil||0)>Number(next.dynastyYear))break;
+                const priorCount=Number(original.manualTrainingYear)===Number(next.dynastyYear)?Number(original.manualTrainingCount)||0:0;
+                const cost=royalTrainingCostFor(next,original,priorCount+1);
                 if(next.treasury<cost || next.energy<energyCost)break;
-                const growth=rollChildEducation(original);
-                const cGrow=Math.max(0,Math.min(growth.civil,ROYAL_ABILITY_CAP-(Number(original.civil)||0)));
-                const mGrow=Math.max(0,Math.min(growth.military,ROYAL_ABILITY_CAP-(Number(original.military)||0)));
-                if(!cGrow&&!mGrow)break;
+                const growth=royalTrainingGrowthFor(next,original,rollChildEducation(original));
+                const cGrow=growth.civil,mGrow=growth.military;
                 next={...next,treasury:next.treasury-cost,energy:next.energy-energyCost,
                     childrenList:next.childrenList.map(c=>String(c.id)===String(child.id)?{...c,
-                        civil:(Number(c.civil)||0)+cGrow,military:(Number(c.military)||0)+mGrow}:c)};
+                        civil:safeAcademyAbility((Number(c.civil)||0)+cGrow),military:safeAcademyAbility((Number(c.military)||0)+mGrow),
+                        manualTrainingYear:next.dynastyYear,manualTrainingCount:priorCount+1}:c)};
                 spentSilver+=cost;spentEnergy+=energyCost;gainedCivil+=cGrow;gainedMartial+=mGrow;done++;
             }
-            if(!done){showMessage('銀兩、體力不足，或能力已達培養上限');return;}
-            if(countOption!=='max'&&done<limit){showMessage(`目前資源最多只能培養 ${done} 次；請改選較少次數或「最大」。`);return;}
+            if(!done){showMessage('銀兩或體力不足，未執行培養');return;}
             if(!await confirmLowEnergySpend(spentEnergy,`連續培養${chosen.name}`))return;
             setGameState(normalizeRoyalState(next));
             addLog(`【上書房】${chosen.name}連續培養${done}次，文治+${gainedCivil}、武力+${gainedMartial}，銀-${spentSilver}、體-${spentEnergy}。`);
             setNotifications(q=>[...q,{title:'📖 上書房・快速培養完成',text:
-                `${chosen.name}完成 ${done} 次培養。\n文治 +${gainedCivil}、武力 +${gainedMartial}\n消耗銀兩 ${spentSilver}、體力 ${spentEnergy}。`}]);
+                `${chosen.name}完成 ${done} 次培養${countOption!=='max'&&done<limit?'，因資源不足提前停止':''}。\n文治 +${gainedCivil}、武力 +${gainedMartial}\n消耗銀兩 ${spentSilver}、體力 ${spentEnergy}。`}]);
         };
         const trainSelectedRoyalChildren=async ()=>{
             const count=Number(schoolTrainingCount);
-            if(![1,5,10].includes(count)){showMessage('批量培養只支援 1、5、10 次；「最大」請使用單人培養');return;}
+            if(![1,5].includes(count)){showMessage('批量培養只支援 1 或 5 次；「最大」請使用單人培養');return;}
             const selected=new Set(selectedRoyalChildIds.map(String));
             const chosen=(gameState.childrenList||[]).filter(c=>selected.has(String(c.id)));
             if(!chosen.length){showMessage('請先勾選要培養的皇嗣');return;}
             if(chosen.some(c=>c.alive===false||Number(c.age)>=16||Number(c.injuredUntil||0)>Number(gameState.dynastyYear))){showMessage('批量培養名單包含成年、身故或養傷中的皇嗣，請重新選擇');return;}
+            if(!await requestGameConfirm(`讓所選 ${chosen.length} 位皇嗣各培養 ${count} 次？\n費用逐次重新計算，資源不足時保留已完成成果。`,{title:'批量培養',danger:false}))return;
             let next={...gameState,childrenList:[...(gameState.childrenList||[])]};
-            let spentSilver=0,spentEnergy=0,gainedCivil=0,gainedMartial=0;
+            let spentSilver=0,spentEnergy=0,gainedCivil=0,gainedMartial=0,completed=0;
             const summaries=[];
             for(const child of chosen){
                 let childCivil=0,childMartial=0;
                 for(let i=0;i<count;i++){
                     const original=next.childrenList.find(c=>String(c.id)===String(child.id));
-                    if(!original||(Number(original.civil)||0)>=ROYAL_ABILITY_CAP&&(Number(original.military)||0)>=ROYAL_ABILITY_CAP){showMessage(`${child.name}能力已達培養上限，批量培養未執行`);return;}
-                    const cost=royalTrainingCost(original),energyCost=val(5);
-                    if(next.treasury<cost||next.energy<energyCost){showMessage('銀兩或體力不足，批量培養未執行；請減少人數或次數');return;}
-                    const growth=rollChildEducation(original);
-                    const cGrow=Math.max(0,Math.min(growth.civil,ROYAL_ABILITY_CAP-(Number(original.civil)||0)));
-                    const mGrow=Math.max(0,Math.min(growth.military,ROYAL_ABILITY_CAP-(Number(original.military)||0)));
-                    if(!cGrow&&!mGrow){showMessage(`${child.name}能力已達培養上限，批量培養未執行`);return;}
+                    const priorCount=Number(original.manualTrainingYear)===Number(next.dynastyYear)?Number(original.manualTrainingCount)||0:0;
+                    const cost=royalTrainingCostFor(next,original,priorCount+1),energyCost=val(5);
+                    if(next.treasury<cost||next.energy<energyCost)break;
+                    const growth=royalTrainingGrowthFor(next,original,rollChildEducation(original));
+                    const cGrow=growth.civil,mGrow=growth.military;
                     next={...next,treasury:next.treasury-cost,energy:next.energy-energyCost,
-                        childrenList:next.childrenList.map(c=>String(c.id)===String(child.id)?{...c,civil:(Number(c.civil)||0)+cGrow,military:(Number(c.military)||0)+mGrow}:c)};
-                    spentSilver+=cost;spentEnergy+=energyCost;gainedCivil+=cGrow;gainedMartial+=mGrow;childCivil+=cGrow;childMartial+=mGrow;
+                        childrenList:next.childrenList.map(c=>String(c.id)===String(child.id)?{...c,
+                            civil:safeAcademyAbility((Number(c.civil)||0)+cGrow),military:safeAcademyAbility((Number(c.military)||0)+mGrow),
+                            manualTrainingYear:next.dynastyYear,manualTrainingCount:priorCount+1}:c)};
+                    spentSilver+=cost;spentEnergy+=energyCost;gainedCivil+=cGrow;gainedMartial+=mGrow;childCivil+=cGrow;childMartial+=mGrow;completed++;
                 }
                 summaries.push(`${child.name} 文+${childCivil}／武+${childMartial}`);
             }
+            if(!completed){showMessage('銀兩或體力不足，未執行培養');return;}
             if(!await confirmLowEnergySpend(spentEnergy,'批量培養皇嗣'))return;
             setGameState(normalizeRoyalState(next));
-            addLog(`【上書房】批量培養${chosen.length}人各${count}次，文治共+${gainedCivil}、武力共+${gainedMartial}，銀-${spentSilver}、體-${spentEnergy}。`);
-            setNotifications(q=>[...q,{title:'📖 上書房・批量培養完成',text:`${summaries.join('\n')}\n合計消耗銀兩 ${spentSilver}、體力 ${spentEnergy}。`}]);
+            addLog(`【上書房】批量培養完成${completed}/${chosen.length*count}次，文治共+${gainedCivil}、武力共+${gainedMartial}，銀-${spentSilver}、體-${spentEnergy}。`);
+            setNotifications(q=>[...q,{title:'📖 上書房・批量培養完成',text:`完成 ${completed}/${chosen.length*count} 次${completed<chosen.length*count?'，資源不足提前停止':''}。\n${summaries.join('\n')}\n合計消耗銀兩 ${spentSilver}、體力 ${spentEnergy}。`}]);
         };
         const enrollSelectedRoyalChildren=()=>{
             const selected=new Set(selectedRoyalChildIds.map(String));
@@ -269,24 +271,61 @@
             const studyEnergy=applyChallengeEnergyCost(10,gameState);
             if(gameState.energy<studyEnergy||gameState.treasury<300){showMessage(`每次進修需銀兩300、體力${studyEnergy}`);return;}
             const growth=imperialStudyCourse==='civil'?{civil:8,military:0}:imperialStudyCourse==='military'?{civil:0,military:8}:{civil:4,military:4};
-            const civil=Math.min(ROYAL_ABILITY_CAP,(Number(gameState.civil)||0)+growth.civil);
-            const military=Math.min(ROYAL_ABILITY_CAP,(Number(gameState.military)||0)+growth.military);
-            if(civil===Number(gameState.civil)&&military===Number(gameState.military)){showMessage('所選能力已達上限');return;}
+            const baseCivil=safeAcademyAbility((Number(gameState.civil)||0)+growth.civil);
+            const extraCivil=applySpecialEmperorGain(gameState,baseCivil,
+                growth.civil*scaledSpecialConsortPercent(gameState,'li_qingzhao',20)/100,'specialCivilFraction');
+            const civil=safeAcademyAbility(extraCivil.ability);
+            const military=safeAcademyAbility((Number(gameState.military)||0)+growth.military);
             if(!await confirmLowEnergySpend(studyEnergy,'御書房進修'))return;
             setGameState(prev=>normalizeRoyalState({...prev,civil,military,
+                specialCivilFraction:extraCivil.fraction,
                 treasury:prev.treasury-300,energy:prev.energy-studyEnergy,
                 imperialStudyYear:studyYear,imperialStudyCount:used+1}));
             addLog(`【御書房進修】${ACADEMY_COURSES[imperialStudyCourse]?.name||'帝王進修'}，文治${gameState.civil}→${civil}，武力${gameState.military}→${military}，銀-300、體力-${studyEnergy}。`);
         };
 
-        const SchoolView = () => (
+        const changeRoyalSchoolCourse=(key,course)=>{
+            if(!ACADEMY_COURSES[course])return;
+            setGameState(previous=>{
+                const record=previous.academyRecords?.[String(key)];
+                if(!record||record.graduated||record.withdrawn)return previous;
+                return {...previous,academyRecords:{...previous.academyRecords,[String(key)]:{...record,nextCourse:course}}};
+            });
+            showMessage('已安排下一學年課程；目前課程維持不變。','success');
+        };
+        const withdrawRoyalSchool=async child=>{
+            if(!await requestGameConfirm(`確定讓皇子「${child.name}」取消上學？往後不再收取書院學費或自動培養；已繳費用不退，6～15歲可再付500兩入學。`,{title:'取消上學'}))return;
+            const next=withdrawRoyalAcademy(gameState,child);
+            if(next===gameState){showMessage('目前無法取消上學，請重新檢查學籍。');return;}
+            setGameState(next);
+            addLog(`【皇家書院】皇子${child.name}取消上學，保留既有能力與學業履歷。`);
+            showMessage(`${child.name}已取消上學，往後不再收取書院學費。`,'success');
+        };
+        const SchoolView = () => {
+          const children=aliveRoyalChildren(gameState);
+          const visibleChildren=children.filter(child=>{
+              const record=getAcademyRecord(gameState,getAcademyKey(gameState,child));
+              if(royalSchoolSearch && !String(child.name).includes(royalSchoolSearch.trim()))return false;
+              if(royalSchoolFilter==='enrolled')return !!record&&!record.graduated&&!record.withdrawn;
+              if(royalSchoolFilter==='eligible')return schoolEligible(gameState,child);
+              if(royalSchoolFilter==='withdrawn')return !!record?.withdrawn;
+              if(royalSchoolFilter==='graduated')return !!record?.graduated;
+              if(royalSchoolFilter==='paused')return ['重傷停課','學費不足停課'].includes(record?.history?.at(-1)?.kind);
+              return true;
+          }).sort((a,b)=>{
+              if(royalSchoolSort==='default')return children.indexOf(a)-children.indexOf(b);
+              const value=child=>royalSchoolSort==='age'?Number(child.age)||0:Number(child[royalSchoolSort])||0;
+              return value(b)-value(a)||children.indexOf(a)-children.indexOf(b);
+          });
+          return (
           <div className="h-full bg-indigo-50 flex flex-col overflow-hidden relative">
             <ResourceBar />
-            <div className="p-6 pb-36 flex-1 overflow-y-auto">
+            <div className="screen-fixed-actions-space p-6 flex-1 overflow-y-auto">
             <button onClick={() => setCurrentView('THRONE')} className="screen-page-return font-bold mb-4 text-indigo-900">← 返回</button>
             <h2 className="text-2xl text-center mb-3 font-serif text-indigo-900">上書房</h2>
+            <div className="rounded-lg border border-indigo-300 bg-white p-3 mb-3 text-sm text-indigo-950"><b>目前入學：</b>{[...(Number(gameState.age)>=6&&Number(gameState.age)<16&&getAcademyRecord(gameState,rulerIdOf(gameState))?[`👑 ${gameState.playerName}`]:[]),...children.filter(child=>{const record=getAcademyRecord(gameState,getAcademyKey(gameState,child));return record&&!record.graduated&&!record.withdrawn;}).map(child=>child.name)].join('、')||'尚無在學皇嗣'}</div>
             <div className="text-center bg-white border border-indigo-200 rounded-lg p-3 mb-3 text-sm font-bold text-indigo-900">皇子 {aliveRoyalChildren(gameState).filter(c => c.gender === 'male').length} 人　／　公主 {aliveRoyalChildren(gameState).filter(c => c.gender !== 'male').length} 人　／　在世子女 {aliveRoyalChildren(gameState).length} 人　／　妃嬪 {gameState.consorts.length} 人</div>
-            <div className="text-center text-xs text-indigo-800 mb-5">📚 皇嗣出生時固定為文治、武略或文武雙全天賦；太傅與書院都會依天賦培養，不再手動選方向。</div>
+            <div className="text-center text-xs text-indigo-800 mb-5">📚 天賦固定，書院課程可免費調整，於下一學年生效。太傅培養依固定天賦分配成長。</div>
             <div className="bg-amber-50 border border-amber-300 p-3 rounded mb-4 text-center text-sm">
               <div className="font-bold text-amber-900">儲君：{gameState.childrenList.find(c => String(c.id) === String(gameState.crownPrinceId) && c.gender === 'male')?.name || '尚未冊立'}</div>
               <p className="text-amber-800 text-xs mt-1">冊立成年皇子為太子後，駕崩時由太子優先繼位。可改立或廢太子；繼位者文武越高，百官忠誠下降越少。</p>
@@ -299,42 +338,48 @@
             </div>
             <div className="bg-white rounded-lg border border-indigo-300 p-4 mb-4 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-indigo-950">🏫 皇家書院・每年自動培養</b><button className="px-3 py-2 rounded bg-indigo-800 text-white text-xs font-bold" onClick={()=>{setAcademyBatchIds([]);setAcademyBatchOpen(true);}}>批量入學</button></div>
-              <p className="text-xs text-stone-600">6～15歲入學，每人束脩1,500兩，一次繳清；16歲先結算最後學年再畢業。文治天賦自動修經世、武略天賦自動修騎射、文武雙全自動兼修；不可轉課。重傷停課不補課。</p>
+              <p className="text-xs text-stone-600">6～15歲入學，每人束脩500兩；每年依能力收取學費。國庫不足者停課、保留學籍。16歲先完成最後學年再畢業；重傷停課不補課。</p>
               {Number(gameState.age)>=6&&Number(gameState.age)<16 && <div className="border rounded p-2 bg-amber-50 text-sm">
                   <b>👑 現任皇帝・{gameState.playerName}（{gameState.age}歲）</b>
-                  {getAcademyRecord(gameState,rulerIdOf(gameState)) ? <div className="mt-2 text-xs">學籍：{getAcademyRecord(gameState,rulerIdOf(gameState))?.graduated?'已畢業':'在學中'} · 自動課程：{ACADEMY_COURSES[childTalentCourse({civil:gameState.civil,military:gameState.military})]?.name}</div> : <div className="flex flex-wrap gap-2 mt-2"><span className="flex-1 text-xs">依現有文武能力自動判定天賦與課程</span>
-                    <button onClick={()=>enrollStudent([rulerIdOf(gameState)])} className="bg-amber-700 text-white px-3 py-1 rounded text-xs">幼帝入學・1,500兩</button></div>}
+                  {getAcademyRecord(gameState,rulerIdOf(gameState)) ? <div className="mt-2 text-xs">學籍：在學中 · 目前課程：{ACADEMY_COURSES[getAcademyRecord(gameState,rulerIdOf(gameState))?.course]?.name} · 學費 {academyTuition(gameState,false,gameState)}兩<div className="mt-2 flex flex-wrap gap-2">{Object.entries(ACADEMY_COURSES).map(([key,course])=><button key={key} onClick={()=>changeRoyalSchoolCourse(rulerIdOf(gameState),key)} className={`rounded border px-3 py-2 ${getAcademyRecord(gameState,rulerIdOf(gameState))?.nextCourse===key?'bg-indigo-800 text-white':'bg-white'}`}>{course.name}・下學年</button>)}</div></div> : <div className="flex flex-wrap gap-2 mt-2"><span className="flex-1 text-xs">入學後依天賦安排初始課程，可自由更換</span>
+                    <button onClick={()=>enrollStudent([rulerIdOf(gameState)])} className="bg-amber-700 text-white px-3 py-1 rounded text-xs">幼帝入學・500兩</button></div>}
               </div>}
-              <div className="text-xs text-indigo-900">在學：{Object.values(gameState.academyRecords||{}).filter(r=>!r.graduated).length} 人　／　本年可入學：{aliveRoyalChildren(gameState).filter(c=>schoolEligible(gameState,c)).length+(Number(gameState.age)>=6&&Number(gameState.age)<16&&!getAcademyRecord(gameState,rulerIdOf(gameState))?1:0)} 人</div>
+              <div className="text-xs text-indigo-900">在學：{Object.values(gameState.academyRecords||{}).filter(r=>!r.graduated&&!r.withdrawn).length} 人　／　本年可入學：{aliveRoyalChildren(gameState).filter(c=>schoolEligible(gameState,c)).length+(Number(gameState.age)>=6&&Number(gameState.age)<16&&!getAcademyRecord(gameState,rulerIdOf(gameState))?1:0)} 人</div>
             </div>
             <div className="border border-indigo-200 bg-indigo-100/70 rounded-lg p-3 mb-4 space-y-2">
               <b className="text-indigo-950">⚡ 上書房・快速培養</b>
-              <p className="text-xs text-stone-700">選擇次數後勾選皇嗣，成長會依各自固定天賦分配。每人1／5／10次採整批成功才執行；「最大」保留為單人操作。</p>
-              <select className="w-full border p-2 rounded text-sm" value={schoolTrainingCount} onChange={e=>setSchoolTrainingCount(e.target.value)}><option value="1">1 次</option><option value="5">5 次</option><option value="10">10 次</option><option value="max">最大可培養次數</option></select>
+              <p className="text-xs text-stone-700">手動培養每次消耗5體力；費用隨能力與本年次數增加。批次逐次計價，資源不足時保留已完成成果。下方可選人批量培養，或在個人詳情培養1次、5次、最大。</p>
+              <select className="w-full border p-2 rounded text-sm" value={schoolTrainingCount} onChange={e=>setSchoolTrainingCount(e.target.value)}><option value="1">1 次</option><option value="5">5 次</option></select>
             </div>
-            {aliveRoyalChildren(gameState).length === 0 ? <div className="text-center text-gray-400 mt-10">目前沒有在世的皇子女。</div> : (
+            {children.length === 0 ? <div className="text-center text-gray-400 mt-10">目前沒有在世的皇子女。</div> : (
               <div className="space-y-3">
-                <label className="flex items-center gap-2 rounded-lg bg-indigo-900 text-white px-4 py-3 font-bold text-sm"><input type="checkbox" checked={aliveRoyalChildren(gameState).every(c=>selectedRoyalChildIds.some(id=>String(id)===String(c.id)))} onChange={e=>setSelectedRoyalChildIds(e.target.checked?aliveRoyalChildren(gameState).map(c=>String(c.id)):[])}/>全選全部皇嗣<span className="ml-auto text-xs font-normal text-indigo-200">完整資料依身分、能力、書院與操作分區顯示</span></label>
-                {aliveRoyalChildren(gameState).map(child => {
+                <section className="rounded-xl border border-indigo-300 bg-white p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-indigo-950">皇嗣清單（{visibleChildren.length}人）</b><span className="text-xs text-stone-600">點「詳情」可查看完整學業、婚姻與其他操作</span></div>
+                  <div className="mt-2 flex flex-wrap gap-2"><input aria-label="搜尋皇嗣" value={royalSchoolSearch} onChange={event=>setRoyalSchoolSearch(event.target.value)} placeholder="搜尋姓名" className="min-w-0 flex-1 rounded border p-2 text-sm"/><select aria-label="篩選學籍" value={royalSchoolFilter} onChange={event=>setRoyalSchoolFilter(event.target.value)} className="rounded border p-2 text-sm"><option value="all">全部</option><option value="eligible">可入學</option><option value="enrolled">在學</option><option value="paused">最近停課</option><option value="withdrawn">已退學</option><option value="graduated">已畢業</option></select><select aria-label="皇嗣排序" value={royalSchoolSort} onChange={event=>setRoyalSchoolSort(event.target.value)} className="rounded border p-2 text-sm"><option value="default">原始順序</option><option value="age">年齡高至低</option><option value="civil">文治高至低</option><option value="military">武力高至低</option><option value="aptitude">資質高至低</option></select><label className="flex items-center gap-2 rounded bg-indigo-900 px-3 py-2 text-sm text-white"><input type="checkbox" checked={children.length>0&&children.every(c=>selectedRoyalChildIds.some(id=>String(id)===String(c.id)))} onChange={e=>setSelectedRoyalChildIds(e.target.checked?children.map(c=>String(c.id)):[])}/>全選</label></div>
+                  <div className="mt-3 overflow-x-auto rounded border border-indigo-200"><table className="w-full min-w-[900px] text-sm"><thead className="bg-indigo-100 text-indigo-950"><tr><th className="p-2">選取</th><th className="p-2 text-left">皇嗣</th><th className="p-2">年齡</th><th className="p-2">文治</th><th className="p-2">武力</th><th className="p-2">資質／天賦</th><th className="p-2">學籍</th><th className="p-2">下學年課程</th><th className="p-2">操作</th></tr></thead><tbody>{visibleChildren.map(child=>{const academyKey=getAcademyKey(gameState,child),record=getAcademyRecord(gameState,academyKey),course=record?.nextCourse||record?.course||childTalentCourse(child),young=Number(child.age)<16;return <tr key={child.id} className={`border-t hover:bg-indigo-50 ${String(royalSchoolFocusId)===String(child.id)?'bg-indigo-50':''}`}><td className="p-2 text-center"><input aria-label={`批次選取${child.name}`} type="checkbox" checked={selectedRoyalChildIds.some(id=>String(id)===String(child.id))} onChange={e=>setSelectedRoyalChildIds(previous=>e.target.checked?[...new Set([...previous,String(child.id)])]:previous.filter(id=>String(id)!==String(child.id)))}/></td><td className="p-2 whitespace-nowrap font-bold">{child.gender==='male'?'皇子':'公主'}・{child.name}</td><td className="p-2 text-center">{child.age}</td><td className="p-2 text-center text-blue-800">{Math.round(Number(child.civil)||0)}</td><td className="p-2 text-center text-red-800">{Math.round(Number(child.military)||0)}</td><td className="p-2 text-center">{Math.round(Number(child.aptitude)||0)}<small className="block">{CHILD_TALENTS[getChildEducationTalent(child)].name}</small></td><td className="p-2 text-center whitespace-nowrap">{record?record.graduated?'已畢業':record.withdrawn?'已退學':'在學':schoolEligible(gameState,child)?'可入學':'未入學'}</td><td className="p-2"><select aria-label={`${child.name}下學年課程`} value={course} disabled={!record||record.graduated||record.withdrawn} onChange={e=>changeRoyalSchoolCourse(academyKey,e.target.value)} className="w-full rounded border bg-white p-1 disabled:opacity-50">{Object.entries(ACADEMY_COURSES).map(([key,item])=><option key={key} value={key}>{item.name}</option>)}</select>{record&&!record.graduated&&!record.withdrawn&&<small className="block text-stone-600">學費 {academyTuition(child,false,gameState)}兩</small>}</td><td className="p-2 whitespace-nowrap"><div className="flex items-center gap-1">{schoolEligible(gameState,child)&&<button onClick={()=>enrollStudent([academyKey])} className="rounded bg-amber-700 px-2 py-1 text-xs text-white">{record?.withdrawn?'重新入學':'入學'}</button>}{child.gender==='male'&&record&&!record.graduated&&!record.withdrawn&&<button onClick={()=>withdrawRoyalSchool(child)} className="rounded border border-red-700 px-2 py-1 text-xs text-red-900">取消上學</button>}{young&&<button disabled={gameState.treasury<royalTrainingCost(child)||gameState.energy<val(5)||Number(child.injuredUntil||0)>Number(gameState.dynastyYear)} onClick={()=>doQuickTraining(child,'1')} className="rounded bg-indigo-700 px-2 py-1 text-xs text-white disabled:opacity-40">培養1次</button>}<button onClick={()=>setRoyalSchoolFocusId(String(royalSchoolFocusId)===String(child.id)?null:String(child.id))} className="rounded border border-indigo-400 px-2 py-1 text-xs text-indigo-900">{String(royalSchoolFocusId)===String(child.id)?'收起':'詳情'}</button></div></td></tr>;})}</tbody></table>{!visibleChildren.length&&<p className="p-4 text-center text-stone-500">沒有符合條件的皇嗣。</p>}</div><p className="mt-2 text-xs text-stone-600">手機可左右滑動表格；批次培養與入學使用下方操作列。</p>
+                </section>
+                <section className="min-w-0 space-y-3">
+                {children.filter(child=>String(child.id)===String(royalSchoolFocusId)).map(child => {
                   const royalAppointment=findAppointedRoyalChild(gameState,child);
                   const departed=ministerPreviouslyDeparted(gameState,child);
                   const isAdultRoyal=child.isAdult||Number(child.age)>=16;
                   const academyKey=getAcademyKey(gameState,child);
                   const academyRecord=getAcademyRecord(gameState,academyKey);
-                  const nextCourse=childTalentCourse(child);
-                  const nextGrowth=getAcademyCourseGrowth(gameState,nextCourse,false);
+                  const nextCourse=academyRecord?.nextCourse||academyRecord?.course||childTalentCourse(child);
+                  const nextGrowth=getAcademyCourseGrowth(gameState,nextCourse,false,{...child,royalId:academyKey});
                   const marriage=child.gender==='female'?princessMarriageOf(child.royalId||royalIdOf(child,gameState)):null;
                   const marriageLabel=marriage?`${marriage.kind==='foreign'?'外邦和親':'國內賜婚'}・${marriage.spouseName}（${marriage.status==='active'?'存續':marriage.status==='widowed'?'守寡':marriage.status==='suspended'?'保障暫停':'終止'}）`:'未婚';
                   return <article key={child.id} className={`rounded-xl border-2 bg-white shadow-sm overflow-hidden ${selectedRoyalChildIds.some(id=>String(id)===String(child.id))?'border-indigo-500':'border-indigo-200'}`}>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 p-3 items-stretch">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 items-stretch">
                       <div className="col-span-2 rounded-lg bg-indigo-50 p-3"><div className="flex items-start gap-3"><input className="mt-1" type="checkbox" checked={selectedRoyalChildIds.some(id=>String(id)===String(child.id))} onChange={e=>setSelectedRoyalChildIds(prev=>e.target.checked?[...new Set([...prev,String(child.id)])]:prev.filter(id=>String(id)!==String(child.id)))}/><BetaPortrait variant="headshot" portraitId={betaRoyalPortraitId(gameState,betaPortraitAssignments,child)} label={`${child.gender==='male'?'皇子':'公主'} ${child.name}`} onClick={()=>setRoyalPortraitDetailId(String(child.royalId||royalIdOf(child,gameState)))} className="w-20 h-20 shrink-0 rounded-lg border-2 border-amber-300 bg-amber-50"/><button type="button" className="min-w-0 flex-1 text-left" onClick={()=>setRoyalPortraitDetailId(String(child.royalId||royalIdOf(child,gameState)))}><b className="text-base text-indigo-950">{child.gender==='male'?'🐲':'👸'} {child.name}</b><small className="block text-stone-600 mt-1">{child.gender==='male'?'皇子':'公主'}・生母 {child.motherName||'未記錄'}</small><small className="block text-indigo-700 mt-1">點擊查看完整立繪</small>{child.gender==='female'&&<small className="block text-pink-800 mt-1">{marriageLabel}</small>}</button></div></div>
                       {[['年齡',`${child.age}歲`,isAdultRoyal?'成年':'未成年','text-stone-900'],['文治',Math.round(Number(child.civil)||0),'','text-blue-800'],['武力',Math.round(Number(child.military)||0),'','text-red-800'],['資質',Math.round(Number(child.aptitude)||0),'','text-violet-800']].map(([label,value,note,color])=><div key={label} className="rounded-lg border bg-white p-2 text-center"><small className="text-stone-500">{label}</small><b className={`block text-lg ${color}`}>{value}</b>{note&&<small className="text-stone-500">{note}</small>}</div>)}
-                      <div className="col-span-2 rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs"><b className="text-amber-950">{CHILD_TALENTS[getChildEducationTalent(child)].name}・{ACADEMY_COURSES[nextCourse].name}</b>{academyRecord?<p className="mt-1">{academyRecord.graduated?'已畢業':'在學中'}・累計文+{academyRecord.earnedCivil||0}／武+{academyRecord.earnedMilitary||0}・缺課{academyRecord.missedYears||0}年</p>:<p className="mt-1 text-stone-600">{Number(child.age)>=6&&Number(child.age)<16?'尚未入學':'無在學學籍'}</p>}</div>
+                      <div className="col-span-2 rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs"><b className="text-amber-950">天賦：{CHILD_TALENTS[getChildEducationTalent(child)].name}</b>{academyRecord?<p className="mt-1">{academyRecord.graduated?'已畢業':academyRecord.withdrawn?'已退學':'在學中'}・目前 {ACADEMY_COURSES[academyRecord.course]?.name}・下學年 {ACADEMY_COURSES[nextCourse]?.name}<br/>累計文+{academyRecord.earnedCivil||0}／武+{academyRecord.earnedMilitary||0}・停課{academyRecord.missedYears||0}年</p>:<p className="mt-1 text-stone-600">{Number(child.age)>=6&&Number(child.age)<16?'尚未入學':'無在學學籍'}</p>}</div>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 border-t border-indigo-100 bg-indigo-50/50 p-3 text-xs">
-                      <div className="rounded-lg bg-white border p-3"><b className="text-indigo-950">訓練與學業資料</b>{academyRecord&&!academyRecord.graduated?<div className="grid grid-cols-2 gap-2 mt-2"><div className="rounded bg-blue-50 p-2">下學年文治<b className="block text-blue-800">{Math.round(Number(child.civil)||0)} → {Math.round(Number(child.civil)||0)+nextGrowth.civil}</b></div><div className="rounded bg-red-50 p-2">下學年武力<b className="block text-red-800">{Math.round(Number(child.military)||0)} → {Math.round(Number(child.military)||0)+nextGrowth.military}</b></div></div>:<p className="mt-2 text-stone-500">本年無皇家書院自動訓練。</p>}{academyRecord&&<details className="mt-2"><summary className="cursor-pointer text-indigo-800 font-bold">展開完整學業履歷</summary><div className="mt-1 space-y-1">{(academyRecord.history||[]).map((h,i)=><p key={i}>{h.eraName||'本朝'}・{h.age}歲：{h.kind}{h.course?`（${ACADEMY_COURSES[h.course]?.name||h.course}）`:''}{h.civilGain!=null?` 文+${h.civilGain} 武+${h.militaryGain}`:''}</p>)}</div></details>}</div>
-                      <div className="rounded-lg bg-white border p-3"><div className="flex flex-wrap items-center gap-2 mb-3"><b className="text-indigo-950">任官與個別操作</b>{royalAppointment?<span className="rounded bg-green-100 border border-green-300 px-2 py-1 text-green-800">已自動入仕</span>:departed?<span className="rounded bg-stone-200 border px-2 py-1 text-stone-700">{marriage?.kind==='foreign'?'和親離朝':'已離任・不得復職'}</span>:isAdultRoyal?<span className="rounded bg-amber-100 border border-amber-300 px-2 py-1 text-amber-900">下次年度結算自動冊封</span>:<span className="rounded bg-blue-50 border px-2 py-1 text-blue-800">16歲自動冊封</span>}</div><div className="flex flex-wrap gap-2"><button onClick={()=>startRoyalChildRename(child)} className="px-3 py-2 bg-amber-100 border border-amber-400 text-amber-900 rounded">賜名／改名（免費）</button>{!isAdultRoyal&&schoolTrainingCount==='max'&&<button onClick={()=>doQuickTraining(child,'max')} className="px-3 py-2 bg-indigo-600 text-white rounded">單人最大培養</button>}{child.gender==='male'&&isAdultRoyal&&<button onClick={()=>{setGameState(p=>({...p,crownPrinceId:child.id}));addLog(`冊立皇子${child.name}為太子。`);setNotifications(q=>[...q,{title:'👑 冊立太子',text:`皇子 ${child.name} 已被冊立為太子，將優先繼承皇位。`}]);}} className={`px-3 py-2 rounded ${String(gameState.crownPrinceId)===String(child.id)?'bg-yellow-200 text-yellow-950':'bg-yellow-600 text-white'}`} disabled={String(gameState.crownPrinceId)===String(child.id)}>{String(gameState.crownPrinceId)===String(child.id)?'現任太子':'立為太子'}</button>}{child.gender==='female'&&isAdultRoyal&&!marriage&&<button onClick={()=>setMarriageDialog({kind:'domestic',princessId:child.royalId||royalIdOf(child,gameState)})} className="px-3 py-2 bg-pink-700 text-white rounded">許配官員（忠誠+20）</button>}</div></div>
+                      <div className="rounded-lg bg-white border p-3"><b className="text-indigo-950">皇家書院・課程與學費</b>{academyRecord&&!academyRecord.graduated&&!academyRecord.withdrawn?<><p className="mt-2">年度學費 {academyTuition(child,false,gameState)}兩・資質倍率 ×{academyAptitudeMultiplier(child).toFixed(2)}・課程適性 ×{academyTalentMultiplier({...child,royalId:academyKey},nextCourse).toFixed(2)}{(gameState.unlockedTechs||[]).includes('modern_academy')?'・科技 ×1.2':''}</p><p className="mt-1">高能力遞減：文 ×{academyDecayMultiplier(Number(child.civil)||0)}／武 ×{academyDecayMultiplier(Number(child.military)||0)}</p><div className="grid grid-cols-2 gap-2 mt-2"><div className="rounded bg-blue-50 p-2">下學年文治<b className="block text-blue-800">約 +{nextGrowth.civil.toFixed(1)}</b></div><div className="rounded bg-red-50 p-2">下學年武力<b className="block text-red-800">約 +{nextGrowth.military.toFixed(1)}</b></div></div><p className="mt-2">課程免費更換，下學年生效：</p><div className="grid gap-2 mt-2">{Object.entries(ACADEMY_COURSES).map(([courseKey,course])=><button key={courseKey} onClick={()=>changeRoyalSchoolCourse(academyKey,courseKey)} className={`rounded border p-2 text-left ${nextCourse===courseKey?'border-indigo-700 bg-indigo-100 font-bold':'bg-white'}`}>{course.name}（文+{getAcademyCourseGrowth(gameState,courseKey,false,{...child,royalId:academyKey}).civil.toFixed(1)}／武+{getAcademyCourseGrowth(gameState,courseKey,false,{...child,royalId:academyKey}).military.toFixed(1)}）{nextCourse===courseKey?'・已選':''}</button>)}</div></>:<p className="mt-2 text-stone-500">{schoolEligible(gameState,child)?<button onClick={()=>enrollStudent([academyKey])} className="rounded bg-amber-700 px-3 py-2 text-white">{academyRecord?.withdrawn?'重新入學・500兩':'入學・500兩'}</button>:'目前沒有在學學籍。'}</p>}{academyRecord&&<details className="mt-2"><summary className="cursor-pointer text-indigo-800 font-bold">展開完整學業履歷</summary><div className="mt-1 space-y-1">{(academyRecord.history||[]).map((h,i)=><p key={i}>{h.eraName||'本朝'}・{h.age}歲：{h.kind}{h.course?`（${ACADEMY_COURSES[h.course]?.name||h.course}）`:''}{h.civilGain!=null?` 文+${h.civilGain} 武+${h.militaryGain}`:''}</p>)}</div></details>}</div>
+                      <div className="rounded-lg bg-white border p-3"><div className="flex flex-wrap items-center gap-2 mb-3"><b className="text-indigo-950">任官與個別操作</b>{royalAppointment?<span className="rounded bg-green-100 border border-green-300 px-2 py-1 text-green-800">已自動入仕</span>:departed?<span className="rounded bg-stone-200 border px-2 py-1 text-stone-700">{marriage?.kind==='foreign'?'和親離朝':'已離任・不得復職'}</span>:isAdultRoyal?<span className="rounded bg-amber-100 border border-amber-300 px-2 py-1 text-amber-900">下次年度結算自動冊封</span>:<span className="rounded bg-blue-50 border px-2 py-1 text-blue-800">16歲自動冊封</span>}</div><div className="flex flex-wrap gap-2"><button onClick={()=>startRoyalChildRename(child)} className="px-3 py-2 bg-amber-100 border border-amber-400 text-amber-900 rounded">賜名／改名（免費）</button>{child.gender==='male'&&isAdultRoyal&&<button onClick={()=>{setGameState(p=>({...p,crownPrinceId:child.id}));addLog(`冊立皇子${child.name}為太子。`);setNotifications(q=>[...q,{title:'👑 冊立太子',text:`皇子 ${child.name} 已被冊立為太子，將優先繼承皇位。`}]);}} className={`px-3 py-2 rounded ${String(gameState.crownPrinceId)===String(child.id)?'bg-yellow-200 text-yellow-950':'bg-yellow-600 text-white'}`} disabled={String(gameState.crownPrinceId)===String(child.id)}>{String(gameState.crownPrinceId)===String(child.id)?'現任太子':'立為太子'}</button>}{child.gender==='female'&&isAdultRoyal&&!marriage&&<button onClick={()=>setMarriageDialog({kind:'domestic',princessId:child.royalId||royalIdOf(child,gameState)})} className="px-3 py-2 bg-pink-700 text-white rounded">許配官員（忠誠+20）</button>}</div></div>
                     </div>
+                    {!isAdultRoyal&&<div className="border-t bg-white p-3 text-sm"><b>太傅手動培養</b><p className="mt-1 text-stone-600">下一次銀 {royalTrainingCost(child).toLocaleString()}・體力 {val(5)}；本年已培養 {royalTrainingCount(child)} 次。每次成長依資質、年齡及固定天賦判定，批次實際價格逐次更新。</p><p className="mt-1 text-stone-600">5次費用至少 {Array.from({length:5},(_,index)=>royalTrainingCostFor(gameState,child,royalTrainingCount(child)+index+1)).reduce((sum,cost)=>sum+cost,0).toLocaleString()}兩、體力 {val(5)*5}；能力成長後實付可能更高。</p><div className="mt-2 flex flex-wrap gap-2">{[['1','培養1次'],['5','培養5次'],['max','最大可負擔次數']].map(([count,label])=><button key={count} disabled={gameState.treasury<royalTrainingCost(child)||gameState.energy<val(5)||Number(child.injuredUntil||0)>Number(gameState.dynastyYear)} onClick={()=>doQuickTraining(child,count)} className="rounded bg-indigo-700 px-3 py-2 text-white disabled:opacity-40">{label}</button>)}</div>{Number(child.injuredUntil||0)>Number(gameState.dynastyYear)&&<p className="mt-1 text-red-700">養傷中，暫不能手動培養。</p>}</div>}
                   </article>;
                 })}
                 <MarriageModal/>
@@ -345,12 +390,13 @@
                   const title=person.gender==='female'?'公主':'皇子';
                   return <div className="fixed inset-0 z-[190] bg-black/75 p-3 flex items-center justify-center" role="dialog" aria-modal="true" aria-label={`${title}${person.name}詳細資料`} onClick={()=>setRoyalPortraitDetailId(null)}><div className="bg-white border-4 border-indigo-700 rounded-xl w-full max-w-lg max-h-[92dvh] overflow-y-auto" onClick={e=>e.stopPropagation()}><div className="flex items-center justify-between gap-3 p-4 border-b"><div><p className="text-xs tracking-widest text-indigo-700">皇室名冊・{Number(person.age)>=16?'成年':'幼年'}立繪</p><h3 className="font-serif text-2xl font-bold text-indigo-950">{title}・{person.name}</h3></div><button className="bg-stone-200 rounded px-3 py-2" onClick={()=>setRoyalPortraitDetailId(null)}>關閉</button></div><div className="p-4"><BetaPortrait detail portraitId={betaRoyalPortraitId(gameState,betaPortraitAssignments,person)} label={`${title} ${person.name}`} className="w-full max-w-[300px] aspect-[2/3] mx-auto rounded-xl border-2 border-amber-300 bg-amber-50"/><div className="grid grid-cols-4 gap-2 mt-4 text-center text-sm"><div className="bg-stone-50 rounded p-2"><small>年齡</small><b className="block">{person.age??'—'}歲</b></div><div className="bg-blue-50 rounded p-2"><small>文治</small><b className="block text-blue-800">{Math.round(Number(person.civil)||0)}</b></div><div className="bg-red-50 rounded p-2"><small>武力</small><b className="block text-red-800">{Math.round(Number(person.military)||0)}</b></div><div className="bg-violet-50 rounded p-2"><small>資質</small><b className="block text-violet-800">{Math.round(Number(person.aptitude)||0)}</b></div></div><p className="mt-4 text-sm text-stone-700">身分：{title}・{Number(person.age)>=16?'已成年，入仕後使用相同人物的成年官員圖':'未成年，16歲後自動切換同人物成年圖'}</p><button className="w-full mt-4 bg-indigo-900 text-white rounded p-3 font-bold" onClick={()=>setRoyalPortraitDetailId(null)}>返回皇室名冊</button></div></div></div>;
                 })()}
+                </section>
               </div>
             )}
             </div>
-            {!showGameManual&&!showReleaseNotes&&!showAchievements&&!showSystemSettings&&!showLeaderboard&&!showCloudPanel&&!showImportModal&&!marriageDialog&&!editingRoyalChildId&&<div className="screen-fixed-actions"><div className="max-w-5xl mx-auto flex flex-wrap items-center gap-2"><b className="text-sm text-indigo-950 mr-auto">已選 {selectedRoyalChildIds.filter(id=>gameState.childrenList.some(c=>String(c.id)===String(id)&&c.alive!==false)).length} 人</b><button disabled={!selectedRoyalChildIds.length||schoolTrainingCount==='max'} onClick={trainSelectedRoyalChildren} className="px-3 py-2 rounded bg-indigo-700 text-white font-bold text-sm disabled:opacity-40">{schoolTrainingCount==='max'?'最大請單選':`批量培養 ×${schoolTrainingCount}`}</button><button disabled={!selectedRoyalChildIds.length} onClick={enrollSelectedRoyalChildren} className="px-3 py-2 rounded bg-amber-600 text-white font-bold text-sm disabled:opacity-40">批量入學・自動分班</button><button disabled={!selectedRoyalChildIds.length} onClick={removeSelectedRoyalChildren} className="px-3 py-2 rounded bg-red-800 text-white font-bold text-sm disabled:opacity-40">批量逐出宮廷</button></div></div>}
+            {!showGameManual&&!showReleaseNotes&&!showAchievements&&!showSystemSettings&&!showLeaderboard&&!showCloudPanel&&!showImportModal&&!marriageDialog&&!editingRoyalChildId&&<div className="screen-fixed-actions"><div className="max-w-5xl mx-auto flex flex-wrap items-center gap-2"><b className="text-sm text-indigo-950 mr-auto">已選 {selectedRoyalChildIds.filter(id=>gameState.childrenList.some(c=>String(c.id)===String(id)&&c.alive!==false)).length} 人</b><button disabled={!selectedRoyalChildIds.length} onClick={trainSelectedRoyalChildren} className="px-3 py-2 rounded bg-indigo-700 text-white font-bold text-sm disabled:opacity-40">批量培養 ×{schoolTrainingCount}</button><button disabled={!selectedRoyalChildIds.length} onClick={enrollSelectedRoyalChildren} className="px-3 py-2 rounded bg-amber-600 text-white font-bold text-sm disabled:opacity-40">批量入學</button><details className="relative"><summary className="cursor-pointer rounded border bg-stone-100 px-3 py-2 text-sm">其他管理</summary><button disabled={!selectedRoyalChildIds.length} onClick={removeSelectedRoyalChildren} className="mt-2 rounded bg-red-800 px-3 py-2 text-sm text-white disabled:opacity-40">逐出所選皇嗣</button></details></div></div>}
           </div>
-        );
+        );};
 
         const ImperialStudyView=()=>{
             const age=Number(gameState.age)||16;
@@ -366,7 +412,7 @@
                 <div className="bg-white border rounded p-4 space-y-3">
                   <p className="font-bold text-red-950">選擇進修方向</p>
                   {[['civil','經世研習・文治 +8'],['military','兵法演武・武力 +8'],['balanced','文武兼修・文治 +4、武力 +4']].map(([key,label])=><label key={key} className="flex items-center gap-2 p-2 border rounded cursor-pointer"><input type="radio" checked={imperialStudyCourse===key} onChange={()=>setImperialStudyCourse(key)}/>{label}</label>)}
-                  <div className="bg-amber-50 p-3 rounded text-sm"><p>本次文治：{gameState.civil} → {Math.min(ROYAL_ABILITY_CAP,(Number(gameState.civil)||0)+growth.civil)}</p><p>本次武力：{gameState.military} → {Math.min(ROYAL_ABILITY_CAP,(Number(gameState.military)||0)+growth.military)}</p><p>費用：銀兩 300・體力 {applyChallengeEnergyCost(10,gameState)}</p></div>
+                  <div className="bg-amber-50 p-3 rounded text-sm"><p>本次文治：{gameState.civil} → {safeAcademyAbility((Number(gameState.civil)||0)+growth.civil)}</p><p>本次武力：{gameState.military} → {safeAcademyAbility((Number(gameState.military)||0)+growth.military)}</p><p>費用：銀兩 300・體力 {applyChallengeEnergyCost(10,gameState)}</p></div>
                   <button disabled={age<16||used>=3||gameState.treasury<300||gameState.energy<applyChallengeEnergyCost(10,gameState)} onClick={doImperialStudy} className="w-full bg-red-900 rounded p-3 text-white font-bold disabled:opacity-40">{age<16?'未滿16歲，請到皇家書院就學':used>=3?'本年進修次數已用完':'📜 御書房進修・立即生效'}</button>
                 </div><p className="text-xs text-stone-500 mt-4">能力每10點增加奏摺正面效果1%，最高20%；不減少政策費用與負面效果。後宮調查不套用。</p>
               </div></div>;
@@ -385,17 +431,17 @@
             return (
               <div className="h-full bg-amber-50 flex flex-col overflow-hidden">
                 <ResourceBar />
-                <div className="p-4 md:p-6 flex-1 overflow-y-auto">
+                <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6" style={{scrollbarGutter:'stable'}}>
                   <button className="screen-page-return font-bold text-amber-900 mb-3" onClick={()=>setCurrentView('THRONE')}>← 返回</button>
                   <h2 className="text-3xl font-serif font-bold text-center text-red-950 mb-2">🏯 大清宗人府</h2>
                   <p className="text-center text-xs text-amber-900 mb-4">皇室族譜、歷代皇帝與宗室名冊；血緣不詳者不臆造家世。</p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+                  <div className="mb-4 grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
                     {[{id:'TREE',label:'皇室族譜'},{id:'EMPERORS',label:'歷代皇帝'},{id:'MEMBERS',label:'宗室名冊'},{id:'MARRIAGES',label:'婚姻紀錄'}].map(tab=>(
-                      <button key={tab.id} onClick={()=>setBureauTab(tab.id)} className={`py-2 rounded text-sm font-bold border ${bureauTab===tab.id?'bg-red-900 text-white border-red-900':'bg-white text-red-900 border-red-200'}`}>{tab.label}</button>
+                      <button key={tab.id} onClick={()=>setBureauTab(tab.id)} className={`flex min-h-[44px] min-w-0 w-full items-center justify-center rounded border px-2 py-2 text-center text-sm font-bold ${bureauTab===tab.id?'bg-red-900 text-white border-red-900':'bg-white text-red-900 border-red-200'}`}>{tab.label}</button>
                     ))}
                   </div>
                   <div className="bg-white border rounded p-3 mb-4 text-center text-sm text-amber-950">皇室成員 {people.length} 人　／　歷代皇帝 {state.emperorHistory.length+1} 位　／　歷代封存后妃 {(state.historicalConsorts||[]).reduce((n,h)=>n+(h.consorts||[]).length,0)} 人　／　已故妃嬪 {(state.deceasedConsorts||[]).length} 人</div>
-                  <div className="flex gap-2 mb-4"><button onClick={()=>setShowPalaceCases(true)} className="flex-1 bg-red-900 text-white rounded py-2 text-sm font-bold">📜 歷代內廷案件簿</button><button onClick={()=>{setManualTab('BUREAU');setShowGameManual(true);}} className="flex-1 bg-amber-200 rounded py-2 text-sm font-bold">📖 宗人府玩法</button></div>
+                  <div className="mb-4 grid w-full min-w-0 grid-cols-1 gap-2 sm:grid-cols-2"><button onClick={()=>setShowPalaceCases(true)} className="min-h-[44px] min-w-0 w-full rounded bg-red-900 px-2 py-2 text-sm font-bold text-white">📜 歷代內廷案件簿</button><button onClick={()=>{setManualTab('BUREAU');setShowGameManual(true);}} className="min-h-[44px] min-w-0 w-full rounded bg-amber-200 px-2 py-2 text-sm font-bold">📖 宗人府玩法</button></div>
                   {bureauTab === 'TREE' && <div className="space-y-4">
                     {knownGenerations.map(gen=><div key={gen}>
                       <h3 className="font-bold text-amber-900 mb-2 border-b border-amber-300 pb-1">第 {gen} 代</h3>
@@ -479,16 +525,21 @@
         };
 
         const DiplomacyView = () => {
-          const year=Number(gameState.dynastyYear)||1,diplomacy=normalizeEnemyDiplomacy(gameState.enemyDiplomacy);
-          const threshold=150+year*40;
+          const year=Number(gameState.dynastyYear)||1,targetYear=year+1,diplomacy=normalizeEnemyDiplomacy(gameState.enemyDiplomacy);
+          const threshold=150+targetYear*40;
           const conqueredSet=new Set((gameState.conqueredEnemies||[]).map(Number));
-          const eligible=ENEMIES.filter((enemy,index)=>enemy.strength<=threshold&&!conqueredSet.has(index));
+          const projectedDiplomacy=Object.fromEntries(ENEMIES.map(enemy=>{const marriage=(gameState.royalMarriages||[]).find(m=>m.kind==='foreign'&&m.enemyId===enemy.id&&m.status==='active'&&!m.protectionSuspended);const old=diplomacy[enemy.id];return [enemy.id,{...old,relation:Math.max(0,old.relation-diplomacyAnnualDecay(gameState,!!marriage))}];}));
+          const projectedState={...gameState,enemyDiplomacy:projectedDiplomacy};
+          const eligible=ENEMIES.filter((enemy,index)=>enemy.strength<=threshold&&!warEnemyDefeated(projectedState,enemy,index)&&targetYear>enemyInvasionCooldownUntil(projectedDiplomacy[enemy.id]));
           return <div className="h-full bg-amber-50 flex flex-col overflow-hidden"><ResourceBar/><div className="p-4 flex-1 overflow-y-auto"><button onClick={()=>setCurrentView('THRONE')} className="screen-page-return font-bold mb-3">← 返回</button><h2 className="text-2xl text-center font-serif font-bold text-amber-950">禮部・邦交與和親</h2><p className="text-center text-xs text-stone-600 mb-4">未征服國家各自計算邦交與入侵；已征服國家停止外交計算，只保留征服前紀錄。</p><div className="grid grid-cols-1 lg:grid-cols-2 gap-3">{ENEMIES.map((enemy,index)=>{
               const relation=diplomacy[enemy.id],unlocked=enemy.strength<=threshold,conquered=conqueredSet.has(index);
               const marriage=(gameState.royalMarriages||[]).find(m=>m.kind==='foreign'&&m.enemyId===enemy.id&&m.status!=='ended');
-              const chance=unlocked&&!conquered?enemyInvasionChance(enemy,{...gameState,enemyDiplomacy:diplomacy},eligible):0;
+              const detail=unlocked&&!conquered?enemyInvasionBreakdown(enemy,projectedState,eligible,targetYear,null):null;
+              const chance=detail?.chance||0,decay=diplomacyAnnualDecay(gameState,marriage?.status==='active'&&!marriage.protectionSuspended);
+              const tributeChance=tributeChanceForRelation(relation.relation),tributeEligible=relation.relation>=80&&
+                  (relation.lastInvasionYear==null||targetYear>Number(relation.lastInvasionYear)+2)&&Number(relation.lastTributeYear)!==year;
               return <section key={enemy.id} className={`border rounded-xl p-4 shadow-sm ${conquered?'bg-stone-100 border-stone-400':'bg-white border-amber-300'}`}><div className="flex justify-between gap-2"><div><h3 className="font-bold text-lg">{enemy.name}</h3><p className="text-xs text-stone-500">{conquered?'已征服・外交停止':unlocked?'已取得進攻資格':'尚未取得進攻資格'}</p></div><div className="text-right text-xs"><b className="text-red-900 block">{conquered?'不再計算戰力':`當年戰力 ${enemyActualStrength(enemy,gameState,year)}`}</b><span>基礎 {enemy.strength}</span></div></div>
-                {conquered?<div className="mt-3 rounded bg-stone-200 border border-stone-300 p-3 text-sm"><b>已征服，不計邦交</b><p className="text-xs text-stone-600 mt-1">征服前邦交紀錄：{Math.round(relation.relation)}。不再衰退、贈禮、和親、議和或發動年度入侵；若仍有失土，請主動出征收復。</p>{marriage&&<p className="text-xs text-pink-800 mt-1">與{marriage.princessName}的和親紀錄仍保留於宗人府。</p>}</div>:<><div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs"><div className="bg-amber-50 rounded p-2">邦交<b className="block text-lg">{Math.round(relation.relation)}</b></div><div className="bg-red-50 rounded p-2">入侵機率<b className="block text-lg">{(chance*100).toFixed(1)}%</b></div><div className="bg-blue-50 rounded p-2">每年衰退<b className="block text-lg">-{Math.max(0,(usesCampaignRules(gameState)?(marriage?.status==='active'&&!marriage.protectionSuspended?1:3):(marriage?.status==='active'&&!marriage.protectionSuspended?2:5))-calculateTechBonuses(gameState).diplomacyDecayReduction)}</b></div></div><div className="mt-3 text-xs rounded bg-pink-50 border border-pink-200 p-2">{marriage?<>和親：{marriage.princessName}・{marriage.status==='active'&&!marriage.protectionSuspended?'保障有效':marriage.status==='suspended'?'背盟，保障暫停':'已終止'}</>:<>目前沒有和親婚姻</>}</div><div className="grid grid-cols-3 gap-1 mt-3">{DIPLOMACY_GIFTS.map(gift=>{const gain=Math.round(gift.relation*calculateTechBonuses(gameState).diplomacyGiftMultiplier);return <button key={gift.silver} disabled={gameState.treasury<gift.silver||Number(relation.lastGiftYear)===year} onClick={()=>giveDiplomaticGift(enemy.id,gift)} className="rounded bg-amber-100 border border-amber-300 p-2 text-xs disabled:opacity-40">{gift.label}<br/>{gift.silver}兩／+{gain}</button>;})}</div><div className="mt-2 flex gap-2">{!marriage&&<button onClick={()=>setMarriageDialog({kind:'foreign',enemyId:enemy.id})} className="flex-1 rounded bg-pink-700 text-white py-2 text-sm font-bold">選擇公主和親</button>}{marriage?.status==='suspended'&&<button disabled={year<Number(marriage.breachedAtDynastyYear||0)+2||relation.relation<60||gameState.treasury<500||(gameState.pendingBattleLines||[]).some(line=>line.attackers.some(a=>a.enemyId===enemy.id))} onClick={()=>renegotiateMarriage(enemy.id)} className="flex-1 rounded bg-blue-800 text-white py-2 text-sm font-bold disabled:opacity-40">重新議和（500兩）</button>}</div>{marriage?.status==='suspended'&&<p className="text-[11px] text-red-700 mt-1">需等待至第{Number(marriage.breachedAtDynastyYear||0)+2}年、邦交60且沒有未結算戰線。</p>}</>}
+                {conquered?<div className="mt-3 rounded bg-stone-200 border border-stone-300 p-3 text-sm"><b>已征服，不計邦交</b><p className="text-xs text-stone-600 mt-1">征服前邦交紀錄：{Math.round(relation.relation)}。不再衰退、贈禮、和親、議和、進貢或發動年度入侵；若仍有失土，請主動出征收復。</p>{marriage&&<p className="text-xs text-pink-800 mt-1">與{marriage.princessName}的和親紀錄仍保留於宗人府。</p>}</div>:<><div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs"><div className="bg-amber-50 rounded p-2">邦交・{diplomacyRelationTier(relation.relation)}<b className="block text-lg">{Math.round(relation.relation)}</b></div><div className="bg-red-50 rounded p-2">下年入侵機率<b className="block text-lg">{(chance*100).toFixed(1)}%</b></div><div className="bg-blue-50 rounded p-2">年度衰退<b className="block text-lg">-{decay}</b></div><div className="bg-violet-50 rounded p-2">威脅比／倍率<b className="block text-lg">{detail?detail.threatRatio.toFixed(2):'—'}／{detail?(detail.powerModifier*detail.sunWuMultiplier).toFixed(2):'—'}</b></div></div><div className="mt-2 rounded border border-cyan-200 bg-cyan-50 p-2 text-xs space-y-1"><p><b>下年狀態：</b>{detail?.openingProtection?'開局保護':detail?.nationalTruce?'全國休兵':detail?.enemyCooldown?`該國冷卻至第${detail.cooldownUntil}年`:'可依機率入侵'}；敵軍{detail?.enemyPower??'—'}／我國估計防衛{detail?.defensePower??'—'}</p>{detail?.sunWuMultiplier<1&&<p className="text-emerald-800"><b>孫武威懾：</b>入侵機率乘以0.9。</p>}{relation.nextInvasionPowerReduction>0&&<p className="text-emerald-800"><b>戚繼光威懾：</b>下次入侵有效戰力-{Math.round(relation.nextInvasionPowerReduction*100)}%。</p>}<p><b>進貢：</b>{tributeEligible?`符合候選資格，抽中該國後成功率${Math.round(tributeChance*100)}%`:'目前不符合資格'}（每年最多一國）</p><p className="text-stone-600">最近贈禮：{relation.lastGiftYear??'無'}年・最近入侵：{relation.lastInvasionYear??'無'}年・最近進貢：{relation.lastTributeYear??'無'}年</p></div><div className="mt-3 text-xs rounded bg-pink-50 border border-pink-200 p-2">{marriage?<>和親：{marriage.princessName}・{marriage.status==='active'&&!marriage.protectionSuspended?'保障有效':marriage.status==='suspended'?'背盟，保障暫停':'已終止'}</>:<>目前沒有和親婚姻</>}</div><div className="grid grid-cols-3 gap-1 mt-3">{DIPLOMACY_GIFTS.map(gift=>{const gain=Math.round(gift.relation*calculateTechBonuses(gameState).diplomacyGiftMultiplier);return <button key={gift.silver} disabled={gameState.treasury<diplomaticSilverCost(gameState,gift.silver)||Number(relation.lastGiftYear)===year} onClick={()=>giveDiplomaticGift(enemy.id,gift)} className="rounded bg-amber-100 border border-amber-300 p-2 text-xs disabled:opacity-40">{gift.label}<br/>{diplomaticSilverCost(gameState,gift.silver)}兩／+{gain}</button>;})}</div><div className="mt-2 flex gap-2">{!marriage&&<button onClick={()=>setMarriageDialog({kind:'foreign',enemyId:enemy.id})} className="flex-1 rounded bg-pink-700 text-white py-2 text-sm font-bold">選擇公主和親</button>}{marriage?.status==='suspended'&&<button disabled={year<Number(marriage.breachedAtDynastyYear||0)+2||relation.relation<60||gameState.treasury<diplomaticSilverCost(gameState,500)||(gameState.pendingBattleLines||[]).some(line=>line.attackers.some(a=>a.enemyId===enemy.id))} onClick={()=>renegotiateMarriage(enemy.id)} className="flex-1 rounded bg-blue-800 text-white py-2 text-sm font-bold disabled:opacity-40">重新議和（{diplomaticSilverCost(gameState,500)}兩）</button>}</div>{marriage?.status==='suspended'&&<p className="text-[11px] text-red-700 mt-1">需等待至第{Number(marriage.breachedAtDynastyYear||0)+2}年、邦交60且沒有未結算戰線。</p>}</>}
               </section>})}</div></div><MarriageModal/></div>;
         };
 

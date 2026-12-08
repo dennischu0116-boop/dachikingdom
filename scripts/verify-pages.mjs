@@ -86,6 +86,7 @@ const ctx = vm.createContext({
   Date: class extends Date { static now() { return now; } },
   PropertiesService: { getScriptProperties: () => ({
     getProperty: key => properties.get(key),
+    getProperties: () => Object.fromEntries(properties),
     setProperty: (key, value) => properties.set(key, value),
     deleteProperty: key => properties.delete(key)
   }) },
@@ -120,6 +121,7 @@ const api = (method, ...args) => gas({ method, args, secret: pagesSecret });
 assert.equal(gas({ method: 'getCloudPublicConfig', args: [], secret: 'x'.repeat(64) }).status, 403);
 assert.equal(api('toString').ok, false);
 assert.equal(api('setupCloudSaves').ok, false);
+assert.deepEqual(api('getAnnouncements').data, { ok: true, announcements: [] });
 assert.deepEqual(api('getGoogleAuthUrl', 'same_tab', 'https://example.invalid').data.args, ['same_tab', true]);
 ctx.qcsGoogleAuthUrl_ = originalAuth;
 properties.set('QING_CLOUD_CLIENT_ID', 'test-client');
