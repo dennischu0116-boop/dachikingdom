@@ -1,4 +1,12 @@
       const PALACE_RELEASE_NOTES = [
+          {version:'v1.6.9',title:'特殊佳人 V2・二十一位后妃與同系列立繪',details:[
+              '特殊佳人由10位擴充為21位，重製既有10位技能並新增11位人物與技能；原有特殊妃子ID、年齡、生育能力、好感與人物圖片保留。',
+              '選秀與微服偶遇共用候選池：傳奇4%、歷史16%、普通80%；連續6次普通後，第7次保底為傳奇30%、歷史70%。單一稀有度收錄完畢後，其機率轉給另一類；正式納入過的佳人不再重複出現。',
+              '妃子技能依好感與皇后位分計算倍率，接入年度財政、外交、上朝、招募、戰爭、教育、科技與皇帝文武成長；年度文武成長依能力六階段遞減，未兌現小數跨年保留。',
+              '佳人錄改為21人收藏，顯示取得機率與保底進度，可搜尋及篩選；已取得人物顯示當前技能效果。新增傳奇與歷史佳人初遇動畫，可跳過，候選與動畫觀看狀態隨存檔保留。',
+              '新增11位與原有人物同系列畫風的透明全身立繪及縮圖；未取得人物維持剪影，圖片載入失敗亦可退回剪影。',
+              '舊存檔保留現任、歷代、已故人物與全部遊戲進度，舊保底計數轉為0至6；排行榜依妃子規則版本分開顯示，新舊紀錄互不覆蓋。玩法說明已同步更新。'
+          ]},
           {version:'v1.6.8',title:'天災續報・皇家書院退學・軍機密查平衡',details:[
               '新年危機通知新增持續未治理天災的逐年提醒，區分新發生與持續中，顯示已生效損失或持續影響、治理進度，並可直接前往上朝治理；查看通知不重複結算損失。',
               '在學皇子可從上書房取消上學，立即停止後續書院學費與年度自動培養；既有能力及履歷保留，已繳費用不退。6～15歲可再次繳交500兩束脩入學。',
@@ -534,7 +542,7 @@
           const years=Math.max(0,Math.floor((Number(state.dynastyYear||state.year)-Number(caseRecord?.dynastyYear||state.dynastyYear||state.year))));
           const loss=Math.min(40,Math.floor(years/5)*10);
           const clue=caseRecord?.clueAvailable?20:0;
-          const special=scaledSpecialConsortPercent(state,'diao_chan',12);
+          const special=scaledSpecialConsortPercent(state,'diao_chan',15);
           return {years,clue,special, simple:Math.min(95,Math.max(10,50-loss)+clue+special),full:Math.min(95,Math.max(45,85-loss)+clue+special)};
       };
       const applyLongTermPalaceConsequences=state=>{
@@ -593,16 +601,27 @@
           drawDistinctConsortName(collectConsortNames(state), source, family);
 
       const SPECIAL_CONSORTS = [
-          {id:'diao_chan',name:'貂蟬',rarity:'legendary',avatar:'🌙',age:18,fertility:86,affection:68,skillName:'傾國之謀',skillEffect:'內廷案件簡查與徹查成功率各提高12個百分點。'},
-          {id:'wang_zhaojun',name:'王昭君',rarity:'legendary',avatar:'❄️',age:19,fertility:82,affection:66,skillName:'昭君出塞',skillEffect:'未征服國家的年度邦交衰退減少1點，正向邦交提升量增加10%。'},
-          {id:'xi_shi',name:'西施',rarity:'legendary',avatar:'🌊',age:18,fertility:88,affection:65,skillName:'沉魚之姿',skillEffect:'微服私訪基礎體力消耗降低2點，年度體力上限增加4點。'},
-          {id:'yang_yuhuan',name:'楊玉環',rarity:'legendary',avatar:'🌺',age:20,fertility:84,affection:70,skillName:'盛世霓裳',skillEffect:'年度民心增加2點，技能啟用時宮廷年度費用固定增加50兩。'},
-          {id:'zhen_mi',name:'甄宓',rarity:'historical',avatar:'💠',age:19,fertility:80,affection:64,skillName:'洛神之裔',skillEffect:'親生皇嗣出生時文治增加8點、資質增加6點。'},
-          {id:'yu_ji',name:'虞姬',rarity:'historical',avatar:'🗡️',age:18,fertility:78,affection:66,skillName:'生死相隨',skillEffect:'防守戰敗或棄守造成的民心損失降低20%。'},
-          {id:'zhao_feiyan',name:'趙飛燕',rarity:'historical',avatar:'🕊️',age:18,fertility:76,affection:67,skillName:'掌上飛燕',skillEffect:'所有妃子翻牌時額外增加2點好感，替妃子診脈體力消耗降低1點。'},
-          {id:'zhangsun',name:'長孫皇后',rarity:'historical',avatar:'👑',age:20,fertility:80,affection:72,skillName:'賢后輔政',skillEffect:'上朝事件成功率增加4個百分點，年度民心增加1點。'},
-          {id:'xiaozhuang',name:'孝莊',rarity:'historical',avatar:'🦅',age:21,fertility:79,affection:70,skillName:'輔佐三朝',skillEffect:'皇位交接時百官忠誠損失減少5點。'},
-          {id:'wei_zifu',name:'衛子夫',rarity:'historical',avatar:'🎵',age:18,fertility:85,affection:65,skillName:'恭儉仁德',skillEffect:'后妃與皇嗣年度宮廷費用降低12%。'}
+          {id:'diao_chan',name:'貂蟬',rarity:'legendary',avatar:'🌙',age:18,fertility:86,affection:68,skillName:'傾國之謀',skillEffect:'上朝體力-30%；內廷簡查、徹查及官員查貪成功率各+15個百分點。'},
+          {id:'wang_zhaojun',name:'王昭君',rarity:'legendary',avatar:'❄️',age:19,fertility:82,affection:66,skillName:'昭君出塞',skillEffect:'未統一時邦交年度衰退-2、正向提升+15%、外交銀兩-15%；統一後年度民心+2。'},
+          {id:'xi_shi',name:'西施',rarity:'legendary',avatar:'🌊',age:18,fertility:88,affection:65,skillName:'沉魚之姿',skillEffect:'年度體力上限+4；微服私訪基礎體力-4。'},
+          {id:'yang_yuhuan',name:'楊玉環',rarity:'legendary',avatar:'🌺',age:20,fertility:84,affection:70,skillName:'盛世霓裳',skillEffect:'年度民心+3、正常人口稅+5%；技能啟用時宮廷年費固定+100兩。'},
+          {id:'wu_zetian',name:'武則天',rarity:'legendary',avatar:'🐉',age:20,fertility:82,affection:65,skillName:'女主臨朝',skillEffect:'特殊人才出現機率相對+50%；招募銀兩-20%；官員任命體力-30%。'},
+          {id:'lu_zhi',name:'呂雉',rarity:'legendary',avatar:'⚖️',age:21,fertility:80,affection:62,skillName:'鐵腕治國',skillEffect:'在任官員年度忠誠+5；貪腐損失-30%；俸祿-15%；年度民心-2。'},
+          {id:'hua_mulan',name:'花木蘭',rarity:'legendary',avatar:'🏹',age:20,fertility:78,affection:65,skillName:'代父從軍',skillEffect:'募兵量+30%；募兵銀兩-20%；募兵體力-20%。'},
+          {id:'li_qingzhao',name:'李清照',rarity:'legendary',avatar:'📜',age:19,fertility:80,affection:68,skillName:'易安才情',skillEffect:'皇帝年度基礎文治+5；御書房文治進修效果+20%；科技銀兩、體力-10%。'},
+          {id:'zhen_mi',name:'甄宓',rarity:'historical',avatar:'💠',age:19,fertility:80,affection:64,skillName:'洛神之裔',skillEffect:'本人懷孕機率相對+20%；親生新生皇嗣文治+8、武力+5、資質+6。'},
+          {id:'yu_ji',name:'虞姬',rarity:'historical',avatar:'🗡️',age:18,fertility:78,affection:66,skillName:'生死相隨',skillEffect:'防守戰敗與棄守民心損失-30%；年度軍隊維護費-10%。'},
+          {id:'zhao_feiyan',name:'趙飛燕',rarity:'historical',avatar:'🕊️',age:18,fertility:76,affection:67,skillName:'掌上飛燕',skillEffect:'所有妃子翻牌額外好感+5；翻牌體力-3、診脈體力-3、選秀體力-30%。'},
+          {id:'zhangsun',name:'長孫皇后',rarity:'historical',avatar:'👑',age:20,fertility:80,affection:72,skillName:'賢后輔政',skillEffect:'上朝事件成功率+6個百分點；上朝體力-20%。'},
+          {id:'xiaozhuang',name:'孝莊',rarity:'historical',avatar:'🦅',age:21,fertility:79,affection:70,skillName:'輔佐三朝',skillEffect:'現任皇儲教育效果+20%；繼位時官員忠誠損失-10。'},
+          {id:'wei_zifu',name:'衛子夫',rarity:'historical',avatar:'🎵',age:18,fertility:85,affection:65,skillName:'恭儉仁德',skillEffect:'年度宮廷費-15%；皇嗣教育銀兩-15%；妃嬪賞賜銀兩-15%。'},
+          {id:'da_qiao',name:'大喬',rarity:'historical',avatar:'🌿',age:19,fertility:84,affection:70,skillName:'國色安民',skillEffect:'正向自然人口成長+20%；年度民心+1；災害人口損失-20%。'},
+          {id:'xiao_qiao',name:'小喬',rarity:'historical',avatar:'🪡',age:18,fertility:86,affection:68,skillName:'江南錦繡',skillEffect:'正常年度地方上繳+10%；地方建設銀兩-10%。'},
+          {id:'chen_yuanyuan',name:'陳圓圓',rarity:'historical',avatar:'🪷',age:19,fertility:83,affection:67,skillName:'傾城紅顏',skillEffect:'皇帝年度基礎文治、武力各+3。'},
+          {id:'li_shishi',name:'李師師',rarity:'historical',avatar:'🎼',age:20,fertility:80,affection:66,skillName:'汴京風華',skillEffect:'微服特殊奇遇機率+3個百分點；一般微服正向銀兩、民心收益+15%；刺客機率減半。'},
+          {id:'sun_shangxiang',name:'孫尚香',rarity:'historical',avatar:'🏹',age:18,fertility:82,affection:64,skillName:'弓腰姬',skillEffect:'皇帝年度基礎武力+3；皇嗣武力教育效果+20%。'},
+          {id:'cai_wenji',name:'蔡文姬',rarity:'historical',avatar:'🎻',age:20,fertility:79,affection:67,skillName:'胡笳才情',skillEffect:'官員書院年度文治培養+30%；官員訓練名額+5。'},
+          {id:'ban_zhao',name:'班昭',rarity:'historical',avatar:'📚',age:21,fertility:78,affection:70,skillName:'史筆傳世',skillEffect:'科技銀兩、體力-10%；上朝科技奏摺進度+30%；科技全完成後年度文治+3。'}
       ];
       const SPECIAL_CONSORT_MAP=Object.fromEntries(SPECIAL_CONSORTS.map(c=>[c.id,c]));
       const allConsortRecords=state=>[
@@ -610,7 +629,10 @@
           ...(state?.historicalConsorts||[]).flatMap(group=>group.consorts||[]),
           ...(state?.deceasedConsorts||[])
       ];
-      const acquiredSpecialConsortIds=state=>new Set(allConsortRecords(state).map(c=>c.specialConsortId).filter(Boolean));
+      const acquiredSpecialConsortIds=state=>new Set([
+          ...(Array.isArray(state?.acquiredSpecialConsortIds)?state.acquiredSpecialConsortIds:[]),
+          ...allConsortRecords(state).map(c=>c.specialConsortId).filter(Boolean)
+      ].filter(id=>SPECIAL_CONSORT_MAP[id]));
       const specialConsortPerson=(state,id)=>(state?.consorts||[]).find(c=>c.specialConsortId===id&&c.alive!==false&&!c.inColdPalace)||null;
       const specialConsortMultiplier=(state,id)=>{
           const person=specialConsortPerson(state,id),affection=Number(person?.affection)||0;
@@ -621,8 +643,63 @@
       const activeSpecialConsort=(state,id)=>specialConsortMultiplier(state,id)>0;
       const scaledSpecialConsortValue=(state,id,base)=>Math.round(Math.max(0,Number(base)||0)*specialConsortMultiplier(state,id));
       const scaledSpecialConsortPercent=(state,id,base)=>Math.max(0,Number(base)||0)*specialConsortMultiplier(state,id);
-      const courtSpecialChanceBonus=state=>(appointedSpecialId(state,'primeMinister')==='zhang_liang'?5:0)+scaledSpecialConsortPercent(state,'zhangsun',4);
-      const successionLossForState=(state,heir)=>Math.max(0,successionLoss(heir)-scaledSpecialConsortValue(state,'xiaozhuang',5));
+      const specialConsortEffectNow=(state,id)=>{
+          if(!activeSpecialConsort(state,id))return '目前未生效';
+          const fixed=base=>scaledSpecialConsortValue(state,id,base);
+          const percent=base=>`${Math.round(scaledSpecialConsortPercent(state,id,base)*100)/100}%`;
+          const points=base=>Math.round(scaledSpecialConsortPercent(state,id,base)*100)/100;
+          switch(id){
+              case 'diao_chan':return `上朝體力-${percent(30)}；內廷與官員查貪成功率+${points(15)}個百分點`;
+              case 'wang_zhaojun':return allForeignStatesConquered(state)?`年度民心+${fixed(2)}`:`邦交年度衰退-${fixed(2)}；正向提升+${percent(15)}；外交銀兩-${percent(15)}`;
+              case 'xi_shi':return `年度體力上限+${fixed(4)}；微服基礎體力-${fixed(4)}`;
+              case 'yang_yuhuan':return `年度民心+${fixed(3)}；人口稅+${percent(5)}；固定宮廷費+100兩`;
+              case 'wu_zetian':return `特殊人才相對機率+${percent(50)}；招募銀兩-${percent(20)}；官員任命體力-${percent(30)}`;
+              case 'lu_zhi':return `官員年度忠誠+${fixed(5)}；貪腐損失-${percent(30)}；俸祿-${percent(15)}；年度民心-${fixed(2)}`;
+              case 'hua_mulan':return `募兵量+${percent(30)}；銀兩-${percent(20)}；體力-${percent(20)}`;
+              case 'li_qingzhao':return `年度基礎文治+${Math.round(scaledSpecialConsortPercent(state,id,5)*100)/100}（依能力遞減）；御書房文治+${percent(20)}；科技銀兩與體力-${percent(10)}`;
+              case 'zhen_mi':return `本人懷孕相對機率+${percent(20)}；親生新生皇嗣文治+${fixed(8)}、武力+${fixed(5)}、資質+${fixed(6)}`;
+              case 'yu_ji':return `防守戰敗與棄守民心損失-${percent(30)}；軍隊維護費-${percent(10)}`;
+              case 'zhao_feiyan':return `翻牌額外好感+${fixed(5)}；翻牌與診脈體力-${fixed(3)}；選秀體力-${percent(30)}`;
+              case 'zhangsun':return `上朝事件成功率+${points(6)}個百分點；體力-${percent(20)}`;
+              case 'xiaozhuang':return `皇儲教育+${percent(20)}；繼位忠誠損失-${fixed(10)}`;
+              case 'wei_zifu':return `妃嬪與皇嗣宮廷費-${percent(15)}；皇嗣教育銀兩-${percent(15)}；妃嬪賞賜銀兩-${percent(15)}`;
+              case 'da_qiao':return `正向自然人口成長+${percent(20)}；年度民心+${fixed(1)}；災害人口損失-${percent(20)}`;
+              case 'xiao_qiao':return `地方上繳+${percent(10)}；地方建設銀兩-${percent(10)}`;
+              case 'chen_yuanyuan':return `年度基礎文治與武力各+${Math.round(scaledSpecialConsortPercent(state,id,3)*100)/100}（依能力遞減）`;
+              case 'li_shishi':return `特殊奇遇機率+${points(3)}個百分點；一般微服正向銀兩與民心+${percent(15)}；刺客機率-${percent(50)}`;
+              case 'sun_shangxiang':return `年度基礎武力+${Math.round(scaledSpecialConsortPercent(state,id,3)*100)/100}（依能力遞減）；皇嗣武力教育+${percent(20)}`;
+              case 'cai_wenji':return `官員書院文治培養+${percent(30)}；訓練名額+${Math.round(5*specialConsortMultiplier(state,id))}`;
+              case 'ban_zhao':return (TECHNOLOGIES.every(tech=>(state?.unlockedTechs||[]).includes(tech.id))?
+                  `年度基礎文治+${Math.round(scaledSpecialConsortPercent(state,id,3)*100)/100}（依能力遞減）`:
+                  `科技銀兩與體力-${percent(10)}；科技奏摺進度+${percent(30)}`);
+              default:return '目前生效';
+          }
+      };
+      const specialConsortReducedCost=(state,base,discountIds=[])=>{
+          const amount=Math.max(0,Number(base)||0);
+          if(!amount)return 0;
+          const discounted=discountIds.reduce((value,[id,percent])=>value*(1-scaledSpecialConsortPercent(state,id,percent)/100),amount);
+          return Math.max(1,Math.floor(discounted));
+      };
+      const allForeignStatesConquered=state=>(state?.conqueredEnemies||[]).length>=ENEMIES.length;
+      const diplomaticSilverCost=(state,base)=>allForeignStatesConquered(state)?Math.max(0,Number(base)||0):
+          specialConsortReducedCost(state,base,[['wang_zhaojun',15]]);
+      const specialEmperorDecay=ability=>ability<=120?1:ability<=150?.8:ability<=180?.6:ability<=200?.4:ability<=250?.2:.1;
+      const applySpecialEmperorGain=(state,ability,baseGain,fractionKey)=>{
+          const raw=Math.max(0,Number(baseGain)||0)*specialEmperorDecay(ability)+Math.max(0,Number(state?.[fractionKey])||0);
+          const gain=Math.floor(raw+1e-9);
+          return {ability:ability+gain,fraction:raw-gain,gain};
+      };
+      const specialEmperorAnnualGrowth=(state,civil,military)=>{
+          const civilBase=scaledSpecialConsortPercent(state,'li_qingzhao',5)+scaledSpecialConsortPercent(state,'chen_yuanyuan',3)+
+              (TECHNOLOGIES.every(tech=>(state?.unlockedTechs||[]).includes(tech.id))?scaledSpecialConsortPercent(state,'ban_zhao',3):0);
+          const militaryBase=scaledSpecialConsortPercent(state,'chen_yuanyuan',3)+scaledSpecialConsortPercent(state,'sun_shangxiang',3);
+          const c=applySpecialEmperorGain(state,civil,civilBase,'specialCivilFraction');
+          const m=applySpecialEmperorGain(state,military,militaryBase,'specialMilitaryFraction');
+          return {civil:c.ability,military:m.ability,specialCivilFraction:c.fraction,specialMilitaryFraction:m.fraction,civilGain:c.gain,militaryGain:m.gain};
+      };
+      const courtSpecialChanceBonus=state=>(appointedSpecialId(state,'primeMinister')==='zhang_liang'?5:0)+scaledSpecialConsortPercent(state,'zhangsun',6);
+      const successionLossForState=(state,heir)=>Math.max(0,successionLoss(heir)-scaledSpecialConsortValue(state,'xiaozhuang',10));
       const specialConsortStatus=(state,id)=>{
           const current=(state?.consorts||[]).find(c=>c.specialConsortId===id);
           if(current)return {status:'current',label:current.inColdPalace?'冷宮中':'現任后妃',person:current};
@@ -630,24 +707,38 @@
           if(deceased)return {status:'dead',label:'已故',person:deceased};
           const historical=(state?.historicalConsorts||[]).flatMap(g=>g.consorts||[]).find(c=>c.specialConsortId===id);
           if(historical)return {status:'historical',label:'歷代后妃',person:historical};
+          if(acquiredSpecialConsortIds(state).has(id))return {status:'historical',label:'曾納入後宮',person:null};
           return {status:'unknown',label:'尚未相遇',person:null};
+      };
+      const specialConsortDrawOdds=state=>{
+          const acquired=acquiredSpecialConsortIds(state);
+          const legendary=SPECIAL_CONSORTS.some(person=>person.rarity==='legendary'&&!acquired.has(person.id));
+          const historical=SPECIAL_CONSORTS.some(person=>person.rarity==='historical'&&!acquired.has(person.id));
+          const pity=Math.max(0,Math.min(6,Math.floor(Number(state?.beautyPity)||0)));
+          if(!legendary&&!historical)return {legendary:0,historical:0,ordinary:100,pity,finished:true};
+          if(pity===6)return {legendary:legendary?(historical?30:100):0,historical:historical?(legendary?70:100):0,ordinary:0,pity,finished:false};
+          return {legendary:legendary?(historical?4:20):0,historical:historical?(legendary?16:20):0,ordinary:80,pity,finished:false};
       };
       const drawConsortCandidate=(state,source='folk',random=Math.random)=>{
           const acquired=acquiredSpecialConsortIds(state);
           const remaining=SPECIAL_CONSORTS.filter(c=>!acquired.has(c.id));
-          const pity=Math.max(0,Math.min(7,Math.floor(Number(state?.beautyPity)||0)));
+          const pity=Math.max(0,Math.min(6,Math.floor(Number(state?.beautyPity)||0)));
           let pool=[];
-          if(remaining.length&&pity>=7)pool=remaining;
-          else if(remaining.length){
+          if(remaining.length&&pity>=6){
+              const legendary=remaining.filter(c=>c.rarity==='legendary');
+              const historical=remaining.filter(c=>c.rarity==='historical');
+              pool=!historical.length?legendary:!legendary.length?historical:random()<.30?legendary:historical;
+          }else if(remaining.length){
               const roll=random();
-              const rarity=roll<.02?'legendary':roll<.10?'historical':null;
-              if(rarity)pool=remaining.filter(c=>c.rarity===rarity);
+              const legendary=remaining.filter(c=>c.rarity==='legendary');
+              const historical=remaining.filter(c=>c.rarity==='historical');
+              if(roll<.20)pool=!historical.length?legendary:!legendary.length?historical:roll<.04?legendary:historical;
           }
           if(pool.length){
               const special=pool[Math.floor(random()*pool.length)];
               return {...special,specialConsortId:special.id,source,nextBeautyPity:0};
           }
-          return {name:generateConsortName(state,source),source,rarity:'ordinary',nextBeautyPity:remaining.length?Math.min(7,pity+1):0};
+          return {name:generateConsortName(state,source),source,rarity:'ordinary',nextBeautyPity:remaining.length?Math.min(6,pity+1):0};
       };
       const consortFromCandidate=(candidate,bio,ordinaryAffection=50)=>{
           const special=candidate?.specialConsortId&&SPECIAL_CONSORT_MAP[candidate.specialConsortId];
@@ -709,6 +800,7 @@
         { id:'america', name: '美利堅', strength: 1600, loot: 3000, aggression:1 },
       ];
       const CAMPAIGN_RULES_VERSION=1;
+      const SPECIAL_CONSORT_RULES_VERSION=1;
       // v1.5.1 上線前建立的王朝原本只有10國單戰；v1.5.1 曾誤把它們寫成戰役制。
       const CAMPAIGN_RULES_INTRODUCED_AT=1795936543000;
       const dynastyCreatedAt=state=>{
@@ -826,7 +918,10 @@
               viceId:line?.viceId??null,strategistId:line?.strategistId??null,abandon:!!line?.abandon,
               peaceAttempted,peaceSucceeded:peaceAttempted&&!!line?.peaceSucceeded,
               peaceEnvoyId:line?.peaceEnvoyId??null,peaceEnvoyName:String(line?.peaceEnvoyName||''),
-              peaceSilver:DEFENSE_PEACE_OFFERS.some(offer=>offer.silver===Number(line?.peaceSilver))?Number(line.peaceSilver):300,
+              peaceSilver:peaceAttempted?Math.max(0,Math.floor(Number(line?.peaceSilver)||0)):
+                  DEFENSE_PEACE_OFFERS.some(offer=>offer.silver===Number(line?.peaceSilver))?Number(line.peaceSilver):300,
+              peaceOfferSilver:DEFENSE_PEACE_OFFERS.some(offer=>offer.silver===Number(line?.peaceOfferSilver))?Number(line.peaceOfferSilver):
+                  DEFENSE_PEACE_OFFERS.some(offer=>offer.silver===Number(line?.peaceSilver))?Number(line.peaceSilver):300,
               peaceChance:Math.max(0,Math.min(100,Math.round(Number(line?.peaceChance)||0)))};
           const key=isCampaign?`campaign:${campaignStage.enemyId}`:`province:${String(provinceId)}`,existing=grouped.get(key);
           if(!existing){grouped.set(key,{...normalized,_merged:false});return;}
@@ -853,7 +948,8 @@
                   viceId:merged||peaceSucceeded?null:line.viceId,strategistId:merged||peaceSucceeded?null:line.strategistId,
                   abandon:merged||peaceSucceeded?false:line.abandon,peaceAttempted:merged?false:line.peaceAttempted,
                   peaceSucceeded,peaceEnvoyId:merged?null:line.peaceEnvoyId,peaceEnvoyName:merged?'':line.peaceEnvoyName,
-                  peaceSilver:merged?300:line.peaceSilver,peaceChance:merged?0:line.peaceChance};
+                  peaceSilver:merged?300:line.peaceSilver,peaceOfferSilver:merged?300:line.peaceOfferSilver,
+                  peaceChance:merged?0:line.peaceChance};
           });
       };
       // 強制防守前統一清理舊存檔與中斷結算留下的失效戰線，避免玩家被困在無法完成的兵部畫面。
@@ -875,10 +971,12 @@
       const diplomacyRelationTier=relation=>{const value=Math.max(0,Math.min(100,Number(relation)||0));return value>=100?'至交':value>=90?'親密':value>=80?'親善':value>=60?'友好':value>=40?'普通':value>=20?'緊張':'敵對';};
       const diplomacyAnnualDecay=(state,marriageProtected=false)=>{
           const base=marriageProtected?1:(usesCampaignRules(state)?2:3);
-          const reduction=((state.unlockedTechs||[]).includes('translation_school')?1:0)+scaledSpecialConsortValue(state,'wang_zhaojun',1);
+          const reduction=((state.unlockedTechs||[]).includes('translation_school')?1:0)+
+              (allForeignStatesConquered(state)?0:scaledSpecialConsortValue(state,'wang_zhaojun',2));
           return Math.max(0,base-reduction);
       };
-      const positiveDiplomacyGain=(state,base)=>Math.max(0,Math.round((Number(base)||0)*(1+scaledSpecialConsortPercent(state,'wang_zhaojun',10)/100)));
+      const positiveDiplomacyGain=(state,base)=>Math.max(0,Math.round((Number(base)||0)*
+          (1+(allForeignStatesConquered(state)?0:scaledSpecialConsortPercent(state,'wang_zhaojun',15))/100)));
       const defensePeaceBreakdown=(state,line,minister,offerSilver)=>{
           const offer=DEFENSE_PEACE_OFFERS.find(item=>item.silver===Number(offerSilver))||DEFENSE_PEACE_OFFERS[0];
           const civilBonus=Math.floor(Math.max(0,Number(minister?.civil)||0)*.35);
@@ -947,7 +1045,7 @@
       const defenseMoraleWithSkills=(state,rawMorale,vice,{abandon=false}={})=>{
           let morale=Number(rawMorale)||0;
           if(morale<0){const year=Number(state?.dynastyYear)||1;morale=Math.round(morale*(year<=5?.5:year<=10?.75:1));}
-          if(morale<0){const reduction=Math.min(80,scaledSpecialConsortPercent(state,'yu_ji',20));morale=Math.min(0,Math.round(morale*(1-reduction/100)));}
+          if(morale<0){const reduction=Math.min(80,scaledSpecialConsortPercent(state,'yu_ji',30));morale=Math.min(0,Math.round(morale*(1-reduction/100)));}
           if(morale<0&&!abandon&&vice?.specialId==='guo_ziyi')morale=Math.min(0,morale+5);
           if(morale>0&&vice?.specialId==='guo_ziyi')morale+=3;
           return morale;
@@ -1400,7 +1498,9 @@
         corruptionReductionYear: 1,
         corruptionReductionThisYear: 0,
         recruitPity: 0, // 科舉單抽與文武十連共用保底進度
-        beautyPity: 0, // 選秀與微服佳人共用：連續7次普通後，第8次保證特殊佳人
+        beautyPity: 0, // 選秀與微服佳人共用：連續6次普通後，第7次保證特殊佳人
+        acquiredSpecialConsortIds: [],
+        specialCivilFraction: 0, specialMilitaryFraction: 0,
         recruitedSpecialIds: [],
         recruitableSpecialIds: [], // 退休後已故的特殊人才，可再次進入單抽與十連招募池
         pendingRecruitDraw: null,
@@ -1429,6 +1529,7 @@
         pendingBabyNames: [], // 已出生但尚待皇帝賜名；存檔保留，不能跳過
         pendingHaremNews: [], pendingConsortCrises: [], pendingConsortIllnesses: [], palaceTruces: [],
         pendingAnnualDraft: null,
+        pendingAdventureCandidate: null,
         inventory: {},
         imperialShopYear: null,
         imperialShopStock: [],
@@ -1460,6 +1561,7 @@
         lastDisasterYear: null,
         lastForeignTributeYear: null,
         campaignVersion: CAMPAIGN_RULES_VERSION,
+        specialConsortRulesVersion: SPECIAL_CONSORT_RULES_VERSION,
         campaignProgress: {},
         campaignStats: emptyCampaignStats(),
         
@@ -1498,7 +1600,7 @@
           PROVINCES: { title: "戶部 - 疆域建設", desc: "管理大清版圖、地方建設與各省官員。\n\n● 每座城市有總督與巡撫兩個常設職位；同一官員不能同時擔任其他中央或地方官職。\n● 總督看文治，會提高地方稅收；巡撫看武力，年度結算時提高治安與軍事加成。任命消耗體力。\n● 城市建設消耗銀兩與體力，基礎增加5點發展度；范仲淹擔任該省總督時額外+1。\n● 官職空缺提示會依城市分組。點擊「前往某地任命」會直接捲到該城市、短暫標示城市卡片，並聚焦第一個空缺選單。\n● 百官統籌任命可分別決定是否重排地方總督與巡撫；地方依發展度由高至低優先配置。" },
           WAR: { title: "兵部 - 開疆拓土與多線防守", desc: "配置主將、副將與軍師，進攻敵國或抵禦入侵。中央官員可以領兵，地方任職官員不能離開駐地；同一人不能兼任軍職，多線防守時也不能跨戰線重複出戰。\n\n【敵國解鎖與成長】\n● 入侵資格門檻＝150＋王朝累計年份×40；已征服且沒有佔領大清失土的敵國不再一般入侵。每個合資格敵國各自擲骰並隨機選一個現有省份，同年可多國來犯。\n● 敵軍年份成長：第1～20年每年+5，第21～60年每年+3，第61年起每年+1。玩家軍隊、疆域發展與國庫按50%／35%／15%形成最多±15%戰力修正；只改變敵軍強度，不改變入侵意願。\n\n【聯軍與分兵】\n● 多國攻擊同一省份時，按實際戰力由高至低以100%／70%／50%／30%／其後各20%合併為一條聯軍戰線；攻擊不同省份則形成多條戰線。\n● 所有戰線必須先分配兵力與不重複將領，或明確棄守，再一次統一結算。投入兵力總和不得超過全國兵力；預備兵不參戰也不承受傷亡。\n● 城市守城加成＝發展度÷400，最高30%。每條實際防守戰線費用200兩，國庫不足時最多扣到現有銀兩；棄守免費、不擲勝率、不損兵，但省份直接失守。\n\n【戰力與勝率】\n● 將領加成＝主將武力×1.2＋副將武力×0.8＋軍師文武合計×0.5。韓信擔任軍師時權重0.65，李靖0.75。\n● 我軍總戰力＝投入兵力×（1＋將領加成÷100），再套用職位相符的技能與守城加成。基礎勝率＝我軍戰力÷（敵軍有效戰力×1.8）×100%，再加皇帝武力政策、關羽與張良加成，最高95%。\n● 主動進攻消耗銀500與基礎體力20；勝利可取得敵國舊地與戰利品。收復失土只歸還原城市，不建立重複領土。\n\n【九種戰果】\n● 先按畫面勝率判定正式勝利；勝率85以上勝利為輝煌大捷、70以上大勝、45以上普通勝利、25以上險勝，其餘為慘勝。基礎傷亡依序5%、10%、15%、20%、25%。\n● 未勝且勝率40～60時有25%成為兩軍相持，傷亡15%；防守保留省份，進攻不征服也無戰利品。其餘失敗依勝率分為普通戰敗40%、全軍潰敗45%、慘敗50%傷亡。\n● 防守民心依戰果為+10／+8／+5／+3／+1／-3／-20／-25／-30；進攻各級勝利-5、相持-5、失敗-10。第1～5王朝年只承受50%防守戰敗或棄守損失，第6～10年承受75%，第11年起完整計算。多場戰果完全累計，民心可超過100。\n\n【特殊武將技能】\n● 關羽主將勝率+5%；呂布主將最終戰力+15%；岳飛主將損兵-20%；趙雲防守副將先減少5點失敗民心損失再套前期倍率；張飛副將使敵軍有效戰力-10%；韓信軍師權重0.65；霍去病進攻主將勝利戰利品+20%；張良軍師勝率+5%。\n● 孫武軍師使敵軍有效戰力-10%；白起進攻主將使敵軍-15%；項羽主將在技能前勝率低於50%時戰力+25%；李靖軍師權重0.75；吳起副將戰力+12%。\n● 衛青進攻主將損兵-15%；徐達進攻副將使敵軍-8%；戚繼光防守主將損兵-20%；周瑜進攻軍師戰力+10%；郭子儀防守副將勝利時民心額外+3。軍職選單的★只在技能能實際觸發時顯示。" },
           HAREM: { title: "內廷 - 後宮管理", desc: "與妃嬪互動，延綿子嗣。\n\n● 後宮清單使用88×88金邊頭肩近景；點擊頭貼或姓名可查看大型全身立繪，以及位分、年齡、好感、人物背景、宮中狀態、生育能力、性格、皇嗣紀錄與特殊佳人能力。未診脈或尚未揭露的資料仍保持隱藏。\n● 妃嬪各有年齡，40歲起生育能力逐年下降；30年間總降幅平均30點、個人差異20～40點，每年扣減不固定；已診脈數值變動後必須重新請太醫診脈。\n● 70歲起有逐年提高的病危風險，御前可選太醫救治，成功救回也會永久降低生育能力。\n● 皇子、公主出生時會彈出免費賜名視窗，並顯示天生培養傾向、資質及初始文武；若同年多人出生，逐一賜名。\n● 冊封／調整位分、封號時會頒布聖旨，皇后不得重複。\n● 翻牌成功後成為孕妃，下一年生產；孕期翻牌增加好感，但不重複受孕。\n● 冷宮懷孕有20%流產風險，太醫安胎200兩可降為5%。\n● 每年有25%機率發生宮鬥，分一般／重大／致命三類。\n● 只有致命宮鬥可能直接致死；救治失敗後70%重傷、30%死亡。\n● 內廷案件簿可跨皇帝查看與重查，調查不會產生假證據。\n● 舊案每滿五年成功率減10個百分點，新線索下一次調查+20點；未破案影響相關后妃好感與後續宮鬥。\n● 翻牌未受孕不跳通知；宮鬥裁決及重大結果均由皇帝親自確認。" },
-          BEAUTIES: { title:'佳人錄・特殊后妃', desc:'選秀與微服私訪偶遇佳人共用特殊佳人池與保底。\n\n● 每次出現佳人候選時，傳奇2%、歷史8%、普通90%；連續7次普通後，第8次保證特殊佳人。候選一出現就重置保底，即使遣散或婉拒也相同。\n● 傳奇佳人為貂蟬、王昭君、西施、楊玉環；歷史佳人為甄宓、虞姬、趙飛燕、長孫皇后、孝莊、衛子夫。\n● 納入後以答應起步。已納入過的特殊佳人不會重複出現，死亡後也不會回到候選池；全部收錄後停止累積保底。\n● 本人在世、仍屬現任皇帝後宮、未入冷宮且好感至少60才啟用技能；好感60／80／100切換為50%／75%／100%，現任皇后再增加25個百分點。\n● 佳人錄顯示收錄數與現任、歷代、已故狀態。未相遇者只顯示剪影，不提前揭露技能數值。\n\n【專屬效果】\n● 貂蟬：內廷調查基礎+12點。王昭君：邦交年衰退-1、正向提升+10%。西施：微服體力-2、年度體力上限+4。楊玉環：年度民心+2、固定宮廷費+50。\n● 甄宓：親生新生皇嗣文治+8、資質+6。虞姬：防守戰敗或棄守民心損失-20%。趙飛燕：所有妃子翻牌好感額外+2、診脈體力-1。\n● 長孫皇后：上朝判定+4點、年度民心+1。孝莊：繼位忠誠損失-5。衛子夫：后妃與皇嗣宮廷費-12%。' },
+          BEAUTIES: { title:'佳人錄・特殊后妃', desc:'選秀與微服偶遇共用特殊佳人池：傳奇4%、歷史16%、普通80%。連續6次普通後，第7次保底為傳奇30%、歷史70%；任一類全部收錄後，該類機率轉給另一類。候選出現就重置保底，拒絕後仍可再相遇。\n\n● 共21位：傳奇8位、歷史13位；正式納入後永久記錄，死亡或歷代封存也不會重複取得。\n● 本人在世、仍屬現任後宮、未入冷宮且好感至少60時技能生效。好感60～79為50%、80～99為75%、100為100%；皇后另加25個百分點。\n● 佳人錄可搜尋及篩選；未取得人物僅顯示姓名與稀有度。\n\n【21位專屬技能・好感100且非皇后基準】\n'+SPECIAL_CONSORTS.map(person=>`● ${person.name}／${person.skillName}：${person.skillEffect}`).join('\n') },
           PALACE: {title:"深宮秘聞 - 宮鬥與案件",desc:"🏯 宮鬥在至少兩位可參與妃嬪時，每年25%機率觸發，最多一件。\n\n一般宮鬥：爭寵、口角、位分、流言；不直接致死。\n重大宮鬥：失竊、御膳、結黨、爭儲；可成立案件。\n致命宮鬥：毒酒、皇嗣遇險、胎動不安、深宮血案。\n\n救治失敗後70%重傷、30%死亡；胎動不安則以流產代替。\n\n內廷案件簿可重查未破案件，簡單查問50%，徹查內廷85%（銀200、體力10）；未查清不能賜死。\n\n舊案每擱置5年簡查／徹查成功率各減10點，最低10%／45%；新線索使下一次調查增加20點、最高95%。未破案件會持續留下好感與劇情影響，所有卷宗跨皇帝保存。"},
           BUREAU: { title: "宗人府 - 皇室血脈與婚姻", desc: "保存歷代皇帝、后妃、皇族成員與公主婚姻。皇位繼承優先由成年太子、皇子承繼；無成年皇子時可選擇符合資格的男性宗親。親緣不明的舊資料保留紀錄但不臆測關係。\n\n● 太子必須在世、年滿16歲、未被逐出且未曾登基；自然死亡、逐出或舊存檔資格失效時會自動撤銷太子身分。\n● 繼位者30歲以前登基健康100；31歲起每增加1歲降低1點，最低50。主動禪讓與駕崩繼位使用相同規則。\n● 婚姻紀錄分為外邦和親與國內賜婚，會保存成婚王朝年份、配偶及目前狀態；公主改名會同步更新婚姻紀錄。\n● 皇帝駕崩或繼位不會中斷公主婚姻。公主死亡時婚姻終止；國內駙馬死亡時公主守寡，均不可再嫁。\n● 已婚公主不可逐出宮廷；駙馬退休、辭官或逐出不會抹除婚姻歷史。" },
           DIPLOMACY: { title: "禮部 - 邦交、贈禮與和親", desc: "十個敵國各有獨立邦交值，初始50、範圍0～100。一般每年自然下降5；有效和親期間每年只下降2。\n\n【贈禮】\n● 每個敵國每個王朝年只能收禮一次。薄禮200兩／邦交+5，厚禮500兩／+12，國禮1,000兩／+20。\n\n【外邦和親】\n● 只有在世、未被逐出、年滿16歲且未婚的公主可以和親；有效期間該國入侵機率乘以50%。外嫁公主若已入仕，會解除全部官職並退出百官皇家書院。\n● 和親國仍會獨立判定入侵。一旦入侵即為背盟：邦交-25、婚姻保留、外交保障暫停；暫停期間再次入侵不重複扣25。\n● 背盟至少滿2個王朝年、邦交達60、國庫有500兩且該國沒有待結算戰線，才能重新議和並恢復原婚姻保障。\n● 公主死亡後保障永久終止；再次和親必須使用另一位合資格公主。\n\n【國內賜婚】\n● 成年未婚且未被逐出的公主可許配給一位非皇室在朝官員，立即忠誠+20、最高100，不花銀兩或體力。公主仍可入仕；官員離任不解除婚姻，死亡後公主守寡。" },

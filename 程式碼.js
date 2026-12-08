@@ -22,7 +22,7 @@ const QING_CAMPAIGN_HEADERS = [
   'campaignAttackLosses', 'campaignDraws', 'campaignDefenseWins',
   'campaignFrontLosses', 'campaignCasualties', 'dynastyWinYears'
 ];
-const QING_HEADERS = [...QING_BASE_HEADERS, ...QING_CAMPAIGN_HEADERS];
+const QING_HEADERS = [...QING_BASE_HEADERS, ...QING_CAMPAIGN_HEADERS, 'specialConsortRulesVersion'];
 const QING_CHALLENGE_PERFORMANCE_HEADERS = [
   'challengeProgress', 'challengeMaxPopulation', 'challengeMaxArmy',
   'challengeMaxStability', 'challengeMaxTechCount'
@@ -30,7 +30,7 @@ const QING_CHALLENGE_PERFORMANCE_HEADERS = [
 // 挑戰榜既有欄位必須留在原本位置；治績欄只追加在既有戰役欄右側。
 const QING_CHALLENGE_HEADERS = [
   ...QING_BASE_HEADERS, 'challengePoints', 'challengeTier', 'challengeConfig',
-  ...QING_CAMPAIGN_HEADERS, ...QING_CHALLENGE_PERFORMANCE_HEADERS
+  ...QING_CAMPAIGN_HEADERS, ...QING_CHALLENGE_PERFORMANCE_HEADERS, 'specialConsortRulesVersion'
 ];
 const QING_CHALLENGE_POINTS = {
   recruitment:[1,2,3], income:[1,2,3], playerPower:[2,4,6], enemyPower:[2,4,6],
@@ -173,6 +173,7 @@ function campaignRulesVersion_(record, requestedVersion) {
 
 function normalizeCampaignRecord_(record) {
   record.campaignRulesVersion=campaignRulesVersion_(record,record.campaignRulesVersion);
+  record.specialConsortRulesVersion=Number(record.specialConsortRulesVersion)===1?1:0;
   if(record.campaignRulesVersion===0){
     record.campaignCompletedStages=0;
     record.campaignAttackWins=0;
@@ -250,6 +251,7 @@ function normalizeScore_(input) {
   const winYears = gameWon && requestedWinYears > 0 ? requestedWinYears : 0;
   const avatar = normalizeLeaderboardAvatar_(input.avatarKind, input.avatarValue);
   const campaignRulesVersion = campaignRulesVersion_({gameId,dynastyId},input.campaignRulesVersion);
+  const specialConsortRulesVersion=Number(input.specialConsortRulesVersion)===1?1:0;
   return stripRoyalChildMinister_(normalizeCampaignRecord_({
     gameId,
     name: safeText_(input.name || '無名氏', 30),
@@ -270,6 +272,7 @@ function normalizeScore_(input) {
     avatarKind: avatar.avatarKind,
     avatarValue: avatar.avatarValue,
     campaignRulesVersion,
+    specialConsortRulesVersion,
     campaignCompletedStages: safeNumber_(input.campaignCompletedStages, 25),
     campaignAttackWins: safeNumber_(input.campaignAttackWins, 1000000),
     campaignAttackLosses: safeNumber_(input.campaignAttackLosses, 1000000),
@@ -360,7 +363,8 @@ function normalizeChallengeScore_(input) {
 
 function challengeRowToObject_(row) {
   const baseWidth=QING_BASE_HEADERS.length,campaignStart=baseWidth+3;
-  const standardRow=[...row.slice(0,baseWidth),...row.slice(campaignStart,campaignStart+QING_CAMPAIGN_HEADERS.length)];
+  const standardRow=[...row.slice(0,baseWidth),...row.slice(campaignStart,campaignStart+QING_CAMPAIGN_HEADERS.length),
+    row[QING_CHALLENGE_HEADERS.length-1]];
   const record=rowToObject_(standardRow);
   record.challengePoints=safeNumber_(row[baseWidth],27);
   record.challengeTier=safeText_(row[baseWidth+1]||challengeTier_(record.challengePoints),10);
@@ -378,7 +382,7 @@ function challengeScoreToRow_(record) {
     ...QING_BASE_HEADERS.map(key=>record[key]),
     record.challengePoints,record.challengeTier,JSON.stringify(record.challengeConfig),
     ...QING_CAMPAIGN_HEADERS.map(key=>record[key]),
-    ...QING_CHALLENGE_PERFORMANCE_HEADERS.map(key=>record[key])
+    ...QING_CHALLENGE_PERFORMANCE_HEADERS.map(key=>record[key]),record.specialConsortRulesVersion
   ];
 }
 
@@ -399,6 +403,7 @@ function rowToObject_(row) {
   o.avatarKind = String(o.avatarKind || '');
   o.avatarValue = String(o.avatarValue || '');
   o.campaignRulesVersion = campaignRulesVersion_(o,o.campaignRulesVersion);
+  o.specialConsortRulesVersion=Number(o.specialConsortRulesVersion)===1?1:0;
   o.campaignCompletedStages = safeNumber_(o.campaignCompletedStages, 25);
   o.campaignAttackWins = safeNumber_(o.campaignAttackWins, 1000000);
   o.campaignAttackLosses = safeNumber_(o.campaignAttackLosses, 1000000);
@@ -508,7 +513,7 @@ function collapseLeaderboardRecords_(records) {
   const byKey=new Map();
   (records||[]).forEach(record=>{
     const normalized=normalizeCampaignRecord_({...record});
-    const key=`${normalized.campaignRulesVersion}:${normalized.gameId}`;
+    const key=leaderboardRecordKey_(normalized);
     const previous=byKey.get(key);
     if(!previous){byKey.set(key,normalized);return;}
     byKey.set(key,mergeComparableLeaderboardRecords_(previous,normalized));
@@ -517,7 +522,7 @@ function collapseLeaderboardRecords_(records) {
 }
 
 function leaderboardRecordKey_(record) {
-  return `${Number(record&&record.campaignRulesVersion)===0?0:1}:${String(record&&record.gameId||'')}`;
+  return `${Number(record&&record.campaignRulesVersion)===0?0:1}:${Number(record&&record.specialConsortRulesVersion)===1?1:0}:${String(record&&record.gameId||'')}`;
 }
 
 function challengeLeaderboardKeys_() {
@@ -527,10 +532,10 @@ function challengeLeaderboardKeys_() {
     .map(challengeRowToObject_).filter(record=>record.gameId).map(leaderboardRecordKey_));
 }
 
-function removeStandardLeaderboardRecord_(gameId,rulesVersion) {
+function removeStandardLeaderboardRecord_(gameId,rulesVersion,consortVersion) {
   const sheet=getLeaderboardSheet_(),last=sheet.getLastRow();
   if(last<=1)return 0;
-  const target=`${Number(rulesVersion)===0?0:1}:${String(gameId||'')}`;
+  const target=`${Number(rulesVersion)===0?0:1}:${Number(consortVersion)===1?1:0}:${String(gameId||'')}`;
   const rows=sheet.getRange(2,1,last-1,QING_HEADERS.length).getValues();
   const indexes=[];
   rows.forEach((row,index)=>{if(leaderboardRecordKey_(rowToObject_(row))===target)indexes.push(index);});
@@ -559,7 +564,7 @@ function submitLeaderboardScore(input) {
       rows=sheet.getRange(2,1,last-1,QING_HEADERS.length).getValues();
       rows.forEach((row,index)=>{
         const record=rowToObject_(row);
-        if(String(record.gameId)===incoming.gameId&&record.campaignRulesVersion===incoming.campaignRulesVersion)matchingIndexes.push(index);
+        if(leaderboardRecordKey_(record)===leaderboardRecordKey_(incoming))matchingIndexes.push(index);
       });
     }
     if (matchingIndexes.length) {
@@ -591,7 +596,7 @@ function submitChallengeLeaderboardScore_(input) {
       rows=sheet.getRange(2,1,last-1,QING_CHALLENGE_HEADERS.length).getValues();
       rows.forEach((row,index)=>{
         const record=challengeRowToObject_(row);
-        if(String(record.gameId)===incoming.gameId&&record.campaignRulesVersion===incoming.campaignRulesVersion)matchingIndexes.push(index);
+        if(leaderboardRecordKey_(record)===leaderboardRecordKey_(incoming))matchingIndexes.push(index);
       });
     }
     if(matchingIndexes.length){
@@ -606,7 +611,7 @@ function submitChallengeLeaderboardScore_(input) {
       sheet.getRange(matchingIndexes[0]+2,1,1,QING_CHALLENGE_HEADERS.length).setValues([challengeScoreToRow_(merged)]);
       matchingIndexes.slice(1).sort((a,b)=>b-a).forEach(index=>sheet.deleteRow(index+2));
     }else sheet.appendRow(challengeScoreToRow_(incoming));
-    const removedStandardRecords=removeStandardLeaderboardRecord_(incoming.gameId,incoming.campaignRulesVersion);
+    const removedStandardRecords=removeStandardLeaderboardRecord_(incoming.gameId,incoming.campaignRulesVersion,incoming.specialConsortRulesVersion);
     SpreadsheetApp.flush();return {ok:true,updated:true,removedStandardRecords};
   }catch(error){
     console.error('submitChallengeLeaderboardScore_: '+error);
@@ -618,7 +623,8 @@ function submitChallengeLeaderboardScore_(input) {
 function getLeaderboard(playerGameId) {
   const gameMode=arguments.length>1?arguments[1]:'standard';
   const rulesVersion=Number(arguments.length>2?arguments[2]:1)===0?0:1;
-  if(gameMode==='challenge')return getChallengeLeaderboard_(playerGameId,rulesVersion);
+  const consortVersion=Number(arguments.length>3?arguments[3]:0)===1?1:0;
+  if(gameMode==='challenge')return getChallengeLeaderboard_(playerGameId,rulesVersion,consortVersion);
   try {
     const sheet = getLeaderboardSheet_();
     const last = sheet.getLastRow();
@@ -626,7 +632,8 @@ function getLeaderboard(playerGameId) {
     const values = sheet.getRange(2, 1, last - 1, QING_HEADERS.length).getValues();
     const challengeKeys=challengeLeaderboardKeys_();
     const all = collapseLeaderboardRecords_(values.map(rowToObject_)).filter(record =>
-      record.gameId&&record.campaignRulesVersion===rulesVersion&&!challengeKeys.has(leaderboardRecordKey_(record)));
+      record.gameId&&record.campaignRulesVersion===rulesVersion&&record.specialConsortRulesVersion===consortVersion&&
+      !challengeKeys.has(leaderboardRecordKey_(record)));
     const worldYears = record => record.campaignRulesVersion===1
       ? (record.dynastyWinYears>0?record.dynastyWinYears:9999)
       : (record.winYears > 0 ? record.winYears : (record.years || 9999));
@@ -663,13 +670,14 @@ function getLeaderboard(playerGameId) {
   }
 }
 
-function getChallengeLeaderboard_(playerGameId,requestedRulesVersion) {
+function getChallengeLeaderboard_(playerGameId,requestedRulesVersion,requestedConsortVersion=0) {
   try{
     const sheet=getChallengeLeaderboardSheet_(),last=sheet.getLastRow();
     if(last<=1)return {ok:true,data:[],mine:{}};
     const values=sheet.getRange(2,1,last-1,QING_CHALLENGE_HEADERS.length).getValues();
     const rulesVersion=Number(requestedRulesVersion)===0?0:1;
-    const all=collapseLeaderboardRecords_(values.map(challengeRowToObject_)).filter(record=>record.gameId&&record.campaignRulesVersion===rulesVersion).map(withChallengePerformance_);
+    const all=collapseLeaderboardRecords_(values.map(challengeRowToObject_)).filter(record=>record.gameId&&
+      record.campaignRulesVersion===rulesVersion&&record.specialConsortRulesVersion===requestedConsortVersion).map(withChallengePerformance_);
     const pointsTie=(a,b)=>(b.challengePoints||0)-(a.challengePoints||0)||a.timestamp-b.timestamp;
     const worldYears=record=>record.campaignRulesVersion===1
       ?(record.dynastyWinYears>0?record.dynastyWinYears:9999)
@@ -706,13 +714,14 @@ function getLeaderboardAvatar(gameId) {
     if(!/^run_[A-Za-z0-9_-]{1,80}$/.test(id))throw new Error('遊戲編號格式錯誤');
     const mode=arguments.length>1?arguments[1]:'standard';
     const rulesVersion=Number(arguments.length>2?arguments[2]:1)===0?0:1;
+    const consortVersion=Number(arguments.length>3?arguments[3]:0)===1?1:0;
     const sheet=mode==='challenge'?getChallengeLeaderboardSheet_():getLeaderboardSheet_(),last=sheet.getLastRow();
     if(last<=1)return {ok:false,error:'找不到排行榜紀錄'};
     const width=mode==='challenge'?QING_CHALLENGE_HEADERS.length:QING_HEADERS.length;
     const rows=sheet.getRange(2,1,last-1,width).getValues();
     const index=rows.findIndex(values=>{
       const record=mode==='challenge'?challengeRowToObject_(values):rowToObject_(values);
-      return String(record.gameId)===id&&record.campaignRulesVersion===rulesVersion;
+      return String(record.gameId)===id&&record.campaignRulesVersion===rulesVersion&&record.specialConsortRulesVersion===consortVersion;
     });
     if(index<0)return {ok:false,error:'找不到排行榜紀錄'};
     const row=mode==='challenge'?challengeRowToObject_(sheet.getRange(index+2,1,1,QING_CHALLENGE_HEADERS.length).getValues()[0]):rowToObject_(sheet.getRange(index+2,1,1,QING_HEADERS.length).getValues()[0]);
@@ -742,7 +751,7 @@ function importExistingLeaderboardScores(records) {
     const sheet = getLeaderboardSheet_();
     const last = sheet.getLastRow();
     const current = last > 1 ? sheet.getRange(2, 1, last - 1, QING_HEADERS.length).getValues() : [];
-    const keyOf=record=>`${record.campaignRulesVersion}:${record.gameId}`;
+    const keyOf=leaderboardRecordKey_;
     const byId = new Map();
     current.forEach((row, i) => byId.set(keyOf(rowToObject_(row)), i));
     let added = 0, updated = 0, skipped = rejectedChallengeRecords;

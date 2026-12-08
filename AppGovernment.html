@@ -9,12 +9,8 @@
             const selectedEventTechnology=eventTechnologyEffect?courtTechnologyTarget(gameState,eventTechnologyEffect.techGroup,instance?.techId):null;
             const diplomacyTargets=event?.category==='diplomacy'?courtDiplomacyTargets(gameState):[];
             const selectedDiplomacyTarget=diplomacyTargets.find(enemy=>enemy.id===instance?.targetEnemyId);
-            const energyCost=val(10);
-            const optionCost=option=>{
-                if(option.populationCost)return Math.round(option.populationCost[0]+(Number(instance?.affectedPopulationWan)||Number(annual.baseline?.population)||0)*option.populationCost[1]);
-                if(option.effect?.dynamicCost)return Math.round(option.effect.dynamicCost.base+Number(annual.baseline?.revenue||0)*option.effect.dynamicCost.rate);
-                return Number(option.cost)||0;
-            };
+            const energyCost=val(specialConsortReducedCost(gameState,10,[['diao_chan',30],['zhangsun',20]]));
+            const optionCost=option=>courtOptionCost(gameState,annual,instance,option,event);
             const optionDisabled=option=>{
                 if(event?.category==='diplomacy'&&!selectedDiplomacyTarget)return '請先選擇仍符合條件的外交目標';
                 const cost=optionCost(option);
@@ -153,6 +149,7 @@
             const trainingNextCourses=gameState.ministerTrainingNextCourses||{};
             const trainingIds = Object.keys(trainingRoster);
             const trainingCount = trainingIds.length;
+            const trainingCapacity=ministerTrainingCapacity(gameState);
             const savedBulkScope={primeMinister:true,revenueMinister:true,warMinister:true,provinceGovernor:true,provinceMagistrate:true,...(gameState.bulkAppointmentScope||{})};
             const autoIdleIdSet=new Set((gameState.autoAppointmentIdleIds||[]).map(String));
             const originalMinisterOrder=new Map((gameState.ministers||[]).map((m,index)=>[String(m.id),index]));
@@ -170,8 +167,8 @@
             });
             const toggleMinisterTraining = (minister, checked) => {
                 const id=String(minister.id);
-                if (checked && !trainingRoster[id] && trainingCount >= MINISTER_TRAINING_LIMIT) {
-                    showMessage(`皇家書院最多同時訓練${MINISTER_TRAINING_LIMIT}名官員`, 'error');
+                if (checked && !trainingRoster[id] && trainingCount >= trainingCapacity) {
+                    showMessage(`皇家書院最多同時訓練${trainingCapacity}名官員`, 'error');
                     return;
                 }
                 if (checked && inferMinisterAge(minister,gameState) < 16) {
@@ -425,13 +422,13 @@
               </>}
 
               {ministerTab==='ACADEMY'&&<div className="mb-4 bg-indigo-50 border border-indigo-300 rounded-lg p-3 shadow-sm">
-                  <div className="flex flex-wrap justify-between items-center gap-2"><h3 className="font-bold text-indigo-950">🏫 皇家書院・百官年度訓練</h3><span className={`text-xs font-bold px-2 py-1 rounded ${trainingCount>=MINISTER_TRAINING_LIMIT?'bg-amber-200 text-amber-900':'bg-indigo-100 text-indigo-900'}`}>訓練名額 {trainingCount}/{MINISTER_TRAINING_LIMIT}</span></div>
-                  <p className="text-xs text-indigo-900 mt-2">16歲以上官員最多10名。課程免費更換，下學年生效；學費逐人收取，國庫不足者暫停學習、保留名額。</p>
+                  <div className="flex flex-wrap justify-between items-center gap-2"><h3 className="font-bold text-indigo-950">🏫 皇家書院・百官年度訓練</h3><span className={`text-xs font-bold px-2 py-1 rounded ${trainingCount>=trainingCapacity?'bg-amber-200 text-amber-900':'bg-indigo-100 text-indigo-900'}`}>訓練名額 {trainingCount}/{trainingCapacity}</span></div>
+                  <p className="text-xs text-indigo-900 mt-2">16歲以上官員最多{trainingCapacity}名。課程免費更換，下學年生效；學費逐人收取，國庫不足者暫停學習、保留名額。{trainingCount>trainingCapacity&&` 蔡文姬技能失效，依原入學順序暫停超額的${trainingCount-trainingCapacity}名官員。`}</p>
                   <div className="mt-3 rounded border border-indigo-200 bg-white p-2 text-sm"><b className="text-indigo-950">目前在學（{trainingCount}人）：</b>{trainingIds.length?trainingIds.map(id=>(gameState.ministers||[]).find(m=>String(m.id)===id)?.name||'已離任').join('、'):'尚無官員入學'}</div>
                   <div className="mt-3 flex flex-wrap gap-2"><input aria-label="搜尋書院官員" value={academyMinisterSearch} onChange={event=>setAcademyMinisterSearch(event.target.value)} placeholder="搜尋官員姓名" className="min-w-0 flex-1 rounded border p-2 text-sm"/><select aria-label="篩選書院名冊" value={academyMinisterFilter} onChange={event=>setAcademyMinisterFilter(event.target.value)} className="rounded border p-2 text-sm"><option value="all">全部官員</option><option value="enrolled">在學</option><option value="available">未入學</option><option value="civil">文治天賦</option><option value="military">武力天賦</option><option value="balanced">均衡天賦</option></select><select aria-label="官員書院排序" value={academyMinisterSort} onChange={event=>setAcademyMinisterSort(event.target.value)} className="rounded border p-2 text-sm"><option value="default">原始順序</option><option value="civil">文治高至低</option><option value="military">武力高至低</option><option value="aptitude">資質高至低</option><option value="age">年齡高至低</option></select></div>
                   <div className="mt-3 overflow-x-auto rounded border border-indigo-200 bg-white"><table className="w-full min-w-[940px] text-sm"><thead className="bg-indigo-100 text-indigo-950"><tr><th className="p-2 text-left">官員／官職</th><th className="p-2">年齡</th><th className="p-2">文治</th><th className="p-2">武力</th><th className="p-2">資質／天賦</th><th className="p-2">學籍</th><th className="p-2">下學年課程</th><th className="p-2">預估成長</th><th className="p-2">操作</th></tr></thead><tbody>{academyMinisters.map(m=>{
                       const id=String(m.id),selected=!!trainingRoster[id],course=trainingNextCourses[id]||trainingRoster[id]||ministerEducationTalent(m),growth=getAcademyCourseGrowth(gameState,course,true,m);
-                      return <tr key={id} className="border-t align-top hover:bg-indigo-50"><td className="p-2 whitespace-nowrap"><b>{m.name}</b><small className="block text-stone-600">{getMinisterJobInfo(m).title}</small></td><td className="p-2 text-center">{inferMinisterAge(m,gameState)}</td><td className="p-2 text-center text-blue-800">{Math.round(Number(m.civil)||0)}</td><td className="p-2 text-center text-red-800">{Math.round(Number(m.military)||0)}</td><td className="p-2 text-center">{Math.round(Number(m.aptitude)||0)}<small className="block">{CHILD_TALENTS[ministerEducationTalent(m)].name}</small></td><td className="p-2 text-center"><label className="inline-flex items-center gap-1 whitespace-nowrap"><input type="checkbox" checked={selected} disabled={!selected&&trainingCount>=MINISTER_TRAINING_LIMIT} onChange={event=>toggleMinisterTraining(m,event.target.checked)}/>{selected?'在學':'入學'}</label>{selected&&<small className="block text-stone-600">學費 {academyTuition(m,true)}兩</small>}</td><td className="p-2"><select aria-label={`${m.name}下學年課程`} value={course} disabled={!selected} onChange={event=>changeMinisterTrainingCourse(id,event.target.value)} className="w-full rounded border bg-white p-1 disabled:opacity-50">{Object.entries(MINISTER_TRAINING_COURSES).map(([key,item])=><option key={key} value={key}>{item.name}</option>)}</select>{selected&&<small className="block text-stone-600">目前：{MINISTER_TRAINING_COURSES[trainingRoster[id]]?.name}</small>}</td><td className="p-2 text-center whitespace-nowrap">{selected?`文+${growth.civil.toFixed(1)}／武+${growth.military.toFixed(1)}`:'—'}</td><td className="p-2 whitespace-nowrap"><button disabled={gameState.treasury<ministerManualCost(m)||gameState.energy<val(5)} onClick={()=>handleMinisterStudy(m,'1')} className="rounded bg-blue-800 px-2 py-1 text-xs text-white disabled:opacity-40">進修1次</button><details className="mt-1"><summary className="cursor-pointer text-xs text-indigo-800">更多操作與計算</summary><div className="mt-1 max-w-xs whitespace-normal text-xs leading-5 text-stone-700">下次進修銀 {ministerManualCost(m).toLocaleString()}、體力 {val(5)}；本年 {ministerManualCount(m)} 次，文武各+1～8（期望+{getMinisterStudyTier(m).expectedGain.toFixed(1)}）。{selected&&<>資質 ×{academyAptitudeMultiplier(m).toFixed(2)}、適性 ×{academyTalentMultiplier(m,course).toFixed(2)}、高能力文 ×{academyDecayMultiplier(Number(m.civil)||0)}／武 ×{academyDecayMultiplier(Number(m.military)||0)}{(gameState.unlockedTechs||[]).includes('modern_academy')?'、科技 ×1.2':''}。</>}5次費用至少 {Array.from({length:5},(_,index)=>manualAcademyCost(m,true,ministerManualCount(m)+index+1)).reduce((sum,cost)=>sum+cost,0).toLocaleString()}兩、體力 {val(5)*5}。<div className="mt-1 flex gap-1">{[['5','進修5次'],['max','最大']].map(([amount,label])=><button key={amount} disabled={gameState.treasury<ministerManualCost(m)||gameState.energy<val(5)} onClick={()=>handleMinisterStudy(m,amount)} className="rounded bg-blue-800 px-2 py-1 text-white disabled:opacity-40">{label}</button>)}</div></div></details></td></tr>;
+                      return <tr key={id} className="border-t align-top hover:bg-indigo-50"><td className="p-2 whitespace-nowrap"><b>{m.name}</b><small className="block text-stone-600">{getMinisterJobInfo(m).title}</small></td><td className="p-2 text-center">{inferMinisterAge(m,gameState)}</td><td className="p-2 text-center text-blue-800">{Math.round(Number(m.civil)||0)}</td><td className="p-2 text-center text-red-800">{Math.round(Number(m.military)||0)}</td><td className="p-2 text-center">{Math.round(Number(m.aptitude)||0)}<small className="block">{CHILD_TALENTS[ministerEducationTalent(m)].name}</small></td><td className="p-2 text-center"><label className="inline-flex items-center gap-1 whitespace-nowrap"><input type="checkbox" checked={selected} disabled={!selected&&trainingCount>=trainingCapacity} onChange={event=>toggleMinisterTraining(m,event.target.checked)}/>{selected?'在學':'入學'}</label>{selected&&<small className="block text-stone-600">學費 {academyTuition(m,true)}兩</small>}</td><td className="p-2"><select aria-label={`${m.name}下學年課程`} value={course} disabled={!selected} onChange={event=>changeMinisterTrainingCourse(id,event.target.value)} className="w-full rounded border bg-white p-1 disabled:opacity-50">{Object.entries(MINISTER_TRAINING_COURSES).map(([key,item])=><option key={key} value={key}>{item.name}</option>)}</select>{selected&&<small className="block text-stone-600">目前：{MINISTER_TRAINING_COURSES[trainingRoster[id]]?.name}</small>}</td><td className="p-2 text-center whitespace-nowrap">{selected?`文+${growth.civil.toFixed(1)}／武+${growth.military.toFixed(1)}`:'—'}</td><td className="p-2 whitespace-nowrap"><button disabled={gameState.treasury<ministerManualCost(m)||gameState.energy<val(5)} onClick={()=>handleMinisterStudy(m,'1')} className="rounded bg-blue-800 px-2 py-1 text-xs text-white disabled:opacity-40">進修1次</button><details className="mt-1"><summary className="cursor-pointer text-xs text-indigo-800">更多操作與計算</summary><div className="mt-1 max-w-xs whitespace-normal text-xs leading-5 text-stone-700">下次進修銀 {ministerManualCost(m).toLocaleString()}、體力 {val(5)}；本年 {ministerManualCount(m)} 次，文武各+1～8（期望+{getMinisterStudyTier(m).expectedGain.toFixed(1)}）。{selected&&<>資質 ×{academyAptitudeMultiplier(m).toFixed(2)}、適性 ×{academyTalentMultiplier(m,course).toFixed(2)}、高能力文 ×{academyDecayMultiplier(Number(m.civil)||0)}／武 ×{academyDecayMultiplier(Number(m.military)||0)}{(gameState.unlockedTechs||[]).includes('modern_academy')?'、科技 ×1.2':''}。</>}5次費用至少 {Array.from({length:5},(_,index)=>manualAcademyCost(m,true,ministerManualCount(m)+index+1)).reduce((sum,cost)=>sum+cost,0).toLocaleString()}兩、體力 {val(5)*5}。<div className="mt-1 flex gap-1">{[['5','進修5次'],['max','最大']].map(([amount,label])=><button key={amount} disabled={gameState.treasury<ministerManualCost(m)||gameState.energy<val(5)} onClick={()=>handleMinisterStudy(m,amount)} className="rounded bg-blue-800 px-2 py-1 text-white disabled:opacity-40">{label}</button>)}</div></div></details></td></tr>;
                   })}</tbody></table>{!academyMinisters.length&&<p className="p-4 text-center text-stone-500">沒有符合條件的官員。</p>}</div>
                   <p className="mt-2 text-xs text-stone-600">手機可左右滑動表格；勾選入學並選擇下學年課程，更多計算與進修操作可逐列展開。</p>
               </div>}
@@ -482,7 +479,7 @@
             const qualityBonus=Math.min(5,Math.floor((Number(pm.civil)||0)/20));
 
             for(let i=0;i<10;i++){
-                const draw=drawRecruitCandidate({pity,owned,usedInBatch,usedNames,qualityBonus,idPrefix:'recruit_candidate'});
+                const draw=drawRecruitCandidate({pity,owned,usedInBatch,usedNames,qualityBonus,idPrefix:'recruit_candidate',skillState:gameState});
                 pity=draw.pity;
                 candidates.push(draw.candidate);
             }
@@ -591,7 +588,8 @@
             const hasBaoZheng=hasCentralSpecial(gameState,'bao_zheng');
             const decay=Math.floor(oldYears/5)*5*(hasBaoZheng?0.5:1);
             const base=mode==='full'?70:mode==='group'?60:45;
-            const chance=Math.max(mode==='full'?45:10,Math.min(95,base-decay+(hasDiRenjie?10:0)+(hasInspection?10:0)));
+            const chance=Math.max(mode==='full'?45:10,Math.min(95,base-decay+(hasDiRenjie?10:0)+(hasInspection?10:0)+
+                scaledSpecialConsortPercent(gameState,'diao_chan',15)));
             const investigationRoll=Math.random()*100;
             const projectedGain=mode==='full'?2:1,baoReward=hasBaoZheng&&!target.isFalseAccusation&&!target.baoZhengStabilityAwarded&&investigationRoll<chance&&((Number(target.evidenceScore)||0)+projectedGain>=2);
             watchInvestigationOutcome(`case:${caseId}`,state=>{
@@ -774,8 +772,8 @@
             const oldYears=selected?Math.max(0,Number(gameState.dynastyYear||gameState.year)-Number(selected.dynastyYear||gameState.dynastyYear||gameState.year)):0;
             const hasBaoZheng=hasCentralSpecial(gameState,'bao_zheng');
             const decay=Math.floor(oldYears/5)*5*(hasBaoZheng?0.5:1);
-            const simpleChance=Math.max(10,Math.min(95,45-decay+(hasDiRenjie?10:0)+(hasInspection?10:0)));
-            const fullChance=Math.max(45,Math.min(95,70-decay+(hasDiRenjie?10:0)+(hasInspection?10:0)));
+            const simpleChance=Math.max(10,Math.min(95,45-decay+(hasDiRenjie?10:0)+(hasInspection?10:0)+scaledSpecialConsortPercent(gameState,'diao_chan',15)));
+            const fullChance=Math.max(45,Math.min(95,70-decay+(hasDiRenjie?10:0)+(hasInspection?10:0)+scaledSpecialConsortPercent(gameState,'diao_chan',15)));
             return <div className="h-full bg-stone-100 flex flex-col overflow-hidden relative"><ResourceBar/><div className="p-4 flex-1 overflow-y-auto">
                 <button onClick={()=>setCurrentView('THRONE')} className="screen-page-return font-bold mb-4 text-stone-800">← 返回朝堂</button>
                 <h2 className="text-2xl text-center font-serif text-red-950 mb-2">軍機處・密查貪官</h2>
