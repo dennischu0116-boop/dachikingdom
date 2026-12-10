@@ -1,6 +1,6 @@
       const PREFERENCES_KEY = 'qing_player_preferences_v1';
       const DEFAULT_PREFERENCES = Object.freeze({
-          theme:'paper', textScale:100, layout:'auto', motion:'system',
+          theme:'paper', textScale:100, layout:'auto', motion:'system', cityImageSize:'large',
           muted:true, music:true, effects:true, musicVolume:30, effectsVolume:45,
           report:'popup', school:'popup', rescueGroups:{}, rescuePeople:{}
       });
@@ -14,6 +14,7 @@
               theme:['paper','dark','system'].includes(input.theme)?input.theme:'paper',
               textScale:[100,115,130].includes(input.textScale)?input.textScale:100,
               layout:input.layout==='single'?'single':'auto', motion:input.motion==='reduced'?'reduced':'system',
+              cityImageSize:['large','medium','small','none'].includes(input.cityImageSize)?input.cityImageSize:'large',
               muted:input.muted!==false, music:input.music!==false, effects:input.effects!==false,
               musicVolume:preferenceVolume(input.musicVolume,30),effectsVolume:preferenceVolume(input.effectsVolume,45),
               report:noticeMode(input.report),school:noticeMode(input.school),
@@ -302,6 +303,7 @@
                   <PreferenceSelect label="外觀" value={preferences.theme} options={[[ 'paper','宣紙淺色'],['dark','宮廷深色'],['system','跟隨系統']]} onChange={theme=>setPreferences({theme})}/>
                   <PreferenceSelect label="文字大小" value={preferences.textScale} options={[[100,'標準 100%'],[115,'放大 115%'],[130,'特大 130%']]} onChange={value=>setPreferences({textScale:Number(value)})}/>
                   <PreferenceSelect label="朝堂版面" value={preferences.layout} options={[[ 'auto','自動排列'],['single','單欄閱讀']]} onChange={layout=>setPreferences({layout})}/>
+                  <PreferenceSelect label="地方圖片大小" value={preferences.cityImageSize} options={[[ 'large','大'],['medium','中'],['small','小'],['none','無']]} onChange={cityImageSize=>setPreferences({cityImageSize})}/>
                   <PreferenceSelect label="動態效果" value={preferences.motion} options={[[ 'system','跟隨系統'],['reduced','減少動態效果']]} onChange={motion=>setPreferences({motion})}/>
               </fieldset>
               <fieldset className="rounded-lg border border-stone-300 p-3 space-y-2">

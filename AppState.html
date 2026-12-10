@@ -287,6 +287,7 @@
         const [leaderboardMode,setLeaderboardMode]=useState(initialSave?.gameState?.gameMode==='challenge'?'challenge':'standard');
         const [leaderboardRulesVersion,setLeaderboardRulesVersion]=useState(CAMPAIGN_RULES_VERSION);
         const [leaderboardConsortRulesVersion,setLeaderboardConsortRulesVersion]=useState(SPECIAL_CONSORT_RULES_VERSION);
+        const [leaderboardRegionalWarVersion,setLeaderboardRegionalWarVersion]=useState(2);
         const [leaderboardData, setLeaderboardData] = useState([]);
         const [leaderboardMine, setLeaderboardMine] = useState({});
         const [leaderboardTab, setLeaderboardTab] = useState('WORLD'); 
@@ -1250,15 +1251,17 @@
 
         // 世界排行榜：透過 Apps Script 伺服器存取 Google Sheets。
         const loadLeaderboard = (requestedMode = leaderboardMode, requestedRulesVersion = leaderboardRulesVersion,
-            requestedConsortVersion=leaderboardConsortRulesVersion, existingRequestId = null) => {
+            requestedConsortVersion=leaderboardConsortRulesVersion, requestedRegionalVersion=leaderboardRegionalWarVersion, existingRequestId = null) => {
             const mode=requestedMode==='challenge'?'challenge':'standard';
             const rulesVersion=Number(requestedRulesVersion)===0?0:CAMPAIGN_RULES_VERSION;
             const consortVersion=Number(requestedConsortVersion)===0?0:SPECIAL_CONSORT_RULES_VERSION;
+            const regionalVersion=Number(requestedRegionalVersion)===0?0:2;
             const requestId=existingRequestId??++leaderboardRequestRef.current;
             if(requestId!==leaderboardRequestRef.current)return;
             setLeaderboardMode(mode);
             setLeaderboardRulesVersion(rulesVersion);
             setLeaderboardConsortRulesVersion(consortVersion);
+            setLeaderboardRegionalWarVersion(regionalVersion);
             setShowLeaderboard(true);
             setIsLeaderboardLoading(true);
             setLeaderboardError('');
@@ -1288,31 +1291,34 @@
                     setLeaderboardError(error?.message || String(error));
                     setIsLeaderboardLoading(false);
                 })
-                .getLeaderboard(gameState.gameId || '',mode,rulesVersion,consortVersion,Number(gameState.regionalWarVersion)===2?2:0);
+                .getLeaderboard(gameState.gameId || '',mode,rulesVersion,consortVersion,regionalVersion);
         };
         const fetchLeaderboard = (requestedMode = leaderboardMode, requestedRulesVersion = leaderboardRulesVersion,
-            requestedConsortVersion=leaderboardConsortRulesVersion) => {
+            requestedConsortVersion=leaderboardConsortRulesVersion, requestedRegionalVersion=leaderboardRegionalWarVersion) => {
             const mode=requestedMode==='challenge'?'challenge':'standard';
             const rulesVersion=Number(requestedRulesVersion)===0?0:CAMPAIGN_RULES_VERSION;
             const consortVersion=Number(requestedConsortVersion)===0?0:SPECIAL_CONSORT_RULES_VERSION;
+            const regionalVersion=Number(requestedRegionalVersion)===0?0:2;
             const requestId=++leaderboardRequestRef.current;
             setLeaderboardMode(mode);
             setLeaderboardRulesVersion(rulesVersion);
             setLeaderboardConsortRulesVersion(consortVersion);
+            setLeaderboardRegionalWarVersion(regionalVersion);
             setLeaderboardExpandedId(null);
             setShowLeaderboard(true);
             setIsLeaderboardLoading(true);
             setLeaderboardError('');
             if (isGameStarted && gameState.gameId && (gameState.gameMode==='challenge'?'challenge':'standard')===mode &&
+                (Number(gameState.regionalWarVersion)===2?2:0)===regionalVersion &&
                 typeof google !== 'undefined' && google.script?.run) {
-                submitScore(gameState, true,()=>{if(requestId===leaderboardRequestRef.current)loadLeaderboard(mode,rulesVersion,consortVersion,requestId);});
+                submitScore(gameState, true,()=>{if(requestId===leaderboardRequestRef.current)loadLeaderboard(mode,rulesVersion,consortVersion,regionalVersion,requestId);});
                 return;
             }
-            loadLeaderboard(mode,rulesVersion,consortVersion,requestId);
+            loadLeaderboard(mode,rulesVersion,consortVersion,regionalVersion,requestId);
         };
         const toggleLeaderboardDetails=entry=>{
             const id=String(entry?.gameId||'');
-            const cacheKey=`${leaderboardMode}:${leaderboardRulesVersion}:${leaderboardConsortRulesVersion}:${id}`;
+            const cacheKey=`${leaderboardMode}:${leaderboardRulesVersion}:${leaderboardConsortRulesVersion}:${leaderboardRegionalWarVersion}:${id}`;
             if(!id)return;
             const opening=String(leaderboardExpandedId)!==id;
             setLeaderboardExpandedId(opening?id:null);
@@ -1329,7 +1335,7 @@
             }).withFailureHandler(error=>{
                 setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:error?.message||'玩家頭像讀取失敗'}));
                 setLeaderboardAvatarLoading(previous=>({...previous,[cacheKey]:false}));
-            }).getLeaderboardAvatar(id,leaderboardMode,leaderboardRulesVersion,leaderboardConsortRulesVersion,Number(gameState.regionalWarVersion)===2?2:0);
+            }).getLeaderboardAvatar(id,leaderboardMode,leaderboardRulesVersion,leaderboardConsortRulesVersion,leaderboardRegionalWarVersion);
         };
 
         const submitScore = (stateToSave = gameState, silent = false, onDone = null) => {

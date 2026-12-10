@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.6.13', 'package.json must be v1.6.13');
-assert(manifest.version === 'v1.6.13' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.6.13');
+assert(packageJson.version === '1.6.11', 'package.json must be v1.6.11');
+assert(manifest.version === 'v1.6.11' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.6.11');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.13"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.11"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -59,14 +59,14 @@ assert(read('AppGovernment.html').includes("{id:'investigation',label:'待調查
 assert(read('AppWarAndMain.html').includes('待調查 {(gameState.corruptionCases||[])')&&
   read('AppWarAndMain.html').includes("待裁決 {(gameState.corruptionCases||[]).filter(c=>c.status==='evidence').length}"),
   'throne corruption counts are not separated');
-assert(read('ClientContent.html').includes("version:'v1.6.13'")&&read('ClientContent.html').includes("version:'v1.6.12'")&&read('ClientContent.html').includes("version:'v1.6.11'")&&read('ClientContent.html').includes("version:'v1.6.10'")&&read('ClientContent.html').includes("version:'v1.6.9'")&&
+assert(!read('ClientContent.html').includes("version:'v1.6.13'")&&!read('ClientContent.html').includes("version:'v1.6.12'")&&read('ClientContent.html').includes("version:'v1.6.11'")&&read('ClientContent.html').includes("version:'v1.6.10'")&&read('ClientContent.html').includes("version:'v1.6.9'")&&
   read('ClientContent.html').includes('【官員書院與進修】')&&
   read('ClientContent.html').includes('五類科技樹全面重製')&&read('ClientContent.html').includes('工部 - 五類科技樹')&&
   read('ClientContent.html').includes('【新版特殊武將技能】'),
   'v1.6.9 release notes or gameplay manual updates are missing');
 assert(read('ClientContent.html').includes('【天災治理費與分期】')&&read('ClientContent.html').includes('商路與稅收銀損依人口倍率'),
   'disaster and border balance rules must appear in the game manual');
-assert(read('ClientContent.html').includes('【城市四級景觀】')&&read('AppRoyal.html').includes('<CityDevelopmentImage province={p}/>')&&
+assert(read('ClientContent.html').includes('【城市四級景觀】')&&read('AppRoyal.html').includes('<CityDevelopmentImage province={p} size={preferences.cityImageSize}/>')&&
   read('Index.html').includes("include('ClientCityImages')")&&read('Styles.html').includes('prefers-reduced-motion:reduce'),
   'city image UI, tutorial, or reduced-motion treatment is missing');
 assert(read('AppState.html').includes("synced:{label:'資料已同步'")&&
@@ -986,7 +986,8 @@ assert(preferencesContext.eventOutcomeCue(true)==='eventSuccess'&&preferencesCon
   preferencesContext.eventOutcomeCue(undefined)===null&&preferencesContext.defenseOutcomeCue(['win','loss'])==='mixed'&&
   preferencesContext.defenseOutcomeCue(['draw'])==='draw','only actual outcomes should select distinct cues');
 const settingsDefault=readPlayerPreferences();
-assert(settingsDefault.muted&&settingsDefault.musicVolume===30&&settingsDefault.effectsVolume===45&&settingsDefault.report==='popup','old browser should retain visible notices and start muted');
+assert(settingsDefault.muted&&settingsDefault.musicVolume===30&&settingsDefault.effectsVolume===45&&settingsDefault.report==='popup'&&settingsDefault.cityImageSize==='large','old browser should retain visible notices, full-sized city artwork and start muted');
+assert(normalizePreferences({cityImageSize:'small'}).cityImageSize==='small'&&normalizePreferences({cityImageSize:'none'}).cityImageSize==='none'&&normalizePreferences({cityImageSize:'invalid'}).cityImageSize==='large','city artwork size must accept four safe display choices');
 const dynasty={dynastyId:'dynasty_a',gameId:'run_old',childrenList:[{id:7,royalId:'royal_7',name:'幼名'}]};
 const scopedRoyal=rescuePersonKey(dynasty,'royal','royal_7');
 const settings=normalizePreferences({theme:'dark',layout:'single',textScale:130,musicVolume:105,effectsVolume:-4,muted:false,
@@ -1190,7 +1191,7 @@ for(const [id,relative] of emperorEntries){
   assert(buffer.length<=96*1024,`${relative} exceeds 96KB`);
 }
 const cityManifest=JSON.parse(read('assets/cities/manifest.json'));
-assert(cityManifest.version==='v1.6.13'&&cityManifest.status==='PRODUCTION','city image manifest version mismatch');
+assert(cityManifest.version==='v1.6.11'&&cityManifest.status==='PRODUCTION','city image manifest version mismatch');
 assert(cityManifest.tiers.length===4&&cityManifest.tiers.map(tier=>tier.minDevelopment).join(',')==='0,50,100,150','city image thresholds mismatch');
 for(const tier of cityManifest.tiers){
   assert(tier.file===`tier-${tier.level}.webp`,`unexpected city image name ${tier.file}`);
@@ -1276,8 +1277,11 @@ assert(!state.includes('圖片測試版已停用排行榜連線'), 'beta leaderb
 assert(!read('AppWarAndMain.html').includes('圖片效能實驗室'), 'image performance lab remains in player UI');
 assert(state.includes('...emperorLeaderboardAvatarPayload(stateToSave)'), 'leaderboard submission omits emperor avatar');
 assert(state.includes('leaderboardRequestRef=useRef(0)')&&state.includes('requestId!==leaderboardRequestRef.current')&&
-  state.includes('loadLeaderboard(mode,rulesVersion,consortVersion,requestId)')&&state.includes('else if (showLeaderboard) loadLeaderboard(leaderboardMode,leaderboardRulesVersion)'),
+  state.includes('loadLeaderboard(mode,rulesVersion,consortVersion,regionalVersion,requestId)')&&state.includes('else if (showLeaderboard) loadLeaderboard(leaderboardMode,leaderboardRulesVersion)'),
   'leaderboard refresh must ignore stale mode responses and sync once without recursion');
+assert(state.includes(".getLeaderboard(gameState.gameId || '',mode,rulesVersion,consortVersion,regionalVersion)")&&
+  read('AppModals.html').includes('現行區域版')&&read('AppModals.html').includes('查看舊版紀錄'),
+  'player must be able to request existing regional leaderboard records');
 assert(state.includes("localStorage.getItem('qing_leaderboard_migrated_v1')")&&
   state.includes("r.gameMode!=='challenge'")&&state.includes("snapshot.gameState.gameMode!=='challenge'"),
   'legacy leaderboard migration must run once and exclude challenge saves');
@@ -1386,6 +1390,16 @@ assert(isolatedStandard.ok&&!isolatedStandard.data.some(record=>record.gameId===
 assert(isolatedChallenge.ok&&isolatedChallenge.data.some(record=>record.gameId===mixedId)&&
   isolatedChallenge.data.every(record=>record.gameMode==='challenge'),
   'challenge leaderboard must return only mode-labeled challenge records');
+const currentRegionalId='run_1797000000000_regional';
+leaderboardRows.push(leaderboardContext.scoreToRow_(leaderboardContext.normalizeScore_({...campaignScore,
+  gameId:currentRegionalId,dynastyId:`dynasty_${currentRegionalId}`,regionalWarVersion:2,maxTreasury:8100})));
+const archivedLeaderboard=leaderboardContext.getLeaderboard('', 'standard', 1, 1, 0);
+const currentLeaderboard=leaderboardContext.getLeaderboard('', 'standard', 1, 1, 2);
+assert(archivedLeaderboard.ok&&archivedLeaderboard.data.some(record=>record.gameId===standardId)&&
+  !archivedLeaderboard.data.some(record=>record.gameId===currentRegionalId)&&
+  currentLeaderboard.ok&&currentLeaderboard.data.some(record=>record.gameId===currentRegionalId)&&
+  !currentLeaderboard.data.some(record=>record.gameId===standardId),
+  'current and archived regional rankings must each show their own retained records');
 const consortV2Id='run_1797000000000_consort_v2';
 const consortV2Score=leaderboardContext.normalizeScore_({...campaignScore,gameId:consortV2Id,
   dynastyId:`dynasty_${consortV2Id}`,specialConsortRulesVersion:1,maxTreasury:12000});
@@ -1505,4 +1519,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.6.13 full-bleed city scenes and merged consort ranking, regional warfare, national policies, cloud save integrity, character and audio assets.');
+console.log('Production verification passed: v1.6.11 consolidated city scenes, historical rankings, regional warfare, national policies, cloud save integrity, character and audio assets.');
