@@ -268,11 +268,6 @@
         },[gameState.pendingAnnualDraft,gameState.pendingAdventureCandidate,specialConsortReveal]);
         const [schoolTrainingCount,setSchoolTrainingCount]=useState('5');
         const [royalSchoolFocusId,setRoyalSchoolFocusId]=useState(null);
-        useEffect(()=>{
-            if(currentView!=='SCHOOL'||royalSchoolFocusId==null)return;
-            const frame=requestAnimationFrame(()=>document.getElementById('royal-school-detail')?.scrollIntoView({block:'start',behavior:reduceMotion?'auto':'smooth'}));
-            return ()=>cancelAnimationFrame(frame);
-        },[currentView,royalSchoolFocusId,reduceMotion]);
         const [royalSchoolSearch,setRoyalSchoolSearch]=useState('');
         const [royalSchoolFilter,setRoyalSchoolFilter]=useState('all');
         const [royalSchoolSort,setRoyalSchoolSort]=useState('default');
@@ -303,6 +298,8 @@
         // Google OAuth2 授權碼登入與五槽雲端存檔；Session Token 僅保存在目前分頁。
         const [showCloudPanel, setShowCloudPanel] = useState(false);
         const [betaConsortDetailId,setBetaConsortDetailId]=useState(null);
+        const [haremSearch,setHaremSearch]=useState('');
+        const [haremFilter,setHaremFilter]=useState('all');
         const [cloudConfig, setCloudConfig] = useState({enabled:false, oauthReady:false, maxSlots:5, loading:true});
         const [cloudToken, setCloudToken] = useState('');
         const [cloudUser, setCloudUser] = useState(null);
@@ -792,11 +789,14 @@
             try{
                 const handoff=await qingCloudGas('consumeCloudLoginHandoff',state);
                 if(handoff?.pending)return 'pending';
+                setBlockingLoadMessage('Google 帳號已授權，正在載入雲端槽位…');
                 const result=await refreshCloudSlots(handoff.sessionToken);
                 if(!result)throw new Error('雲端登入狀態已變更，請重新登入。');
                 setCloudToken(handoff.sessionToken);setCloudUser(result.user||null);setCloudLoginState('');setCloudAuthUrl('');
                 try{sessionStorage.setItem('qing_cloud_session',handoff.sessionToken);sessionStorage.removeItem('qing_cloud_oauth_state');}catch(error){}
-                if(!restoreCloudBinding(result,handoff.sessionToken))setCloudStatus(`已登入：${result.user?.name||'Google 玩家'}`);
+                const restored=restoreCloudBinding(result,handoff.sessionToken);
+                if(!restored)setCloudStatus(`已登入：${result.user?.name||'Google 玩家'}`);
+                setShowCloudPanel(!restored||cloudSyncBlockedRef.current);
                 if(cloudLoginPopupRef.current&&!cloudLoginPopupRef.current.closed)cloudLoginPopupRef.current.close();
                 cloudLoginPopupRef.current=null;
                 showMessage('Google 帳號登入成功','success');
@@ -804,9 +804,10 @@
             }catch(error){
                 setCloudLoginState('');setCloudAuthUrl('');setCloudStatus('Google 登入未完成');
                 try{sessionStorage.removeItem('qing_cloud_oauth_state');}catch(ignore){}
+                setShowCloudPanel(true);
                 showMessage(error.message||'Google 登入未完成','error');
                 return 'error';
-            }finally{cloudLoginPollBusyRef.current=false;}
+            }finally{setBlockingLoadMessage('');cloudLoginPollBusyRef.current=false;}
         };
 
         useEffect(()=>{
@@ -826,6 +827,7 @@
                 if(Date.now()>=deadline){
                     setCloudLoginState('');setCloudAuthUrl('');setCloudStatus('Google 登入已逾時');
                     try{sessionStorage.removeItem('qing_cloud_oauth_state');}catch(ignore){}
+                    setBlockingLoadMessage('');setShowCloudPanel(true);
                     showMessage('Google 登入已逾時，請重新登入。','error');
                     return;
                 }

@@ -343,21 +343,34 @@
   };
 
   const HaremView = () => {
+    const visibleConsorts=sortConsortsByRank(gameState.consorts).filter(c=>{
+      if(haremSearch.trim()&&!`${c.title||''}${c.rank||''}${c.name||''}`.includes(haremSearch.trim()))return false;
+      if(haremFilter==='pregnant')return !!c.pregnancy;
+      if(haremFilter==='cold')return !!c.inColdPalace;
+      if(haremFilter==='active')return !c.inColdPalace;
+      if(haremFilter==='special')return !!c.specialConsortId;
+      return true;
+    });
     return (
     <div className="h-full bg-pink-50 flex flex-col overflow-hidden relative">
       <ResourceBar />
       <div className="p-6 flex-1 overflow-y-auto">
         <button onClick={() => setCurrentView('THRONE')} className="screen-page-return font-bold mb-4 text-pink-900">← 返回</button>
         <h2 className="text-2xl text-center mb-3 font-serif text-pink-900 mt-2">御花園</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3">
-            <button onClick={()=>setShowPalaceCases(true)} className="py-2.5 bg-red-900 text-white rounded font-bold text-sm">📜 內廷案件簿（{(gameState.palaceCases||[]).filter(c=>c.status!=='closed').length} 未結）</button>
-            <button onClick={()=>setShowBeautyRegistry(true)} className="py-2.5 bg-amber-600 text-white rounded font-bold text-sm">🌸 佳人錄（{acquiredSpecialConsortIds(gameState).size}/{SPECIAL_CONSORTS.length}）</button>
-            <button onClick={()=>{setManualTab('PALACE');setShowGameManual(true);}} className="py-2.5 bg-pink-200 text-pink-950 rounded font-bold text-sm">❓ 後宮玩法說明</button>
+        <div className="mb-3 flex flex-wrap gap-2">
+            <button onClick={()=>setShowPalaceCases(true)} className="min-h-11 rounded bg-red-900 px-3 text-white font-bold text-sm">📜 內廷案件簿（{(gameState.palaceCases||[]).filter(c=>c.status!=='closed').length} 未結）</button>
+            <button onClick={()=>setShowBeautyRegistry(true)} className="min-h-11 rounded bg-amber-600 px-3 text-white font-bold text-sm">🌸 佳人錄（{acquiredSpecialConsortIds(gameState).size}/{SPECIAL_CONSORTS.length}）</button>
+            <button onClick={()=>{setManualTab('PALACE');setShowGameManual(true);}} className="min-h-11 rounded bg-pink-200 px-3 text-pink-950 font-bold text-sm">❓ 後宮玩法說明</button>
         </div>
         <div className="text-center bg-white border border-pink-200 rounded-lg p-3 mb-5 text-sm font-bold text-pink-900">妃嬪總數 {gameState.consorts.length} 人　／　冷宮 {gameState.consorts.filter(c => c.inColdPalace).length} 人　／　在世皇子女 {aliveRoyalChildren(gameState).length} 人</div>
-        <div className="grid grid-cols-1 gap-4">
-            {sortConsortsByRank(gameState.consorts).map(c => (
-            <div key={c.id} className={`consort-list-card p-4 rounded-lg border ${c.inColdPalace ? 'is-cold-palace opacity-75' : ''}`}>
+        <div className="sticky top-0 z-20 mb-3 grid grid-cols-1 gap-2 rounded-lg border border-pink-200 bg-pink-50/95 p-2 shadow-sm backdrop-blur sm:grid-cols-[minmax(0,1fr)_180px]">
+          <input aria-label="搜尋妃嬪" value={haremSearch} onChange={event=>setHaremSearch(event.target.value)} placeholder="搜尋妃嬪姓名或位分" className="min-w-0 rounded border border-pink-300 bg-white px-3 py-2 text-sm"/>
+          <select aria-label="篩選妃嬪" value={haremFilter} onChange={event=>setHaremFilter(event.target.value)} className="rounded border border-pink-300 bg-white px-3 py-2 text-sm"><option value="all">全部妃嬪</option><option value="active">在宮</option><option value="pregnant">有孕</option><option value="cold">冷宮</option><option value="special">特殊妃嬪</option></select>
+        </div>
+        <p className="mb-2 text-xs text-pink-900">顯示 {visibleConsorts.length}／{gameState.consorts.length} 人；點姓名或立繪查看完整資料及技能。</p>
+        <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 2xl:grid-cols-3">
+            {visibleConsorts.map(c => (
+            <div key={c.id} className={`consort-list-card min-w-0 p-3 rounded-lg border ${c.inColdPalace ? 'is-cold-palace opacity-75' : ''}`}>
                 <div className="mb-3">
                 <div className="consort-list-profile">
                     <BetaPortrait portraitId={betaPortraitAssignments[betaPortraitKey('consort',c.id)]} variant="headshot" label={c.name} onClick={()=>setBetaConsortDetailId(c.id)} className="consort-list-headshot shrink-0" />
@@ -373,20 +386,12 @@
                         <span className="block font-serif font-bold text-xl text-pink-950 group-hover:text-pink-700">{c.title}{c.rank}</span>
                         <span className="block font-bold text-gray-600 text-sm">{c.name}</span>
                     </button>
-                    <div className={`text-xs mt-1 ${c.affection < 20 ? 'text-red-600 font-bold' : 'text-gray-500'}`}>好感: {c.affection} | {c.bio}</div>
-                    <div className="text-xs text-gray-600 mt-1">年齡：{getConsortAge(c)} 歲</div>
-                    <div className="text-xs text-fuchsia-800 mt-1">生育能力：{c.fertilityKnown ? `${getFertility(c)} / 100` : c.fertilityCheckExpired ? '舊診脈結果已過期，請太醫重新診脈' : '尚未診脈（隱藏）'}</div>
-                    <div className="text-xs text-purple-800 mt-1">性格：{c.personalityKnown ? c.personality : '尚未揭露（隱藏）'}</div>
-                    {c.specialConsortId&&<div className={`text-xs mt-2 rounded p-2 ${activeSpecialConsort(gameState,c.specialConsortId)?'bg-emerald-50 text-emerald-900':'bg-stone-100 text-stone-500'}`}><b>{SPECIAL_CONSORT_MAP[c.specialConsortId].skillName}</b>：{SPECIAL_CONSORT_MAP[c.specialConsortId].skillEffect}<br/>目前效果：{specialConsortEffectNow(gameState,c.specialConsortId)}<br/>狀態：{activeSpecialConsort(gameState,c.specialConsortId)?`生效中・倍率${Math.round(specialConsortMultiplier(gameState,c.specialConsortId)*100)}%`:'未生效（需在世、非冷宮、好感60以上）'}</div>}
+                    <div className={`text-xs mt-1 ${c.affection < 20 ? 'text-red-600 font-bold' : 'text-gray-500'}`}>好感 {c.affection}・{getConsortAge(c)}歲{c.specialConsortId?`・${SPECIAL_CONSORT_MAP[c.specialConsortId].skillName}`:''}</div>
                     </div>
                 </div>
                 </div>
-                <button type="button" onClick={() => openConsortRankEditor(c)}
-                    className="w-full mb-2 py-2.5 rounded-lg border border-amber-400 bg-amber-50 text-amber-950 font-bold text-sm hover:bg-amber-100 flex items-center justify-center gap-2">
-                    <span>📜</span> 冊封／調整位分與封號
-                </button>
                 {!c.inColdPalace ? (
-                <div className="flex gap-2 mt-2">
+                <div className="grid grid-cols-[minmax(0,1fr)_44px_44px] gap-2 mt-2">
                     <button onClick={async () => {
                         if (consortVisitProcessingRef.current || consortVisitTransition || Number(c.injuredUntil||0)>gameState.dynastyYear) return;
                         const cost=val(Math.max(1,5-scaledSpecialConsortValue(gameState,'zhao_feiyan',3)));
@@ -419,13 +424,13 @@
                             setConsortVisitTransition(null);
                         },transitionDelay);
                     }} disabled={!!consortVisitTransition||Number(c.injuredUntil||0)>gameState.dynastyYear}
-                    className="flex-1 py-3 bg-pink-600 text-white rounded font-bold text-sm hover:bg-pink-700 disabled:opacity-40">
+                    className="min-h-11 min-w-0 rounded bg-pink-600 px-2 text-white font-bold text-sm hover:bg-pink-700 disabled:opacity-40">
                         {c.pregnancy?'探望孕妃':'翻牌子'} (-{val(Math.max(1,5-scaledSpecialConsortValue(gameState,'zhao_feiyan',3)))}體)
                     </button>
-                    <button onClick={() => handleAction(5, specialConsortReducedCost(gameState,100,[['wei_zifu',15]]), `賞賜${c.title}`, s => ({...s, treasury: s.treasury - specialConsortReducedCost(s,100,[['wei_zifu',15]]), consorts: s.consorts.map(con => con.id === c.id ? {...con, affection: Math.min(100,con.affection + 5)} : con)}))} className="w-24 py-3 bg-yellow-100 text-yellow-800 rounded font-bold flex items-center justify-center transform active:scale-95 transition shadow-md" title={`賞賜(銀${specialConsortReducedCost(gameState,100,[['wei_zifu',15]])})`}><Gift/></button>
-                    <button onClick={async () => { if(!await requestGameConfirm(`確定將${c.title}${c.rank}（${c.name}）打入冷宮？${c.pregnancy?' 此妃已有身孕，將承擔冷宮保胎風險。':''}`,{title:'打入冷宮'}))return; addLog(`將${c.title}${c.rank}打入冷宮。`); setGameState(p => ({...p, consorts: p.consorts.map(con => con.id === c.id ? {...con, inColdPalace: true, affection: Math.max(0, con.affection - 50)} : con)})); }} className="w-24 py-3 bg-blue-100 text-blue-800 rounded font-bold flex items-center justify-center transform active:scale-95 transition shadow-md" title="打入冷宮"><Snowflake/></button>
+                    <button aria-label={`${c.name}賞賜`} onClick={() => handleAction(5, specialConsortReducedCost(gameState,100,[['wei_zifu',15]]), `賞賜${c.title}`, s => ({...s, treasury: s.treasury - specialConsortReducedCost(s,100,[['wei_zifu',15]]), consorts: s.consorts.map(con => con.id === c.id ? {...con, affection: Math.min(100,con.affection + 5)} : con)}))} className="min-h-11 rounded bg-yellow-100 text-yellow-800 flex items-center justify-center active:scale-95" title={`賞賜(銀${specialConsortReducedCost(gameState,100,[['wei_zifu',15]])})`}><Gift/></button>
+                    <button aria-label={`${c.name}打入冷宮`} onClick={async () => { if(!await requestGameConfirm(`確定將${c.title}${c.rank}（${c.name}）打入冷宮？${c.pregnancy?' 此妃已有身孕，將承擔冷宮保胎風險。':''}`,{title:'打入冷宮'}))return; addLog(`將${c.title}${c.rank}打入冷宮。`); setGameState(p => ({...p, consorts: p.consorts.map(con => con.id === c.id ? {...con, inColdPalace: true, affection: Math.max(0, con.affection - 50)} : con)})); }} className="min-h-11 rounded bg-blue-100 text-blue-800 flex items-center justify-center active:scale-95" title="打入冷宮"><Snowflake/></button>
                 </div>
-                ) : ( <button onClick={async () => { if(!await requestGameConfirm(`是否恩准${c.title}${c.rank}（${c.name}）離開冷宮？`,{title:'離開冷宮',danger:false}))return; addLog(`接${c.title}${c.rank}出冷宮。`); setGameState(p => ({...p, consorts: p.consorts.map(con => con.id === c.id ? {...con, inColdPalace: false} : con)})); }} className="w-full py-3 bg-gray-200 text-gray-700 rounded text-sm font-bold">接出冷宮</button> )}
+                ) : ( <button onClick={async () => { if(!await requestGameConfirm(`是否恩准${c.title}${c.rank}（${c.name}）離開冷宮？`,{title:'離開冷宮',danger:false}))return; addLog(`接${c.title}${c.rank}出冷宮。`); setGameState(p => ({...p, consorts: p.consorts.map(con => con.id === c.id ? {...con, inColdPalace: false} : con)})); }} className="min-h-11 rounded bg-gray-200 px-3 text-gray-700 text-sm font-bold">接出冷宮</button> )}
                 {c.pregnancy && c.inColdPalace && !c.pregnancy.care && <button onClick={()=>{
                     if(gameState.treasury<200){showMessage('安胎需200兩銀');return;}
                     setGameState(prev=>palaceNote({...prev,treasury:prev.treasury-200,
@@ -434,6 +439,8 @@
                         `【太醫安胎】花費200兩為冷宮孕妃${c.name}安胎，冷宮流產風險降為5%。`));
                 }} className="w-full mt-2 py-2 bg-rose-100 text-rose-900 border border-rose-300 rounded font-bold text-sm">🩺 太醫安胎（銀-200，冷宮流產20%→5%）</button>}
                 {c.pregnancy && c.inColdPalace && c.pregnancy.care && <p className="text-xs text-green-700 my-2">✓ 已請太醫安胎，冷宮流產風險為5%</p>}
+                <details className="mt-2 rounded border border-pink-200 bg-white/80 p-2 text-sm"><summary className="cursor-pointer font-bold text-pink-950">更多管理：冊封、診脈</summary>
+                <div className="mt-2 flex flex-wrap gap-2"><button type="button" onClick={() => openConsortRankEditor(c)} className="min-h-11 rounded border border-amber-400 bg-amber-50 px-3 font-bold text-amber-950">📜 冊封／調整位分</button>
                 <button onClick={async () => {
                     const cost=val(Math.max(1,5-scaledSpecialConsortValue(gameState,'zhao_feiyan',3)));
                     if (gameState.energy < cost || gameState.treasury < 100) { showMessage(`請太醫需要 100 兩銀與 ${cost} 體力`); return; }
@@ -442,7 +449,7 @@
                     setGameState(p=>({...p,energy:p.energy-cost,treasury:p.treasury-100,consorts:p.consorts.map(con=>con.id===c.id?{...con,fertility,fertilityKnown:true,fertilityCheckExpired:false}:con)}));
                     setNotifications(q=>[...q,{title:'🩺 太醫診脈',text:`太醫回奏：${c.title || ''}${c.rank}（${c.name}），年齡 ${getConsortAge(c)} 歲，當前生育能力為 ${fertility}/100。此數值逐年下降，往後須重新診脈確認。`}]);
                     addLog(`召太醫替${c.name}診脈，獲知生育能力，耗銀100。`);
-                }} className="w-full mt-2 py-2 bg-emerald-50 text-emerald-900 border border-emerald-200 rounded text-xs font-bold hover:bg-emerald-100">{c.fertilityCheckExpired ? '請太醫重新診脈' : '請太醫診脈'}（銀-100、體-{val(Math.max(1,5-scaledSpecialConsortValue(gameState,'zhao_feiyan',3)))}）</button>
+                }} className="min-h-11 rounded border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-emerald-900 hover:bg-emerald-100">{c.fertilityCheckExpired ? '請太醫重新診脈' : '請太醫診脈'}（銀-100、體-{val(Math.max(1,5-scaledSpecialConsortValue(gameState,'zhao_feiyan',3)))}）</button></div></details>
             </div>
             ))}
         </div>
