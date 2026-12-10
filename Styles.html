@@ -92,6 +92,14 @@
         .screen-icon-close { position:sticky; top:8px; z-index:50; float:right; display:flex; padding:6px; border-radius:999px; background:rgba(255,255,255,.94); box-shadow:0 2px 8px rgba(0,0,0,.14); }
         .screen-bottom-return { position:sticky; bottom:8px; z-index:35; }
         .screen-docked-actions { flex:0 0 auto; max-height:min(34dvh,230px); overflow-y:auto; z-index:30; padding-block:8px 10px; border-top:1px solid rgba(99,102,241,.3); background:rgba(255,255,255,.96); }
+        .screen-docked-actions.is-officer-fixed {
+          position:fixed; bottom:max(8px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
+          width:calc(100vw - 56px); box-sizing:border-box; border:1px solid #cbd5e1; border-radius:10px;
+          box-shadow:0 5px 20px rgba(15,23,42,.22); z-index:50;
+        }
+        @media(min-width:768px) {
+          .screen-docked-actions.is-officer-fixed { width:min(calc(100vw - 72px),calc(90rem - 72px)); }
+        }
         .officer-batch-actions { padding:8px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; }
         .officer-batch-actions > button { min-height:44px; }
         .game-content-shell,.game-main-surface { min-height:0; }
