@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.6.10', 'package.json must be v1.6.10');
-assert(manifest.version === 'v1.6.10' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.6.10');
+assert(packageJson.version === '1.6.11', 'package.json must be v1.6.11');
+assert(manifest.version === 'v1.6.11' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.6.11');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.10"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.11"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -27,6 +27,7 @@ assert(read('ClientPreferences.html').includes("const PALACE_AUDIO_REVISION='v1.
   read('ClientPreferences.html').includes('const PALACE_CUE_ATTACK_MS=100'),
   'production audio revision, ducking, or cue attack is missing');
 assert(read('scripts/build-beta-preview.mjs').includes('window.QING_AUDIO_ASSET_BASE="/assets/audio/"'), 'beta preview must use local audio assets');
+assert(read('scripts/build-beta-preview.mjs').includes('window.QING_CITY_ASSET_BASE="/assets/cities/"'), 'beta preview must use local city assets');
 assert(!read('AppWarAndMain.html').includes("bg-[url('https://"), 'external background URLs must not be embedded in JSX utility classes');
 assert(read('AppWarAndMain.html').includes('className="game-main-surface ') && read('Styles.html').includes('.game-main-surface {'), 'main background must use the GAS-safe CSS class');
 assert(read('AppWarAndMain.html').includes("onClick={()=>setShowCloudPanel(true)}") && read('AppWarAndMain.html').includes("cloudSessionChecking?'雲端核對中…':currentSaveLocation")&&read('AppWarAndMain.html').includes('cloudSyncUi.label'), 'in-game cloud slot button or sync status is missing');
@@ -58,13 +59,16 @@ assert(read('AppGovernment.html').includes("{id:'investigation',label:'待調查
 assert(read('AppWarAndMain.html').includes('待調查 {(gameState.corruptionCases||[])')&&
   read('AppWarAndMain.html').includes("待裁決 {(gameState.corruptionCases||[]).filter(c=>c.status==='evidence').length}"),
   'throne corruption counts are not separated');
-assert(read('ClientContent.html').includes("version:'v1.6.10'")&&read('ClientContent.html').includes("version:'v1.6.9'")&&
+assert(read('ClientContent.html').includes("version:'v1.6.11'")&&read('ClientContent.html').includes("version:'v1.6.10'")&&read('ClientContent.html').includes("version:'v1.6.9'")&&
   read('ClientContent.html').includes('【官員書院與進修】')&&
   read('ClientContent.html').includes('五類科技樹全面重製')&&read('ClientContent.html').includes('工部 - 五類科技樹')&&
   read('ClientContent.html').includes('【新版特殊武將技能】'),
   'v1.6.9 release notes or gameplay manual updates are missing');
 assert(read('ClientContent.html').includes('【天災治理費與分期】')&&read('ClientContent.html').includes('商路與稅收銀損依人口倍率'),
   'disaster and border balance rules must appear in the game manual');
+assert(read('ClientContent.html').includes('【城市四級景觀】')&&read('AppRoyal.html').includes('<CityDevelopmentImage province={p}/>')&&
+  read('Index.html').includes("include('ClientCityImages')")&&read('Styles.html').includes('prefers-reduced-motion:reduce'),
+  'city image UI, tutorial, or reduced-motion treatment is missing');
 assert(read('AppState.html').includes("synced:{label:'資料已同步'")&&
   read('AppModals.html').includes('以本機進度覆蓋雲端')&&read('AppModals.html').includes('下載本機備份＝選用匯出'),
   'cloud save status, overwrite action, or button explanation is missing');
@@ -1154,6 +1158,22 @@ for(const [id,relative] of emperorEntries){
   assert(width===256&&height===256,`${relative} must be 256x256`);
   assert(buffer.length<=96*1024,`${relative} exceeds 96KB`);
 }
+const cityManifest=JSON.parse(read('assets/cities/manifest.json'));
+assert(cityManifest.version==='v1.6.11'&&cityManifest.status==='PRODUCTION','city image manifest version mismatch');
+assert(cityManifest.tiers.length===4&&cityManifest.tiers.map(tier=>tier.minDevelopment).join(',')==='0,50,100,150','city image thresholds mismatch');
+for(const tier of cityManifest.tiers){
+  assert(tier.file===`tier-${tier.level}.webp`,`unexpected city image name ${tier.file}`);
+  const file=fs.readFileSync(path.join(root,'assets/cities',tier.file));
+  const [width,height]=webpSize(file);
+  assert(width===880&&height===437,`${tier.file} dimensions mismatch`);
+  assert(file.length<120*1024,`${tier.file} exceeds 120KB`);
+}
+const citySource=read('ClientCityImages.html');
+const cityContext={};vm.createContext(cityContext);
+vm.runInContext(`${citySource.slice(0,citySource.indexOf('      const CityDevelopmentImage='))}\nglobalThis.__cityTier=cityDevelopmentTier;`,cityContext);
+for(const [development,level] of [[0,1],[49,1],[50,2],[99,2],[100,3],[149,3],[150,4],[300,4]])
+  assert(cityContext.__cityTier(development).level===level,`development ${development} should use city image tier ${level}`);
+assert(read('.github/workflows/deploy-character-pages.yml').includes('assets/cities/*.webp'),'Pages must publish city images');
 
 const audioFiles=Object.values(audioManifest.files||{});
 assert(audioFiles.length===11,'expected three music tracks, seven event cues, and one button cue');
@@ -1420,4 +1440,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.6.10 national policies, special consorts, opening storyboard, academy growth, technology, court petitions, cloud save integrity, character and audio assets.');
+console.log('Production verification passed: v1.6.11 city images, national policies, opening storyboard, academy growth, technology, court petitions, cloud save integrity, character and audio assets.');

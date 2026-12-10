@@ -7,6 +7,7 @@ on:
       - 'assets/characters/**'
       - 'assets/audio/**'
       - 'assets/cinematics/**'
+      - 'assets/cities/**'
       - 'scripts/verify-production.mjs'
       - 'package.json'
       - 'package-lock.json'
@@ -50,6 +51,8 @@ jobs:
           cp -R assets/audio/music assets/audio/sfx assets/audio/manifest.json assets/audio/LICENSES.md _site/assets/audio/
           mkdir -p _site/assets/cinematics
           cp assets/cinematics/opening-v1.6.7.mp4 assets/cinematics/*.webp _site/assets/cinematics/
+          mkdir -p _site/assets/cities
+          cp assets/cities/*.webp assets/cities/manifest.json _site/assets/cities/
 
       - uses: actions/configure-pages@v5
         with:

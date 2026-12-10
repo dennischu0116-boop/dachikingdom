@@ -398,7 +398,23 @@
           .event-consort-portrait { height:300px; }
           .event-consort-nameplate { margin:-64px 16px 16px; }
         }
+        .city-tier-figure { margin:0 0 12px; }
+        .city-tier-art { position:relative; width:100%; aspect-ratio:880/437; overflow:hidden; border:1px solid #d6e8d5; border-radius:10px; background:#fbf1e4; pointer-events:none; }
+        .city-tier-art img { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover; }
+        .city-tier-fallback { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:5px; color:#5b6b5c; font-size:12px; background:linear-gradient(135deg,#f6f0df,#e5eee3); }
+        .city-tier-fallback span:first-child { font-size:38px; }
+        .city-tier-caption { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 10px; margin-top:7px; color:#335c48; font-size:11px; }
+        .city-tier-progress { height:5px; margin-top:5px; border-radius:99px; overflow:hidden; background:#dce9dd; }
+        .city-tier-progress span { display:block; height:100%; border-radius:inherit; background:#b8822e; }
+        .city-tier-current-upgrade { animation:city-tier-reveal .95s ease-out both; }
+        .city-tier-previous { animation:city-tier-depart .95s ease-out both; }
+        .city-tier-upgrade { position:absolute; left:50%; top:48%; z-index:2; padding:8px 14px; border:1px solid #f9d979; border-radius:99px; background:rgba(59,33,17,.84); color:#fff2c3; font-size:14px; font-weight:700; white-space:nowrap; box-shadow:0 0 24px rgba(255,218,119,.85); animation:city-tier-banner 1s ease-out both; }
+        @keyframes city-tier-reveal { 0% { opacity:0; transform:scale(1.045); filter:brightness(1.35); } 55% { opacity:1; } 100% { opacity:1; transform:scale(1); filter:brightness(1); } }
+        @keyframes city-tier-depart { 0% { opacity:1; } 60%,100% { opacity:0; } }
+        @keyframes city-tier-banner { 0% { opacity:0; transform:translate(-50%,-15%) scale(.85); } 20%,70% { opacity:1; } 100% { opacity:0; transform:translate(-50%,-70%) scale(1.06); } }
         @media(prefers-reduced-motion:reduce) {
+          .city-tier-current-upgrade { animation:none; }
+          .city-tier-previous,.city-tier-upgrade { display:none; }
           .recruit-reveal-grid.is-flipping .recruit-flip-back { display:none; }
           .recruit-reveal-grid.is-flipping .recruit-flip-front { animation:none; }
           .consort-intimacy-heart { animation:none; }

@@ -1,0 +1,10 @@
+{
+  "version": "v1.6.11",
+  "status": "PRODUCTION",
+  "tiers": [
+    { "level": 1, "minDevelopment": 0, "file": "tier-1.webp" },
+    { "level": 2, "minDevelopment": 50, "file": "tier-2.webp" },
+    { "level": 3, "minDevelopment": 100, "file": "tier-3.webp" },
+    { "level": 4, "minDevelopment": 150, "file": "tier-4.webp" }
+  ]
+}
