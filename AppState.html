@@ -268,6 +268,11 @@
         },[gameState.pendingAnnualDraft,gameState.pendingAdventureCandidate,specialConsortReveal]);
         const [schoolTrainingCount,setSchoolTrainingCount]=useState('5');
         const [royalSchoolFocusId,setRoyalSchoolFocusId]=useState(null);
+        useEffect(()=>{
+            if(currentView!=='SCHOOL'||royalSchoolFocusId==null)return;
+            const frame=requestAnimationFrame(()=>document.getElementById('royal-school-detail')?.scrollIntoView({block:'start',behavior:reduceMotion?'auto':'smooth'}));
+            return ()=>cancelAnimationFrame(frame);
+        },[currentView,royalSchoolFocusId,reduceMotion]);
         const [royalSchoolSearch,setRoyalSchoolSearch]=useState('');
         const [royalSchoolFilter,setRoyalSchoolFilter]=useState('all');
         const [royalSchoolSort,setRoyalSchoolSort]=useState('default');
