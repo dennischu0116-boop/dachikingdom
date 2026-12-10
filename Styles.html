@@ -405,15 +405,23 @@
         .city-tier-size-small .city-tier-art { width:45%; margin-inline:auto; }
         .city-tier-summary,.city-tier-controls { min-width:0; }
         .city-tier-controls { margin-top:10px; }
+        .city-tier-size-medium { display:grid; grid-template-areas:'summary' 'art' 'appointments' 'controls'; gap:10px; }
+        .city-tier-size-medium .city-tier-summary { grid-area:summary; }
+        .city-tier-size-medium .city-tier-art { grid-area:art; }
+        .city-tier-size-medium .city-tier-appointments { grid-area:appointments; min-width:0; }
+        .city-tier-size-medium .city-tier-controls { grid-area:controls; margin-top:0; }
+        .city-tier-size-medium .city-tier-caption { margin-top:0; }
+        .province-appointments--medium { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+        .province-appointments--medium > div { min-width:0; padding:8px; border:1px solid #d9ebe0; border-radius:7px; background:#f4faf6; }
         .city-tier-size-none .city-tier-caption { margin-top:0; }
         .province-build-button { min-height:44px; padding:8px 10px; line-height:1.35; text-align:center; }
         .province-build-button svg { flex-shrink:0; }
         @container (min-width:400px) {
-          .province-card--medium .city-tier-figure { display:grid; grid-template-columns:minmax(0,42%) minmax(0,1fr); grid-template-areas:'art summary' 'art controls'; gap:0 12px; align-items:start; }
-          .province-card--medium .city-tier-art { grid-area:art; width:100%; margin:0; }
-          .province-card--medium .city-tier-summary { grid-area:summary; }
-          .province-card--medium .city-tier-controls { grid-area:controls; }
-          .province-card--medium .city-tier-caption { margin-top:0; }
+          .province-card--medium .city-tier-figure { grid-template-columns:minmax(0,42%) minmax(0,1fr); grid-template-areas:'summary summary' 'art appointments' 'controls controls'; gap:10px 12px; }
+          .province-card--medium .city-tier-art { width:100%; min-height:160px; margin:0; align-self:stretch; }
+          .province-card--medium .city-tier-appointments { align-self:stretch; }
+          .province-card--medium .province-appointments--medium { height:100%; grid-template-rows:repeat(2,minmax(0,1fr)); }
+          .province-card--medium .province-appointments--medium > div { display:flex; flex-direction:column; justify-content:center; }
         }
         @container (min-width:300px) {
           .province-card--small .city-tier-figure { display:grid; grid-template-columns:110px minmax(0,1fr); grid-template-areas:'art summary' 'art controls'; gap:0 12px; align-items:start; }

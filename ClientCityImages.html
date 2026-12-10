@@ -17,7 +17,7 @@
           const city=CITY_IMAGE_NAMES[province?.name];
           return `${CITY_IMAGE_BASE}${city?`${city}-${tier.level}.webp`:tier.file}?v=${CITY_IMAGE_REVISION}`;
       };
-      const CityDevelopmentImage=({province,size='large',children})=>{
+      const CityDevelopmentImage=({province,size='large',appointments,children})=>{
           const development=Math.max(0,Number(province.development)||0);
           const tier=cityDevelopmentTier(development);
           const next=CITY_DEVELOPMENT_TIERS.find(item=>item.min>development);
@@ -46,6 +46,7 @@
                   <span className="city-tier-caption"><span><b>第 {tier.level} 級・{tier.label}</b>　發展 {development}</span><span>{next?`距第 ${next.level} 級還差 ${next.min-development}`:'已達最高圖像等級'}</span></span>
                   <div className="city-tier-progress" role="progressbar" aria-label={`${province.name}城市圖像升級進度`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={progress}><span style={{width:`${progress}%`}}/></div>
               </div>
+              {size==='medium'&&appointments&&<div className="city-tier-appointments">{appointments}</div>}
               <div className="city-tier-controls">{children}</div>
           </figure>;
       };

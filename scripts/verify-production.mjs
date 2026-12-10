@@ -66,14 +66,16 @@ assert(!read('ClientContent.html').includes("version:'v1.6.13'")&&!read('ClientC
   'v1.6.9 release notes or gameplay manual updates are missing');
 assert(read('ClientContent.html').includes('【天災治理費與分期】')&&read('ClientContent.html').includes('商路與稅收銀損依人口倍率'),
   'disaster and border balance rules must appear in the game manual');
-assert(read('ClientContent.html').includes('【城市四級景觀】')&&read('AppRoyal.html').includes('<CityDevelopmentImage province={p} size={preferences.cityImageSize}>')&&
+assert(read('ClientContent.html').includes('【城市四級景觀】')&&read('AppRoyal.html').includes('appointments={preferences.cityImageSize===\'medium\'?appointmentControls:null}')&&
   read('Index.html').includes("include('ClientCityImages')")&&read('Styles.html').includes('prefers-reduced-motion:reduce'),
   'city image UI, tutorial, or reduced-motion treatment is missing');
 assert(read('Styles.html').includes('@container (min-width:400px)')&&read('Styles.html').includes('@container (min-width:300px)')&&
+  read('Styles.html').includes('grid-template-areas:\'summary summary\' \'art appointments\' \'controls controls\'')&&
   read('Styles.html').includes('grid-template-areas:\'art summary\' \'art controls\'')&&
+  read('ClientCityImages.html').includes('size===\'medium\'&&appointments&&<div className="city-tier-appointments">')&&
   read('ClientCityImages.html').includes('<div className="city-tier-controls">{children}</div>')&&
-  read('AppRoyal.html').includes('province-build-button'),
-  'medium and small city cards must place the artwork beside their actions when space allows');
+  read('AppRoyal.html').includes("preferences.cityImageSize!=='medium'&&appointmentControls"),
+  'only medium city cards should move appointments beside the image and construction below');
 assert(read('AppState.html').includes("synced:{label:'資料已同步'")&&
   read('AppModals.html').includes('以本機進度覆蓋雲端')&&read('AppModals.html').includes('下載本機備份＝選用匯出'),
   'cloud save status, overwrite action, or button explanation is missing');

@@ -46,28 +46,29 @@
                   const governor=gameState.ministers.find(m=>String(m.id)===String(p.officials?.[0]));
                   const fanZhongyanBonus=governor?.specialId==='fan_zhongyan'?1:0;
                   const constructionGain=getConstructionDevelopmentGain(gameState,p);
+                  const appointmentControls=<div className={preferences.cityImageSize==='medium'?'province-appointments--medium':'grid grid-cols-2 gap-2'}>
+                      {[0, 1].map(slotIndex => {
+                          const officialId = p.officials[slotIndex];
+                          return (
+                              <div key={slotIndex} className="text-xs">
+                                  <label className="text-gray-500 block mb-1 font-bold">{slotIndex === 0 ? '總督 (文:稅收)' : '巡撫 (武:治安)'}{governor&&slotIndex===0?' ★':''}</label>
+                                  <select data-province-slot={String(slotIndex)} className="w-full p-1 border rounded bg-gray-50 mb-1" value={officialId || ''} onChange={(e) => handleProvAppoint(p.id, slotIndex, resolveMinisterSelectId(e.target.value))}>
+                                      <option value="">-- 空缺 --</option>
+                                      {gameState.ministers.filter(m => (m.id === officialId) || isMinisterAvailable(m.id, false)).sort((a, b) => b[slotIndex===0?'civil':'military'] - a[slotIndex===0?'civil':'military']).map(m => <option key={m.id} value={m.id}>{m.name}{hasSpecialSkillForPost(m,slotIndex===0?'provinceGovernor':'provinceMagistrate')?' ★':''} {inferMinisterAge(m, gameState)}歲 (文{Math.round(Number(m.civil)||0)}/武{Math.round(Number(m.military)||0)})</option>)}
+                                  </select>
+                                  {officialId && <div className="text-[10px] text-emerald-600">加成: {slotIndex===0?`+${Math.floor(getOfficialStats(officialId).civil/2)}%`:`+${Math.floor(getOfficialStats(officialId).military/2)}`}</div>}
+                              </div>
+                          );
+                      })}
+                  </div>;
                   return (
                       <div key={p.id} data-province-id={String(p.id)} className={`province-card province-card--${preferences.cityImageSize} bg-white p-4 rounded shadow border transition-all duration-300 ${provinceAppointmentTarget&&String(provinceAppointmentTarget.provinceId)===String(p.id)?'border-amber-500 ring-4 ring-amber-300':'border-emerald-100'}`}>
                       <div className="flex justify-between mb-2"><h3 className="font-bold text-emerald-800">{p.name}</h3><span className="text-xs bg-emerald-100 px-2 py-1 rounded font-bold">發展: {p.development}</span></div>
-                      <CityDevelopmentImage province={p} size={preferences.cityImageSize}>
+                      <CityDevelopmentImage province={p} size={preferences.cityImageSize} appointments={preferences.cityImageSize==='medium'?appointmentControls:null}>
                           <button onClick={() => handleAction(constructionBaseCost, buildSilverCost, `建設${p.name}`, s => { const latest=s.provinces.find(prov=>String(prov.id)===String(p.id)),cost=getConstructionSilverCost(s,latest).actual; return { ...s, treasury: s.treasury-cost, provinces: s.provinces.map(prov => prov.id === p.id ? { ...prov, development: prov.development + getConstructionDevelopmentGain(s,prov) } : prov) }; })} className="province-build-button w-full bg-emerald-600 text-white text-xs rounded hover:bg-emerald-700 flex items-center justify-center gap-1"><Hammer/> 建設 (銀-{buildSilverCost}{constructionSilver.discount>0&&`，技能-${constructionSilver.discount}%`}, 體-{constructionCost}，發展+{constructionGain})</button>
                           {fanZhongyanBonus>0&&<div className="text-[11px] text-emerald-700 mt-2">范仲淹「先憂後樂」生效：本省建設發展+1、銀兩成本-5%。</div>}
                       </CityDevelopmentImage>
-                      <div className="grid grid-cols-2 gap-2">
-                          {[0, 1].map(slotIndex => {
-                              const officialId = p.officials[slotIndex];
-                              return (
-                                  <div key={slotIndex} className="text-xs">
-                                      <label className="text-gray-500 block mb-1 font-bold">{slotIndex === 0 ? '總督 (文:稅收)' : '巡撫 (武:治安)'}{governor&&slotIndex===0?' ★':''}</label>
-                                      <select data-province-slot={String(slotIndex)} className="w-full p-1 border rounded bg-gray-50 mb-1" value={officialId || ''} onChange={(e) => handleProvAppoint(p.id, slotIndex, resolveMinisterSelectId(e.target.value))}>
-                                          <option value="">-- 空缺 --</option>
-                                          {gameState.ministers.filter(m => (m.id === officialId) || isMinisterAvailable(m.id, false)).sort((a, b) => b[slotIndex===0?'civil':'military'] - a[slotIndex===0?'civil':'military']).map(m => <option key={m.id} value={m.id}>{m.name}{hasSpecialSkillForPost(m,slotIndex===0?'provinceGovernor':'provinceMagistrate')?' ★':''} {inferMinisterAge(m, gameState)}歲 (文{Math.round(Number(m.civil)||0)}/武{Math.round(Number(m.military)||0)})</option>)}
-                                      </select>
-                                      {officialId && <div className="text-[10px] text-emerald-600">加成: {slotIndex===0?`+${Math.floor(getOfficialStats(officialId).civil/2)}%`:`+${Math.floor(getOfficialStats(officialId).military/2)}`}</div>}
-                                  </div>
-                              );
-                          })}
-                      </div>
+                      {preferences.cityImageSize!=='medium'&&appointmentControls}
                       </div>
                   );
                   })}
