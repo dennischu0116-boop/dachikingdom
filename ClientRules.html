@@ -1028,14 +1028,16 @@
                   enemyDiplomacy:normalizeEnemyDiplomacy(saved.enemyDiplomacy),
                   royalMarriages:Array.isArray(saved.royalMarriages)?saved.royalMarriages:[],
                   pendingAnnualAffairs:(Array.isArray(saved.pendingAnnualAffairs)?saved.pendingAnnualAffairs:[]).filter(item=>
-                      item&&typeof item.id==='string'&&['disaster','tribute','border_raid'].includes(item.kind)).map(item=>({
+                      item&&typeof item.id==='string'&&['tribute','border_raid'].includes(item.kind)).map(item=>({
                           id:item.id,kind:item.kind,year:Math.max(1,Number(item.year)||Number(saved.dynastyYear)||1),
-                          ...(item.kind==='disaster'?{disasterId:ANNUAL_DISASTERS.some(disaster=>disaster.id===item.disasterId)?item.disasterId:'flood',
-                              provinceId:item.provinceId,provinceName:String(item.provinceName||'地方')}:{
-                              enemyId:ENEMIES.some(enemy=>enemy.id===item.enemyId)?item.enemyId:ENEMIES[0].id,enemyName:String(item.enemyName||enemyById(item.enemyId)?.name||'藩邦'),
-                              ...(item.kind==='border_raid'?{type:BORDER_RAID_MAP[item.type]?item.type:'R01',provinceId:item.provinceId||null,provinceName:String(item.provinceName||''),
-                                  losses:Object.fromEntries(['silver','stability','population','development','army'].map(key=>[key,Math.max(0,Math.min(1000000,Number(item.losses?.[key])||0))]))}:{})})
+                          enemyId:ENEMIES.some(enemy=>enemy.id===item.enemyId)?item.enemyId:ENEMIES[0].id,
+                          enemyName:String(item.enemyName||enemyById(item.enemyId)?.name||'藩邦'),
+                          ...(item.kind==='border_raid'?{type:BORDER_RAID_MAP[item.type]?item.type:'R01',provinceId:item.provinceId||null,
+                              provinceName:String(item.provinceName||''),
+                              losses:Object.fromEntries(['silver','stability','population','development','army'].map(key=>
+                                  [key,Math.max(0,Math.min(1000000,Number(item.losses?.[key])||0))]))}:{})
                       })).slice(0,3),
+                  pendingShopNotice:normalizePendingShopNotice(saved.pendingShopNotice),
                   activeBorderCrises:normalizeActiveBorderCrises(saved.activeBorderCrises),
                   lastBorderRaidYear:saved.lastBorderRaidYear!=null&&Number.isFinite(Number(saved.lastBorderRaidYear))?Number(saved.lastBorderRaidYear):null,
                   lastNationalInvasionYear:saved.lastNationalInvasionYear!=null&&Number.isFinite(Number(saved.lastNationalInvasionYear))?Number(saved.lastNationalInvasionYear):null,

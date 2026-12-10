@@ -478,17 +478,7 @@
       };
       const normalizeCourtSystemState=state=>{
         let next={...state,activeDisasters:normalizeActiveDisasters(state.activeDisasters),activeBorderCrises:normalizeActiveBorderCrises(state.activeBorderCrises)};
-        // v1.5.x 待裁定天災尚未扣除損失；載入時轉為新危機並只套用一次初始影響。
-        const legacyMap={flood:'E01',drought:'E02',locust:'E03',earthquake:'E05',epidemic:'E04'};
-        const legacy=(next.pendingAnnualAffairs||[]).filter(item=>item.kind==='disaster');
-        legacy.forEach((item,index)=>{
-          const type=legacyMap[item.disasterId]||'E01',def=COURT_DISASTER_MAP[type];
-          if(next.activeDisasters.length>=3||next.activeDisasters.some(active=>active.type===type))return;
-          const affectedPopulationWan=roundPopulation((Number(next.population)||0)*.01),lossMultipliers=courtDisasterLossMultipliers(next,type);
-          next.population=roundPopulation(Math.max(0,Number(next.population)-affectedPopulationWan*def.initialPopulationRate*lossMultipliers.population));
-          next.stability=Math.max(0,Number(next.stability)+Math.round(def.initialStability*lossMultipliers.stability));
-          next.activeDisasters.push({id:`legacy_crisis_${item.year}_${type}_${index}`,type,startYear:Number(item.year)||Number(next.dynastyYear)||1,severity:'中度',severityMultiplier:1,affectedPopulationWan,progress:0,initialLossApplied:true,lastSettledYear:(Number(item.year)||Number(next.dynastyYear)||1)-1,totalSpent:0});
-        });
+        // 已停止將 v1.5.x 待裁定天災轉為新危機；讀取時略過退休事件。
         next.pendingAnnualAffairs=(next.pendingAnnualAffairs||[]).filter(item=>item.kind!=='disaster');
         next.courtAnnual=normalizeCourtAnnual(next.courtAnnual,next,0);
         return next;

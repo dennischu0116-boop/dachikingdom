@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.6.12', 'package.json must be v1.6.12');
-assert(manifest.version === 'v1.6.12' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.6.12');
+assert(packageJson.version === '1.6.13', 'package.json must be v1.6.13');
+assert(manifest.version === 'v1.6.13' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.6.13');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.12"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.13"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -59,7 +59,7 @@ assert(read('AppGovernment.html').includes("{id:'investigation',label:'待調查
 assert(read('AppWarAndMain.html').includes('待調查 {(gameState.corruptionCases||[])')&&
   read('AppWarAndMain.html').includes("待裁決 {(gameState.corruptionCases||[]).filter(c=>c.status==='evidence').length}"),
   'throne corruption counts are not separated');
-assert(!read('ClientContent.html').includes("version:'v1.6.13'")&&read('ClientContent.html').includes("version:'v1.6.12'")&&read('ClientContent.html').includes("version:'v1.6.11'")&&read('ClientContent.html').includes("version:'v1.6.10'")&&read('ClientContent.html').includes("version:'v1.6.9'")&&
+assert(read('ClientContent.html').includes("version:'v1.6.13'")&&read('ClientContent.html').includes("version:'v1.6.12'")&&read('ClientContent.html').includes("version:'v1.6.11'")&&read('ClientContent.html').includes("version:'v1.6.10'")&&read('ClientContent.html').includes("version:'v1.6.9'")&&
   read('ClientContent.html').includes('【官員書院與進修】')&&
   read('ClientContent.html').includes('五類科技樹全面重製')&&read('ClientContent.html').includes('工部 - 五類科技樹')&&
   read('ClientContent.html').includes('【新版特殊武將技能】'),
@@ -606,7 +606,7 @@ const paidGovernance=court.resolveBorderCrisisAttempt(failedInvestigation.state,
 assert(paidGovernance.completed&&paidGovernance.state.activeBorderCrises.length===0&&paidGovernance.state.stability===generatedBorder.state.stability+3,'army governance must resolve a crisis and restore morale');
 const raided=court.prepareAnnualBorderRaid(borderState,3,(()=>{const rolls=[0,0,1,0];return ()=>rolls.shift()??0;})());
 assert(raided.affair?.type==='R01'&&raided.affair.losses.population===3&&court.prepareAnnualBorderRaid(raided.state,3,()=>0).affair===null,'one-off raids must store losses and cannot reroll in the same year');
-const raidChoiceSource=contentSource.slice(contentSource.indexOf('      const completeAnnualAffair='),contentSource.indexOf('      const applyAnnualDisasterChoice='));
+const raidChoiceSource=contentSource.slice(contentSource.indexOf('      const completeAnnualAffair='),contentSource.indexOf('      const annualAffairToEvent='));
 vm.runInContext(`${raidChoiceSource}\nglobalThis.__applyBorderRaidChoice=applyBorderRaidChoice;globalThis.__borderRaidChoiceLosses=borderRaidChoiceLosses;globalThis.__borderRaidLossSummary=borderRaidLossSummary;`,courtContext);
 const silverRaid={id:'raid-test',kind:'border_raid',type:'R02',enemyName:'回疆',provinceId:null,losses:{silver:180,stability:1,population:0,development:0,army:0}};
 const freeRaid=courtContext.__applyBorderRaidChoice({...borderState,treasury:0,pendingAnnualAffairs:[silverRaid]},silverRaid,false);
@@ -638,7 +638,7 @@ const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
   challengeEnemyPowerMultiplier:()=>1,challengePlayerPowerMultiplier:()=>1};
 vm.createContext(campaignRuleContext);
 vm.runInContext(`${policySource}\n${campaignRuleSource}
-globalThis.__campaign={ENEMIES,REGIONAL_CITIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,normalizeTerritoryState,warEnemyDefeated,cityAfterLoss,recoverProvinceStage,recoveryStageCount,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,prepareAnnualAffair,diplomacyRelationTier,diplomacyAnnualDecay,positiveDiplomacyGain,normalizeEnemyDiplomacy,enemyInvasionCooldownUntil,enemyInvasionBreakdown,invasionPowerModifier,tributeChanceForRelation,annualDisasterCost,disasterLocalChance,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
+globalThis.__campaign={ENEMIES,REGIONAL_CITIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,normalizeTerritoryState,warEnemyDefeated,cityAfterLoss,recoverProvinceStage,recoveryStageCount,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,prepareAnnualAffair,diplomacyRelationTier,diplomacyAnnualDecay,positiveDiplomacyGain,normalizeEnemyDiplomacy,enemyInvasionCooldownUntil,enemyInvasionBreakdown,invasionPowerModifier,tributeChanceForRelation,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
 const campaign=campaignRuleContext.__campaign;
 assert(campaign.CAMPAIGN_TOTAL_STAGES===25,'campaign must contain exactly 25 stages');
 assert(campaign.REGIONAL_CITIES.length===10&&new Set(campaign.REGIONAL_CITIES.map(city=>city.name)).size===10,'ten distinct regional cities are required');
@@ -737,7 +737,7 @@ assert(campaign.diplomacyRelationTier(19)==='敵對'&&campaign.diplomacyRelation
 assert(campaign.positiveDiplomacyGain({zhaojun:true},6)===7&&campaign.positiveDiplomacyGain({},6)===6,
   'Wang Zhaojun must increase positive diplomacy gains by the active scaled percentage');
 assert(campaign.tributeChanceForRelation(80)===.25&&campaign.tributeChanceForRelation(90)===.4&&campaign.tributeChanceForRelation(100)===.6,'tribute relationship chances are incorrect');
-assert(campaign.annualDisasterCost(1)===620&&campaign.annualDisasterCost(100)===2000,'disaster relief cost curve is incorrect');
+assert(!contentSource.includes('const applyAnnualDisasterChoice=')&&!contentSource.includes('const ANNUAL_DISASTERS='),'retired annual disaster actions should be removed');
 const disasterAffair=campaign.prepareAnnualAffair({...classicAnnualBase,dynastyYear:3,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}],pendingBattleLines:[]},3,()=>0);
 assert(disasterAffair==null||disasterAffair.kind==='tribute','legacy annual-affair preparation must no longer create duplicate disasters');
 const peaceProvince={id:'capital',name:'京師',officials:[null,null]};
@@ -997,6 +997,7 @@ const liveAudioIntervals=new Map();
 const storageForPreferences=new Map();
 const preferencesContext={
   localStorage:{getItem:key=>storageForPreferences.get(key)},
+  IMPERIAL_ITEMS:[{id:'ginseng',name:'普通人參',price:200,shopSpecial:true},{id:'imperial_silk',name:'御賜錦緞',price:300},{id:'gold_hairpin',name:'金簪',price:300}],
   cloudDynastyId:state=>state.dynastyId,
   rulerIdOf:state=>state.currentEmperorId,
   royalIdOf:person=>person.royalId||person.id,
@@ -1006,14 +1007,21 @@ const preferencesContext={
 };
 vm.createContext(preferencesContext);
 vm.runInContext(`${preferenceSource.slice(0,audioContextMarker)}
-Object.assign(globalThis,{normalizePreferences,readPlayerPreferences,rescuePersonKey,rescueNeedsPopup,createPalaceAudio,eventOutcomeCue,defenseOutcomeCue});
+Object.assign(globalThis,{normalizePreferences,readPlayerPreferences,rescuePersonKey,rescueNeedsPopup,imperialShopNoticeItems,createPalaceAudio,eventOutcomeCue,defenseOutcomeCue});
 `,preferencesContext);
-const {normalizePreferences,readPlayerPreferences,rescuePersonKey,rescueNeedsPopup,createPalaceAudio}=preferencesContext;
+const {normalizePreferences,readPlayerPreferences,rescuePersonKey,rescueNeedsPopup,imperialShopNoticeItems,createPalaceAudio}=preferencesContext;
 assert(preferencesContext.eventOutcomeCue(true)==='eventSuccess'&&preferencesContext.eventOutcomeCue(false)==='eventFailure'&&
   preferencesContext.eventOutcomeCue(undefined)===null&&preferencesContext.defenseOutcomeCue(['win','loss'])==='mixed'&&
   preferencesContext.defenseOutcomeCue(['draw'])==='draw','only actual outcomes should select distinct cues');
 const settingsDefault=readPlayerPreferences();
 assert(settingsDefault.muted&&settingsDefault.musicVolume===30&&settingsDefault.effectsVolume===45&&settingsDefault.report==='popup'&&settingsDefault.cityImageSize==='large','old browser should retain visible notices, full-sized city artwork and start muted');
+assert(!settingsDefault.shopNoticeEnabled&&settingsDefault.shopNoticeItems.join(',')==='ginseng',
+  'existing browser preferences must keep shop notices off and preselect only ginseng');
+const shopPrefs=normalizePreferences({shopNoticeEnabled:true,shopNoticeItems:['ginseng','imperial_silk','unknown','ginseng']});
+assert(shopPrefs.shopNoticeItems.join(',')==='ginseng,imperial_silk'&&
+  imperialShopNoticeItems({imperialShopStock:[{itemId:'ginseng',sold:false},{itemId:'imperial_silk',sold:false},{itemId:'imperial_silk',sold:false},{itemId:'gold_hairpin',sold:false}]},shopPrefs).map(item=>`${item.id}:${item.count}`).join(',')==='ginseng:1,imperial_silk:2'&&
+  imperialShopNoticeItems({imperialShopStock:[{itemId:'ginseng',sold:false}]},normalizePreferences({})).length===0,
+  'shop notice selection must follow actual unsold stock, exclude unknown items, and respect the off switch');
 assert(normalizePreferences({cityImageSize:'small'}).cityImageSize==='small'&&normalizePreferences({cityImageSize:'none'}).cityImageSize==='none'&&normalizePreferences({cityImageSize:'invalid'}).cityImageSize==='large','city artwork size must accept four safe display choices');
 const dynasty={dynastyId:'dynasty_a',gameId:'run_old',childrenList:[{id:7,royalId:'royal_7',name:'幼名'}]};
 const scopedRoyal=rescuePersonKey(dynasty,'royal','royal_7');
@@ -1218,7 +1226,7 @@ for(const [id,relative] of emperorEntries){
   assert(buffer.length<=96*1024,`${relative} exceeds 96KB`);
 }
 const cityManifest=JSON.parse(read('assets/cities/manifest.json'));
-assert(cityManifest.version==='v1.6.12'&&cityManifest.status==='PRODUCTION','city image manifest version mismatch');
+assert(cityManifest.version==='v1.6.13'&&cityManifest.status==='PRODUCTION','city image manifest version mismatch');
 assert(cityManifest.tiers.length===4&&cityManifest.tiers.map(tier=>tier.minDevelopment).join(',')==='0,50,100,150','city image thresholds mismatch');
 for(const tier of cityManifest.tiers){
   assert(tier.file===`tier-${tier.level}.webp`,`unexpected city image name ${tier.file}`);
@@ -1309,9 +1317,25 @@ assert(state.includes('leaderboardRequestRef=useRef(0)')&&state.includes('reques
 assert(state.includes(".getLeaderboard(gameState.gameId || '',mode,rulesVersion,consortVersion)")&&
   !read('AppModals.html').includes('現行區域版')&&!read('AppModals.html').includes('查看舊版紀錄'),
   'regional scores must share the existing leaderboard without extra version controls');
-assert(state.includes("localStorage.getItem('qing_leaderboard_migrated_v1')")&&
-  state.includes("r.gameMode!=='challenge'")&&state.includes("snapshot.gameState.gameMode!=='challenge'"),
-  'legacy leaderboard migration must run once and exclude challenge saves');
+assert(!state.includes("qing_leaderboard_migrated_v1")&&!read('程式碼.js').includes('function importExistingLeaderboardScores('),
+  'retired leaderboard import must not run or expose an unused server endpoint');
+assert(read('ClientRules.html').includes("['tribute','border_raid'].includes(item.kind)")&&
+  read('ClientCourt.html').includes("filter(item=>item.kind!=='disaster')")&&
+  !read('ClientContent.html').includes('const annualDisasterCost='),
+  'retired pending-disaster conversion must not recreate old events during save loading');
+assert(read('ClientShell.html').includes("['notices','通知']")&&
+  read('ClientShell.html').includes("['saves','存檔與遊戲']")&&
+  read('AppWarAndMain.html').includes('gameState.pendingShopNotice?.items?.length>0')&&
+  state.includes('imperialShopNoticeItems(nextState,preferences)'),
+  'settings tabs or new-year shop notice are not connected to the game');
+const shopNoticeCoreSource=coreSource.slice(coreSource.indexOf('      const INVENTORY_CAPACITY'),coreSource.indexOf('      const inventoryUsedSlots'));
+const shopNoticeCoreContext={};
+vm.createContext(shopNoticeCoreContext);
+vm.runInContext(`${shopNoticeCoreSource}\nglobalThis.normalizePendingShopNotice=normalizePendingShopNotice;`,shopNoticeCoreContext);
+const safeShopNotice=shopNoticeCoreContext.normalizePendingShopNotice({year:12,items:[{id:'ginseng',name:'偽造名稱',count:2},{id:'unknown',count:1}]});
+assert(safeShopNotice?.year===12&&safeShopNotice.items.length===1&&safeShopNotice.items[0].name==='普通人參'&&
+  shopNoticeCoreContext.normalizePendingShopNotice({year:12,items:[{id:'unknown',count:1}]})===null,
+  'loaded shop notices must discard invalid items and use canonical item names');
 assert(state.includes('submitScore(next,true)'), 'avatar changes must immediately update the leaderboard');
 assert(read('AppModals.html').includes("id===String(gameState.gameId||'')") && read('AppModals.html').includes('assets={gameState.emperorAvatarAssets}'), 'current leaderboard entry must use the local avatar');
 const leaderboardServer=read('程式碼.js');
@@ -1471,10 +1495,7 @@ const challengeResubmission=leaderboardContext.submitChallengeLeaderboardScore_(
 assert(challengeResubmission.ok&&challengeResubmission.removedStandardRecords===1&&
   !leaderboardRows.some(row=>leaderboardContext.rowToObject_(row).gameId===mixedId),
   'challenge resubmission must physically remove the same record from the standard sheet');
-const rowsBeforeRejectedImport=leaderboardRows.length;
-const rejectedImport=leaderboardContext.importExistingLeaderboardScores([{...campaignScore,gameId:'run_rejected_challenge',gameMode:'challenge',challengeConfig:{income:1}}]);
-assert(rejectedImport.ok&&rejectedImport.skipped===1&&leaderboardRows.length===rowsBeforeRejectedImport,
-  'legacy import must reject challenge-mode records instead of writing them to the standard sheet');
+
 assert(read('ClientCore.html').includes("{id:'recruitment',name:'募兵困難'")&&read('ClientCore.html').includes('calculateChallengePoints'), 'challenge rules are missing');
 assert(read('ClientShell.html').includes('fullCanvas.width=256')&&read('ClientShell.html').includes('boardCanvas.width=96'), 'avatar upload resize rules are missing');
 
@@ -1557,4 +1578,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.6.12 consolidated city scenes, historical rankings, regional warfare, national policies, cloud save integrity, character and audio assets.');
+console.log('Production verification passed: v1.6.13 consolidated city scenes, historical rankings, regional warfare, national policies, cloud save integrity, character and audio assets.');

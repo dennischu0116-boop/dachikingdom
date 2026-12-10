@@ -1428,161 +1428,6 @@
             }
         };
 
-        // 舊玩家紀錄遷移：包含舊版 qing_leaderboard 及目前自動存檔。
-        // 僅在雲端確認完成匯入後標記，失敗時下次進入遊戲會重試。
-        const legacyImportRunningRef = useRef(false);
-        useEffect(() => {
-            if (legacyImportRunningRef.current) return;
-            if (typeof google === 'undefined' || !google.script?.run) return;
-            try { if(localStorage.getItem('qing_leaderboard_migrated_v1'))return; } catch (ignore) {}
-            legacyImportRunningRef.current = true;
-            let rawRecords = [];
-            try {
-                const legacy = localStorage.getItem('qing_leaderboard');
-                if (legacy) {
-                    const parsed = JSON.parse(legacy);
-                    if (Array.isArray(parsed)) rawRecords = parsed;
-                }
-            } catch (err) { console.warn('舊排行榜讀取失敗', err); }
-
-            // 兼容舊版缺少 gameId 的成績：用固定內容建立穩定識別碼，避免重複匯入。
-            const legacyId = (record) => {
-                const str = JSON.stringify([record.name, record.eraName, record.years, record.timestamp, record.maxMinisterName, record.maxChildName]);
-                let hash = 2166136261;
-                for (let i = 0; i < str.length; i++) {
-                    hash = Math.imul(hash ^ str.charCodeAt(i), 16777619);
-                }
-                return 'run_legacy_' + (hash >>> 0).toString(16);
-            };
-            const legacyRecords = rawRecords.filter(r => r && typeof r === 'object' && r.gameMode!=='challenge').map(r => ({
-                gameMode:'standard',
-                gameId: /^run_[A-Za-z0-9_-]{1,80}$/.test(String(r.gameId || '')) ? r.gameId : legacyId(r),
-                name: r.name || r.playerName || '無名氏',
-                eraName: r.eraName || '天命',
-                years: r.years ?? r.year ?? 1,
-                maxMinisterScore: isRoyalChildMinister({name: r.maxMinisterName}) ? 0 : (r.maxMinisterScore || 0),
-                maxMinisterName: isRoyalChildMinister({name: r.maxMinisterName}) ? '無' : (r.maxMinisterName || '無'),
-                maxChildScore: r.maxChildScore || 0,
-                maxChildName: r.maxChildName || '無',
-                gameWon: r.gameWon === true || r.gameWon === 'true',
-                winYears: r.winYears || r.unificationYear || 0,
-                dynastyId: r.dynastyId || '',
-                unificationOwnerGameId: r.unificationOwnerGameId || '',
-                maxTreasury: r.maxTreasury ?? r.treasury ?? 0,
-                maxConsortCount: r.maxConsortCount ?? r.consortCount ?? 0,
-                maxDescendantCount: r.maxDescendantCount ?? r.descendantCount ?? r.childCount ?? 0,
-                campaignRulesVersion:0,specialConsortRulesVersion:0,regionalWarVersion:0
-            }));
-            const snapshot = readAutoSave();
-            if (snapshot?.gameState?.gameId && snapshot.gameState.gameMode!=='challenge') {
-                const st = snapshot.gameState;
-                const peak = (arr) => (arr || []).reduce((best, v) => {
-                    const score = Number(v.civil || 0) + Number(v.military || 0);
-                    return score > best.score ? { score, name: v.name || '無' } : best;
-                }, { score: 0, name: '無' });
-                const minNow = peakNonRoyalMinister(st.ministers), childNow = peak(st.childrenList);
-                const m = historicalNonRoyalMinister(st.statsHistory, minNow);
-                const c = st.statsHistory?.maxChild?.score >= childNow.score ? st.statsHistory.maxChild : childNow;
-                const peaks = leaderboardPeaksOf(st);
-                legacyRecords.push({
-                    gameMode:'standard',
-                    gameId: st.gameId, name: st.playerName || '無名氏', eraName: st.eraName || '天命',
-                    years: st.year || 1, maxMinisterScore: m.score || 0, maxMinisterName: m.name || '無',
-                    maxChildScore: c.score || 0, maxChildName: c.name || '無',
-                    dynastyId: st.dynastyId || '',
-                    unificationOwnerGameId: st.unificationGameId || (st.unificationAttributionUnknown ? 'unknown' : ''),
-                    gameWon: !!(st.unificationGameId && st.unificationGameId === st.gameId &&
-                        (st.gameWon || hasConqueredAllEnemies(st))),
-                    winYears: st.unificationGameId === st.gameId ? (st.unificationYear || st.year || 1) : 0,
-                    campaignRulesVersion:Number(st.campaignVersion)===CAMPAIGN_RULES_VERSION?CAMPAIGN_RULES_VERSION:0,
-                    regionalWarVersion:Number(st.regionalWarVersion)===2?2:0,
-                    specialConsortRulesVersion:Number(st.specialConsortRulesVersion)===SPECIAL_CONSORT_RULES_VERSION?SPECIAL_CONSORT_RULES_VERSION:0,
-                    campaignCompletedStages:campaignCompletedStageCount(st),
-                    campaignAttackWins:Number(st.campaignStats?.attackWins)||0,
-                    campaignAttackLosses:Number(st.campaignStats?.attackLosses)||0,
-                    campaignDraws:Number(st.campaignStats?.draws)||0,
-                    campaignDefenseWins:Number(st.campaignStats?.defenseWins)||0,
-                    campaignFrontLosses:Number(st.campaignStats?.frontLosses)||0,
-                    campaignCasualties:Number(st.campaignStats?.casualties)||0,
-                    dynastyWinYears:st.unificationGameId===st.gameId?(st.unificationDynastyYear||st.dynastyYear||st.year||1):0,
-                    ...peaks
-                });
-                // 同一個本機王朝的舊記錄如已能辨認原統一者，不得把後代也視為首次統一者。
-                const owner = st.unificationGameId || (st.unificationAttributionUnknown ? 'unknown' : '');
-                const archivedIds = new Set((st.emperorHistory || []).map(h => String(h.gameId || '')));
-                for (const r of legacyRecords) {
-                    if (!owner || !archivedIds.has(String(r.gameId))) continue;
-                    r.dynastyId = st.dynastyId || r.dynastyId;
-                    r.unificationOwnerGameId = owner;
-                    if (r.gameId !== owner) { r.gameWon = false; r.winYears = 0; }
-                    else if (!r.winYears && st.unificationYear) r.winYears = st.unificationYear;
-                }
-            }
-            const pending = [...new Map(legacyRecords.map(r => [`${Number(r.campaignRulesVersion)||0}:${Number(r.specialConsortRulesVersion)||0}:${Number(r.regionalWarVersion)||0}:${r.gameId}`, r])).values()];
-            if (!pending.length) {
-                try { localStorage.setItem('qing_leaderboard_migrated_v1', new Date().toISOString()); } catch (ignore) {}
-                return;
-            }
-            let offset = 0;
-            let fallbackMode = false;
-            // 兼容尚未部署批次匯入函式的舊版 GAS 後端。
-            // 特別注意：google.script.run 的動態方法在呼叫當下可能拋出 TypeError，
-            // withFailureHandler 不會捕捉這種同步錯誤，因此必須 try/catch。
-            const importOneByOne = (batch, index, onDone) => {
-                if (index >= batch.length) { onDone(); return; }
-                try {
-                    google.script.run
-                        .withSuccessHandler(result => {
-                            if (!result?.ok) {
-                                console.warn('舊玩家單筆成績匯入失敗：', result?.error);
-                                return; // 不標記已完成，下一次載入可重試
-                            }
-                            importOneByOne(batch, index + 1, onDone);
-                        })
-                        .withFailureHandler(err => console.warn('舊玩家單筆匯入連線失敗：', err))
-                        .submitLeaderboardScore(batch[index]);
-                } catch (err) {
-                    // 讓遊戲畫面正常渲染，不因後端函式缺失而白屏。
-                    console.warn('舊玩家匯入暫時不可用，不影響遊戲：', err);
-                }
-            };
-            const importNext = () => {
-                if (offset >= pending.length) {
-                    try { localStorage.setItem('qing_leaderboard_migrated_v1', new Date().toISOString()); } catch (ignore) {}
-                    console.info('舊版玩家成績已同步至世界排行榜：', pending.length);
-                    return;
-                }
-                const batch = pending.slice(offset, offset + 200);
-                const advance = () => { offset += batch.length; importNext(); };
-                if (fallbackMode) { importOneByOne(batch, 0, advance); return; }
-                try {
-                    google.script.run
-                        .withSuccessHandler(result => {
-                            if (!result?.ok) {
-                                console.warn('舊玩家紀錄批次匯入失敗，嘗試逐筆備援：', result?.error);
-                                fallbackMode = true;
-                                importOneByOne(batch, 0, advance);
-                                return;
-                            }
-                            advance();
-                        })
-                        .withFailureHandler(err => {
-                            // GAS 舊版本若不認識函式，改為逐筆提交。
-                            console.warn('批次匯入不可用，改以逐筆模式：', err);
-                            fallbackMode = true;
-                            importOneByOne(batch, 0, advance);
-                        })
-                        .importExistingLeaderboardScores(batch);
-                } catch (err) {
-                    console.warn('後端缺少批次匯入函式，改以逐筆模式：', err);
-                    fallbackMode = true;
-                    importOneByOne(batch, 0, advance);
-                }
-            };
-            // 即使雲端服務發生問題，也不能讓 React 初始化中斷。
-            try { importNext(); } catch (err) { console.warn('舊紀錄同步已跳過：', err); }
-        }, []);
-
         useEffect(() => { if (showVictoryModal) submitScore(gameState, true); }, [showVictoryModal]);
         useEffect(() => { if (gameState.gameOver && gameState.gameId) submitScore(gameState, true); }, [gameState.gameOver]);
 
@@ -2743,6 +2588,10 @@
 
               // 年度抽取與生產分離：危機需先讓玩家決策，再確認本年度出生。
               nextState = normalizeRoyalState(nextState);
+              const newlyStocked=Number(nextState.imperialShopYear)!==Number(gameState.imperialShopYear);
+              const shopNoticeItems=newlyStocked?imperialShopNoticeItems(nextState,preferences):[];
+              nextState={...nextState,pendingShopNotice:shopNoticeItems.length
+                  ?{year:nextState.imperialShopYear,items:shopNoticeItems}:null};
               const incident=makePalaceIncident(nextState);
               nextState=addPalaceEvent({...nextState,pendingBirthSettlement:true},incident);
               nextState=finishPalaceYear(nextState);

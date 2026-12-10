@@ -1,7 +1,7 @@
       const { useState, useEffect, useLayoutEffect, useRef } = React;
 
       // 遊戲對外顯示版本，未來更新只需要修改這一處。
-      const APP_VERSION = "v1.6.12";
+      const APP_VERSION = "v1.6.13";
       const QING_CLOUD_BINDING_KEY = 'qing_cloud_active_binding_v1';
       const QING_CLOUD_DRAFT_KEY = 'qing_cloud_new_game_draft';
       const readCloudNewGameDraft = () => {
@@ -113,6 +113,14 @@
           {id:'revival_pill',name:'九轉還魂丹',category:'特殊物品',rarity:'legendary',effect:'死亡確認前救治一人',target:'death'}
       ];
       const IMPERIAL_ITEM_MAP = Object.fromEntries(IMPERIAL_ITEMS.map(item=>[item.id,item]));
+      const normalizePendingShopNotice = raw => {
+          if(!raw||!Array.isArray(raw.items))return null;
+          const year=Math.max(1,Math.floor(Number(raw.year)||1));
+          const items=raw.items.filter(item=>IMPERIAL_ITEM_MAP[item?.id]?.price&&Number.isFinite(Number(item.count)))
+              .slice(0,7).map(item=>({id:item.id,name:IMPERIAL_ITEM_MAP[item.id].name,
+                  count:Math.max(1,Math.min(16,Math.floor(Number(item.count))))}));
+          return items.length?{year,items}:null;
+      };
       const inventoryUsedSlots = inventory => Object.values(inventory||{}).filter(quantity=>Number(quantity)>0).length;
       const randomInt = (min,max) => min+Math.floor(Math.random()*(max-min+1));
       const createYearlyImperialShop = year => {

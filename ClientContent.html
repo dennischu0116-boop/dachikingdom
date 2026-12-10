@@ -1,4 +1,11 @@
       const PALACE_RELEASE_NOTES = [
+          {version:'v1.6.13',title:'設定分頁・精選通知與舊轉移整理',details:[
+              '系統設定分成顯示、音訊、通知、存檔與遊戲四個分頁；窄螢幕可橫向捲動分頁列，內容在視窗內獨立捲動。',
+              '通知頁先顯示年度財報、皇嗣入學、皇室子女、妃嬪、退休官員救治及皇家商店六種類別；不跳窗的年結資訊仍留在摘要，救治仍列為待辦，必辦裁決不受通知設定影響。',
+              '進階設定可依身分及姓名尋找單一角色，設定跳窗、只列待辦或沿用類別，並顯示生效方式；既有角色偏好沿用。',
+              '皇家商店可勾選七種實際販售商品；新年度進貨時若選中商品上架，每年合併提醒一次並可直接前往商店。預設關閉到貨提醒並只預選普通人參；不改進貨與價格。',
+              '移除 v1.5.x 待裁定天災及舊本機排行榜的一次性資料轉移。舊檔中未轉移的天災待辦略過，不再產生新危機或損失；現行存檔載入、雲端槽位核對與已上傳排行保持原狀。'
+          ]},
           {version:'v1.6.12',title:'雲端狀態、出征提示與年結待辦優化',details:[
               '雲端槽位只在帳號與槽位已核對、目前遊戲真正連結該槽時標示「目前使用中」；原連結槽位待核對時獨立標示。雲端暫停視窗依實際可用操作說明重新同步、讀取、覆蓋及選用本機備份。',
               '主動出征按鈕旁先顯示兵力、銀兩或體力不足及差額，條件不足時停用按鈕；勝率、費用與戰果公式不變。',
@@ -1219,36 +1226,6 @@
               lastNationalInvasionYear:attacks.length?targetYear:(sourceState.lastNationalInvasionYear??null)};
       };
 
-      const ANNUAL_DISASTERS=Object.freeze([
-          {id:'flood',name:'水災',icon:'🌊',development:10,populationRate:.0015,stability:6},
-          {id:'drought',name:'旱災',icon:'☀️',development:6,populationRate:.0025,stability:6},
-          {id:'locust',name:'蝗災',icon:'🦗',development:4,populationRate:.0030,stability:7},
-          {id:'earthquake',name:'地震',icon:'🌋',development:12,populationRate:.0020,stability:5},
-          {id:'epidemic',name:'疫病',icon:'🦠',development:2,populationRate:.0040,stability:8}
-      ]);
-      const disasterById=id=>ANNUAL_DISASTERS.find(item=>item.id===id)||ANNUAL_DISASTERS[0];
-      const annualDisasterCost=year=>Math.min(2000,600+Math.max(1,Number(year)||1)*20);
-      const disasterLocalChance=(state,province,disasterId)=>{
-          const governor=(state.ministers||[]).find(item=>String(item.id)===String(province?.officials?.[0]));
-          const inspector=(state.ministers||[]).find(item=>String(item.id)===String(province?.officials?.[1]));
-          const technologyBonus=((state.unlockedTechs||[]).includes('ever_normal_granary')?5:0)+
-              ((state.unlockedTechs||[]).includes('waterworks')&&['flood','drought'].includes(disasterId)?10:0)+
-              ((state.unlockedTechs||[]).includes('grain_transport')&&['drought','locust'].includes(disasterId)?10:0);
-          return Math.min(90,45+Math.floor((Number(state.civil)||0)*.10)+Math.floor((Number(governor?.civil)||0)*.20)+
-              Math.floor((Number(inspector?.civil)||0)*.10)+technologyBonus);
-      };
-      const disasterLosses=(state,affair,factor=1)=>{
-          const disaster=disasterById(affair.disasterId),province=(state.provinces||[]).find(item=>String(item.id)===String(affair.provinceId));
-          let development=disaster.development,populationRate=disaster.populationRate,stability=disaster.stability;
-          if((state.unlockedTechs||[]).includes('waterworks')&&['flood','drought'].includes(disaster.id)){
-              development*=.7;populationRate*=.7;stability*=.7;
-          }
-          if((state.unlockedTechs||[]).includes('grain_transport')&&['drought','locust'].includes(disaster.id))populationRate*=.75;
-          if((state.unlockedTechs||[]).includes('ever_normal_granary'))stability*=.8;
-          return {province,development:Math.max(0,Math.round(development*factor)),
-              population:Math.max(0,Math.round((Number(state.population)||0)*populationRate*factor*10)/10),
-              stability:Math.max(0,Math.round(stability*factor))};
-      };
       const tributeChanceForRelation=relation=>Number(relation)>=100?.60:Number(relation)>=90?.40:Number(relation)>=80?.25:0;
       const prepareAnnualAffair=(state,targetYear,random=Math.random)=>{
           const year=Math.max(1,Number(targetYear)||1);
@@ -1295,20 +1272,6 @@
               army:Math.max(0,(Number(state.army)||0)-loss.army),provinces:(state.provinces||[]).map(item=>String(item.id)===String(affair.provinceId)?{...item,development:Math.max(0,(Number(item.development)||0)-loss.development)}:item)},affair.id);
           return {...next,logsAdd:`【邊境掠奪】${affair.enemyName}${def.title}，${paid?'撥銀善後':'地方自行善後'}；${borderRaidLossSummary(loss)}。`};
       };
-      const applyAnnualDisasterChoice=(state,affair,choice,random=Math.random)=>{
-          const fullCost=annualDisasterCost(affair.year),localCost=Math.floor(fullCost/2);
-          const localChance=disasterLocalChance(state,(state.provinces||[]).find(item=>String(item.id)===String(affair.provinceId)),affair.disasterId);
-          const success=choice!=='local'||random()*100<localChance;
-          const factor=choice==='full'?.25:choice==='local'&&success?.5:1;
-          const cost=choice==='full'?fullCost:choice==='local'?localCost:0,loss=disasterLosses(state,affair,factor);
-          const disaster=disasterById(affair.disasterId);
-          const next=completeAnnualAffair({...state,treasury:(Number(state.treasury)||0)-cost,
-              provinces:(state.provinces||[]).map(item=>String(item.id)===String(affair.provinceId)?{...item,development:Math.max(0,(Number(item.development)||0)-loss.development)}:item),
-              population:roundPopulation((Number(state.population)||0)-loss.population),stability:(Number(state.stability)||0)-loss.stability,
-              lastDisasterYear:affair.year},affair.id);
-          const method=choice==='full'?'朝廷全力賑濟':choice==='local'?(success?'地方官辦理成功':'地方官辦理失敗'):'各地自救';
-          return {...next,logsAdd:`【${disaster.name}】${affair.provinceName}${method}，銀-${cost}、發展-${loss.development}、人口-${formatPopulation(loss.population)}萬、民心-${loss.stability}。`};
-      };
       const annualAffairToEvent=(state,affair)=>{
           if(!affair)return null;
           if(affair.kind==='border_raid'){
@@ -1332,15 +1295,7 @@
                   {text:`厚加撫慰、與民同賀（民心+6、邦交+${positiveDiplomacyGain(state,6)}）`,effect:s=>({...finish(s,6,{stability:(Number(s.stability)||0)+6}),logsAdd:`【邦交進貢】厚加撫慰${affair.enemyName}使團，民心+6、邦交+${positiveDiplomacyGain(s,6)}。`})}
               ]};
           }
-          const disaster=disasterById(affair.disasterId),fullCost=annualDisasterCost(affair.year),localCost=Math.floor(fullCost/2);
-          const province=(state.provinces||[]).find(item=>String(item.id)===String(affair.provinceId));
-          const chance=disasterLocalChance(state,province,affair.disasterId),full=disasterLosses(state,affair,.25),local=disasterLosses(state,affair,.5),base=disasterLosses(state,affair,1);
-          const summary=loss=>`發展-${loss.development}、人口-${formatPopulation(loss.population)}萬、民心-${loss.stability}`;
-          return {id:affair.id,title:`${disaster.icon} ${affair.provinceName}${disaster.name}`,description:`${affair.provinceName}急報${disaster.name}，必須立即裁定賑濟方式。\n完整損失：${summary(base)}`,options:[
-              {text:`朝廷全力賑濟（銀-${fullCost}；${summary(full)}）`,disabled:Number(state.treasury)<fullCost,effect:s=>applyAnnualDisasterChoice(s,affair,'full')},
-              {text:`交地方官辦理（銀-${localCost}；成功率${chance}%；成功時${summary(local)}）`,disabled:Number(state.treasury)<localCost,effect:s=>applyAnnualDisasterChoice(s,affair,'local')},
-              {text:`令各地自救（免費；${summary(base)}）`,effect:s=>applyAnnualDisasterChoice(s,affair,'self')}
-          ]};
+          return null;
       };
 
       // === 戰爭領土保護 ===
@@ -1623,6 +1578,7 @@
         royalMarriages: [],
         pendingBattleLines: [],
         pendingAnnualAffairs: [],
+        pendingShopNotice: null,
         courtAnnual: null,
         activeDisasters: [],
         activeBorderCrises: [],
@@ -1850,6 +1806,8 @@
       TUTORIAL_CONTENT.INTRO.desc += '\n\n【妃子規則與排行榜】\n● 特殊妃子V2與舊版妃子規則同榜，同一遊戲局跨版本紀錄在名次中合併為一筆；原始排行榜紀錄保留。一般與挑戰模式、區域戰爭與舊戰爭規則仍分開排名，計分方式不變。';
       TUTORIAL_CONTENT.INTRO.desc += '\n\n【朝堂通知與年結待辦】\n● 朝堂鈴鐺在展開與收合時維持同一位置，集中顯示官職空缺與年結前待辦。新增通知時會自動展開；手動收合後，既有項目不會反覆展開。重要事件原有的彈窗與必辦裁決照常運作。\n● 待辦清單依目前存檔即時顯示，可直接前往能開啟的處理頁；結束本年時若新產生告老奏請，仍須先完成裁決。';
       TUTORIAL_CONTENT.COURT.desc += '\n\n【上朝分頁】\n● 政務奏摺與制定國策在上朝頁頂部共用固定分頁列，選中項目以深紅色標示。切換分頁不消耗體力，也不改變已呈奏摺或國策生效時間。';
+      TUTORIAL_CONTENT.INTRO.desc += '\n\n【系統設定與通知】\n● 系統設定分為顯示、音訊、通知、存檔與遊戲四頁。通知頁先選擇類別是否跳窗，進階設定可針對單一角色選擇沿用類別、跳窗或只列待辦。關閉年結跳窗仍可在本年摘要查看；必辦裁決仍須處理。';
+      TUTORIAL_CONTENT.TREASURY.desc += '\n\n【皇家商店到貨提醒】\n● 系統設定的通知頁可開啟商店到貨提醒，在進階設定勾選七種販售商品。御賜錦緞、金簪、啟蒙書冊各固定四件；御賜金錠、玉如意、孫子兵法各固定一件；最後一件有10%機率為普通人參，否則從前六種補入。\n● 新年度若勾選商品上架，每年最多合併跳窗一則，可直接前往商店；未上架不提醒。通知預設關閉，商品預設只勾普通人參。中途更改從下次進貨起生效，舊存檔不追補過去的到貨訊息。';
 
       const generateName = (isBoy, existingNames = []) => {
         const n = isBoy ? ['弘', '永', '綿', '奕', '載', '胤', '福', '玄', '岳'] : ['固倫', '和碩', '榮壽', '莊靜'];

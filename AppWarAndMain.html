@@ -847,6 +847,16 @@
               <button onClick={() => setNotifications(q => q.slice(1))} className="shrink-0 bg-red-900 text-white font-bold rounded px-8 py-2">朕知道了{notifications.length > 1 ? `（尚有 ${notifications.length - 1} 則）` : ''}</button>
           </div>
       </div>}
+      {isGameStarted&&!isTransitioning&&!yearReport&&!gameState.pendingNewYearAlert&&!notifications.length&&
+          !showSystemSettings&&!showCloudPanel&&currentView==='THRONE'&&gameState.pendingShopNotice?.items?.length>0&&
+          <div className="fixed inset-0 z-[105] flex items-center justify-center bg-black/70 p-4" role="alertdialog" aria-modal="true" aria-labelledby="shop-notice-title">
+              <div className="w-full max-w-md rounded-xl border-4 border-amber-600 bg-amber-50 p-5 shadow-2xl">
+                  <h3 id="shop-notice-title" className="font-serif text-2xl font-bold text-red-950">🎒 皇家商店到貨</h3>
+                  <p className="mt-2 text-sm text-stone-700">第{gameState.pendingShopNotice.year}年，你關注的商品已上架：</p>
+                  <ul className="mt-3 max-h-[40dvh] space-y-1 overflow-y-auto text-stone-900">{gameState.pendingShopNotice.items.map(item=><li key={item.id} className="rounded border border-amber-200 bg-white px-3 py-2">{item.name} × {item.count}</li>)}</ul>
+                  <div className="mt-4 grid grid-cols-2 gap-2"><button onClick={()=>setGameState(previous=>({...previous,pendingShopNotice:null}))} className="rounded border border-stone-400 bg-white px-3 py-2 font-bold">關閉通知</button><button onClick={()=>{setGameState(previous=>({...previous,pendingShopNotice:null}));setTreasuryTab('SHOP');setCurrentView('TREASURY');}} className="rounded bg-amber-800 px-3 py-2 font-bold text-white">前往商店</button></div>
+              </div>
+          </div>}
       {appBooting&&<AppLoadingScreen message={appBootStatus}/>}
       {blockingLoadMessage&&<AppLoadingScreen message={blockingLoadMessage}/>}
       {(!isGameStarted||pendingCloudNewGameSlot) && <StartScreen onStart={handleStartGame} onSettings={()=>setShowSystemSettings(true)} onHelp={()=>{setManualTab('PALACE');setShowGameManual(true);}} onUpdates={()=>setShowReleaseNotes(true)} onAnnouncements={openAnnouncementCenter} announcementCount={announcementUnreadCount} onCloud={()=>setShowCloudPanel(true)} cloudStatus={cloudUser?'管理雲端存檔':'Google 登入／雲端存檔'} pendingCloudSlot={pendingCloudNewGameSlot} replacingCloudSlot={!!pendingCloudReplace} onCancelCloud={cancelCloudNewGame} cloudBusy={!!cloudOperation} cloudDraft={pendingCloudReplace?null:cloudDraftRef.current} cloudOperation={cloudOperation} audioMuted={preferences.muted} onToggleAudio={togglePalaceAudio} />}
