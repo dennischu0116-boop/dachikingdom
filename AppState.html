@@ -194,10 +194,6 @@
             setYearReport({...gameState.annualSummary.report,schoolNames:gameState.annualSummary.schoolNames||[]});
             playPalaceCue('report');
         };
-        const openGovernmentPostCount=getOpenGovernmentPosts(gameState).length;
-        useEffect(()=>{
-            if(currentView!=='THRONE'||openGovernmentPostCount===0)setVacantPostsExpanded(false);
-        },[currentView,openGovernmentPostCount]);
         const [deathEvent, setDeathEvent] = useState(null); 
         const [retireEvent, setRetireEvent] = useState(null); 
         const [isTransitioning, setIsTransitioning] = useState(false); 
@@ -2323,6 +2319,32 @@
           ...(gameState.pendingRetirementPlan?[{label:'老臣告老裁決',action:null}]:[]),
           ...((gameState.pendingPalaceEvent||gameState.pendingBirthSettlement||gameState.pendingAnnualDraft||(gameState.pendingBabyNames||[]).length||(gameState.pendingHaremNews||[]).length||(gameState.pendingConsortCrises||[]).length||(gameState.pendingConsortIllnesses||[]).length)?[{label:'宮廷事件與選秀',action:null}]:[])
         ];
+        const throneNotificationKeys=[
+          ...getOpenGovernmentPosts(gameState).map(post=>`post:${post.key}`),
+          ...rescueCandidates.map(candidate=>`rescue:${candidate.id}`),
+          ...(gameState.pendingBattleLines||[]).map(line=>`battle:${line.id}`),
+          ...(gameState.courtAnnual?.pendingEvent?[`court:${gameState.courtAnnual.pendingEvent.instanceId}`]:[]),
+          ...(gameState.pendingAnnualAffairs||[]).map(affair=>`affair:${JSON.stringify(affair)}`),
+          ...(gameState.pendingRetirementPlan?.ids||[]).map(id=>`retirement:${id}`),
+          ...(gameState.pendingPalaceEvent?[`palace:${gameState.pendingPalaceEvent.id}`]:[]),
+          ...(gameState.pendingBirthSettlement?[`birth:${gameState.pendingBirthSettlement.id??'current'}`]:[]),
+          ...(gameState.pendingAnnualDraft?[`draft:${gameState.pendingAnnualDraft.id??gameState.pendingAnnualDraft.name}`]:[]),
+          ...(gameState.pendingBabyNames||[]).map(person=>`baby:${person.id??JSON.stringify(person)}`),
+          ...(gameState.pendingHaremNews||[]).map(item=>`harem:${item.id??JSON.stringify(item)}`),
+          ...(gameState.pendingConsortCrises||[]).map(item=>`crisis:${item?.id??JSON.stringify(item)}`),
+          ...(gameState.pendingConsortIllnesses||[]).map(item=>`illness:${item?.id??JSON.stringify(item)}`)
+        ];
+        const throneNotificationSignature=JSON.stringify([...new Set(throneNotificationKeys)].sort());
+        const seenThroneNotificationsRef=useRef(new Set());
+        const seenThroneGameRef=useRef(null);
+        useEffect(()=>{
+          if(!isGameStarted){seenThroneNotificationsRef.current=new Set();seenThroneGameRef.current=null;setVacantPostsExpanded(false);return;}
+          if(seenThroneGameRef.current!==gameState.gameId){seenThroneNotificationsRef.current=new Set();seenThroneGameRef.current=gameState.gameId;}
+          const current=new Set(JSON.parse(throneNotificationSignature));
+          if([...current].some(key=>!seenThroneNotificationsRef.current.has(key)))setVacantPostsExpanded(true);
+          if(!current.size)setVacantPostsExpanded(false);
+          seenThroneNotificationsRef.current=current;
+        },[isGameStarted,gameState.gameId,throneNotificationSignature]);
         const nextYear = () => {
           if(rescueCandidates.length){setFullRescueBatch(rescueBatch);return;}
           if((gameState.pendingBattleLines||[]).length){showMessage('請先完成兵部多線防守部署與結算');setCurrentView('DEFEND');return;}

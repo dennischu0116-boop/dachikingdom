@@ -87,8 +87,18 @@ assert(read('AppState.html').includes('if(feedbackTimerRef.current)clearTimeout(
   read('AppModals.html').includes('onClick={dismissFeedback}'), 'error feedback must persist and stale timers must be cleared');
 assert(read('AppWarAndMain.html').includes('const attackBlockReason=')&&read('AppWarAndMain.html').includes('銀兩還差')&&
   read('AppWarAndMain.html').includes('體力還差')&&read('AppWarAndMain.html').includes('disabled={!!attackBlockReason}')&&
-  read('AppState.html').includes('const yearEndPendingItems=')&&read('AppWarAndMain.html').includes('年結前待辦'),
+  read('AppState.html').includes('const yearEndPendingItems=')&&read('AppModals.html').includes('年結前待辦'),
   'attack preconditions or year-end checklist is missing');
+assert(read('AppState.html').includes('const throneNotificationKeys=')&&read('AppState.html').includes('seenThroneNotificationsRef.current.has(key)')&&
+  read('AppModals.html').includes('const ThroneNotificationsPanel = () =>')&&read('AppModals.html').includes('aria-expanded={vacantPostsExpanded}')&&
+  read('AppWarAndMain.html').includes('<ThroneNotificationsPanel />')&&
+  !read('AppWarAndMain.html').includes('aria-label="年結前待辦"'),
+  'unified bell notifications or auto expansion is missing');
+assert(read('AppGovernment.html').includes('const courtTabs=')&&read('AppGovernment.html').includes('{courtTabs}')&&
+  read('AppGovernment.html').includes('role="tablist" aria-label="上朝政務分頁"')&&
+  !read('AppGovernment.html').includes('<b className="text-red-950">政務奏摺</b>')&&
+  read('ClientContent.html').includes('【朝堂通知與年結待辦】')&&read('ClientContent.html').includes('【上朝分頁】'),
+  'shared court tabs or gameplay help is missing');
 assert(read('AppState.html').includes("thirdLabel:'下載備份（選用）'")&&read('AppState.html').includes("alternateLabel:primarySide==='local'?'改用雲端進度':'改用本機進度'")&&
   read('AppState.html').includes('compareLocalAndCloudProgress(slotRecord)')&&read('ClientShell.html').includes("onResolve('alternate')")&&
   !read('AppState.html').includes('請確認備份已下載'), 'cloud loading must compare both snapshots and allow either one without forcing a backup');
@@ -225,9 +235,9 @@ assert(warSource.includes('className="throne-columns grid gap-4 p-3 md:p-4"')&&
   startStyles.includes('.throne-columns { grid-template-columns:repeat(3,minmax(0,1fr)); height:100%; overflow-y:auto; scrollbar-gutter:stable; }')&&
   startStyles.includes('.throne-log-panel { height:clamp(260px,42dvh,520px); min-height:260px; flex:1 1 260px; overflow:hidden; }')&&
   startStyles.includes('align-content:start')&&startStyles.includes('.throne-summary-actions button { display:inline-flex; min-height:40px; align-items:center; }')&&
-  warSource.includes('throne-summary-actions col-span-full')&&warSource.includes('collapsed={!vacantPostsExpanded}')&&
+  warSource.includes('throne-summary-actions col-span-full')&&warSource.includes('<ThroneNotificationsPanel />')&&
   stateSource.includes('const [vacantPostsExpanded,setVacantPostsExpanded]=useState(false)')&&
-  read('AppModals.html').includes('className={`throne-notice-icon ${className}`}')&&read('AppModals.html').includes('aria-controls="throne-vacant-posts-panel"')&&
+  read('AppModals.html').includes('className="throne-notice-icon"')&&read('AppModals.html').includes('aria-controls="throne-notifications-panel"')&&
   !warSource.includes('annual-budget-card mb-2 rounded border p-2 ${budgetTone}`} open')&&
   warSource.includes('grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5')&&
   startStyles.includes(':root[data-palace-layout="single"] .throne-columns'),
