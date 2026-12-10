@@ -227,8 +227,8 @@ assert(startStyles.includes('@media(min-width:1280px)')&&
   startStyles.includes('.game-topbar-inner,.game-content-shell { width:min(100%,90rem); max-width:90rem; }')&&
   startStyles.includes('@media(min-width:1024px) and (max-height:900px)')&&
   startStyles.includes('@media(min-width:768px) and (max-width:1099px)')&&
-  startStyles.includes('.screen-fixed-actions-space { padding-bottom:calc(min(34dvh,230px) + 1rem); }'),
-  'wide desktop containment, shared width, compact-height mode, top-bar wrapping, or fixed-action clearance is missing');
+  startStyles.includes('.screen-docked-actions { flex:0 0 auto; max-height:min(34dvh,230px); overflow-y:auto;'),
+  'wide desktop containment, shared width, compact-height mode, top-bar wrapping, or docked-action layout is missing');
 assert(warSource.includes('className="throne-columns grid gap-4 p-3 md:p-4"')&&
   warSource.includes('throne-column throne-column-actions')&&
   startStyles.includes('.throne-columns { grid-template-columns:repeat(2,minmax(0,1fr)); }')&&

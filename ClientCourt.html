@@ -259,7 +259,7 @@
         if(effect.dynamicSilver){const raw=Number(effect.dynamicSilver.base)+(Number(baseline.revenue)||0)*Number(effect.dynamicSilver.rate||0);silver+=effect.dynamicSilver.stat?improvePositive(Math.round(raw),state,effect.dynamicSilver.stat):Math.round(raw);}
         if(effect.dynamicCost)silver-=Math.round(Number(effect.dynamicCost.base)+(Number(baseline.revenue)||0)*Number(effect.dynamicCost.rate||0));
         if(silver){next.treasury=Math.max(0,(Number(next.treasury)||0)+silver);details.push(`國庫${silver>0?'+':''}${silver}兩`);}
-        if(effect.stability){next.stability=Math.max(0,(Number(next.stability)||0)+Number(effect.stability));details.push(`民心${effect.stability>0?'+':''}${effect.stability}`);}
+        if(effect.stability){next.stability=Math.max(0,(Number(next.stability)||0)+Number(effect.stability));details.push(`民心${effect.stability>0?'+':''}${effect.stability}點`);}
         if(effect.relation&&instance.targetEnemyId){
           const diplomacy=normalizeEnemyDiplomacy(next.enemyDiplomacy),old=diplomacy[instance.targetEnemyId],gain=positiveDiplomacyGain(next,effect.relation),actual=Math.min(gain,100-old.relation);
           next.enemyDiplomacy={...diplomacy,[instance.targetEnemyId]:{...old,relation:old.relation+actual}};
@@ -267,8 +267,8 @@
         }
         let army=Number(effect.army)||0;
         if(effect.dynamicArmy){const raw=Number(effect.dynamicArmy.base)+Math.min(200,(Number(baseline.army)||0)*Number(effect.dynamicArmy.rate||0));army+=improvePositive(Math.round(raw),state,'military');}
-        if(army){next.army=Math.max(0,(Number(next.army)||0)+army);details.push(`軍力${army>0?'+':''}${army}`);}
-        if(effect.populationShare&&instance.affectedPopulationWan){const amount=roundPopulation(instance.affectedPopulationWan*effect.populationShare);next.population=roundPopulation((Number(next.population)||0)+amount);details.push(`人口+${formatPopulation(amount)}`);}
+        if(army){next.army=Math.max(0,(Number(next.army)||0)+army);details.push(`軍力${army>0?'+':''}${army}千`);}
+        if(effect.populationShare&&instance.affectedPopulationWan){const amount=roundPopulation(instance.affectedPopulationWan*effect.populationShare);next.population=roundPopulation((Number(next.population)||0)+amount);details.push(`人口+${formatPopulation(amount)}萬`);}
         const centralIds=new Set(Object.values(next.centralOfficials||{}).filter(Boolean).map(String));
         const updateMinisters=mapper=>{next.ministers=(next.ministers||[]).map(mapper);};
         if(effect.loyaltyAll){const appointed=courtAppointedMinisterIds(next);updateMinisters(m=>appointed.has(String(m.id))?{...m,loyalty:Math.max(0,Math.min(100,(Number(m.loyalty)||0)+effect.loyaltyAll))}:m);}
@@ -474,7 +474,7 @@
         const newProgress=mode==='direct'||(mode==='check'&&success)?1:Math.min(1,Number(disaster.progress||0)+.25),reward=mode==='check'?def.checkReward:def.directReward;
         const completed=newProgress>=1,active=normalizeActiveDisasters(state.activeDisasters).map(item=>item.id===disasterId?{...item,progress:newProgress,totalSpent:Number(item.totalSpent||0)+cost,...(mode==='installment'?{lastInstallmentYear:year}:{}),lastAttempt:{mode,success,chance,at:Date.now()}}:item).filter(item=>item.progress<1);
         const next={...state,energy:Math.max(0,Number(state.energy)-energyCost),treasury:Math.max(0,Number(state.treasury)-cost),stability:Math.max(0,Number(state.stability)+(completed?reward:0)),activeDisasters:active};
-        return {state:next,success,completed,cost,chance,detail:completed?`${def.title}已完成治理，民心+${reward}。`:mode==='installment'?`分期治理支付${cost}兩，進度提升至${Math.round(newProgress*100)}%。`:`治理尚未完成，進度提升至${Math.round(newProgress*100)}%。`};
+        return {state:next,success,completed,cost,chance,detail:completed?`${def.title}已完成治理，民心+${reward}點。`:mode==='installment'?`分期治理支付${cost}兩，進度提升至${Math.round(newProgress*100)}%。`:`治理尚未完成，進度提升至${Math.round(newProgress*100)}%。`};
       };
       const normalizeCourtSystemState=state=>{
         let next={...state,activeDisasters:normalizeActiveDisasters(state.activeDisasters),activeBorderCrises:normalizeActiveBorderCrises(state.activeBorderCrises)};

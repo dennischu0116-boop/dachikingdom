@@ -85,20 +85,22 @@
         .throne-column button { min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.45; }
         .throne-column button span { min-width:0; }
         .throne-column .compact-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-        .throne-column-actions > button,.throne-column-actions > .compact-actions { width:100%; max-width:440px; }
+        .throne-column-actions > button,.throne-column-actions > .compact-actions { width:100%; }
         .throne-column-actions > button { min-height:44px; }
         .screen-page-return { position:sticky; top:8px; z-index:35; display:flex; align-items:center; width:max-content; max-width:100%; padding:8px 12px; border:1px solid rgba(120,113,108,.3); border-radius:8px; background:rgba(255,255,255,.94); box-shadow:0 2px 8px rgba(0,0,0,.12); backdrop-filter:blur(6px); }
         .screen-modal-header { position:sticky; top:0; z-index:45; background-color:inherit; }
         .screen-icon-close { position:sticky; top:8px; z-index:50; float:right; display:flex; padding:6px; border-radius:999px; background:rgba(255,255,255,.94); box-shadow:0 2px 8px rgba(0,0,0,.14); }
         .screen-bottom-return { position:sticky; bottom:8px; z-index:35; }
-        .screen-fixed-actions { position:fixed; left:50%; bottom:0; transform:translateX(-50%); width:min(calc(100% - 1rem),72rem); max-height:min(34dvh,230px); overflow-y:auto; z-index:90; padding:10px 14px; background:rgba(255,255,255,.98); border:2px solid rgba(51,65,85,.55); border-bottom:0; border-radius:12px 12px 0 0; box-shadow:0 -4px 14px rgba(0,0,0,.18); backdrop-filter:blur(8px); }
+        .screen-docked-actions { flex:0 0 auto; max-height:min(34dvh,230px); overflow-y:auto; z-index:30; padding-block:8px 10px; border-top:1px solid rgba(99,102,241,.3); background:rgba(255,255,255,.96); }
+        .officer-batch-actions { padding:8px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; }
         .officer-batch-actions > button { min-height:44px; }
-        .screen-fixed-actions-space { padding-bottom:calc(min(34dvh,230px) + 1rem); }
         .game-content-shell,.game-main-surface { min-height:0; }
         .game-topbar-primary,.game-topbar-vitals { min-width:0; }
         @media(min-width:768px) and (max-width:1279px) {
           .throne-columns { grid-template-columns:repeat(2,minmax(0,1fr)); }
-          .throne-column-actions { grid-column:1 / -1; }
+          .throne-column-actions { grid-column:1 / -1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-content:start; }
+          .throne-column-actions > .compact-actions { display:contents; }
+          .throne-column-actions > .throne-log-panel { grid-column:1 / -1; }
         }
         @media(min-width:1280px) {
           .game-app-shell { height:100dvh; min-height:0; overflow:hidden; }
@@ -487,7 +489,7 @@
         :root[data-palace-theme="dark"] #root .throne-column { background:#28211d; border-color:#57473c; }
         :root[data-palace-theme="dark"] #root .screen-page-return,
         :root[data-palace-theme="dark"] #root .screen-icon-close,
-        :root[data-palace-theme="dark"] #root .screen-fixed-actions { background:#342a24; border-color:#665044; }
+        :root[data-palace-theme="dark"] #root .screen-docked-actions { background:#342a24; border-color:#665044; }
         :root[data-palace-theme="dark"] #root .emperor-avatar-placeholder { background-color:#3b2d24; }
         :root[data-palace-theme="dark"] #root :is([class~="bg-white"],[class~="bg-stone-50"],[class~="bg-stone-100"],[class~="bg-gray-50"],[class~="bg-gray-100"],
           [class~="bg-slate-50"],[class~="bg-slate-100"],[class~="bg-[#fdfbf7]"],[class~="bg-[#fffdf5]"],[class~="bg-[#fff7df]"],

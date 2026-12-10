@@ -39,6 +39,7 @@
       const formatPopulation = value => Math.max(0,Number(value)||0).toLocaleString('zh-TW',{
           minimumFractionDigits:0,maximumFractionDigits:1
       });
+      const formatSignedPopulation = value => `${Math.round((Number(value)||0)*10)>0?'+':Math.round((Number(value)||0)*10)<0?'-':''}${formatPopulation(Math.abs(Number(value)||0))}萬`;
       const roundPopulation = value => Math.max(0,Math.round((Number(value)||0)*10)/10);
       const signedNumber = value => `${Number(value)>0?'+':''}${Number(value)||0}`;
 

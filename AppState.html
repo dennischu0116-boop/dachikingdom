@@ -2499,14 +2499,14 @@
               const disasterSettlement=settleDisasterYearlyLoss({...gameState,population:populationEnd,stability:newStability},targetDynastyYear);
               populationEnd=disasterSettlement.state.population;
               newStability=disasterSettlement.state.stability;
-              if(disasterSettlement.populationLoss||disasterSettlement.stabilityLoss)newLogsAdd.push(`【緊急政務】未解除危機本年造成民心-${disasterSettlement.stabilityLoss}、人口-${formatPopulation(disasterSettlement.populationLoss)}。`);
+              if(disasterSettlement.populationLoss||disasterSettlement.stabilityLoss)newLogsAdd.push(`【緊急政務】未解除危機本年造成民心-${disasterSettlement.stabilityLoss}點、人口-${formatPopulation(disasterSettlement.populationLoss)}萬。`);
               const borderSettlement=settleBorderYearlyLoss({...gameState,population:populationEnd,stability:newStability},targetDynastyYear);
               populationEnd=borderSettlement.state.population;
               newStability=borderSettlement.state.stability;
               if(hasNationalPolicy(gameState,'morale','benevolent_rule')&&annualTaxRate<=3&&newStability<100){
                   newStability+=1;newLogsAdd.push('【國策・寬政養民】年度民心+1，人口稅收已減少10%。');
               }
-              if(borderSettlement.populationLoss||borderSettlement.stabilityLoss)newLogsAdd.push(`【邊境危機】本年造成民心-${borderSettlement.stabilityLoss}、人口-${formatPopulation(borderSettlement.populationLoss)}萬。`);
+              if(borderSettlement.populationLoss||borderSettlement.stabilityLoss)newLogsAdd.push(`【邊境危機】本年造成民心-${borderSettlement.stabilityLoss}點、人口-${formatPopulation(borderSettlement.populationLoss)}萬。`);
               
               let newHealth = gameState.health;
               let healthDecay = gameState.age > 50 ? 3 : 1;
@@ -2716,7 +2716,7 @@
                   const def=COURT_DISASTER_MAP[disasterGeneration.disaster.type];
                   const lostPopulation=roundPopulation(Math.max(0,Number(beforeNewDisaster.population)-Number(nextState.population)));
                   const lostStability=Math.max(0,Number(beforeNewDisaster.stability)-Number(nextState.stability));
-                  const losses=[lostPopulation?`人口-${formatPopulation(lostPopulation)}`:null,lostStability?`民心-${lostStability}`:null].filter(Boolean).join('、');
+                  const losses=[lostPopulation?`人口-${formatPopulation(lostPopulation)}萬`:null,lostStability?`民心-${lostStability}點`:null].filter(Boolean).join('、');
                   newYearAlertItems.push({id:disasterGeneration.disaster.id,kind:'disaster',title:`天災・新發生・${disasterGeneration.disaster.severity}${def.title}`,detail:`初始損失已生效：${losses||'無數值損失'}。請到上朝處理緊急政務。`});
                   addLog(`【緊急政務】${disasterGeneration.disaster.severity}${def.title}發生，初始損失已立即生效。`);
               }
@@ -2732,8 +2732,8 @@
               if(borderGeneration.crisis){
                   const crisis=borderGeneration.crisis,enemyName=enemyById(crisis.enemyId)?.name||'外敵';
                   const lostStability=Math.max(0,Number(beforeNewBorder.stability)-Number(nextState.stability));
-                  newYearAlertItems.push({id:crisis.id,title:`邊境危機・${enemyName}${BORDER_CRISIS_MAP[crisis.type].title}`,detail:`初始損失已生效：民心-${lostStability}。持續損失從下次年結開始，可於上朝治理。`});
-                  addLog(`【邊境危機】${enemyName}${BORDER_CRISIS_MAP[crisis.type].title}，民心-${lostStability}；持續損失將於下次年結開始。`);
+                  newYearAlertItems.push({id:crisis.id,title:`邊境危機・${enemyName}${BORDER_CRISIS_MAP[crisis.type].title}`,detail:`初始損失已生效：民心-${lostStability}點。持續損失從下次年結開始，可於上朝治理。`});
+                  addLog(`【邊境危機】${enemyName}${BORDER_CRISIS_MAP[crisis.type].title}，民心-${lostStability}點；持續損失將於下次年結開始。`);
               }
               nextState={...nextState,pendingNewYearAlert:newYearAlertItems.length?{year:nextState.dynastyYear,items:newYearAlertItems}:null};
               const baselineRevenue=calculateYearlyIncome({...nextState,activeDisasters:[],activeBorderCrises:[]}).total;
@@ -3234,12 +3234,13 @@
             const effects=[];
             const addDelta=(label,before,after,unit='',positiveHigher=true,formatter=value=>Math.round(value).toLocaleString())=>{
                 const delta=Number(after||0)-Number(before||0);if(!delta)return;
-                effects.push({label,value:`${delta>0?'+':''}${formatter(delta)}${unit}`,positive:positiveHigher?delta>0:delta<0});
+                const formatted=String(formatter(delta));
+                effects.push({label,value:`${delta>0?'+':delta<0&&!formatted.startsWith('-')?'-':''}${formatted}${unit}`,positive:positiveHigher?delta>0:delta<0});
             };
             addDelta('國庫',gameState.treasury,result.state.treasury,'兩');
             addDelta('民心',gameState.stability,result.state.stability,'點');
-            addDelta('軍力',gameState.army,result.state.army);
-            addDelta('人口',gameState.population,result.state.population,'人',true,value=>Math.round(value*10000).toLocaleString());
+            addDelta('軍力',gameState.army,result.state.army,'千');
+            addDelta('人口',gameState.population,result.state.population,'萬',true,value=>Math.abs(value).toLocaleString('zh-TW',{maximumFractionDigits:1}));
             if(result.event.category==='diplomacy'){
                 const targetId=courtFindInstance(gameState.courtAnnual,gameState.courtAnnual?.pendingEvent?.instanceId)?.targetEnemyId;
                 if(targetId)addDelta(`${enemyById(targetId)?.name||'外邦'}邦交`,normalizeEnemyDiplomacy(gameState.enemyDiplomacy)[targetId]?.relation,normalizeEnemyDiplomacy(result.state.enemyDiplomacy)[targetId]?.relation,'點');
