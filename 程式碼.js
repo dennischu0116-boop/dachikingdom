@@ -518,7 +518,7 @@ function collapseLeaderboardRecords_(records) {
   const byKey=new Map();
   (records||[]).forEach(record=>{
     const normalized=normalizeCampaignRecord_({...record});
-    const key=leaderboardRecordKey_(normalized);
+    const key=leaderboardViewKey_(normalized);
     const previous=byKey.get(key);
     if(!previous){byKey.set(key,normalized);return;}
     byKey.set(key,mergeComparableLeaderboardRecords_(previous,normalized));
@@ -530,11 +530,16 @@ function leaderboardRecordKey_(record) {
   return `${Number(record&&record.campaignRulesVersion)===0?0:1}:${Number(record&&record.specialConsortRulesVersion)===1?1:0}:${Number(record&&record.regionalWarVersion)===2?2:0}:${String(record&&record.gameId||'')}`;
 }
 
+// 妃子技能版本只保留於原始列；顯示排名時同一局合併，避免版本切換後重複上榜。
+function leaderboardViewKey_(record) {
+  return `${Number(record&&record.campaignRulesVersion)===0?0:1}:${Number(record&&record.regionalWarVersion)===2?2:0}:${String(record&&record.gameId||'')}`;
+}
+
 function challengeLeaderboardKeys_() {
   const sheet=getChallengeLeaderboardSheet_(),last=sheet.getLastRow();
   if(last<=1)return new Set();
   return new Set(sheet.getRange(2,1,last-1,QING_CHALLENGE_HEADERS.length).getValues()
-    .map(challengeRowToObject_).filter(record=>record.gameId).map(leaderboardRecordKey_));
+    .map(challengeRowToObject_).filter(record=>record.gameId).map(leaderboardViewKey_));
 }
 
 function removeStandardLeaderboardRecord_(gameId,rulesVersion,consortVersion,regionalVersion=0) {
@@ -638,8 +643,8 @@ function getLeaderboard(playerGameId) {
     const values = sheet.getRange(2, 1, last - 1, QING_HEADERS.length).getValues();
     const challengeKeys=challengeLeaderboardKeys_();
     const all = collapseLeaderboardRecords_(values.map(rowToObject_)).filter(record =>
-      record.gameId&&record.campaignRulesVersion===rulesVersion&&record.specialConsortRulesVersion===consortVersion&&record.regionalWarVersion===regionalVersion&&
-      !challengeKeys.has(leaderboardRecordKey_(record)));
+      record.gameId&&record.campaignRulesVersion===rulesVersion&&record.regionalWarVersion===regionalVersion&&
+      !challengeKeys.has(leaderboardViewKey_(record)));
     const worldYears = record => record.campaignRulesVersion===1
       ? (record.dynastyWinYears>0?record.dynastyWinYears:9999)
       : (record.winYears > 0 ? record.winYears : (record.years || 9999));
@@ -683,7 +688,7 @@ function getChallengeLeaderboard_(playerGameId,requestedRulesVersion,requestedCo
     const values=sheet.getRange(2,1,last-1,QING_CHALLENGE_HEADERS.length).getValues();
     const rulesVersion=Number(requestedRulesVersion)===0?0:1;
     const all=collapseLeaderboardRecords_(values.map(challengeRowToObject_)).filter(record=>record.gameId&&
-      record.campaignRulesVersion===rulesVersion&&record.specialConsortRulesVersion===requestedConsortVersion&&record.regionalWarVersion===requestedRegionalVersion).map(withChallengePerformance_);
+      record.campaignRulesVersion===rulesVersion&&record.regionalWarVersion===requestedRegionalVersion).map(withChallengePerformance_);
     const pointsTie=(a,b)=>(b.challengePoints||0)-(a.challengePoints||0)||a.timestamp-b.timestamp;
     const worldYears=record=>record.campaignRulesVersion===1
       ?(record.dynastyWinYears>0?record.dynastyWinYears:9999)
@@ -726,12 +731,10 @@ function getLeaderboardAvatar(gameId) {
     if(last<=1)return {ok:false,error:'找不到排行榜紀錄'};
     const width=mode==='challenge'?QING_CHALLENGE_HEADERS.length:QING_HEADERS.length;
     const rows=sheet.getRange(2,1,last-1,width).getValues();
-    const index=rows.findIndex(values=>{
-      const record=mode==='challenge'?challengeRowToObject_(values):rowToObject_(values);
-      return String(record.gameId)===id&&record.campaignRulesVersion===rulesVersion&&record.specialConsortRulesVersion===consortVersion&&record.regionalWarVersion===regionalVersion;
-    });
-    if(index<0)return {ok:false,error:'找不到排行榜紀錄'};
-    const row=mode==='challenge'?challengeRowToObject_(sheet.getRange(index+2,1,1,QING_CHALLENGE_HEADERS.length).getValues()[0]):rowToObject_(sheet.getRange(index+2,1,1,QING_HEADERS.length).getValues()[0]);
+    const candidates=rows.map(values=>mode==='challenge'?challengeRowToObject_(values):rowToObject_(values)).filter(record=>
+      String(record.gameId)===id&&record.campaignRulesVersion===rulesVersion&&record.regionalWarVersion===regionalVersion);
+    if(!candidates.length)return {ok:false,error:'找不到排行榜紀錄'};
+    const row=collapseLeaderboardRecords_(candidates)[0];
     if(row.avatarKind!=='custom')return {ok:true,kind:row.avatarKind,value:row.avatarValue||''};
     const avatar=normalizeLeaderboardAvatar_(row.avatarKind,row.avatarValue);
     return {ok:true,kind:avatar.avatarKind,value:avatar.avatarValue};

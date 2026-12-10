@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.6.12', 'package.json must be v1.6.12');
-assert(manifest.version === 'v1.6.12' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.6.12');
+assert(packageJson.version === '1.6.13', 'package.json must be v1.6.13');
+assert(manifest.version === 'v1.6.13' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.6.13');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.12"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.13"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -59,7 +59,7 @@ assert(read('AppGovernment.html').includes("{id:'investigation',label:'待調查
 assert(read('AppWarAndMain.html').includes('待調查 {(gameState.corruptionCases||[])')&&
   read('AppWarAndMain.html').includes("待裁決 {(gameState.corruptionCases||[]).filter(c=>c.status==='evidence').length}"),
   'throne corruption counts are not separated');
-assert(read('ClientContent.html').includes("version:'v1.6.12'")&&read('ClientContent.html').includes("version:'v1.6.11'")&&read('ClientContent.html').includes("version:'v1.6.10'")&&read('ClientContent.html').includes("version:'v1.6.9'")&&
+assert(read('ClientContent.html').includes("version:'v1.6.13'")&&read('ClientContent.html').includes("version:'v1.6.12'")&&read('ClientContent.html').includes("version:'v1.6.11'")&&read('ClientContent.html').includes("version:'v1.6.10'")&&read('ClientContent.html').includes("version:'v1.6.9'")&&
   read('ClientContent.html').includes('【官員書院與進修】')&&
   read('ClientContent.html').includes('五類科技樹全面重製')&&read('ClientContent.html').includes('工部 - 五類科技樹')&&
   read('ClientContent.html').includes('【新版特殊武將技能】'),
@@ -1190,14 +1190,14 @@ for(const [id,relative] of emperorEntries){
   assert(buffer.length<=96*1024,`${relative} exceeds 96KB`);
 }
 const cityManifest=JSON.parse(read('assets/cities/manifest.json'));
-assert(cityManifest.version==='v1.6.12'&&cityManifest.status==='PRODUCTION','city image manifest version mismatch');
+assert(cityManifest.version==='v1.6.13'&&cityManifest.status==='PRODUCTION','city image manifest version mismatch');
 assert(cityManifest.tiers.length===4&&cityManifest.tiers.map(tier=>tier.minDevelopment).join(',')==='0,50,100,150','city image thresholds mismatch');
 for(const tier of cityManifest.tiers){
   assert(tier.file===`tier-${tier.level}.webp`,`unexpected city image name ${tier.file}`);
   const file=fs.readFileSync(path.join(root,'assets/cities',tier.file));
   const [width,height]=webpSize(file);
-  assert(width===880&&height===437,`${tier.file} dimensions mismatch`);
-  assert(file.length<120*1024,`${tier.file} exceeds 120KB`);
+  assert(width===880&&height===660,`${tier.file} dimensions mismatch`);
+  assert(file.length<160*1024,`${tier.file} exceeds 160KB`);
 }
 const citySource=read('ClientCityImages.html');
 const cityContext={};vm.createContext(cityContext);
@@ -1392,17 +1392,29 @@ const consortV2Score=leaderboardContext.normalizeScore_({...campaignScore,gameId
 assert(leaderboardContext.rowToObject_(leaderboardContext.scoreToRow_(consortV2Score)).specialConsortRulesVersion===1,
   'new consort leaderboard version must survive the standard sheet round trip');
 leaderboardRows.push(leaderboardContext.scoreToRow_(consortV2Score));
-assert(!leaderboardContext.getLeaderboard('', 'standard', 1, 0).data.some(record=>record.gameId===consortV2Id)&&
+assert(leaderboardContext.getLeaderboard('', 'standard', 1, 0).data.some(record=>record.gameId===consortV2Id)&&
   leaderboardContext.getLeaderboard('', 'standard', 1, 1).data.some(record=>record.gameId===consortV2Id),
-  'old and new consort rules must have separate standard rankings');
+  'old and new consort rules must share standard rankings');
+leaderboardRows.push(leaderboardContext.scoreToRow_(leaderboardContext.normalizeScore_({...consortV2Score,
+  specialConsortRulesVersion:0,years:8,maxTreasury:13000})));
+const mergedConsort=leaderboardContext.getLeaderboard('', 'standard', 1, 1).data.filter(record=>record.gameId===consortV2Id);
+assert(mergedConsort.length===1&&mergedConsort[0].maxTreasury===13000&&leaderboardRows.filter(row=>leaderboardContext.rowToObject_(row).gameId===consortV2Id).length===2,
+  'cross-version standard rows must merge only in the ranking view while preserving raw rows');
 const consortV2Challenge=leaderboardContext.normalizeChallengeScore_({...campaignScore,gameId:`${consortV2Id}_challenge`,
   dynastyId:`dynasty_${consortV2Id}_challenge`,gameMode:'challenge',challengeConfig:{income:1},specialConsortRulesVersion:1});
 assert(leaderboardContext.challengeRowToObject_(leaderboardContext.challengeScoreToRow_(consortV2Challenge)).specialConsortRulesVersion===1,
   'new consort leaderboard version must survive the challenge sheet round trip');
 challengeRows.push(leaderboardContext.challengeScoreToRow_(consortV2Challenge));
-assert(!leaderboardContext.getLeaderboard('', 'challenge', 1, 0).data.some(record=>record.gameId===consortV2Challenge.gameId)&&
+assert(leaderboardContext.getLeaderboard('', 'challenge', 1, 0).data.some(record=>record.gameId===consortV2Challenge.gameId)&&
   leaderboardContext.getLeaderboard('', 'challenge', 1, 1).data.some(record=>record.gameId===consortV2Challenge.gameId),
-  'old and new consort rules must have separate challenge rankings');
+  'old and new consort rules must share challenge rankings');
+challengeRows.push(leaderboardContext.challengeScoreToRow_(leaderboardContext.normalizeChallengeScore_({...consortV2Challenge,
+  specialConsortRulesVersion:0,years:8,maxTreasury:14000})));
+assert(leaderboardContext.getLeaderboard('', 'challenge', 1, 1).data.filter(record=>record.gameId===consortV2Challenge.gameId).length===1&&
+  challengeRows.filter(row=>leaderboardContext.challengeRowToObject_(row).gameId===consortV2Challenge.gameId).length===2,
+  'cross-version challenge rows must merge only in the ranking view');
+assert(!read('AppModals.html').includes('舊版妃子規則</button>')&&leaderboardServer.includes('leaderboardViewKey_'),
+  'consort version switch must be removed while keeping a read-only merged ranking key');
 const challengeResubmission=leaderboardContext.submitChallengeLeaderboardScore_({...campaignScore,gameId:mixedId,dynastyId:`dynasty_${mixedId}`,gameMode:'challenge',challengeConfig:{income:1},maxTreasury:9500});
 assert(challengeResubmission.ok&&challengeResubmission.removedStandardRecords===1&&
   !leaderboardRows.some(row=>leaderboardContext.rowToObject_(row).gameId===mixedId),
@@ -1493,4 +1505,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.6.12 regional city images and warfare, national policies, opening storyboard, academy growth, technology, court petitions, cloud save integrity, character and audio assets.');
+console.log('Production verification passed: v1.6.13 full-bleed city scenes and merged consort ranking, regional warfare, national policies, cloud save integrity, character and audio assets.');

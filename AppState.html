@@ -1304,7 +1304,7 @@
             setIsLeaderboardLoading(true);
             setLeaderboardError('');
             if (isGameStarted && gameState.gameId && (gameState.gameMode==='challenge'?'challenge':'standard')===mode &&
-                Number(gameState.specialConsortRulesVersion)===consortVersion && typeof google !== 'undefined' && google.script?.run) {
+                typeof google !== 'undefined' && google.script?.run) {
                 submitScore(gameState, true,()=>{if(requestId===leaderboardRequestRef.current)loadLeaderboard(mode,rulesVersion,consortVersion,requestId);});
                 return;
             }
