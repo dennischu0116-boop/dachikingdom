@@ -238,6 +238,23 @@
           transform:scale(1.06); transform-origin:center top;
         }
         .consort-list-portrait-frame .beta-headshot-special { transform:scale(1.14); }
+        /* 人物縮圖取景：官員保留頭肩比例，只平移；指定妃嬪改為上半身構圖。 */
+        .minister-list-headshot[data-portrait-id="military_middle_007"] { transform:translateX(24%) scale(1.06); }
+        .minister-list-headshot[data-portrait-id="military_senior_002"] { transform:translateX(8%) scale(1.06); }
+        .minister-list-headshot[data-portrait-id="special_talent_lu_bu"] { transform:translateX(-13.5%) scale(1.06); }
+        .consort-list-headshot:is(
+          [data-portrait-id="special_ban_zhao"],
+          [data-portrait-id="special_cai_wenji"],
+          [data-portrait-id="special_chen_yuanyuan"],
+          [data-portrait-id="special_da_qiao"],
+          [data-portrait-id="special_hua_mulan"],
+          [data-portrait-id="special_li_qingzhao"],
+          [data-portrait-id="special_li_shishi"],
+          [data-portrait-id="special_lu_zhi"],
+          [data-portrait-id="special_sun_shangxiang"],
+          [data-portrait-id="special_wu_zetian"],
+          [data-portrait-id="special_xiao_qiao"]
+        ) { transform:scale(1.65); transform-origin:center top; }
         .consort-list-card {
           background:linear-gradient(115deg,rgba(255,255,255,.98),rgba(253,242,248,.92)); border-color:#f2c7d5;
           box-shadow:0 5px 15px rgba(91,33,55,.08),inset 4px 0 0 rgba(190,24,93,.26);

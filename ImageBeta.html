@@ -240,6 +240,7 @@
           const asset=detail?meta?.portrait:(variant==='headshot'&&meta?.headshot?meta.headshot:meta?.thumbnail);
           const src=meta&&visible&&!failed?betaAssetUrl(asset):BETA_SILHOUETTE;
           return <img ref={node} src={src} alt={label||'人物立繪'} loading={detail?'eager':'lazy'} decoding="async" onError={()=>setFailed(true)}
+              data-portrait-id={variant==='headshot'?portraitId:undefined}
               onClick={onClick||undefined}
               className={className+' beta-character-image '+(variant==='headshot'?'beta-headshot-image '+(meta?.kind?`beta-headshot-${meta.kind}`:''):'')+(onClick?' cursor-pointer':'')}
               style={{objectFit:'contain'}}
