@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.6.11', 'package.json must be v1.6.11');
-assert(manifest.version === 'v1.6.11' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.6.11');
+assert(packageJson.version === '1.6.12', 'package.json must be v1.6.12');
+assert(manifest.version === 'v1.6.12' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.6.12');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.11"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.12"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -45,8 +45,8 @@ assert(startStyles.includes('.start-screen-fieldset { min-height:0; flex:1 1 aut
 assert(startStyles.includes('scroll-padding-bottom:24px')&&startStyles.includes('background:#7f1d1d')&&
   startStyles.includes('@media(min-width:1024px) and (max-height:900px)')&&startStyles.includes('max-width:140px'),
   'start screen avatar upload must remain visible above the fixed action area');
-assert(shellSource.includes('新版25關戰役制')&&shellSource.includes('經典10國單戰制')&&shellSource.includes('campaignVersion})'), 'new-game war rules selector is missing');
-assert(read('AppWarAndMain.html').includes("usesCampaignRules(gameState)?CampaignWarView():<WarView mode=\"ATTACK\" />"), 'war screen does not route by the locked rules version');
+assert(shellSource.includes('新版25關戰役制')&&shellSource.includes('經典10區單戰制')&&shellSource.includes('campaignVersion})'), 'new-game war rules selector is missing');
+assert(read('AppWarAndMain.html').includes("currentView === 'WAR' && CampaignWarView()")&&read('AppWarAndMain.html').includes('const campaignMode=usesCampaignRules(gameState);'), 'regional war screen does not honor the locked rules version');
 assert(read('AppState.html').includes("const syncCloudNow = async () =>")&&
   read('AppState.html').includes("showMessage(`雲端槽位 ${cloudSlot} 同步完成`,'success')")&&
   read('AppModals.html').includes("onClick={syncCloudNow}")&&read('AppModals.html').includes("manualCloudSyncing?'同步中…':'立即同步'"),
@@ -59,7 +59,7 @@ assert(read('AppGovernment.html').includes("{id:'investigation',label:'待調查
 assert(read('AppWarAndMain.html').includes('待調查 {(gameState.corruptionCases||[])')&&
   read('AppWarAndMain.html').includes("待裁決 {(gameState.corruptionCases||[]).filter(c=>c.status==='evidence').length}"),
   'throne corruption counts are not separated');
-assert(read('ClientContent.html').includes("version:'v1.6.11'")&&read('ClientContent.html').includes("version:'v1.6.10'")&&read('ClientContent.html').includes("version:'v1.6.9'")&&
+assert(read('ClientContent.html').includes("version:'v1.6.12'")&&read('ClientContent.html').includes("version:'v1.6.11'")&&read('ClientContent.html').includes("version:'v1.6.10'")&&read('ClientContent.html').includes("version:'v1.6.9'")&&
   read('ClientContent.html').includes('【官員書院與進修】')&&
   read('ClientContent.html').includes('五類科技樹全面重製')&&read('ClientContent.html').includes('工部 - 五類科技樹')&&
   read('ClientContent.html').includes('【新版特殊武將技能】'),
@@ -261,9 +261,9 @@ assert(warRoleContext.__isAssigned({targetIndex:2,commanderId:null,viceId:'2',st
 const strategistCandidates=[{name:'范文程',civil:'95',military:'20'},{name:'周培公',civil:'94',military:'88'},{name:'姚啟聖',civil:'89',military:'70'}]
   .sort((a,b)=>warRoleContext.__compareWarRoleCandidates(a,b,'strategistId','civil'));
 assert(strategistCandidates.map(item=>item.name).join(',')==='周培公,姚啟聖,范文程','strategists must sort by numeric civil plus military score');
-assert((warSource.match(/compareWarRoleCandidates\(a,b,(?:key|roleKey),sortKey|compareWarRoleCandidates\(a,b,key,stat/g)||[]).length===3,
-  'defense, classic attack, and campaign attack must share the military-role comparator');
-assert((warSource.match(/isMinisterAssignedToOtherWarRole\(gameState\.warSetup,roleKey,m\.id\)/g)||[]).length===2&&!warSource.includes('Object.values(gameState.warSetup)'), 'both attack screens must use only the three military roles when filtering ministers');
+assert((warSource.match(/compareWarRoleCandidates\(a,b,(?:key|roleKey),sortKey|compareWarRoleCandidates\(a,b,key,stat/g)||[]).length===2,
+  'defense and the unified regional attack screen must share the military-role comparator');
+assert((warSource.match(/isMinisterAssignedToOtherWarRole\(gameState\.warSetup,roleKey,m\.id\)/g)||[]).length===1&&!warSource.includes('Object.values(gameState.warSetup)'), 'regional attack must use only the three military roles when filtering ministers');
 const modalSource=read('AppModals.html');
 const dialogSource=read('ClientShell.html').slice(read('ClientShell.html').indexOf('      const GameDialogModal ='));
 assert(!modalSource.includes('const GameDialogModal')&&read('AppWarAndMain.html').includes('key={gameDialog.id} dialog={gameDialog}'),
@@ -308,18 +308,16 @@ const recruitFrontRule=recruitStyle.match(/^\s*\.recruit-flip-front\s*\{([^}]+)\
 assert(recruitFrontRule&&!/\b(?:transform|animation|visibility|opacity)\s*:/.test(recruitFrontRule), 'settled recruit-card front must render without animation styles');
 assert(modalSource.includes('{!revealed&&<span className="recruit-flip-face recruit-flip-back"')&&modalSource.includes("{phase!=='covered'&&<span"), 'recruit-card faces must match the reveal phase');
 assert(styleSource.includes('@media(max-width:899px)')&&styleSource.includes('@media(max-width:359px)'), 'responsive recruit-card breakpoints are missing');
-assert(read('ClientContent.html').includes('const enemyHomelandOccupation = (state, enemyName) =>'), 'foreign occupation resolver is missing');
-assert(read('AppWarAndMain.html').includes('displacedHomeland=enemyHomelandOccupation(gameState,target.name)') && read('AppWarAndMain.html').includes('請改為攻打${displacedHomeland.occupier}收復失土'), 'foreign-occupied homeland attack guard is missing');
-assert(read('AppWarAndMain.html').includes('舊地遭${displacedHomeland.occupier}佔領'), 'foreign occupation target status is missing');
+assert(read('ClientContent.html').includes('const enemyHomelandOccupation = (state, enemyName) =>'), 'regional occupation resolver is missing');
+assert(read('AppWarAndMain.html').includes('recoveryProvinceId') && read('AppWarAndMain.html').includes('recoveryProgress'), 'per-city recovery stage routing is missing');
 const territoryRuleMatch=read('ClientContent.html').match(/      const enemyTerritoryName =[\s\S]*?(?=      \/\/ 保護現有省份)/);
 assert(territoryRuleMatch, 'could not isolate territory occupation rules');
 const territoryRuleContext={globalThis:{}};
 territoryRuleContext.globalThis=territoryRuleContext;
-vm.runInNewContext(`${territoryRuleMatch[0]}\nglobalThis.__enemyHomelandOccupation=enemyHomelandOccupation;`,territoryRuleContext);
-const foreignOccupiedState={provinces:[],lostProvinces:[{id:'former-a',name:'甲國舊地',occupier:'乙國'}]};
-assert(territoryRuleContext.__enemyHomelandOccupation(foreignOccupiedState,'甲國')?.occupier==='乙國', 'foreign occupier was not resolved from lost territory');
-assert(territoryRuleContext.__enemyHomelandOccupation({provinces:[{id:'owned-a',name:'甲國舊地'}],lostProvinces:[]},'甲國')===null, 'owned homeland must not be treated as foreign occupied');
-assert(territoryRuleContext.__enemyHomelandOccupation({provinces:[],lostProvinces:[{id:'former-a',name:'甲國舊地',occupier:'甲國'}]},'甲國')===null, 'enemy reclaiming its own homeland must remain an actionable occupier');
+vm.runInNewContext(`const ENEMIES=[{id:'hui',name:'回部'}];const REGIONAL_CITIES=[{id:'hui',name:'濟南'}];const regionForEnemy=id=>REGIONAL_CITIES.find(city=>city.id===id);const regionNameForEnemy=enemy=>regionForEnemy(enemy?.id)?.name||'未知地區';\n${territoryRuleMatch[0]}\nglobalThis.__enemyHomelandOccupation=enemyHomelandOccupation;`,territoryRuleContext);
+const foreignOccupiedState={provinces:[],lostProvinces:[{id:'former-a',name:'濟南',occupier:'乙國'}]};
+assert(territoryRuleContext.__enemyHomelandOccupation(foreignOccupiedState,'回部')?.occupier==='乙國', 'regional occupier was not resolved from lost territory');
+assert(territoryRuleContext.__enemyHomelandOccupation({provinces:[{id:'owned-a',name:'濟南'}],lostProvinces:[]},'回部')===null, 'owned region must not be treated as foreign occupied');
 
 const contentSource=read('ClientContent.html');
 const skillCoreSource=read('ClientCore.html');
@@ -449,8 +447,8 @@ assert(stateSource.includes("specialId==='wu_qi'?15:specialId==='wei_qing'?8:0")
   'recruitment or construction skill integration is missing');
 assert(contentSource.includes("const armyBasePowerMultiplier=state=>(state?.unlockedTechs||[]).includes('western_movement')?1.5:1")&&
   contentSource.includes("const armyDefensePowerMultiplier=state=>armyBasePowerMultiplier(state)*((state?.unlockedTechs||[]).includes('frontier_defense')?1.15:1)")&&
-  (warSource.match(/armyBasePowerMultiplier\(gameState\)/g)||[]).length===2&&
-  (warSource.match(/armyDefensePowerMultiplier\(gameState\)/g)||[]).length===2,
+  (warSource.match(/armyBasePowerMultiplier\(gameState\)/g)||[]).length===1&&
+  (warSource.match(/armyDefensePowerMultiplier\(gameState\)/g)||[]).length===1,
   'Western Movement or Frontier Defense power integration is missing');
 assert(contentSource.includes('pendingAnnualAffairs: []')&&read('ClientRules.html').includes('pendingAnnualAffairs:(Array.isArray(saved.pendingAnnualAffairs)')&&
   stateSource.includes('prepareAnnualAffair(nextState,nextState.dynastyYear)')&&stateSource.includes('annualAffairToEvent(gameState,affair)'),
@@ -604,7 +602,7 @@ assert(contentSource.includes("drawInventoryItem(['imperial_silk','imperial_gold
   contentSource.includes('lastTributeYear:affair.year')&&contentSource.includes('lastForeignTributeYear:affair.year'),
   'tribute rewards or persistence markers are missing');
 const campaignRuleSource=contentSource.slice(contentSource.indexOf('      const ENEMIES ='),contentSource.indexOf('      const TECHNOLOGIES ='));
-assert(campaignRuleSource.includes("makeCampaignStages('america',['太平洋航線','西部要塞','華盛頓'])"), 'campaign stage definitions are incomplete');
+assert(campaignRuleSource.includes("makeCampaignStages('america',['滇東高原','滇池沿岸','昆明府'])"), 'regional campaign stage definitions are incomplete');
 const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
   royalNewId:()=> 'test-id',enemyActualStrength:enemy=>enemy.strength,
   activeSpecialConsort:()=>false,scaledSpecialConsortValue:()=>0,scaledSpecialConsortPercent:(state,id,base)=>state?.zhaojun&&id==='wang_zhaojun'?base:0,allForeignStatesConquered:()=>false,appointedSpecialId:(state,key)=>key==='warMinister'&&state?.sunWu?'sun_wu':null,emperorPolicyBonus:()=>0,
@@ -613,11 +611,39 @@ const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
   challengeEnemyPowerMultiplier:()=>1,challengePlayerPowerMultiplier:()=>1};
 vm.createContext(campaignRuleContext);
 vm.runInContext(`${policySource}\n${campaignRuleSource}
-globalThis.__campaign={ENEMIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,prepareAnnualAffair,diplomacyRelationTier,diplomacyAnnualDecay,positiveDiplomacyGain,normalizeEnemyDiplomacy,enemyInvasionCooldownUntil,enemyInvasionBreakdown,invasionPowerModifier,tributeChanceForRelation,annualDisasterCost,disasterLocalChance,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
+globalThis.__campaign={ENEMIES,REGIONAL_CITIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,normalizeTerritoryState,warEnemyDefeated,cityAfterLoss,recoverProvinceStage,recoveryStageCount,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,prepareAnnualAffair,diplomacyRelationTier,diplomacyAnnualDecay,positiveDiplomacyGain,normalizeEnemyDiplomacy,enemyInvasionCooldownUntil,enemyInvasionBreakdown,invasionPowerModifier,tributeChanceForRelation,annualDisasterCost,disasterLocalChance,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
 const campaign=campaignRuleContext.__campaign;
 assert(campaign.CAMPAIGN_TOTAL_STAGES===25,'campaign must contain exactly 25 stages');
+assert(campaign.REGIONAL_CITIES.length===10&&new Set(campaign.REGIONAL_CITIES.map(city=>city.name)).size===10,'ten distinct regional cities are required');
+const legacyRegionalSave=campaign.normalizeTerritoryState({gameId:'run_1796000000000_founder',campaignVersion:1,
+  campaignProgress:{hui:{cleared:['hui_1','hui_2'],intel:{}}},conqueredEnemies:[0],
+  provinces:[{id:1,name:'直隸',development:87,officials:[17,null]},{id:'land-hui',name:'回部舊地',development:113,officials:[null,20]}],
+  lostProvinces:[{id:2,name:'江南',development:61,occupier:'緬甸',officials:[null,null]}]});
+assert(legacyRegionalSave.regionalWarVersion===2&&legacyRegionalSave.provinces[0].name==='京師'&&legacyRegionalSave.provinces[0].development===87&&legacyRegionalSave.provinces[0].officials[0]===17&&
+  legacyRegionalSave.provinces[1].id==='land-hui'&&legacyRegionalSave.provinces[1].name==='濟南'&&legacyRegionalSave.provinces[1].development===113&&
+  String(legacyRegionalSave.lostProvinces[0].id)==='2'&&legacyRegionalSave.lostProvinces[0].name==='江寧'&&legacyRegionalSave.lostProvinces[0].development===61&&
+  legacyRegionalSave.foreignPacifiedIds.includes('hui')&&!legacyRegionalSave.lostProvinces[0].massacredAtYear,
+  'legacy city identities, progress, development and old foreign status must migrate without retroactive massacre');
+assert(!campaign.warEnemyDefeated({regionalWarVersion:2,foreignPacifiedIds:[],conqueredEnemies:[0]},campaign.ENEMIES[0]),
+  'new regional conquest must not mark its matching foreign state as pacified');
+assert(campaign.cityAfterLoss({id:1,name:'京師',development:120},'回部',true,9).development===40&&
+  campaign.cityAfterLoss({id:2,name:'江寧',development:10},'回部',true,9).development===10&&
+  campaign.cityAfterLoss({id:3,name:'濟南',development:180},'回部',false,9).development===180,
+  'massacre must reset development only on a rolled loss and never increase it');
+const recoveryBase={campaignVersion:1,regionalWarVersion:2,recoveryProgress:{},
+  provinces:[{id:'capital',name:'京師'}],lostProvinces:[{id:'xian',name:'西安',regionId:'three_feudatories',development:93,officials:[5,6],occupier:'沙俄'},
+    {id:'jiangning',name:'江寧',development:50,occupier:'沙俄'}]};
+const recoveryOne=campaign.recoverProvinceStage(recoveryBase,'xian');
+const recoveryTwo=campaign.recoverProvinceStage(recoveryOne,'xian');
+const recoveryThree=campaign.recoverProvinceStage(recoveryTwo,'xian');
+assert(campaign.recoveryStageCount(recoveryBase,recoveryBase.lostProvinces[0])===3&&
+  recoveryOne.recoveryProgress.xian===1&&recoveryTwo.recoveryProgress.xian===2&&recoveryTwo.lostProvinces.length===2&&
+  recoveryThree.recovered.length===1&&recoveryThree.recovered[0].id==='xian'&&recoveryThree.provinces.find(p=>p.id==='xian').development===93&&
+  recoveryThree.provinces.find(p=>p.id==='xian').officials.every(id=>id==null)&&recoveryThree.lostProvinces.length===1&&
+  !('xian' in recoveryThree.recoveryProgress),
+  'three-stage recapture must persist progress and restore only the chosen original city');
 const freshCampaign=campaign.normalizeCampaignState({campaignVersion:1,campaignProgress:{},campaignStats:{},provinces:[],lostProvinces:[]});
-assert(campaign.campaignCompletedStageCount(freshCampaign)===0&&campaign.campaignNextStage(freshCampaign,'hui').name==='天山南路','fresh campaign must begin at the first stage');
+assert(campaign.campaignCompletedStageCount(freshCampaign)===0&&campaign.campaignNextStage(freshCampaign,'hui').name==='山東北境','fresh campaign must begin at the first regional stage');
 const legacyCampaign=campaign.normalizeCampaignState({gameWon:true,provinces:[],lostProvinces:[],conqueredEnemies:[]});
 assert(!campaign.usesCampaignRules(legacyCampaign)&&campaign.campaignCompletedStageCount(legacyCampaign)===0,'legacy saves must remain on the classic rules instead of auto-upgrading');
 const migratedLegacyCampaign=campaign.normalizeCampaignState({
@@ -649,6 +675,11 @@ const frontState=structuredClone(annualBase);
 frontState.campaignProgress.hui.cleared=['hui_1'];
 const frontAnnual=campaign.prepareAnnualInvasions(frontState,3,()=>0);
 assert(frontAnnual.pendingBattleLines.length===1&&frontAnnual.pendingBattleLines[0].kind==='campaign'&&frontAnnual.pendingBattleLines[0].campaignStageId==='hui_1','front counterattack must target only the latest cleared stage');
+const calmFront=campaign.prepareAnnualInvasions({...frontState,stability:90},3,()=>.16);
+const activeFront=campaign.prepareAnnualInvasions({...frontState,stability:90},3,()=>.14);
+assert(calmFront.pendingBattleLines.length===0&&activeFront.pendingBattleLines.length===1&&activeFront.pendingBattleLines[0].kind==='campaign'&&
+  activeFront.pendingBattleLines[0].attackers[0].name==='濟南'&&activeFront.lastNationalInvasionYear==null,
+  'morale-90 local front must use a 15% independent roll without changing foreign truce');
 const classicAnnualBase=campaign.normalizeCampaignState({campaignVersion:0,provinces:[],lostProvinces:[],conqueredEnemies:[],enemyDiplomacy:{},royalMarriages:[],unlockedTechs:[],ministers:[],army:50});
 const classicQuietAnnual=campaign.prepareAnnualInvasions(classicAnnualBase,1,()=>1);
 assert(classicQuietAnnual.enemyDiplomacy.hui.relation===47,'classic annual relationship decay must be 3');
@@ -671,7 +702,7 @@ assert(weakenedAttacker?.invasionPowerMultiplier===.85&&weakenedAnnual.enemyDipl
 assert(campaign.invasionPowerModifier(1.25)===1&&campaign.invasionPowerModifier(1.5)===.8&&campaign.invasionPowerModifier(1.76)===.6,'invasion power bands are incorrect');
 const baseOddsState={...classicAnnualBase,dynastyYear:3,enemyDiplomacy:Object.fromEntries(campaign.ENEMIES.map(enemy=>[enemy.id,{relation:50,lastInvasionYear:null}])),provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]};
 const noInvasionProduct=campaign.ENEMIES.reduce((product,enemy)=>product*(1-campaign.enemyInvasionBreakdown(enemy,baseOddsState,campaign.ENEMIES,3,baseOddsState.provinces[0]).rawChance),1);
-assert(Math.abs((1-noInvasionProduct)-.28)<1e-9,'relation-50 eligible enemies must combine to a 28% raw annual invasion chance');
+assert(Math.abs((1-noInvasionProduct)-.22)<1e-9,'relation-50 eligible enemies must combine to a 22% raw annual invasion chance before truce');
 const normalInvasion=campaign.enemyInvasionBreakdown(campaign.ENEMIES[0],baseOddsState,campaign.ENEMIES,3,baseOddsState.provinces[0]);
 const sunWuInvasion=campaign.enemyInvasionBreakdown(campaign.ENEMIES[0],{...baseOddsState,sunWu:true},campaign.ENEMIES,3,baseOddsState.provinces[0]);
 assert(Math.abs(sunWuInvasion.chance-normalInvasion.chance*.9)<1e-12&&sunWuInvasion.sunWuMultiplier===.9,'Sun Wu must multiply the final eligible invasion chance by 0.9');
@@ -718,9 +749,9 @@ assert(campaign.defensePeaceBreakdown({enemyDiplomacy:{hui:{relation:100}}},oldB
 assert(campaign.warResultPresentation('glorious').headline==='大獲全勝'&&campaign.warResultPresentation('mixed').headline==='勝敗互見'&&
   campaign.warResultPresentation('peace').headline==='談和息兵','war-result headline mapping is incomplete');
 const classicUnified={...classicAnnualBase,conqueredEnemies:campaign.ENEMIES.map((_,index)=>index),
-  provinces:campaign.ENEMIES.map((enemy,index)=>({id:`homeland-${index}`,name:`${enemy.name}舊地`,officials:[null,null]})),pendingBattleLines:[]};
-assert(campaign.hasConqueredAllEnemies(classicUnified),'classic victory must require all ten conquered homelands');
-assert(!campaign.hasConqueredAllEnemies({...classicUnified,lostProvinces:[{id:'homeland-0',name:`${campaign.ENEMIES[0].name}舊地`,occupier:campaign.ENEMIES[1].name}],provinces:classicUnified.provinces.slice(1)}),'classic victory must be blocked while a homeland is lost');
+  provinces:[{id:1,name:'京師'},{id:2,name:'江寧'},...campaign.REGIONAL_CITIES.map((city,index)=>({id:`homeland-${index}`,name:city.name,regionId:city.id,officials:[null,null]}))],pendingBattleLines:[]};
+assert(campaign.hasConqueredAllEnemies(classicUnified),'classic victory must require all ten regions');
+assert(!campaign.hasConqueredAllEnemies({...classicUnified,lostProvinces:[{id:'homeland-0',name:campaign.REGIONAL_CITIES[0].name,occupier:campaign.ENEMIES[1].name}],provinces:classicUnified.provinces.filter(p=>p.id!=='homeland-0')}),'classic victory must be blocked while a region is lost');
 
 // Exercise the cloud API with separate Drive and Sheets stores and injectable write failures.
 const cloudRows=[];
@@ -1159,7 +1190,7 @@ for(const [id,relative] of emperorEntries){
   assert(buffer.length<=96*1024,`${relative} exceeds 96KB`);
 }
 const cityManifest=JSON.parse(read('assets/cities/manifest.json'));
-assert(cityManifest.version==='v1.6.11'&&cityManifest.status==='PRODUCTION','city image manifest version mismatch');
+assert(cityManifest.version==='v1.6.12'&&cityManifest.status==='PRODUCTION','city image manifest version mismatch');
 assert(cityManifest.tiers.length===4&&cityManifest.tiers.map(tier=>tier.minDevelopment).join(',')==='0,50,100,150','city image thresholds mismatch');
 for(const tier of cityManifest.tiers){
   assert(tier.file===`tier-${tier.level}.webp`,`unexpected city image name ${tier.file}`);
@@ -1174,6 +1205,17 @@ vm.runInContext(`${citySource.slice(0,citySource.indexOf('      const CityDevelo
 for(const [development,level] of [[0,1],[49,1],[50,2],[99,2],[100,3],[149,3],[150,4],[300,4]])
   assert(cityContext.__cityTier(development).level===level,`development ${development} should use city image tier ${level}`);
 assert(read('.github/workflows/deploy-character-pages.yml').includes('assets/cities/*.webp'),'Pages must publish city images');
+assert(Object.keys(cityManifest.cities||{}).length===12,'twelve distinct cities must have artwork');
+for(const [city,files] of Object.entries(cityManifest.cities)){
+  assert(files.length===4,`${city} must have four image tiers`);
+  for(const [index,file] of files.entries()){
+    assert(file===`${city}-${index+1}.webp`,`unexpected city image name ${file}`);
+    const buffer=fs.readFileSync(path.join(root,'assets/cities',file));
+    const [width,height]=webpSize(buffer);
+    assert(width===880&&height===660,`${file} dimensions mismatch`);
+    assert(buffer.length<160*1024,`${file} exceeds 160KB`);
+  }
+}
 
 const audioFiles=Object.values(audioManifest.files||{});
 assert(audioFiles.length===11,'expected three music tracks, seven event cues, and one button cue');
@@ -1249,6 +1291,9 @@ assert(leaderboardServer.includes('challengeLeaderboardKeys_')&&leaderboardServe
   leaderboardServer.includes("gameMode:gameMode==='challenge'?'challenge':'standard"),
   'leaderboard mode isolation, contaminated-row cleanup, or public mode labels are missing');
 assert(leaderboardServer.includes("'campaignRulesVersion', 'campaignCompletedStages'")&&leaderboardServer.includes('record.campaignRulesVersion===rulesVersion'), 'legacy and campaign leaderboard records are not separated');
+assert(leaderboardServer.includes("'specialConsortRulesVersion', 'regionalWarVersion'")&&leaderboardServer.includes('record.regionalWarVersion===regionalVersion')&&
+  state.includes('regionalWarVersion:Number(stateToSave.regionalWarVersion)===2?2:0'),
+  'regional war leaderboard version must be stored and filtered separately');
 assert(state.includes("gameMode:stateToSave.gameMode==='challenge'?'challenge':'standard'")&&state.includes('challengeConfig:stateToSave.gameMode'), 'challenge leaderboard payload is missing');
 assert(state.includes('campaignCompletedStages:campaignCompletedStageCount(stateToSave)')&&state.includes('dynastyWinYears:stateToSave.unificationGameId===stateToSave.gameId'), 'campaign leaderboard payload is missing');
 const leaderboardContext={console,Date,Math,JSON,Object,Array,String,Number,Boolean,RegExp,Error,Set,Map};
@@ -1261,9 +1306,17 @@ const campaignScore={gameId:'run_campaign_test',name:'測試',years:10,gameWon:t
 const normalizedCampaignScore=leaderboardContext.normalizeScore_(campaignScore);
 const standardRoundTrip=leaderboardContext.rowToObject_(leaderboardContext.scoreToRow_(normalizedCampaignScore));
 assert(standardRoundTrip.campaignCompletedStages===25&&standardRoundTrip.dynastyWinYears===18,'standard campaign leaderboard row round-trip failed');
+const regionalScore=leaderboardContext.normalizeScore_({...campaignScore,regionalWarVersion:2});
+const regionalRoundTrip=leaderboardContext.rowToObject_(leaderboardContext.scoreToRow_(regionalScore));
+assert(regionalRoundTrip.regionalWarVersion===2&&standardRoundTrip.regionalWarVersion===0&&
+  leaderboardContext.leaderboardRecordKey_(regionalRoundTrip)!==leaderboardContext.leaderboardRecordKey_(standardRoundTrip),
+  'old foreign-conquest and new regional-war scores must have distinct leaderboard keys');
 const challengeCampaignScore=leaderboardContext.normalizeChallengeScore_({...campaignScore,challengeConfig:{income:1}});
 const challengeRoundTrip=leaderboardContext.challengeRowToObject_(leaderboardContext.challengeScoreToRow_(challengeCampaignScore));
 assert(challengeRoundTrip.challengePoints===1&&challengeRoundTrip.campaignAttackWins===25&&challengeRoundTrip.dynastyWinYears===18,'challenge campaign leaderboard row round-trip failed');
+const regionalChallenge=leaderboardContext.normalizeChallengeScore_({...campaignScore,regionalWarVersion:2,challengeConfig:{income:1}});
+assert(leaderboardContext.challengeRowToObject_(leaderboardContext.challengeScoreToRow_(regionalChallenge)).regionalWarVersion===2,
+  'regional war version must survive the challenge leaderboard sheet round trip');
 const legacyStampedScore=leaderboardContext.normalizeScore_({...campaignScore,
   gameId:'run_1795930000000_old',dynastyId:'dynasty_run_1795930000000_old',campaignRulesVersion:1
 });
@@ -1440,4 +1493,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.6.11 city images, national policies, opening storyboard, academy growth, technology, court petitions, cloud save integrity, character and audio assets.');
+console.log('Production verification passed: v1.6.12 regional city images and warfare, national policies, opening storyboard, academy growth, technology, court petitions, cloud save integrity, character and audio assets.');

@@ -1,4 +1,12 @@
       const PALACE_RELEASE_NOTES = [
+          {version:'v1.6.12',title:'清代區域平定・十二城專屬景觀',details:[
+              '京師、江寧與十座清代區域城市各有四級專屬景觀，共四十八張；依發展度0／50／100／150切換，升級動畫及載入失敗備援保留。',
+              '經典制每區一戰，戰役制維持二十五關；首次完成區域最後一關才取得城市。區域平定與外邦邦交分開，舊存檔的戰役關卡ID與城市ID保留。',
+              '已有突破的未平定前線按民心以10%～30%判定地方反撲；外邦攻城獨立依邦交與戰力判定，同年以外邦攻城優先。地方反撲失敗或撤退只退一關。',
+              '城池防守戰敗有5%、主動棄守有15%機率遭屠城，發展降至初始值且不會反向增加；每次失城只判定一次。',
+              '失土逐城收復；經典制一關，戰役制依該區原關卡數重打，跨年保留進度。收復原城市ID與紀錄，官職空缺，屠城損失不自動回復。',
+              '舊存檔的城市名稱、戰役與外交資料定向遷移；已發生的失城不追補屠城。玩法說明、戰報與城市圖像說明同步更新。'
+          ]},
           {version:'v1.6.11',title:'城市四級景觀・發展升級動畫',details:[
               '大清疆域的城市卡片加入四張同視角的清代城市圖片；發展度0～49、50～99、100～149、150以上分別顯示四個等級。',
               '卡片顯示城市等級、發展度及距下級所需點數；跨過門檻時播放約一秒的不阻擋操作動畫，若一次跨過多級則直接顯示最終等級。',
@@ -693,7 +701,7 @@
           const discounted=discountIds.reduce((value,[id,percent])=>value*(1-scaledSpecialConsortPercent(state,id,percent)/100),amount);
           return Math.max(1,Math.floor(discounted));
       };
-      const allForeignStatesConquered=state=>(state?.conqueredEnemies||[]).length>=ENEMIES.length;
+      const allForeignStatesConquered=state=>(state?.foreignPacifiedIds||[]).length>=ENEMIES.length;
       const diplomaticSilverCost=(state,base)=>allForeignStatesConquered(state)?Math.max(0,Number(base)||0):
           specialConsortReducedCost(state,base,[['wang_zhaojun',15]]);
       const specialEmperorDecay=ability=>ability<=120?1:ability<=150?.8:ability<=180?.6:ability<=200?.4:ability<=250?.2:.1;
@@ -811,6 +819,17 @@
         { id:'germany', name: '德意志', strength: 1300, loot: 2500, aggression:1 },
         { id:'america', name: '美利堅', strength: 1600, loot: 3000, aggression:1 },
       ];
+      // 戰役的十個固定 ID 保留供舊存檔對應；地名與外邦外交資料分開。
+      const REGIONAL_CITIES=[
+          {id:'hui',name:'濟南',strength:100,loot:200}, {id:'burma',name:'太原',strength:150,loot:300},
+          {id:'three_feudatories',name:'西安',strength:220,loot:400}, {id:'dzungar',name:'蘭州',strength:300,loot:500},
+          {id:'russia',name:'開封',strength:450,loot:800}, {id:'japan',name:'成都',strength:600,loot:1000},
+          {id:'britain',name:'廣州',strength:800,loot:1500}, {id:'france',name:'武昌',strength:1000,loot:2000},
+          {id:'germany',name:'杭州',strength:1300,loot:2500}, {id:'america',name:'昆明',strength:1600,loot:3000}
+      ];
+      const regionForEnemy=enemyOrId=>REGIONAL_CITIES.find(city=>city.id===(typeof enemyOrId==='string'?enemyOrId:enemyOrId?.id));
+      const regionNameForEnemy=enemyOrId=>regionForEnemy(enemyOrId)?.name||'未知地區';
+      const regionBattleTarget=enemyOrId=>regionForEnemy(enemyOrId)||null;
       const CAMPAIGN_RULES_VERSION=1;
       const SPECIAL_CONSORT_RULES_VERSION=1;
       // v1.5.1 上線前建立的王朝原本只有10國單戰；v1.5.1 曾誤把它們寫成戰役制。
@@ -837,16 +856,16 @@
               stability:{win:isFinal?-5:-2,draw:isFinal?-5:-3,loss:isFinal?-10:-8}};
       });
       const CAMPAIGN_STAGES={
-          hui:makeCampaignStages('hui',['天山南路','回部王庭']),
-          burma:makeCampaignStages('burma',['滇緬山道','阿瓦王都']),
-          three_feudatories:makeCampaignStages('three_feudatories',['雲貴要衝','嶺南防線','平西王府']),
-          dzungar:makeCampaignStages('dzungar',['伊犁河谷','天山北路','準噶爾王庭']),
-          russia:makeCampaignStages('russia',['黑龍江防線','北境總督府']),
-          japan:makeCampaignStages('japan',['九州海口','畿內要地','江戶幕府']),
-          britain:makeCampaignStages('britain',['印度洋航線','本土海峽','倫敦']),
-          france:makeCampaignStages('france',['地中海航線','巴黎']),
-          germany:makeCampaignStages('germany',['中歐防線','柏林']),
-          america:makeCampaignStages('america',['太平洋航線','西部要塞','華盛頓'])
+          hui:makeCampaignStages('hui',['山東北境','濟南府']),
+          burma:makeCampaignStages('burma',['晉中要道','太原府']),
+          three_feudatories:makeCampaignStages('three_feudatories',['潼關','關中平原','西安府']),
+          dzungar:makeCampaignStages('dzungar',['隴右山道','黃河渡口','蘭州府']),
+          russia:makeCampaignStages('russia',['豫北平原','開封府']),
+          japan:makeCampaignStages('japan',['蜀道','成都平原','成都府']),
+          britain:makeCampaignStages('britain',['嶺南山道','珠江渡口','廣州府']),
+          france:makeCampaignStages('france',['江漢平原','武昌府']),
+          germany:makeCampaignStages('germany',['浙西山道','杭州府']),
+          america:makeCampaignStages('america',['滇東高原','滇池沿岸','昆明府'])
       };
       const CAMPAIGN_TOTAL_STAGES=Object.values(CAMPAIGN_STAGES).reduce((sum,stages)=>sum+stages.length,0);
       const campaignRulesVersionOf=state=>!isLegacyClassicDynasty(state)&&Number(state?.campaignVersion)===CAMPAIGN_RULES_VERSION?CAMPAIGN_RULES_VERSION:0;
@@ -890,10 +909,8 @@
       const campaignCompletedStageCount=state=>ENEMIES.reduce((sum,enemy)=>sum+campaignEnemyProgress(state,enemy).cleared.length,0);
       const campaignStageStrength=(enemy,stage,state,year=state?.dynastyYear)=>Math.max(1,Math.round(enemyActualStrength(enemy,state,year)*Number(stage?.strengthRate||1)));
       const campaignStageIntelBonus=(state,stage)=>Math.max(0,Math.min(15,(campaignEnemyProgress(state,stage?.enemyId).intel?.[stage?.id]||0)*5));
-      const campaignRulesLabel=state=>usesCampaignRules(state)?'新版25關戰役制':'經典10國單戰制';
-      const warEnemyDefeated=(state,enemy,index=ENEMIES.findIndex(item=>item.id===enemy?.id))=>usesCampaignRules(state)
-          ?campaignEnemyComplete(state,enemy)
-          :(state.conqueredEnemies||[]).some(value=>Number(value)===index)||hasEnemyHomeland(state,enemy.name);
+      const campaignRulesLabel=state=>usesCampaignRules(state)?'區域25關戰役制':'經典10區單戰制';
+      const warEnemyDefeated=(state,enemy)=>!!(state.foreignPacifiedIds||[]).includes(enemy?.id);
       const DIPLOMACY_GIFTS = [
           {silver:200,relation:8,label:'薄禮'},
           {silver:500,relation:15,label:'厚禮'},
@@ -919,7 +936,7 @@
               const strength=Math.max(1,Number(attacker?.strength)||enemy.strength);
               const ratio=Number.isFinite(Number(attacker?.ratio))?Number(attacker.ratio):(COALITION_RATIOS[rank]??.2);
               const invasionPowerMultiplier=Math.max(.5,Math.min(1,Number(attacker?.invasionPowerMultiplier)||1));
-              return {...attacker,enemyId:enemy.id,name:attacker?.name||enemy.name,strength,ratio,invasionPowerMultiplier,contribution:Math.round(strength*ratio*invasionPowerMultiplier)};
+              return {...attacker,enemyId:enemy.id,name:isCampaign?regionNameForEnemy(enemy):attacker?.name||enemy.name,strength,ratio,invasionPowerMultiplier,contribution:Math.round(strength*ratio*invasionPowerMultiplier)};
           });
           if(!attackers.length)return;
           const peaceAttempted=!!line?.peaceAttempted;
@@ -1089,7 +1106,7 @@
           const totalWeight=Math.max(1,(eligibleEnemies||[]).reduce((sum,item)=>sum+(Number(item.aggression)||1),0));
           const marriageMultiplier=marriage&&!marriage.protectionSuspended ? .5 : 1;
           const exponent=(Number(enemy.aggression)||1)*relationMultiplier(diplomacy.relation)*marriageMultiplier/totalWeight;
-          const rawChance=Math.max(0,Math.min(.95,1-Math.pow(1-.28,exponent)));
+          const rawChance=Math.max(0,Math.min(.95,1-Math.pow(1-.22,exponent)));
           const baseEnemyPower=enemyActualStrength(enemy,state,year),enemyPower=baseEnemyPower*challengeEnemyPowerMultiplier(state),defense=estimatedDefensePower(state,province);
           const threatRatio=enemyPower/Math.max(1,defense.power),powerModifier=invasionPowerModifier(threatRatio);
           const openingProtection=year<=2;
@@ -1165,25 +1182,23 @@
               return {id:`battle_${targetYear}_${index}_${items[0].provinceId}`,provinceId:items[0].provinceId,provinceName:items[0].provinceName,
                   attackers:detailed,coalitionStrength:Math.round(coalition),assignedTroops:0,commanderId:null,viceId:null,strategistId:null,abandon:false};
           });
-          // 城市入侵優先；若本年沒有城市戰線，最多產生一場原敵國收復最前線據點的反攻。
+          // 外邦攻城與地方反撲獨立：後者只由未平定前線及全國民心決定。
           if(campaignMode&&!lines.length){
-              const frontCandidates=chanceEligible.filter(enemy=>{
+              const frontCandidates=ENEMIES.filter(enemy=>{
                   const progress=campaignEnemyProgress(temp,enemy);
                   return progress.cleared.length>0&&!campaignEnemyComplete(temp,enemy);
               });
-              for(const enemy of frontCandidates){
+              const morale=Math.max(0,Number(sourceState.stability)||0);
+              const frontChance=morale>=100?.10:morale>=80?.15:morale>=60?.20:morale>=40?.25:.30;
+              if(frontCandidates.length&&random()<frontChance){
+                  const enemy=frontCandidates[Math.floor(random()*frontCandidates.length)];
                   const stage=campaignLastClearedStage(temp,enemy);
-                  if(!stage)continue;
-                  const detail=enemyInvasionBreakdown(enemy,temp,chanceEligible,targetYear,null);
-                  if(random()>=detail.chance)continue;
-                  const strength=campaignStageStrength(enemy,stage,temp,targetYear),invasionPowerMultiplier=1-Math.max(0,Number(diplomacy[enemy.id]?.nextInvasionPowerReduction)||0);
+                  const strength=campaignStageStrength(regionBattleTarget(enemy),stage,temp,targetYear),invasionPowerMultiplier=1;
                   lines.push({id:`campaign_${targetYear}_${enemy.id}`,kind:'campaign',provinceId:null,
                       provinceName:`前線・${stage.name}`,campaignEnemyId:enemy.id,campaignStageId:stage.id,
-                      attackers:[{enemyId:enemy.id,name:enemy.name,strength,ratio:1,invasionPowerMultiplier,contribution:Math.round(strength*invasionPowerMultiplier),chance:detail.chance,
-                          threatRatio:detail.threatRatio,powerModifier:detail.powerModifier}],
+                      attackers:[{enemyId:enemy.id,name:regionNameForEnemy(enemy),strength,ratio:1,invasionPowerMultiplier,contribution:strength,chance:frontChance,
+                          threatRatio:1,powerModifier:1}],
                       coalitionStrength:Math.round(strength*invasionPowerMultiplier),assignedTroops:0,commanderId:null,viceId:null,strategistId:null,abandon:false});
-                  recordInvasion(enemy);
-                  break;
               }
           }
           if(lines.length){
@@ -1198,7 +1213,7 @@
               lines[0]={...lines[0],...savedRoles,assignedTroops:lines.length===1?Math.max(0,Number(sourceState.army)||0):0};
           }
           return {enemyDiplomacy:diplomacy,royalMarriages:marriages,pendingBattleLines:lines,
-              lastNationalInvasionYear:lines.length?targetYear:(sourceState.lastNationalInvasionYear??null)};
+              lastNationalInvasionYear:attacks.length?targetYear:(sourceState.lastNationalInvasionYear??null)};
       };
 
       const ANNUAL_DISASTERS=Object.freeze([
@@ -1326,7 +1341,34 @@
       };
 
       // === 戰爭領土保護 ===
-      const enemyTerritoryName = enemyName => `${enemyName}舊地`;
+      const enemyTerritoryName = enemyName => {
+          const enemy=ENEMIES.find(item=>item.name===enemyName);
+          return REGIONAL_CITIES.find(city=>city.name===enemyName||city.id===enemy?.id)?.name||`${enemyName}舊地`;
+      };
+      const regionCityId=province=>province?.regionId||REGIONAL_CITIES.find(city=>city.name===province?.name)?.id||null;
+      const recoveryStageCount=(state,province)=>usesCampaignRules(state)&&regionCityId(province)?campaignStagesForEnemy(regionCityId(province)).length:1;
+      const recoverProvinceStage=(state,provinceId)=>{
+          const id=String(provinceId),lost=(state.lostProvinces||[]).find(province=>String(province.id)===id);
+          const recoveryProgress={...(state.recoveryProgress||{})};
+          if(!lost||(state.provinces||[]).some(province=>String(province.id)===id))return {...state,recovered:[],recoveryProgress};
+          const nextCount=(Number(recoveryProgress[id])||0)+1;
+          if(nextCount<recoveryStageCount(state,lost))return {...state,recovered:[],recoveryProgress:{...recoveryProgress,[id]:nextCount}};
+          delete recoveryProgress[id];
+          return {...state,recovered:[lost],recoveryProgress,
+              provinces:[...(state.provinces||[]),{...lost,occupier:undefined,officials:[null,null]}],
+              lostProvinces:(state.lostProvinces||[]).filter(province=>String(province.id)!==id)};
+      };
+      const cityAfterLoss=(province,occupier,massacre,year)=>{
+          const base=province.name==='京師'?40:province.name==='江寧'?50:20;
+          return {...province,occupier,...(massacre?{
+              development:Math.min(Number(province.development)||0,base),massacredAtYear:year}: {})};
+      };
+      const legacyRegionName=name=>{
+          if(name==='直隸')return '京師';
+          if(name==='江南')return '江寧';
+          const enemy=ENEMIES.find(item=>`${item.name}舊地`===name);
+          return enemy?regionNameForEnemy(enemy):name;
+      };
       const territoryId = territory => territory?.id == null || String(territory.id).trim()==='' ? null : String(territory.id);
       const sameTerritory = (left, right) => {
           const leftId=territoryId(left),rightId=territoryId(right);
@@ -1360,6 +1402,8 @@
       };
       const hasConqueredAllEnemies = state => {
           const normalized=normalizeCampaignState(state);
+          const hasStartingCities=['京師','江寧'].every(name=>(normalized.provinces||[]).some(province=>legacyRegionName(province.name)===name));
+          if(!hasStartingCities)return false;
           if(!usesCampaignRules(normalized))return ENEMIES.every((enemy,index)=>
               (normalized.conqueredEnemies||[]).some(value=>Number(value)===index)&&
               (normalized.provinces||[]).some(province=>String(province.name||'')===enemyTerritoryName(enemy.name)))&&
@@ -1370,7 +1414,8 @@
       };
       const normalizeTerritoryState = state => {
           const prepare=(list,scope)=>(Array.isArray(list)?list:[]).filter(item=>item&&typeof item==='object').map((item,index)=>({
-              ...item,id:territoryId(item)??`legacy_province_${scope}_${index}_${String(item.name||'unnamed').replace(/\s+/g,'_')}`,
+              ...item,name:legacyRegionName(item.name),regionId:item.regionId||REGIONAL_CITIES.find(city=>city.name===legacyRegionName(item.name))?.id||null,
+              id:territoryId(item)??`legacy_province_${scope}_${index}_${String(item.name||'unnamed').replace(/\s+/g,'_')}`,
               occupier:scope==='owned'?undefined:item.occupier,
               officials:Array.isArray(item.officials)?[item.officials[0]??null,item.officials[1]??null]:[null,null]
           }));
@@ -1399,7 +1444,15 @@
               if(provinces.some(province=>String(province.name||'')===enemyTerritoryName(enemy.name)))conquered.add(index);
               else conquered.delete(index);
           });
-          return {...state,provinces,lostProvinces,conqueredEnemies:[...conquered]};
+          const foreignPacifiedIds=Number(state.regionalWarVersion)>=2?(state.foreignPacifiedIds||[]):
+              ENEMIES.filter((enemy,index)=>usesCampaignRules(state)?campaignEnemyComplete(state,enemy):
+                  (state.conqueredEnemies||[]).some(value=>Number(value)===index)).map(enemy=>enemy.id);
+          const recoveryProgress=Object.fromEntries(Object.entries(state.recoveryProgress||{}).filter(([id])=>
+              lostProvinces.some(province=>String(province.id)===id)).map(([id,count])=>{
+              const province=lostProvinces.find(item=>String(item.id)===id);
+              return [id,Math.min(recoveryStageCount(state,province)-1,Math.max(0,Math.floor(Number(count)||0)))];
+          }));
+          return {...state,regionalWarVersion:2,foreignPacifiedIds,recoveryProgress,provinces,lostProvinces,conqueredEnemies:[...conquered]};
       };
 
       const TECHNOLOGY_CATEGORIES = Object.freeze([
@@ -1442,7 +1495,7 @@
       const ACHIEVEMENTS = [
           { id: 'rich', name: '多財善賈', desc: '國庫超過 20,000 兩', condition: (s) => s.treasury >= 20000, title: '富有四海' },
           { id: 'breeder', name: '百子千孫', desc: '擁有 20 名以上子女', condition: (s) => s.childrenList.length >= 20, title: '多福皇帝' },
-          { id: 'conqueror', name: '天可汗', desc: '征服 8 個以上外敵', condition: (s) => s.conqueredEnemies.length >= 8, title: '天可汗' },
+          { id: 'conqueror', name: '天可汗', desc: '平定 8 個以上區域', condition: (s) => s.conqueredEnemies.length >= 8, title: '天可汗' },
           { id: 'longevity', name: '萬歲爺', desc: '在位超過 50 年', condition: (s) => s.year >= 50, title: '萬歲爺' },
           { id: 'sage', name: '千古一帝', desc: '民心>95, 軍力>300, 國庫>1萬', condition: (s) => s.stability >= 95 && s.army >= 300 && s.treasury >= 10000, title: '聖祖' },
           { id: 'supreme_ruler', name: '武功蓋世', desc: '軍力超過 500', condition: (s) => s.army >= 500, title: '天策上將' },
@@ -1574,6 +1627,9 @@
         lastNationalInvasionYear: null,
         lastDisasterYear: null,
         lastForeignTributeYear: null,
+        regionalWarVersion: 2,
+        foreignPacifiedIds: [],
+        recoveryProgress: {},
         campaignVersion: CAMPAIGN_RULES_VERSION,
         specialConsortRulesVersion: SPECIAL_CONSORT_RULES_VERSION,
         campaignProgress: {},
@@ -1768,6 +1824,16 @@
           .replace(/【新式學堂】[\s\S]*?(?=\n\n【|$)/g,'');
       TUTORIAL_CONTENT.MINISTERS.desc += '\n\n【官員書院與進修】\n● 16歲以上官員最多10名。書院頂部列出在學者；多人表格可搜尋姓名、篩選學籍或天賦，按年齡、文治、武力或資質排序，直接入學、調課及進修，手機可左右滑動。天賦永久固定；歷史與傳奇人物按原始人物能力決定，舊官員缺少天賦時依文武差距15以內為均衡推定一次。皇嗣任官沿用天賦。\n● 三門課程年度基礎為文+4、武+4、文武各+2；可免費更換下一學年課程。年度成長套用資質倍率、天賦適性、新式學堂1.2及各單項高能力遞減；文武小數分別累積。\n● 年度學費向上取整[30+0.5×M+max(0,M−120)²÷80]，M為文武較高值。皇家學費優先；國庫不足者停課、保留名額。官員退休當年完成最後學年訓練。\n● 手動進修每次文武各保證+1，再按資質÷100獨立判定7次；每次消耗基礎體力5點。費用向上取整[(100+1.5×文武合計)×高能力倍率×本年重複倍率]，倍率與太傅培養相同，只增加費用、不削弱成長。可進修1次、5次、最大；批次逐次計價並保留已完成成果。';
       TUTORIAL_CONTENT.FINANCE.desc += '\n\n【書院年度支出】\n● 皇家書院與官員書院學費實際計入歲出，財報分別顯示支出、受訓和停課人數及文武成長；手動培養當下直接扣除銀兩與體力。';
+      // 舊版戰爭段落描述「征服外國」；區域改版後以完整現行規則覆蓋，避免同頁自相矛盾。
+      const existingWarSkillGuide=TUTORIAL_CONTENT.WAR.desc.match(/【新版特殊武將技能】[\s\S]*?(?=\n\n【人口與募兵】)/)?.[0]||'';
+      TUTORIAL_CONTENT.WAR.desc = '兵部可選經典10區單戰制或25關戰役制；新王朝選定後永久鎖定。京師與江寧為初始城市，另有濟南、太原、開封、西安、蘭州、武昌、杭州、成都、昆明、廣州十區待平定。區域平定不代表征服外邦，不改外邦邦交或和親。\n\n【進攻與戰利品】\n● 經典制每區一戰，基礎出征銀500、體力20；勝利取得發展度20的城市。戰役制五區各兩關、五區各三關，共25關；三關基礎銀250／350／500、體力12／16／20，兩關銀350／500、體力16／20。中間關沒有城市，最後一關勝利才取得土地。\n● 戰役三關敵軍使用原基礎戰力的65%／80%／90%，傷亡倍率50%／70%／90%；兩關為75%／90%，傷亡倍率65%／90%。勝利戰利品依既有階段倍率發給，收復沒有戰利品。戰役失敗或相持仍可獲得該關5%情報，最高15%；通關後清除。\n● 主將、副將、軍師沿用人物與國策技能；我軍有效戰力、敵軍有效戰力及畫面勝率使用同一套計算，最高勝率95%。勝敗、平手的兵損和民心依戰報顯示，不能跳過待處理的年度戰線。\n\n【地方反撲與外邦入侵】\n● 只有已突破至少一關、但未完成最後一關的戰役區域會發生地方反撲。全國民心100以上／80～99／60～79／40～59／39以下時，每年機率依序10%／15%／20%／25%／30%。多條前線合計只擲一次、最多一場；外邦攻城優先，同年不再開地方反撲。防守勝利民心+2、相持0、戰敗-3、主動撤退-5；敗退只失去最新突破的一關，不失城。地方反撲無法以外交談和處理。\n● 外邦攻城另依邦交與敵我戰力判定；新王朝前兩年受保護，外邦入侵後下一完整年度休兵。入侵時可用使臣及禮金談和、分配軍隊迎戰，或免費棄守；待處理戰線必須全部結算。\n\n【失城、屠城與收復】\n● 城池防守戰敗有5%、主動棄守有15%機率在失城時遭屠城；勝利、相持或談和不判定。只擲一次，京師／江寧／其餘城市的發展度最多降至40／50／20，若原值更低便維持原值。戰報會顯示屠城結果。\n● 收復逐城處理：經典制打一關，戰役制沿用該區首次平定時的兩關或三關；初始城市只打一關。已過關進度可跨年保留，失敗或相持不倒退。最終勝利歸還原土地ID、發展與紀錄，地方官職空缺；屠城損失不自動恢復，收復不重複領首次征服戰利品。\n● 統一須平定全部十區、持有京師與江寧等全部十二城、沒有失土及未結算戰線。舊存檔的原土地ID、官員、發展度、已過關戰役與外交紀錄保留，原敵國舊地改以清代區域名稱顯示，已失城不補做屠城判定。';
+      TUTORIAL_CONTENT.WAR.desc += `\n\n${existingWarSkillGuide}\n\n【人口與募兵】\n● 基礎募兵千人數＝人口÷500向下取整＋城市數×2，再套用官員、皇帝能力及科技加成。每增加10千軍隊消耗1萬人口，遣散10千返還1萬；戰死不返還。\n\n【入侵機率】\n● 邦交50、敵我戰力相近且已有合資格外邦時，未休兵年度的合計基礎入侵機率約22%；外邦攻城後下一完整年度休兵，因此中立關係長期平均約5.5年一次。低邦交會提高機率，強敵因戰力威脅倍率受到現有上限約束；各國仍可在禮部查看自己的下年機率。\n\n【軍事科技與國策】\n● 邊防整備提高防守基礎戰力15%，洋務運動使攻守軍隊基礎戰力乘1.5；軍隊與民心國策按各自說明在募兵、防守、戰敗或救災時生效。`;
+      TUTORIAL_CONTENT.DIPLOMACY.desc = TUTORIAL_CONTENT.DIPLOMACY.desc
+          .replace(/【征服後外交】[\s\S]*?(?=\n\n【入侵談和】)/,'【區域與外邦】\n● 平定國內區域不改外邦邦交、和親或進貢；舊存檔已平定外邦的歷史狀態保留。')
+          .replace(/【戰爭規則與外交】[\s\S]*?(?=\n\n【|$)/,'【戰爭規則與外交】\n● 國內區域平定與外邦往來獨立；外邦入侵依邦交及敵我戰力計算，地方反撲依全國民心計算。')
+          .replace('現有城市入侵與戰役反攻機率乘以0.9','外邦城市入侵機率乘以0.9')
+          .replace(/未征服國家/g,'尚可往來外邦');
+      TUTORIAL_CONTENT.PROVINCES.desc += '\n\n【十二城專屬景觀】\n● 京師、江寧及十座清代區域城市各有專屬景觀；發展度0～49、50～99、100～149、150以上各顯示一級。同一城市跨級沿用升級動畫，圖片載入失敗仍可操作。舊存檔按既有發展度顯示新名稱與圖片，不改城市ID或官員。';
 
       const generateName = (isBoy, existingNames = []) => {
         const n = isBoy ? ['弘', '永', '綿', '奕', '載', '胤', '福', '玄', '岳'] : ['固倫', '和碩', '榮壽', '莊靜'];

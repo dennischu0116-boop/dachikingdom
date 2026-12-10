@@ -42,6 +42,6 @@ assert(p.nationalDisasterCost(reserve,401)===300,'paid disaster treatment discou
 const source=read('AppState.html'),court=read('AppGovernment.html'),war=read('AppWarAndMain.html');
 assert(source.includes('advanceNationalPolicies(nextState,nextState.dynastyYear)')&&source.includes('incomeRelief')&&source.includes('rapid_recruit'),'annual and recruitment policy wiring missing');
 assert(court.includes("courtTab==='policies'")&&court.includes('nationalDisasterCost(gameState'),'court policy or disaster cost UI missing');
-assert(war.includes('nationalTerritoryEffect(battleState')&&war.includes('nationalTerritoryEffect(next'),'both war modes must apply territory policies');
+assert(war.includes('nationalTerritoryEffect(next')&&war.includes('const campaignMode=usesCampaignRules(gameState)'),'both regional war modes must apply territory policies');
 assert(read('ClientContent.html').includes('【治國國策】'),'gameplay manual must describe policies');
 console.log('National policy rules, migration, and wiring verified.');

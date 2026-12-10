@@ -1,7 +1,7 @@
       const { useState, useEffect, useLayoutEffect, useRef } = React;
 
       // 遊戲對外顯示版本，未來更新只需要修改這一處。
-      const APP_VERSION = "v1.6.11";
+      const APP_VERSION = "v1.6.12";
       const QING_CLOUD_BINDING_KEY = 'qing_cloud_active_binding_v1';
       const QING_CLOUD_DRAFT_KEY = 'qing_cloud_new_game_draft';
       const readCloudNewGameDraft = () => {
@@ -739,8 +739,8 @@
       });
 
       const DEFAULT_PROVINCES = [
-        { id: 1, name: '直隸', development: 40, officials: [null, null] }, 
-        { id: 2, name: '江南', development: 50, officials: [null, null] },
+        { id: 1, name: '京師', development: 40, officials: [null, null] },
+        { id: 2, name: '江寧', development: 50, officials: [null, null] },
       ];
 
       const CONSORT_RANKS = ['皇后', '皇貴妃', '貴妃', '妃', '嬪', '貴人', '常在', '答應'];

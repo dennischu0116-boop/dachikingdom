@@ -1,6 +1,7 @@
       // 城市圖片只依既有發展度選擇，不在存檔新增視覺狀態。
       const CITY_IMAGE_BASE=String(globalThis.QING_CITY_ASSET_BASE || "https://dennischu0116-boop.github.io/dachikingdom/assets/cities/").replace(/\/?$/, "/");
-      const CITY_IMAGE_REVISION='v1.6.11';
+      const CITY_IMAGE_REVISION='v1.6.12';
+      const CITY_IMAGE_NAMES={直隸:'beijing',京師:'beijing',江南:'jiangning',江寧:'jiangning',濟南:'jinan',太原:'taiyuan',開封:'kaifeng',西安:'xian',蘭州:'lanzhou',武昌:'wuchang',杭州:'hangzhou',成都:'chengdu',昆明:'kunming',廣州:'guangzhou'};
       const CITY_DEVELOPMENT_TIERS=[
           {level:1,min:0,label:'初成聚落',file:'tier-1.webp'},
           {level:2,min:50,label:'鄉城漸興',file:'tier-2.webp'},
@@ -11,9 +12,10 @@
           const points=Math.max(0,Number(development)||0);
           return [...CITY_DEVELOPMENT_TIERS].reverse().find(tier=>points>=tier.min)||CITY_DEVELOPMENT_TIERS[0];
       };
-      const cityTierImageUrl=level=>{
+      const cityTierImageUrl=(province,level)=>{
           const tier=CITY_DEVELOPMENT_TIERS.find(item=>item.level===level)||CITY_DEVELOPMENT_TIERS[0];
-          return `${CITY_IMAGE_BASE}${tier.file}?v=${CITY_IMAGE_REVISION}`;
+          const city=CITY_IMAGE_NAMES[province?.name];
+          return `${CITY_IMAGE_BASE}${city?`${city}-${tier.level}.webp`:tier.file}?v=${CITY_IMAGE_REVISION}`;
       };
       const CityDevelopmentImage=({province})=>{
           const development=Math.max(0,Number(province.development)||0);
@@ -36,8 +38,8 @@
           return <figure className="city-tier-figure">
               <div className="city-tier-art" role="img" aria-label={`${province.name}：${tier.label}城市景觀`}>
                   <div className="city-tier-fallback"><span aria-hidden="true">🏯</span><span>{imageFailed(tier.level)?'城市圖片暫時無法載入':tier.label}</span></div>
-                  {!imageFailed(tier.level)&&<img src={cityTierImageUrl(tier.level)} alt="" loading="lazy" decoding="async" className={`city-tier-current ${promotion?'city-tier-current-upgrade':''}`} onError={()=>markFailed(tier.level)}/>}
-                  {promotion&&!imageFailed(promotion.from)&&<img src={cityTierImageUrl(promotion.from)} alt="" aria-hidden="true" className="city-tier-previous" onError={()=>markFailed(promotion.from)}/>}
+                  {!imageFailed(tier.level)&&<img src={cityTierImageUrl(province,tier.level)} alt="" loading="lazy" decoding="async" className={`city-tier-current ${promotion?'city-tier-current-upgrade':''}`} onError={()=>markFailed(tier.level)}/>}
+                  {promotion&&!imageFailed(promotion.from)&&<img src={cityTierImageUrl(province,promotion.from)} alt="" aria-hidden="true" className="city-tier-previous" onError={()=>markFailed(promotion.from)}/>}
                   {promotion&&<div className="city-tier-upgrade" role="status">城市升級・{tier.label}</div>}
               </div>
               <figcaption className="city-tier-caption"><span><b>第 {tier.level} 級・{tier.label}</b>　發展 {development}</span><span>{next?`距第 ${next.level} 級還差 ${next.min-development}`:'已達最高圖像等級'}</span></figcaption>

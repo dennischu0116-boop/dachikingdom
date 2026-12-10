@@ -339,7 +339,8 @@ function qcsSummary_(g) {
     consortCount: Array.isArray(g.consorts) ? g.consorts.length : 0,
     descendantCount: Array.isArray(g.childrenList) ? g.childrenList.length : 0,
     unified: !!(g.gameWon || g.unificationGameId),
-    campaignRulesVersion: qcsCampaignRulesVersion_(g)
+    campaignRulesVersion: qcsCampaignRulesVersion_(g),
+    regionalWarVersion: Number(g.regionalWarVersion) === 2 ? 2 : 0
   };
 }
 function qcsSlotRows_(rows, slot) {

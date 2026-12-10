@@ -1288,7 +1288,7 @@
                     setLeaderboardError(error?.message || String(error));
                     setIsLeaderboardLoading(false);
                 })
-                .getLeaderboard(gameState.gameId || '',mode,rulesVersion,consortVersion);
+                .getLeaderboard(gameState.gameId || '',mode,rulesVersion,consortVersion,Number(gameState.regionalWarVersion)===2?2:0);
         };
         const fetchLeaderboard = (requestedMode = leaderboardMode, requestedRulesVersion = leaderboardRulesVersion,
             requestedConsortVersion=leaderboardConsortRulesVersion) => {
@@ -1329,7 +1329,7 @@
             }).withFailureHandler(error=>{
                 setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:error?.message||'玩家頭像讀取失敗'}));
                 setLeaderboardAvatarLoading(previous=>({...previous,[cacheKey]:false}));
-            }).getLeaderboardAvatar(id,leaderboardMode,leaderboardRulesVersion,leaderboardConsortRulesVersion);
+            }).getLeaderboardAvatar(id,leaderboardMode,leaderboardRulesVersion,leaderboardConsortRulesVersion,Number(gameState.regionalWarVersion)===2?2:0);
         };
 
         const submitScore = (stateToSave = gameState, silent = false, onDone = null) => {
@@ -1368,6 +1368,7 @@
                     winYears: stateToSave.unificationGameId === stateToSave.gameId
                         ? (stateToSave.unificationYear || stateToSave.year) : 0,
                     campaignRulesVersion:Number(stateToSave.campaignVersion)===CAMPAIGN_RULES_VERSION?CAMPAIGN_RULES_VERSION:0,
+                    regionalWarVersion:Number(stateToSave.regionalWarVersion)===2?2:0,
                     specialConsortRulesVersion:Number(stateToSave.specialConsortRulesVersion)===SPECIAL_CONSORT_RULES_VERSION?SPECIAL_CONSORT_RULES_VERSION:0,
                     campaignCompletedStages:campaignCompletedStageCount(stateToSave),
                     campaignAttackWins:campaignStats.attackWins,
@@ -1460,7 +1461,7 @@
                 maxTreasury: r.maxTreasury ?? r.treasury ?? 0,
                 maxConsortCount: r.maxConsortCount ?? r.consortCount ?? 0,
                 maxDescendantCount: r.maxDescendantCount ?? r.descendantCount ?? r.childCount ?? 0,
-                campaignRulesVersion:0,specialConsortRulesVersion:0
+                campaignRulesVersion:0,specialConsortRulesVersion:0,regionalWarVersion:0
             }));
             const snapshot = readAutoSave();
             if (snapshot?.gameState?.gameId && snapshot.gameState.gameMode!=='challenge') {
@@ -1484,6 +1485,7 @@
                         (st.gameWon || hasConqueredAllEnemies(st))),
                     winYears: st.unificationGameId === st.gameId ? (st.unificationYear || st.year || 1) : 0,
                     campaignRulesVersion:Number(st.campaignVersion)===CAMPAIGN_RULES_VERSION?CAMPAIGN_RULES_VERSION:0,
+                    regionalWarVersion:Number(st.regionalWarVersion)===2?2:0,
                     specialConsortRulesVersion:Number(st.specialConsortRulesVersion)===SPECIAL_CONSORT_RULES_VERSION?SPECIAL_CONSORT_RULES_VERSION:0,
                     campaignCompletedStages:campaignCompletedStageCount(st),
                     campaignAttackWins:Number(st.campaignStats?.attackWins)||0,
@@ -1506,7 +1508,7 @@
                     else if (!r.winYears && st.unificationYear) r.winYears = st.unificationYear;
                 }
             }
-            const pending = [...new Map(legacyRecords.map(r => [`${Number(r.campaignRulesVersion)||0}:${Number(r.specialConsortRulesVersion)||0}:${r.gameId}`, r])).values()];
+            const pending = [...new Map(legacyRecords.map(r => [`${Number(r.campaignRulesVersion)||0}:${Number(r.specialConsortRulesVersion)||0}:${Number(r.regionalWarVersion)||0}:${r.gameId}`, r])).values()];
             if (!pending.length) {
                 try { localStorage.setItem('qing_leaderboard_migrated_v1', new Date().toISOString()); } catch (ignore) {}
                 return;

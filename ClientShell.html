@@ -145,7 +145,7 @@
                               <label className="block text-xs font-bold text-yellow-200 mb-2">戰爭規則（登基後永久鎖定）</label>
                               <div className="grid grid-cols-2 gap-2">
                                   <button type="button" onClick={()=>setCampaignVersion(CAMPAIGN_RULES_VERSION)} className={`rounded-lg border-2 p-3 text-left ${campaignVersion===CAMPAIGN_RULES_VERSION?'border-emerald-300 bg-emerald-800/55':'border-stone-600 bg-stone-900/40'}`}><b className="block">🗺️ 新版25關戰役制</b><span className="text-[11px] text-amber-100/75">分段進攻、情報與前線反攻</span></button>
-                                  <button type="button" onClick={()=>setCampaignVersion(0)} className={`rounded-lg border-2 p-3 text-left ${campaignVersion===0?'border-sky-300 bg-sky-900/55':'border-stone-600 bg-stone-900/40'}`}><b className="block">⚔️ 經典10國單戰制</b><span className="text-[11px] text-amber-100/75">一戰攻下一國，供比較測試</span></button>
+                                  <button type="button" onClick={()=>setCampaignVersion(0)} className={`rounded-lg border-2 p-3 text-left ${campaignVersion===0?'border-sky-300 bg-sky-900/55':'border-stone-600 bg-stone-900/40'}`}><b className="block">⚔️ 經典10區單戰制</b><span className="text-[11px] text-amber-100/75">每區一戰，直接取得城市</span></button>
                               </div>
                           </div>
                           {gameMode==='challenge'&&<div className="start-challenge-panel rounded-xl border-2 border-red-400/70 bg-stone-950/55 p-3">
