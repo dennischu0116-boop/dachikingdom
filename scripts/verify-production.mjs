@@ -66,9 +66,14 @@ assert(!read('ClientContent.html').includes("version:'v1.6.13'")&&!read('ClientC
   'v1.6.9 release notes or gameplay manual updates are missing');
 assert(read('ClientContent.html').includes('【天災治理費與分期】')&&read('ClientContent.html').includes('商路與稅收銀損依人口倍率'),
   'disaster and border balance rules must appear in the game manual');
-assert(read('ClientContent.html').includes('【城市四級景觀】')&&read('AppRoyal.html').includes('<CityDevelopmentImage province={p} size={preferences.cityImageSize}/>')&&
+assert(read('ClientContent.html').includes('【城市四級景觀】')&&read('AppRoyal.html').includes('<CityDevelopmentImage province={p} size={preferences.cityImageSize}>')&&
   read('Index.html').includes("include('ClientCityImages')")&&read('Styles.html').includes('prefers-reduced-motion:reduce'),
   'city image UI, tutorial, or reduced-motion treatment is missing');
+assert(read('Styles.html').includes('@container (min-width:400px)')&&read('Styles.html').includes('@container (min-width:300px)')&&
+  read('Styles.html').includes('grid-template-areas:\'art summary\' \'art controls\'')&&
+  read('ClientCityImages.html').includes('<div className="city-tier-controls">{children}</div>')&&
+  read('AppRoyal.html').includes('province-build-button'),
+  'medium and small city cards must place the artwork beside their actions when space allows');
 assert(read('AppState.html').includes("synced:{label:'資料已同步'")&&
   read('AppModals.html').includes('以本機進度覆蓋雲端')&&read('AppModals.html').includes('下載本機備份＝選用匯出'),
   'cloud save status, overwrite action, or button explanation is missing');
@@ -1277,11 +1282,11 @@ assert(!state.includes('圖片測試版已停用排行榜連線'), 'beta leaderb
 assert(!read('AppWarAndMain.html').includes('圖片效能實驗室'), 'image performance lab remains in player UI');
 assert(state.includes('...emperorLeaderboardAvatarPayload(stateToSave)'), 'leaderboard submission omits emperor avatar');
 assert(state.includes('leaderboardRequestRef=useRef(0)')&&state.includes('requestId!==leaderboardRequestRef.current')&&
-  state.includes('loadLeaderboard(mode,rulesVersion,consortVersion,regionalVersion,requestId)')&&state.includes('else if (showLeaderboard) loadLeaderboard(leaderboardMode,leaderboardRulesVersion)'),
+  state.includes('loadLeaderboard(mode,rulesVersion,consortVersion,requestId)')&&state.includes('else if (showLeaderboard) loadLeaderboard(leaderboardMode,leaderboardRulesVersion)'),
   'leaderboard refresh must ignore stale mode responses and sync once without recursion');
-assert(state.includes(".getLeaderboard(gameState.gameId || '',mode,rulesVersion,consortVersion,regionalVersion)")&&
-  read('AppModals.html').includes('現行區域版')&&read('AppModals.html').includes('查看舊版紀錄'),
-  'player must be able to request existing regional leaderboard records');
+assert(state.includes(".getLeaderboard(gameState.gameId || '',mode,rulesVersion,consortVersion)")&&
+  !read('AppModals.html').includes('現行區域版')&&!read('AppModals.html').includes('查看舊版紀錄'),
+  'regional scores must share the existing leaderboard without extra version controls');
 assert(state.includes("localStorage.getItem('qing_leaderboard_migrated_v1')")&&
   state.includes("r.gameMode!=='challenge'")&&state.includes("snapshot.gameState.gameMode!=='challenge'"),
   'legacy leaderboard migration must run once and exclude challenge saves');
@@ -1295,9 +1300,10 @@ assert(leaderboardServer.includes('challengeLeaderboardKeys_')&&leaderboardServe
   leaderboardServer.includes("gameMode:gameMode==='challenge'?'challenge':'standard"),
   'leaderboard mode isolation, contaminated-row cleanup, or public mode labels are missing');
 assert(leaderboardServer.includes("'campaignRulesVersion', 'campaignCompletedStages'")&&leaderboardServer.includes('record.campaignRulesVersion===rulesVersion'), 'legacy and campaign leaderboard records are not separated');
-assert(leaderboardServer.includes("'specialConsortRulesVersion', 'regionalWarVersion'")&&leaderboardServer.includes('record.regionalWarVersion===regionalVersion')&&
+assert(leaderboardServer.includes("'specialConsortRulesVersion', 'regionalWarVersion'")&&
+  leaderboardServer.includes('return `${Number(record&&record.campaignRulesVersion)===0?0:1}:${String(record&&record.gameId||\'\')}`;')&&
   state.includes('regionalWarVersion:Number(stateToSave.regionalWarVersion)===2?2:0'),
-  'regional war leaderboard version must be stored and filtered separately');
+  'regional version must remain stored while rankings collapse across versions');
 assert(state.includes("gameMode:stateToSave.gameMode==='challenge'?'challenge':'standard'")&&state.includes('challengeConfig:stateToSave.gameMode'), 'challenge leaderboard payload is missing');
 assert(state.includes('campaignCompletedStages:campaignCompletedStageCount(stateToSave)')&&state.includes('dynastyWinYears:stateToSave.unificationGameId===stateToSave.gameId'), 'campaign leaderboard payload is missing');
 const leaderboardContext={console,Date,Math,JSON,Object,Array,String,Number,Boolean,RegExp,Error,Set,Map};
@@ -1393,13 +1399,23 @@ assert(isolatedChallenge.ok&&isolatedChallenge.data.some(record=>record.gameId==
 const currentRegionalId='run_1797000000000_regional';
 leaderboardRows.push(leaderboardContext.scoreToRow_(leaderboardContext.normalizeScore_({...campaignScore,
   gameId:currentRegionalId,dynastyId:`dynasty_${currentRegionalId}`,regionalWarVersion:2,maxTreasury:8100})));
-const archivedLeaderboard=leaderboardContext.getLeaderboard('', 'standard', 1, 1, 0);
-const currentLeaderboard=leaderboardContext.getLeaderboard('', 'standard', 1, 1, 2);
-assert(archivedLeaderboard.ok&&archivedLeaderboard.data.some(record=>record.gameId===standardId)&&
-  !archivedLeaderboard.data.some(record=>record.gameId===currentRegionalId)&&
-  currentLeaderboard.ok&&currentLeaderboard.data.some(record=>record.gameId===currentRegionalId)&&
-  !currentLeaderboard.data.some(record=>record.gameId===standardId),
-  'current and archived regional rankings must each show their own retained records');
+const sharedRegionalLeaderboard=leaderboardContext.getLeaderboard('', 'standard', 1, 1);
+assert(sharedRegionalLeaderboard.ok&&sharedRegionalLeaderboard.data.some(record=>record.gameId===standardId)&&
+  sharedRegionalLeaderboard.data.some(record=>record.gameId===currentRegionalId),
+  'current and older regional records must appear in the same standard ranking');
+leaderboardRows.push(leaderboardContext.scoreToRow_(leaderboardContext.normalizeScore_({...campaignScore,
+  gameId:standardId,dynastyId:`dynasty_${standardId}`,regionalWarVersion:2,maxTreasury:8200})));
+const combinedRegional=leaderboardContext.getLeaderboard('', 'standard', 1, 1).data.filter(record=>record.gameId===standardId);
+assert(combinedRegional.length===1&&combinedRegional[0].maxTreasury===8200&&
+  leaderboardRows.filter(row=>leaderboardContext.rowToObject_(row).gameId===standardId).length===2,
+  'one run must occupy one ranking entry while both regional source rows remain intact');
+const regionalChallengeId='run_1797000000000_regional_challenge';
+for(const regionalWarVersion of [0,2])challengeRows.push(leaderboardContext.challengeScoreToRow_(
+  leaderboardContext.normalizeChallengeScore_({...campaignScore,gameId:regionalChallengeId,
+    dynastyId:`dynasty_${regionalChallengeId}`,gameMode:'challenge',challengeConfig:{income:1},regionalWarVersion})));
+assert(leaderboardContext.getLeaderboard('', 'challenge', 1).data.filter(record=>record.gameId===regionalChallengeId).length===1&&
+  challengeRows.filter(row=>leaderboardContext.challengeRowToObject_(row).gameId===regionalChallengeId).length===2,
+  'challenge ranking must show one entry across regional versions without deleting source rows');
 const consortV2Id='run_1797000000000_consort_v2';
 const consortV2Score=leaderboardContext.normalizeScore_({...campaignScore,gameId:consortV2Id,
   dynastyId:`dynasty_${consortV2Id}`,specialConsortRulesVersion:1,maxTreasury:12000});

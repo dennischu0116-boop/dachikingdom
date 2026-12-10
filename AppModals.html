@@ -295,7 +295,7 @@
                 ?CHALLENGE_DEBUFFS.flatMap(item=>{const rank=Number(entry.challengeConfig?.[item.id])||0;return rank?[`${item.name}${['Ⅰ','Ⅱ','Ⅲ'][rank-1]}：${item.description}`]:[]}) : [];
             const leaderboardAvatar=entry=>{
                 const id=String(entry.gameId||''),kind=String(entry.avatarKind||'');
-                const cacheKey=`${leaderboardMode}:${leaderboardRulesVersion}:${leaderboardConsortRulesVersion}:${leaderboardRegionalWarVersion}:${id}`;
+                const cacheKey=`${leaderboardMode}:${leaderboardRulesVersion}:${leaderboardConsortRulesVersion}:${id}`;
                 if(id&&id===String(gameState.gameId||''))return <EmperorAvatar avatar={gameState.emperorAvatar} assets={gameState.emperorAvatarAssets} label={`${entry.name||'玩家'}頭像`} className="w-28 h-28 rounded-xl border-2 border-amber-400"/>;
                 if(kind==='custom'){
                     const value=leaderboardAvatarCache[cacheKey];
@@ -315,9 +315,8 @@
                             <button onClick={() => setShowLeaderboard(false)} className="text-gray-500 hover:text-gray-800 p-1 rounded-full bg-white shadow" aria-label="關閉排行榜"><XCircle/></button>
                         </div>
                         <div className="grid grid-cols-2 gap-2 max-w-sm mx-auto mb-3"><button onClick={()=>{setLeaderboardTab('WORLD');fetchLeaderboard('standard');}} className={`rounded py-2 text-xs font-bold ${leaderboardMode==='standard'?'bg-blue-800 text-white':'bg-stone-200'}`}>一般排行榜</button><button onClick={()=>{setLeaderboardTab('MERIT');fetchLeaderboard('challenge');}} className={`rounded py-2 text-xs font-bold ${leaderboardMode==='challenge'?'bg-red-800 text-white':'bg-stone-200'}`}>挑戰排行榜</button></div>
-                        <div className="grid grid-cols-2 gap-2 max-w-sm mx-auto mb-3"><button onClick={()=>fetchLeaderboard(leaderboardMode,leaderboardRulesVersion,leaderboardConsortRulesVersion,2)} className={`rounded py-2 text-xs font-bold ${leaderboardRegionalWarVersion===2?'bg-emerald-800 text-white':'bg-stone-200'}`}>現行區域版</button><button onClick={()=>fetchLeaderboard(leaderboardMode,leaderboardRulesVersion,leaderboardConsortRulesVersion,0)} className={`rounded py-2 text-xs font-bold ${leaderboardRegionalWarVersion===0?'bg-stone-700 text-white':'bg-stone-200'}`}>舊版紀錄</button></div>
                         <div className="grid grid-cols-2 gap-2 max-w-sm mx-auto mb-3"><button onClick={()=>fetchLeaderboard(leaderboardMode,CAMPAIGN_RULES_VERSION)} className={`rounded py-2 text-xs font-bold ${leaderboardRulesVersion===CAMPAIGN_RULES_VERSION?'bg-amber-700 text-white':'bg-stone-200'}`}>區域25關戰役制</button><button onClick={()=>fetchLeaderboard(leaderboardMode,0)} className={`rounded py-2 text-xs font-bold ${leaderboardRulesVersion===0?'bg-stone-700 text-white':'bg-stone-200'}`}>經典10區單戰制</button></div>
-                        <p className="text-xs text-center text-stone-500 mb-3">特殊妃子 V2 與舊版規則同榜，同一局只顯示一筆；一般／挑戰模式、現行區域版／舊版紀錄及戰役／經典規則分開排名。舊版原始紀錄會保留。{leaderboardMode==='challenge'?'挑戰總分＝（進度＋生存＋發展＋統一獎勵）×難度倍率；生存分30年封頂。':leaderboardRulesVersion===CAMPAIGN_RULES_VERSION?'統一年數使用王朝累計年份。':''}</p>
+                        <p className="text-xs text-center text-stone-500 mb-3">同一局的特殊妃子及區域規則新舊紀錄合併顯示一筆；一般／挑戰模式、戰役／經典規則仍分開排名。舊版原始紀錄保留。{leaderboardMode==='challenge'?'挑戰總分＝（進度＋生存＋發展＋統一獎勵）×難度倍率；生存分30年封頂。':leaderboardRulesVersion===CAMPAIGN_RULES_VERSION?'統一年數使用王朝累計年份。':''}</p>
                         <div className="flex gap-2 overflow-x-auto justify-start sm:justify-center pb-1">
                             {tabs.map(tab => <button key={tab.id} onClick={()=>setLeaderboardTab(tab.id)}
                                 className={`px-3 py-2 text-xs rounded whitespace-nowrap ${leaderboardTab===tab.id?tab.active:'bg-gray-200'}`}>{tab.label}</button>)}
@@ -335,7 +334,7 @@
                           <div className="grid grid-cols-12 gap-2 font-bold text-xs text-white bg-slate-800 p-3 sticky top-0 z-10">
                               <div className="col-span-1 text-center">排名</div><div className="col-span-2">帝號</div><div className="col-span-2">年號</div><div className="col-span-2 text-center">在位年數</div><div className="col-span-3 text-right">{columnLabel}</div><div className="col-span-2 text-center">詳細</div>
                           </div>
-                          {sortedData.length === 0 ? <div className="text-center text-gray-500 py-8">{leaderboardRegionalWarVersion===2?'現行區域版此榜尚無成績；舊版紀錄仍保留。':'舊版此榜尚無紀錄。'}{leaderboardRegionalWarVersion===2&&<div className="mt-3"><button onClick={()=>fetchLeaderboard(leaderboardMode,leaderboardRulesVersion,leaderboardConsortRulesVersion,0)} className="rounded bg-stone-700 text-white px-4 py-2 text-sm">查看舊版紀錄</button></div>}</div> : sortedData.map((entry, idx) => {
+                          {sortedData.length === 0 ? <div className="text-center text-gray-500 py-8">此榜尚無成績</div> : sortedData.map((entry, idx) => {
                               const expanded=String(leaderboardExpandedId)===String(entry.gameId);
                               return <div key={entry.gameId||idx} className={`${String(entry.gameId)===String(gameState.gameId)?'ring-2 ring-inset ring-blue-500 bg-blue-50':idx < 3 ? 'bg-yellow-100 text-yellow-900' : idx%2?'bg-stone-50':'bg-white'}`}>
                                   <div className="grid grid-cols-12 gap-2 text-sm p-3 items-center border-b border-stone-200">

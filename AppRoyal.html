@@ -47,11 +47,12 @@
                   const fanZhongyanBonus=governor?.specialId==='fan_zhongyan'?1:0;
                   const constructionGain=getConstructionDevelopmentGain(gameState,p);
                   return (
-                      <div key={p.id} data-province-id={String(p.id)} className={`bg-white p-4 rounded shadow border transition-all duration-300 ${provinceAppointmentTarget&&String(provinceAppointmentTarget.provinceId)===String(p.id)?'border-amber-500 ring-4 ring-amber-300':'border-emerald-100'}`}>
+                      <div key={p.id} data-province-id={String(p.id)} className={`province-card province-card--${preferences.cityImageSize} bg-white p-4 rounded shadow border transition-all duration-300 ${provinceAppointmentTarget&&String(provinceAppointmentTarget.provinceId)===String(p.id)?'border-amber-500 ring-4 ring-amber-300':'border-emerald-100'}`}>
                       <div className="flex justify-between mb-2"><h3 className="font-bold text-emerald-800">{p.name}</h3><span className="text-xs bg-emerald-100 px-2 py-1 rounded font-bold">發展: {p.development}</span></div>
-                      <CityDevelopmentImage province={p} size={preferences.cityImageSize}/>
-                      <button onClick={() => handleAction(constructionBaseCost, buildSilverCost, `建設${p.name}`, s => { const latest=s.provinces.find(prov=>String(prov.id)===String(p.id)),cost=getConstructionSilverCost(s,latest).actual; return { ...s, treasury: s.treasury-cost, provinces: s.provinces.map(prov => prov.id === p.id ? { ...prov, development: prov.development + getConstructionDevelopmentGain(s,prov) } : prov) }; })} className="w-full mb-3 py-1 bg-emerald-600 text-white text-xs rounded hover:bg-emerald-700 flex items-center justify-center gap-1"><Hammer/> 建設 (銀-{buildSilverCost}{constructionSilver.discount>0&&`，技能-${constructionSilver.discount}%`}, 體-{constructionCost}，發展+{constructionGain})</button>
-                      {fanZhongyanBonus>0&&<div className="text-[11px] text-emerald-700 mb-2">范仲淹「先憂後樂」生效：本省建設發展+1、銀兩成本-5%。</div>}
+                      <CityDevelopmentImage province={p} size={preferences.cityImageSize}>
+                          <button onClick={() => handleAction(constructionBaseCost, buildSilverCost, `建設${p.name}`, s => { const latest=s.provinces.find(prov=>String(prov.id)===String(p.id)),cost=getConstructionSilverCost(s,latest).actual; return { ...s, treasury: s.treasury-cost, provinces: s.provinces.map(prov => prov.id === p.id ? { ...prov, development: prov.development + getConstructionDevelopmentGain(s,prov) } : prov) }; })} className="province-build-button w-full bg-emerald-600 text-white text-xs rounded hover:bg-emerald-700 flex items-center justify-center gap-1"><Hammer/> 建設 (銀-{buildSilverCost}{constructionSilver.discount>0&&`，技能-${constructionSilver.discount}%`}, 體-{constructionCost}，發展+{constructionGain})</button>
+                          {fanZhongyanBonus>0&&<div className="text-[11px] text-emerald-700 mt-2">范仲淹「先憂後樂」生效：本省建設發展+1、銀兩成本-5%。</div>}
+                      </CityDevelopmentImage>
                       <div className="grid grid-cols-2 gap-2">
                           {[0, 1].map(slotIndex => {
                               const officialId = p.officials[slotIndex];
