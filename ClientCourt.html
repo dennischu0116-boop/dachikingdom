@@ -429,7 +429,7 @@
         const existing=new Set(active.map(item=>item.type)),available=COURT_DISASTERS.filter(item=>!existing.has(item.id));if(!available.length)return {state,disaster:null};
         const def=courtWeightedPick(available,random),severity=courtDisasterSeverity(random),ratio=severity[2]+random()*(severity[3]-severity[2]);
         const affectedPopulationWan=roundPopulation((Number(state.population)||0)*ratio),lossMultipliers=courtDisasterLossMultipliers(state,def.id),populationLoss=roundPopulation(affectedPopulationWan*def.initialPopulationRate*lossMultipliers.population);
-        const initialStability=Math.round(def.initialStability*lossMultipliers.stability);
+        const initialStability=-nationalDisasterMorale(state,Math.abs(Math.round(def.initialStability*lossMultipliers.stability)));
         const disaster={id:`crisis_${year}_${def.id}_${Math.floor(random()*1e9)}`,type:def.id,startYear:year,severity:severity[0],severityMultiplier:severity[1],affectedPopulationWan,progress:0,initialLossApplied:true,lastSettledYear:year-1,totalSpent:0,lastInstallmentYear:null};
         return {state:{...state,population:roundPopulation(Math.max(0,Number(state.population)-populationLoss)),stability:Math.max(0,Number(state.stability)+initialStability),activeDisasters:[...active,disaster],lastDisasterYear:year},disaster};
       };
@@ -449,7 +449,7 @@
           if(Number(item.lastSettledYear)>=settlementYear)return item;
           const def=COURT_DISASTER_MAP[item.type],remaining=1-Number(item.progress||0),lossMultipliers=courtDisasterLossMultipliers(state,item.type);
           const popLoss=roundPopulation(Number(item.affectedPopulationWan)*def.annualPopulationRate*remaining*lossMultipliers.population);
-          const stabilityLoss=Math.round(Math.abs(def.annualStability)*Number(item.severityMultiplier||1)*remaining*lossMultipliers.stability);
+          const stabilityLoss=nationalDisasterMorale(state,Math.round(Math.abs(def.annualStability)*Number(item.severityMultiplier||1)*remaining*lossMultipliers.stability));
           const acceptedPop=Math.min(popLoss,Math.max(0,capPopulation-totalPopulationLoss)),acceptedStability=Math.min(stabilityLoss,Math.max(0,15-totalStabilityLoss));
           totalPopulationLoss+=acceptedPop;totalStabilityLoss+=acceptedStability;return {...item,lastSettledYear:settlementYear};
         });
@@ -468,7 +468,7 @@
         if(!['check','direct','installment'].includes(mode))return {state,error:'治理方式無效'};
         const year=Number(state.dynastyYear)||1;
         if(mode==='installment'&&Number(disaster.lastInstallmentYear)===year)return {state,error:'本年已為此災害分期治理'};
-        const cost=mode==='installment'?courtDisasterInstallmentCost(disaster):courtDisasterCost(disaster,mode);
+        const cost=nationalDisasterCost(state,mode==='installment'?courtDisasterInstallmentCost(disaster):courtDisasterCost(disaster,mode));
         if(Number(state.energy)<energyCost)return {state,error:`體力不足，需要${energyCost}點`};if(Number(state.treasury)<cost)return {state,error:`國庫不足，需要${cost}兩`};
         const chance=courtDisasterChance(state,def),success=mode!=='check'||random()*100<chance;
         const newProgress=mode==='direct'||(mode==='check'&&success)?1:Math.min(1,Number(disaster.progress||0)+.25),reward=mode==='check'?def.checkReward:def.directReward;

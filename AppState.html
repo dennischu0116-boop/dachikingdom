@@ -82,6 +82,11 @@
         });
         const [currentEvent, setCurrentEvent] = useState(null);
         const [courtResolution,setCourtResolution]=useState(null);
+        const [courtTab,setCourtTab]=useState('affairs');
+        const [policyCategory,setPolicyCategory]=useState('land');
+        const [policyDraft,setPolicyDraft]=useState(null);
+        const [disbandProvinceId,setDisbandProvinceId]=useState('');
+        const [resettleDisband,setResettleDisband]=useState(false);
         const [logs, setLogs] = useState(initialSave ? initialSave.logs : []);
         const logScrollRef = useRef(null);
         const logWasAtBottomRef = useRef(true);
@@ -2125,7 +2130,9 @@
         const getConstructionDevelopmentGain = (state,province) => {
             const bonuses=calculateTechBonuses(state);
             const governor=(state.ministers||[]).find(m=>String(m.id)===String(province?.officials?.[0]));
-            return Math.round(5*bonuses.devBonus*bonuses.constructionBonus)+(governor?.specialId==='fan_zhongyan'?1:0);
+            const policy=nationalPolicy(state,'land');
+            return Math.max(1,Math.round(5*bonuses.devBonus*bonuses.constructionBonus)+(governor?.specialId==='fan_zhongyan'?1:0)+
+                (policy==='rapid_build'?2:policy==='frugal_build'?-1:0));
         };
         const getRecruitSilverCost=(state,count=1)=>specialConsortReducedCost(state,
             (count===10?3000:300)*((state?.unlockedTechs||[]).includes('imperial_exam_reform')?.9:1),[['wu_zetian',20]]);
@@ -2136,21 +2143,33 @@
             const bonuses = calculateTechBonuses(state);
             const taxRate = normalizeAnnualTaxRate(state.annualTaxRate);
             const taxPolicy = getAnnualTaxPolicy(taxRate);
-            let totalCivilBonus = 0;
+            let totalCivilBonus = 0,marketCivilBonus=0,reliefCivilBonus=0;
+            const relief=normalizeNationalPolicies(state.nationalPolicies).incomeRelief;
+            const settlementYear=Number(state.dynastyYear||state.year||1)+1;
             state.provinces.forEach(p => {
               const gov = state.ministers.find(m => m.id === p.officials[0]) || { civil: 0 };
-              totalCivilBonus += p.development * (1 + gov.civil / 200);
+              const weighted=(Number(p.development)||0)*(1+(Number(gov.civil)||0)/200);
+              totalCivilBonus += weighted;
+              if(hasNationalPolicy(state,'tax','border_market')&&Number(p.development)>=60&&ENEMIES.some(enemy=>p.name===enemyTerritoryName(enemy.name)))marketCivilBonus+=weighted;
+              if(Number(relief[String(p.id)]?.year)===settlementYear)reliefCivilBonus+=weighted*Number(relief[String(p.id)].rate||0);
             });
             const revMinister = state.ministers.find(m => m.id === state.centralOfficials.revenueMinister) || { civil: 0 };
             const revBonusRate = (revMinister.civil / 500);
             const baseIncome = 600;
             const taxableStability = Math.min(100, Math.max(0, Number(state.stability) || 0));
             const basePopulationTax = Math.floor(state.population * 0.10 * (taxableStability / 100));
+            const populationPolicyLoss=(hasNationalPolicy(state,'morale','benevolent_rule')?.10:0)+
+                (hasNationalPolicy(state,'tax','border_market')?.05:0);
             const popTax = Math.floor(basePopulationTax * taxPolicy.incomeRate *
-                (1+scaledSpecialConsortPercent(benefits,'yang_yuhuan',5)/100));
+                (1+scaledSpecialConsortPercent(benefits,'yang_yuhuan',5)/100)*(1-populationPolicyLoss));
             const baseProvIncome = Math.floor(basePopulationTax * (totalCivilBonus / 100) * 0.8);
-            const provIncome = Math.floor(baseProvIncome * (1 + bonuses.localIncomeBonus)*
+            const grossProvIncome = Math.floor(baseProvIncome * (1 + bonuses.localIncomeBonus)*
                 (1+scaledSpecialConsortPercent(benefits,'xiao_qiao',10)/100));
+            const marketBonus=totalCivilBonus?Math.floor(grossProvIncome*marketCivilBonus/totalCivilBonus*.1):0;
+            const reliefLoss=totalCivilBonus?Math.round(grossProvIncome*reliefCivilBonus/totalCivilBonus):0;
+            const annualLocalPenalty=(hasNationalPolicy(state,'morale','disaster_relief')?.05:0)+
+                (hasNationalPolicy(state,'tax','disaster_reserve')?.05:0);
+            const provIncome=Math.max(0,Math.floor((grossProvIncome+marketBonus-reliefLoss)*(1-annualLocalPenalty)));
             const unchangedIncomeBase = baseIncome + basePopulationTax + provIncome;
             const ministryIncome = Math.floor(unchangedIncomeBase * revBonusRate);
             const techIncome = Math.floor(unchangedIncomeBase * bonuses.taxBonus);
@@ -2193,8 +2212,9 @@
             const income=calculateYearlyIncome(state,benefitState),bonuses=calculateTechBonuses(state);
             const baseArmyCost=Math.max(0,Number(state.army)||0)*4;
             const newArmyExtra=(state.unlockedTechs||[]).includes('new_army')?Math.floor(baseArmyCost*.3):0;
+            const armyPolicySurcharge=hasNationalPolicy(state,'army','border_rotation')?.10:0;
             const army=Math.floor((baseArmyCost+newArmyExtra)*bonuses.armyMaintenanceMultiplier*
-                (1-scaledSpecialConsortPercent(benefitState,'yu_ji',10)/100));
+                (1-scaledSpecialConsortPercent(benefitState,'yu_ji',10)/100)*(1+armyPolicySurcharge));
             const rawPalace=150+((state.consorts||[]).filter(c=>!c.inColdPalace).length*30)+((state.childrenList||[]).length*20);
             const palaceDiscount=Math.min(50,scaledSpecialConsortPercent(benefitState,'wei_zifu',15));
             const yangYuhuanCost=activeSpecialConsort(benefitState,'yang_yuhuan')?100:0;
@@ -2228,12 +2248,14 @@
             const amountBonus=(specialId==='wu_qi'?15:specialId==='wei_qing'?8:0)+
                 scaledSpecialConsortPercent(state,'hua_mulan',30);
             const requestedBase=improvePositive(Math.round((base+ministerBonus)*techMultiplier),state,'military');
-            const requested=Math.floor(requestedBase*(1+amountBonus/100));
+            const requested=Math.floor(requestedBase*(1+amountBonus/100)*
+                (hasNationalPolicy(state,'army','rapid_recruit')?1.25:1));
             const standardActual=Math.max(0,Math.min(requested,Math.floor(population*10)));
             const challengeReduction=challengeValue(state,'recruitment');
             const actual=Math.floor(standardActual*(1-challengeReduction/100));
             const silverDiscount=specialId==='li_jing'?15:specialId==='wei_qing'?8:0;
-            const silverCost=specialConsortReducedCost(state,200*(1-silverDiscount/100),[['hua_mulan',20]]);
+            const silverCost=Math.ceil(specialConsortReducedCost(state,200*(1-silverDiscount/100),[['hua_mulan',20]])*
+                (hasNationalPolicy(state,'army','rapid_recruit')?1.2:1));
             const baseEnergyCost=specialConsortReducedCost(state,10*(specialId==='wu_qi'?.9:1),[['hua_mulan',20]]);
             return {base,ministerBonus,requestedBase,amountBonus,requested,standardActual,challengeReduction,actual,
                 populationCost:roundPopulation(actual/10),silverDiscount,silverCost,baseEnergyCost,specialId};
@@ -2243,7 +2265,8 @@
             const revenueSpecial=appointedSpecialId(state,'revenueMinister');
             const governor=(state?.ministers||[]).find(m=>String(m.id)===String(province?.officials?.[0]));
             const discount=Math.min(60,((state?.unlockedTechs||[]).includes('commercial_tax_reform')?10:0)+(revenueSpecial==='xiao_he'?5:0)+(governor?.specialId==='fan_zhongyan'?5:0));
-            return {base,discount,actual:specialConsortReducedCost(state,base*(1-discount/100),[['xiao_qiao',10]])};
+            const policy=nationalPolicy(state,'land'),policyMultiplier=policy==='rapid_build'?1.25:policy==='frugal_build'?.75:1;
+            return {base,discount,actual:Math.round(specialConsortReducedCost(state,base*(1-discount/100),[['xiao_qiao',10]])*policyMultiplier)};
         };
 
         const checkAchievements = (state) => {
@@ -2434,6 +2457,9 @@
               const borderSettlement=settleBorderYearlyLoss({...gameState,population:populationEnd,stability:newStability},targetDynastyYear);
               populationEnd=borderSettlement.state.population;
               newStability=borderSettlement.state.stability;
+              if(hasNationalPolicy(gameState,'morale','benevolent_rule')&&annualTaxRate<=3&&newStability<100){
+                  newStability+=1;newLogsAdd.push('【國策・寬政養民】年度民心+1，人口稅收已減少10%。');
+              }
               if(borderSettlement.populationLoss||borderSettlement.stabilityLoss)newLogsAdd.push(`【邊境危機】本年造成民心-${borderSettlement.stabilityLoss}、人口-${formatPopulation(borderSettlement.populationLoss)}萬。`);
               
               let newHealth = gameState.health;
@@ -2618,6 +2644,8 @@
                 activeBorderCrises:borderSettlement.state.activeBorderCrises,
               };
 
+              // 年結舊政策結算完畢後，下一年預定國策才開始生效。
+              nextState=advanceNationalPolicies(nextState,nextState.dynastyYear);
               // 同步解除已亡宗室官職，避免中央與地方繼續引用已故官員。
               if(deceasedRoyalIds.size)nextState=sanitizeAppointments(nextState);
               const annualWar=prepareAnnualInvasions(nextState,nextState.dynastyYear);

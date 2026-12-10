@@ -969,6 +969,7 @@
                   population: roundPopulation(saved.population != null && Number.isFinite(Number(saved.population))
                       ? saved.population : INITIAL_STATE.population),
                   annualTaxRate: normalizeAnnualTaxRate(saved.annualTaxRate),
+                  nationalPolicies: normalizeNationalPolicies(saved.nationalPolicies),
                   lastForcedTaxDynastyYear: saved.lastForcedTaxDynastyYear != null && Number.isFinite(Number(saved.lastForcedTaxDynastyYear))
                       ? Number(saved.lastForcedTaxDynastyYear) : null,
                   consorts: (saved.consorts || INITIAL_STATE.consorts).map(makeConsort),

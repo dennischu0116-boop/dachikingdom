@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.6.9', 'package.json must be v1.6.9');
-assert(manifest.version === 'v1.6.9' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.6.9');
+assert(packageJson.version === '1.6.10', 'package.json must be v1.6.10');
+assert(manifest.version === 'v1.6.10' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.6.10');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.9"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.10"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -58,7 +58,7 @@ assert(read('AppGovernment.html').includes("{id:'investigation',label:'待調查
 assert(read('AppWarAndMain.html').includes('待調查 {(gameState.corruptionCases||[])')&&
   read('AppWarAndMain.html').includes("待裁決 {(gameState.corruptionCases||[]).filter(c=>c.status==='evidence').length}"),
   'throne corruption counts are not separated');
-assert(read('ClientContent.html').includes("version:'v1.6.9'")&&
+assert(read('ClientContent.html').includes("version:'v1.6.10'")&&read('ClientContent.html').includes("version:'v1.6.9'")&&
   read('ClientContent.html').includes('【官員書院與進修】')&&
   read('ClientContent.html').includes('五類科技樹全面重製')&&read('ClientContent.html').includes('工部 - 五類科技樹')&&
   read('ClientContent.html').includes('【新版特殊武將技能】'),
@@ -452,6 +452,7 @@ assert(contentSource.includes('pendingAnnualAffairs: []')&&read('ClientRules.htm
   stateSource.includes('prepareAnnualAffair(nextState,nextState.dynastyYear)')&&stateSource.includes('annualAffairToEvent(gameState,affair)'),
   'persistent annual-affair defaults, migration, preparation, or reload delivery are missing');
 const courtSource=read('ClientCourt.html');
+const policySource=read('ClientPolicies.html');
 assert((courtSource.match(/courtEvent\('[FMPOST]\d\d'/g)||[]).length===66&&
   courtSource.includes("const COURT_DISASTERS=[")&&courtSource.includes("if(year<=2||active.length>=3||random()>=.12)"),
   'the current release must define 62 current petitions, 4 preserved legacy petitions, and the capped 12% emergency system');
@@ -486,7 +487,7 @@ const courtContext={console,Math,Number,String,Object,Array,Set,Map,Date,
   grantInventoryItem:(state,itemId)=>({...state,inventory:{...(state.inventory||{}),[itemId]:1}})};
 vm.createContext(courtContext);
 const technologySource=contentSource.slice(contentSource.indexOf('      const TECHNOLOGY_CATEGORIES ='),contentSource.indexOf('      const ACHIEVEMENTS ='));
-vm.runInContext(`${technologySource}\n${courtSource}\nglobalThis.__court={COURT_CATEGORY_ORDER,COURT_EVENTS,COURT_DISASTERS,generateAnnualCourtEvents,normalizeCourtAnnual,courtOpenNext,resolveCourtEvent,courtSelectDiplomacyTarget,generateAnnualDisaster,applyDisasterIncomePenalty,applyBorderIncomePenalty,settleDisasterYearlyLoss,settleBorderYearlyLoss,prepareAnnualBorderRaid,resolveBorderCrisisAttempt,normalizeActiveBorderCrises,normalizeActiveDisasters,courtDisasterCost,courtDisasterInstallmentCost,resolveDisasterAttempt,TECHNOLOGIES,TECHNOLOGY_CATEGORIES,normalizeTechnologyState};`,courtContext);
+vm.runInContext(`${technologySource}\n${policySource}\n${courtSource}\nglobalThis.__court={COURT_CATEGORY_ORDER,COURT_EVENTS,COURT_DISASTERS,generateAnnualCourtEvents,normalizeCourtAnnual,courtOpenNext,resolveCourtEvent,courtSelectDiplomacyTarget,generateAnnualDisaster,applyDisasterIncomePenalty,applyBorderIncomePenalty,settleDisasterYearlyLoss,settleBorderYearlyLoss,prepareAnnualBorderRaid,resolveBorderCrisisAttempt,normalizeActiveBorderCrises,normalizeActiveDisasters,courtDisasterCost,courtDisasterInstallmentCost,resolveDisasterAttempt,TECHNOLOGIES,TECHNOLOGY_CATEGORIES,normalizeTechnologyState};`,courtContext);
 const court=courtContext.__court;
 assert(court.COURT_EVENTS.length===74&&court.COURT_EVENTS.filter(event=>!event.legacyOnly).length===70&&court.COURT_DISASTERS.length===10,'court tables must contain 70 current petitions, 4 legacy petitions, and 10 emergency definitions');
 assert(contentSource.includes("{silver:200,relation:8,label:'薄禮'}")&&contentSource.includes("{silver:500,relation:15,label:'厚禮'}")&&contentSource.includes("{silver:1000,relation:24,label:'國禮'}"),'diplomatic gifts must use the approved relation gains');
@@ -607,7 +608,7 @@ const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
   challengeRank:(state,key)=>Number(state?.challengeConfig?.[key]||0),
   challengeEnemyPowerMultiplier:()=>1,challengePlayerPowerMultiplier:()=>1};
 vm.createContext(campaignRuleContext);
-vm.runInContext(`${campaignRuleSource}
+vm.runInContext(`${policySource}\n${campaignRuleSource}
 globalThis.__campaign={ENEMIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,prepareAnnualAffair,diplomacyRelationTier,diplomacyAnnualDecay,positiveDiplomacyGain,normalizeEnemyDiplomacy,enemyInvasionCooldownUntil,enemyInvasionBreakdown,invasionPowerModifier,tributeChanceForRelation,annualDisasterCost,disasterLocalChance,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
 const campaign=campaignRuleContext.__campaign;
 assert(campaign.CAMPAIGN_TOTAL_STAGES===25,'campaign must contain exactly 25 stages');
@@ -1419,4 +1420,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.6.9 special consorts, opening storyboard, academy growth, technology, court petitions, cloud save integrity, character and audio assets.');
+console.log('Production verification passed: v1.6.10 national policies, special consorts, opening storyboard, academy growth, technology, court petitions, cloud save integrity, character and audio assets.');
