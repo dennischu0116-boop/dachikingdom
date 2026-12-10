@@ -35,7 +35,7 @@
                         const originalBound=isGameStarted&&!slot.empty&&!needsReview&&!recoverable&&Number(cloudBinding?.slot)===slot.slot&&
                             cloudBinding?.slotIdentity===slot.slotIdentity&&String(cloudBinding?.userId)===String(cloudUser.id);
                         return <article key={slot.slot} className={`rounded-xl border-2 p-4 ${active?'border-emerald-600 bg-emerald-50':'border-stone-300 bg-white'}`}>
-                          <div className="flex items-start gap-3"><div className="rounded-full bg-sky-800 text-white w-9 h-9 flex items-center justify-center font-bold shrink-0">{slot.slot}</div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><b className="text-lg truncate">{needsReview?'需核對':slot.empty?'空白槽位':slot.name}</b>{recoverable&&<span className="rounded bg-amber-100 px-2 py-1 text-xs text-amber-950">可恢復到本機</span>}{(active||originalBound)&&<span className="rounded bg-emerald-700 text-white text-xs px-2 py-1">目前使用中</span>}{(active||originalBound)&&<span className={`rounded px-2 py-1 text-xs font-bold ${cloudSyncUi.className}`}>{cloudSyncUi.label}</span>}</div>
+                          <div className="flex items-start gap-3"><div className="rounded-full bg-sky-800 text-white w-9 h-9 flex items-center justify-center font-bold shrink-0">{slot.slot}</div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><b className="text-lg truncate">{needsReview?'需核對':slot.empty?'空白槽位':slot.name}</b>{recoverable&&<span className="rounded bg-amber-100 px-2 py-1 text-xs text-amber-950">可恢復到本機</span>}{active&&<span className="rounded bg-emerald-700 text-white text-xs px-2 py-1">目前使用中</span>}{originalBound&&!active&&<span className="rounded bg-amber-200 text-amber-950 text-xs px-2 py-1">原連結槽位・待核對</span>}{(active||originalBound)&&<span className={`rounded px-2 py-1 text-xs font-bold ${cloudSyncUi.className}`}>{cloudSyncUi.label}</span>}</div>
                           {needsReview?<p className="text-sm text-amber-900 mt-2">{slot.error}</p>:slot.empty?<p className="text-sm text-stone-500 mt-2">尚未建立雲端存檔。</p>:<div className="text-sm text-stone-700 mt-2 space-y-1"><p><b>{slot.emperorName||'皇帝未記錄'}</b>・{slot.eraName||'年號未記錄'}{slot.year||1}年・{slot.unified?'已統一天下':'尚未統一'}</p><p>國庫 {Number(slot.treasury)||0}・官員 {Number(slot.ministerCount)||0}・后妃 {Number(slot.consortCount)||0}・後代 {Number(slot.descendantCount)||0}</p><p className="text-xs font-bold text-amber-900">{Number(slot.regionalWarVersion)===2?(Number(slot.campaignRulesVersion)===CAMPAIGN_RULES_VERSION?'區域25關戰役制':'經典10區單戰制'):'舊制存檔・載入後更新區域規則'}</p><p className="text-xs text-stone-500">更新：{formatTime(slot.updatedAt)}・遊戲編號 {String(slot.gameId||'未記錄').slice(0,16)}</p></div>}</div></div>
                           {recoverable&&<p className="mt-2 text-sm text-amber-900">{slot.error}</p>}
                           {!needsReview&&<div className="flex flex-wrap gap-2 mt-4">
@@ -57,7 +57,7 @@
             return <div className="fixed inset-0 z-[240] bg-stone-950/95 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="雲端遊戲暫停">
               <div className="w-full max-w-lg overflow-hidden rounded-xl border-4 border-sky-700 bg-stone-50 shadow-2xl">
                 <div className="bg-sky-950 p-5 text-center text-white"><h2 className="font-serif text-2xl font-bold">{title}</h2><p className="mt-2 text-xs text-sky-200">為避免本機與雲端產生兩份不同進度，目前遊戲操作已鎖定。</p></div>
-                <div className="p-5"><p className="whitespace-pre-wrap text-sm leading-7 text-stone-800">{cloudGuard.message}</p><p className="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">本機即時存檔仍會保留。重新同步＝把本機上傳到原槽位；檢查雲端槽位＝只開啟清單、不會改資料；下載本機備份＝選用匯出，也不會同步。</p></div>
+                <div className="p-5"><p className="whitespace-pre-wrap text-sm leading-7 text-stone-800">{cloudGuard.message}</p><p className="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">本機即時存檔仍會保留。{cloudGuard.type==='sync'&&cloudToken?'重新同步會將本機進度上傳至原槽位；':''}{cloudGuard.type==='conflict'&&overwriteTarget?'以本機進度覆蓋雲端會取代該槽位舊進度；':''}{cloudGuard.type==='login'?'請先登入原帳號，再核對槽位；':''}檢查雲端槽位只會開啟清單，不會改資料；下載本機備份是選用匯出，不會同步。</p></div>
                 <div className="grid gap-2 border-t bg-white p-4 sm:grid-cols-2">
                   {cloudGuard.type==='sync'&&cloudToken&&<button disabled={cloudBusy} onClick={retryCloudGuard} className="rounded bg-emerald-700 px-4 py-3 font-bold text-white disabled:opacity-40">重新同步</button>}
                   {cloudGuard.type==='conflict'&&overwriteTarget&&<button disabled={cloudBusy} onClick={()=>overwriteCloudSlotFromLocal(overwriteTarget)} className="rounded bg-emerald-800 px-4 py-3 font-bold text-white disabled:opacity-40">以本機進度覆蓋雲端</button>}
@@ -77,7 +77,7 @@
         const TransitionScreen = () => (
           <div className="fixed inset-0 bg-red-900 z-50 flex flex-col items-center justify-center text-amber-100 animate-in fade-in duration-1000">
               <h2 className="text-6xl font-serif font-bold mb-4 animate-pulse">{gameState.eraName}{gameState.year + 1}年</h2>
-              <p className="text-xl opacity-80">歲月如梭，國運昌隆</p>
+              <p className="text-xl opacity-80">正在結算年度收支、人物與事件…</p>
               <div className="mt-8 animate-spin rounded-full h-12 w-12 border-b-2 border-amber-100"></div>
           </div>
         );
@@ -699,8 +699,9 @@
         const FeedbackMsg = () => {
             if (!feedbackMessage) return null;
             return (
-                <div className={`fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 px-6 py-3 rounded shadow-lg z-50 text-white font-bold animate-bounce ${feedbackMessage.type === 'error' ? 'bg-red-600' : 'bg-green-600'}`}>
-                    {feedbackMessage.text}
+                <div role={feedbackMessage.type==='error'?'alert':'status'} className={`fixed left-3 right-3 top-3 z-[310] mx-auto flex max-w-xl items-start gap-3 rounded-lg px-4 py-3 shadow-lg text-white font-bold ${feedbackMessage.type === 'error' ? 'bg-red-800' : 'bg-green-800'}`}>
+                    <span className="min-w-0 flex-1">{feedbackMessage.text}{feedbackMessage.type==='error'&&<small className="mt-1 block font-normal">請依提示修正後重試。</small>}</span>
+                    <button type="button" onClick={dismissFeedback} aria-label="關閉提示" className="shrink-0 rounded border border-white/60 px-2 py-1 text-sm">關閉</button>
                 </div>
             );
         };

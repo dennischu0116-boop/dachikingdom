@@ -102,6 +102,7 @@
         const [provinceAppointmentTarget, setProvinceAppointmentTarget] = useState(null);
         const provinceAppointmentHandledRef = useRef(null);
         const [feedbackMessage, setFeedbackMessage] = useState(null);
+        const feedbackTimerRef=useRef(null);
         const [gameDialog,setGameDialog]=useState(null);
         const gameDialogResolverRef=useRef(null);
         const gameDialogIdRef=useRef(0);
@@ -580,7 +581,13 @@
             setTimeout(()=>{cloudPauseRef.current=false;},100);
         };
 
-        const showMessage = (msg, type = 'error') => { setFeedbackMessage({ text: msg, type }); setTimeout(() => setFeedbackMessage(null), 3000); };
+        const dismissFeedback=()=>{if(feedbackTimerRef.current)clearTimeout(feedbackTimerRef.current);feedbackTimerRef.current=null;setFeedbackMessage(null);};
+        const showMessage = (msg, type = 'error') => {
+            if(feedbackTimerRef.current)clearTimeout(feedbackTimerRef.current);
+            feedbackTimerRef.current=null;
+            setFeedbackMessage({text:msg,type});
+            if(type==='success')feedbackTimerRef.current=setTimeout(()=>{setFeedbackMessage(null);feedbackTimerRef.current=null;},3000);
+        };
         const handleEmperorAvatarChange=(avatar,newAssets={})=>{
             const next=normalizeEmperorAvatarState({...gameState,emperorAvatar:avatar,
                 emperorAvatarAssets:{...(gameState.emperorAvatarAssets||{}),...newAssets}});
@@ -2308,6 +2315,14 @@
             </span>
         );
 
+        const yearEndPendingItems=[
+          ...(rescueCandidates.length?[{label:`生死待決（${rescueCandidates.length}）`,action:()=>setFullRescueBatch(rescueBatch)}]:[]),
+          ...((gameState.pendingBattleLines||[]).length?[{label:`邊疆戰線（${gameState.pendingBattleLines.length}）`,action:()=>setCurrentView('DEFEND')}]:[]),
+          ...(gameState.courtAnnual?.pendingEvent?[{label:'已呈奏摺',action:()=>setCurrentView('COURT')}]:[]),
+          ...((gameState.pendingAnnualAffairs||[]).length?[{label:`年度事件（${gameState.pendingAnnualAffairs.length}）`,action:()=>{const event=annualAffairToEvent(gameState,gameState.pendingAnnualAffairs[0]);if(event){setCurrentEvent(event);setCurrentView('MEMORIAL');}}}]:[]),
+          ...(gameState.pendingRetirementPlan?[{label:'老臣告老裁決',action:null}]:[]),
+          ...((gameState.pendingPalaceEvent||gameState.pendingBirthSettlement||gameState.pendingAnnualDraft||(gameState.pendingBabyNames||[]).length||(gameState.pendingHaremNews||[]).length||(gameState.pendingConsortCrises||[]).length||(gameState.pendingConsortIllnesses||[]).length)?[{label:'宮廷事件與選秀',action:null}]:[])
+        ];
         const nextYear = () => {
           if(rescueCandidates.length){setFullRescueBatch(rescueBatch);return;}
           if((gameState.pendingBattleLines||[]).length){showMessage('請先完成兵部多線防守部署與結算');setCurrentView('DEFEND');return;}

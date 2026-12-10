@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.6.11', 'package.json must be v1.6.11');
-assert(manifest.version === 'v1.6.11' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.6.11');
+assert(packageJson.version === '1.6.12', 'package.json must be v1.6.12');
+assert(manifest.version === 'v1.6.12' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.6.12');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.11"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.6.12"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -59,7 +59,7 @@ assert(read('AppGovernment.html').includes("{id:'investigation',label:'待調查
 assert(read('AppWarAndMain.html').includes('待調查 {(gameState.corruptionCases||[])')&&
   read('AppWarAndMain.html').includes("待裁決 {(gameState.corruptionCases||[]).filter(c=>c.status==='evidence').length}"),
   'throne corruption counts are not separated');
-assert(!read('ClientContent.html').includes("version:'v1.6.13'")&&!read('ClientContent.html').includes("version:'v1.6.12'")&&read('ClientContent.html').includes("version:'v1.6.11'")&&read('ClientContent.html').includes("version:'v1.6.10'")&&read('ClientContent.html').includes("version:'v1.6.9'")&&
+assert(!read('ClientContent.html').includes("version:'v1.6.13'")&&read('ClientContent.html').includes("version:'v1.6.12'")&&read('ClientContent.html').includes("version:'v1.6.11'")&&read('ClientContent.html').includes("version:'v1.6.10'")&&read('ClientContent.html').includes("version:'v1.6.9'")&&
   read('ClientContent.html').includes('【官員書院與進修】')&&
   read('ClientContent.html').includes('五類科技樹全面重製')&&read('ClientContent.html').includes('工部 - 五類科技樹')&&
   read('ClientContent.html').includes('【新版特殊武將技能】'),
@@ -77,8 +77,18 @@ assert(read('Styles.html').includes('@container (min-width:400px)')&&read('Style
   read('AppRoyal.html').includes("preferences.cityImageSize!=='medium'&&appointmentControls"),
   'only medium city cards should move appointments beside the image and construction below');
 assert(read('AppState.html').includes("synced:{label:'資料已同步'")&&
-  read('AppModals.html').includes('以本機進度覆蓋雲端')&&read('AppModals.html').includes('下載本機備份＝選用匯出'),
+  read('AppModals.html').includes('以本機進度覆蓋雲端')&&read('AppModals.html').includes('下載本機備份是選用匯出'),
   'cloud save status, overwrite action, or button explanation is missing');
+assert(read('AppModals.html').includes('原連結槽位・待核對')&&read('AppModals.html').includes('{active&&<span')&&
+  read('AppModals.html').includes("cloudGuard.type==='sync'&&cloudToken?")&&read('AppModals.html').includes("cloudGuard.type==='conflict'&&overwriteTarget?"),
+  'cloud slot status must distinguish verified and original bindings and explain available actions');
+assert(read('AppState.html').includes('if(feedbackTimerRef.current)clearTimeout(feedbackTimerRef.current)')&&
+  read('AppState.html').includes("if(type==='success')feedbackTimerRef.current=setTimeout")&&
+  read('AppModals.html').includes('onClick={dismissFeedback}'), 'error feedback must persist and stale timers must be cleared');
+assert(read('AppWarAndMain.html').includes('const attackBlockReason=')&&read('AppWarAndMain.html').includes('銀兩還差')&&
+  read('AppWarAndMain.html').includes('體力還差')&&read('AppWarAndMain.html').includes('disabled={!!attackBlockReason}')&&
+  read('AppState.html').includes('const yearEndPendingItems=')&&read('AppWarAndMain.html').includes('年結前待辦'),
+  'attack preconditions or year-end checklist is missing');
 assert(read('AppState.html').includes("thirdLabel:'下載備份（選用）'")&&read('AppState.html').includes("alternateLabel:primarySide==='local'?'改用雲端進度':'改用本機進度'")&&
   read('AppState.html').includes('compareLocalAndCloudProgress(slotRecord)')&&read('ClientShell.html').includes("onResolve('alternate')")&&
   !read('AppState.html').includes('請確認備份已下載'), 'cloud loading must compare both snapshots and allow either one without forcing a backup');
@@ -1198,7 +1208,7 @@ for(const [id,relative] of emperorEntries){
   assert(buffer.length<=96*1024,`${relative} exceeds 96KB`);
 }
 const cityManifest=JSON.parse(read('assets/cities/manifest.json'));
-assert(cityManifest.version==='v1.6.11'&&cityManifest.status==='PRODUCTION','city image manifest version mismatch');
+assert(cityManifest.version==='v1.6.12'&&cityManifest.status==='PRODUCTION','city image manifest version mismatch');
 assert(cityManifest.tiers.length===4&&cityManifest.tiers.map(tier=>tier.minDevelopment).join(',')==='0,50,100,150','city image thresholds mismatch');
 for(const tier of cityManifest.tiers){
   assert(tier.file===`tier-${tier.level}.webp`,`unexpected city image name ${tier.file}`);
@@ -1537,4 +1547,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.6.11 consolidated city scenes, historical rankings, regional warfare, national policies, cloud save integrity, character and audio assets.');
+console.log('Production verification passed: v1.6.12 consolidated city scenes, historical rankings, regional warfare, national policies, cloud save integrity, character and audio assets.');
