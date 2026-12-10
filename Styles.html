@@ -217,14 +217,26 @@
         .beta-headshot-civil { border-color:#7d94ad; }
         .beta-headshot-military { border-color:#b67a36; }
         .beta-headshot-consort,.beta-headshot-special { border-color:#c58b9d; background-color:#321623; }
-        .minister-list-headshot { width:88px; height:88px; border-radius:8px; }
+        .minister-list-portrait-frame,.consort-list-portrait-frame {
+          display:inline-grid; place-items:center; width:88px; height:88px; overflow:hidden; border:2px solid #bb8b38;
+          border-radius:9px; background:#f7f0e5; box-shadow:0 3px 9px rgba(15,23,42,.28);
+        }
+        .minister-list-portrait-frame { border-color:#7d94ad; }
+        .minister-list-portrait-frame.is-military { border-color:#b67a36; }
+        .minister-list-portrait-frame.is-special { border-color:#bb8b38; }
+        .consort-list-portrait-frame { border-color:#c58b9d; padding:0; cursor:pointer; }
+        .consort-list-portrait-frame:focus-visible { outline:3px solid #be185d; outline-offset:2px; }
+        .minister-list-headshot,.consort-list-headshot {
+          display:block; width:100%; height:100%; border:0; border-radius:0; padding:0; box-shadow:none;
+          transform:scale(1.06); transform-origin:center top;
+        }
+        .consort-list-portrait-frame .beta-headshot-special { transform:scale(1.14); }
         .consort-list-card {
           background:linear-gradient(115deg,rgba(255,255,255,.98),rgba(253,242,248,.92)); border-color:#f2c7d5;
           box-shadow:0 5px 15px rgba(91,33,55,.08),inset 4px 0 0 rgba(190,24,93,.26);
         }
         .consort-list-card.is-cold-palace { background:linear-gradient(115deg,#f5f5f4,#e7e5e4); box-shadow:inset 4px 0 0 #78716c; }
         .consort-list-profile { display:flex; align-items:flex-start; gap:14px; }
-        .consort-list-headshot { width:88px; height:88px; border-radius:9px; }
         .recruit-card-headshot {
           width:112px; height:112px; margin-top:2px; margin-bottom:4px; border-radius:8px;
           box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),0 5px 13px rgba(30,20,12,.33);
@@ -376,7 +388,7 @@
           .recruit-flip-card { max-width:190px; }
         }
         @media(max-width:720px) {
-          .minister-list-headshot { width:80px; height:80px; }
+          .minister-list-portrait-frame { width:80px; height:80px; }
           .minister-detail-shell { width:96vw; max-height:94dvh; }
           .minister-detail-header { padding:11px 12px; }
           .minister-detail-body { display:block; }

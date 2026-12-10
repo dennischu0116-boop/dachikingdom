@@ -373,7 +373,7 @@
             <div key={c.id} className={`consort-list-card min-w-0 p-3 rounded-lg border ${c.inColdPalace ? 'is-cold-palace opacity-75' : ''}`}>
                 <div className="mb-3">
                 <div className="consort-list-profile">
-                    <BetaPortrait portraitId={betaPortraitAssignments[betaPortraitKey('consort',c.id)]} variant="headshot" label={c.name} onClick={()=>setBetaConsortDetailId(c.id)} className="consort-list-headshot shrink-0" />
+                    <button type="button" className="consort-list-portrait-frame shrink-0" onClick={()=>setBetaConsortDetailId(c.id)} aria-label={`查看${c.name}立繪`}><BetaPortrait portraitId={betaPortraitIdForPerson(gameState,betaPortraitAssignments,'consort',c)} variant="headshot" label={c.name} className="consort-list-headshot" /></button>
                     <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
                         {c.inColdPalace && <span className="bg-gray-200 text-gray-600 text-xs px-2 rounded">冷宮</span>}
@@ -918,7 +918,7 @@
                   </div>
                   <div className="consort-detail-body">
                     <section className="consort-detail-art">
-                      <BetaPortrait detail portraitId={betaPortraitAssignments[betaPortraitKey('consort',person.id)]} label={person.name} className="consort-detail-portrait"/>
+                      <BetaPortrait detail portraitId={betaPortraitIdForPerson(gameState,betaPortraitAssignments,'consort',person)} label={person.name} className="consort-detail-portrait"/>
                       <div className="consort-detail-identity">
                         <div className="font-serif text-2xl font-bold text-rose-950">{person.title}{person.rank}</div>
                         <div className="text-stone-600">{person.name}</div>

@@ -1553,6 +1553,12 @@ assert(specialAssignments['minister:special-guan']==='special_talent_guan_yu','o
 assert(portraits.betaPortraitIdForPerson(sampleState,{'minister:special-guan':'military_middle_001'},'minister',specialMinister)==='special_talent_guan_yu','special-talent detail view did not immediately override an old generic assignment');
 const archivedSpecialAssignments=portraits.betaAllocatePortraits({...sampleState,ministers:[],retiredMinisters:[specialMinister]}, {'minister:special-guan':'military_middle_001'});
 assert(archivedSpecialAssignments['minister:special-guan']==='special_talent_guan_yu','archived special talent did not retain the dedicated portrait');
+const specialConsort={id:'consort-special',name:'長孫',age:24,rank:'皇后',specialConsortId:'zhangsun'};
+const specialConsortState={...sampleState,consorts:[specialConsort]};
+const staleConsortPortrait={'consort:consort-special':'consort_young_001'};
+assert(portraits.betaAllocatePortraits(specialConsortState,staleConsortPortrait)['consort:consort-special']==='special_zhangsun'&&
+  portraits.betaPortraitIdForPerson(specialConsortState,staleConsortPortrait,'consort',specialConsort)==='special_zhangsun',
+  'special consorts must use their dedicated list and detail portraits even with an old generic assignment');
 const specialCandidate={id:'candidate-zhuge',name:'諸葛亮',age:35,civil:115,military:72,specialId:'zhuge_liang'};
 assert(portraits.betaPortraitIdForCandidate(sampleState,{},'minister',specialCandidate)==='special_talent_zhuge_liang','special recruit candidate did not receive its dedicated portrait');
 const expandedPoolState={...sampleState,gameId:'expanded-pool-check',childrenList:[],
