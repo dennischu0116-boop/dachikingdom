@@ -28,6 +28,9 @@ assert(read('ClientPreferences.html').includes("const PALACE_AUDIO_REVISION='v1.
   'production audio revision, ducking, or cue attack is missing');
 assert(read('scripts/build-beta-preview.mjs').includes('window.QING_AUDIO_ASSET_BASE="/assets/audio/"'), 'beta preview must use local audio assets');
 assert(read('scripts/build-beta-preview.mjs').includes('window.QING_CITY_ASSET_BASE="/assets/cities/"'), 'beta preview must use local city assets');
+assert(read('scripts/build-beta-preview.mjs').includes('window.QING_FOREIGN_ASSET_BASE="/assets/foreign/"')&&
+  read('.github/workflows/deploy-character-pages.yml').includes('cp assets/foreign/*.webp _site/assets/foreign/'),
+  'foreign nation artwork must be served in preview and published alongside the game assets');
 assert(!read('AppWarAndMain.html').includes("bg-[url('https://"), 'external background URLs must not be embedded in JSX utility classes');
 assert(read('AppWarAndMain.html').includes('className="game-main-surface ') && read('Styles.html').includes('.game-main-surface {'), 'main background must use the GAS-safe CSS class');
 assert(read('AppWarAndMain.html').includes("onClick={()=>setShowCloudPanel(true)}") && read('AppWarAndMain.html').includes("cloudSessionChecking?'雲端核對中…':currentSaveLocation")&&read('AppWarAndMain.html').includes('cloudSyncUi.label'), 'in-game cloud slot button or sync status is missing');

@@ -17,7 +17,7 @@ const context={hasConqueredAllEnemies:state=>state.originalRegionsComplete===tru
     battleOutcome:(rate,random)=>random()<rate/100?{key:'win',label:'勝利',kind:'win',casualty:.1}:{key:'defeat',label:'戰敗',kind:'loss',casualty:.4},
     nationalWarMorale:(state,value)=>value};
 vm.createContext(context);
-vm.runInContext(`${read('ClientForeignNations.html')}\n${read('ClientExpedition.html')}\n${read('ClientExpeditionC.html')}\nglobalThis.expeditionTest={createExpeditionState,normalizeExpeditionState,expeditionHasUnsupportedVersion,expeditionPrepareDeployment,expeditionRememberSuccessfulDeployment,expeditionAStage,expeditionAQuote,expeditionASettle,expeditionSubjectTribute,expeditionBStageType,expeditionBBasePower,expeditionBEnsureEnemy,expeditionBQuote,expeditionRecommendedTroops,warRecommendedTroops,warBattlePreview,warBattleCost,expeditionBSettle,expeditionLeaderboardPayload,expeditionCGenerateMap,expeditionCStart,expeditionCAvailableNodes,expeditionCQuote,expeditionCBattle,expeditionCResolveNode,expeditionCFinish,expeditionCCanMarch,expeditionCAnnualUsed,EXPEDITION_C_EVENTS,EXPEDITION_MODE_READY,EXPEDITION_COUNTRIES,FOREIGN_NATIONS};`,context);
+vm.runInContext(`${read('ClientForeignNations.html')}\n${read('ClientExpedition.html')}\n${read('ClientExpeditionC.html')}\nglobalThis.expeditionTest={createExpeditionState,normalizeExpeditionState,expeditionHasUnsupportedVersion,expeditionPrepareDeployment,expeditionRememberSuccessfulDeployment,expeditionAStage,expeditionAQuote,expeditionASettle,expeditionSubjectTribute,expeditionBStageType,expeditionBBasePower,expeditionBEnsureEnemy,expeditionBQuote,expeditionRecommendedTroops,warRecommendedTroops,warBattlePreview,warBattleCost,expeditionBSettle,expeditionLeaderboardPayload,expeditionCGenerateMap,expeditionCStart,expeditionCAvailableNodes,expeditionCQuote,expeditionCBattle,expeditionCResolveNode,expeditionCFinish,expeditionCCanMarch,expeditionCAnnualUsed,EXPEDITION_C_EVENTS,EXPEDITION_MODE_READY,EXPEDITION_COUNTRIES,FOREIGN_NATIONS,foreignNationArtStyle};`,context);
 const x=context.expeditionTest;
 const oldSave={treasury:7654,army:20,stability:83,population:4321,originalRegionsComplete:false,dynastyYear:11};
 const migrated=x.normalizeExpeditionState(oldSave);
@@ -34,6 +34,12 @@ assert(x.normalizeExpeditionState(future)===future,'future version must remain u
 assert(x.expeditionHasUnsupportedVersion({...future,expedition:{dataVersion:'invalid'}}),'malformed version must not be rewritten');
 assert(Object.values(x.EXPEDITION_MODE_READY).every(Boolean),'all three completed modes must open');
 assert(x.EXPEDITION_COUNTRIES.length===10&&x.EXPEDITION_COUNTRIES.reduce((sum,country)=>sum+country.stageCount,0)===71,'ten nations must have 71 stages');
+assert(x.foreignNationArtStyle('foreign_joseon').backgroundPosition==='0% 0%'&&
+    x.foreignNationArtStyle('foreign_france').backgroundPosition==='100% 100%',
+    'all ten foreign paintings must map to their own sprite cell');
+const nationArt=fs.readFileSync(path.join(root,'assets/foreign/nations-1700.webp'));
+assert(nationArt.subarray(0,4).toString()==='RIFF'&&nationArt.subarray(8,12).toString()==='WEBP'&&nationArt.length<900000,
+    'foreign nation artwork must be a real, compact WebP asset');
 assert(x.warBattleCost({},800,5000).finalCost===1100&&x.warBattleCost({},800,5000,.15).finalCost===1265,
     'fixed cost, troop cost, then foreign logistics must apply in order');
 const attackBattle=x.warBattlePreview({}, {troops:300,enemyBasePower:1000,commander:{military:100}});

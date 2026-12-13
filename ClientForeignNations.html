@@ -12,6 +12,18 @@
           {id:'foreign_france',name:'法蘭西王國',historicalState:'法蘭西王國',background:'路易十四在位的法蘭西王國',ruler:'路易十四',general:'維拉爾',stageCount:10,ordinary:4,advanced:5,powerMultiplier:2.4,strength:1600,aggression:.8,initialRelation:50,trait:'皇家常備軍',traitKind:'enemyPower',traitRate:.20,generalSkill:'王國精銳',bossKind:'enemyPower',bossRate:.30,completionSilver:10000,completionMerit:3500,tributeBase:1350,artKey:'france'}
       ]);
       const foreignNationById=id=>FOREIGN_NATIONS.find(nation=>nation.id===id)||null;
+      // 十幅插畫排成 2 欄 × 5 列；人物是時代風格示意，並非史實肖像。
+      const FOREIGN_NATION_ART_BASE=String(globalThis.QING_FOREIGN_ASSET_BASE ||
+          'https://dennischu0116-boop.github.io/dachikingdom/assets/foreign/').replace(/\/?$/, '/');
+      const FOREIGN_NATION_ART_SLOTS=Object.freeze({joseon:0,dai_viet:1,ayutthaya:2,tokugawa:3,dzungar:4,
+          mughal:5,russia:6,ottoman:7,england:8,france:9});
+      const foreignNationArtStyle=id=>{
+          const index=FOREIGN_NATION_ART_SLOTS[foreignNationById(id)?.artKey];
+          if(index==null)return {};
+          return {backgroundImage:`url("${FOREIGN_NATION_ART_BASE}nations-1700.webp?v=1.7.1")`,
+              backgroundSize:'200% 500%',backgroundPosition:`${index%2*100}% ${Math.floor(index/2)*25}%`,
+              backgroundRepeat:'no-repeat',backgroundColor:'#e5d6bb'};
+      };
       const foreignNationIsSubject=(state,id)=>!!state?.expedition?.A?.countries?.[id]?.completionClaimed;
       const foreignNationIsIndependent=(state,id)=>!!foreignNationById(id)&&!foreignNationIsSubject(state,id);
       const FOREIGN_LEGACY_DIPLOMACY_IDS=Object.freeze({dzungar:'foreign_dzungar',russia:'foreign_russia',japan:'foreign_tokugawa',britain:'foreign_england',france:'foreign_france'});
