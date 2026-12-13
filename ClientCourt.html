@@ -137,9 +137,9 @@
       const courtAppointedMinisters=state=>{const ids=courtAppointedMinisterIds(state);return (state.ministers||[]).filter(m=>ids.has(String(m.id)));};
       const courtDiplomacyTargets=state=>{
         const diplomacy=normalizeEnemyDiplomacy(state.enemyDiplomacy);
-        const original=ENEMIES.filter((enemy,index)=>!warEnemyDefeated(state,enemy,index)&&diplomacy[enemy.id].relation<100&&
+        const original=FOREIGN_NATIONS.filter(enemy=>!foreignNationIsSubject(state,enemy.id)&&diplomacy[enemy.id].relation<100&&
           !(state.pendingBattleLines||[]).some(line=>(line.attackers||[]).some(attacker=>attacker.enemyId===enemy.id)));
-        const subjects=(typeof EXPEDITION_COUNTRIES==='undefined'?[]:EXPEDITION_COUNTRIES).filter(country=>state.expedition?.A?.countries?.[country.id]?.completionClaimed&&diplomacy[country.id]?.relation<100);
+        const subjects=FOREIGN_NATIONS.filter(country=>foreignNationIsSubject(state,country.id)&&diplomacy[country.id]?.relation<100);
         return [...original,...subjects];
       };
       const courtEventEligible=(event,state)=>{
@@ -390,7 +390,7 @@
       const prepareAnnualBorderRaid=(state,year,random=Math.random)=>{
         if(Number(state.lastBorderRaidYear)===year||(state.pendingBattleLines||[]).length)return {state,affair:null,crisis:null};
         const diplomacy=normalizeEnemyDiplomacy(state.enemyDiplomacy);
-        const eligible=ENEMIES.filter((enemy,index)=>!warEnemyDefeated(state,enemy,index)&&diplomacy[enemy.id].relation<40);
+        const eligible=FOREIGN_NATIONS.filter(enemy=>!foreignNationIsSubject(state,enemy.id)&&diplomacy[enemy.id].relation<40);
         const marked={...state,lastBorderRaidYear:year};
         if(!eligible.length)return {state:marked,affair:null,crisis:null};
         const weights=eligible.map(enemy=>1+(39-diplomacy[enemy.id].relation)/20),total=weights.reduce((sum,weight)=>sum+weight,0);

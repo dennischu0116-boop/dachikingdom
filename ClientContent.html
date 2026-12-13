@@ -729,7 +729,7 @@
           const discounted=discountIds.reduce((value,[id,percent])=>value*(1-scaledSpecialConsortPercent(state,id,percent)/100),amount);
           return Math.max(1,Math.floor(discounted));
       };
-      const allForeignStatesConquered=state=>(state?.foreignPacifiedIds||[]).length>=ENEMIES.length;
+      const allForeignStatesConquered=state=>FOREIGN_NATIONS.every(nation=>foreignNationIsSubject(state,nation.id));
       const diplomaticSilverCost=(state,base)=>allForeignStatesConquered(state)?Math.max(0,Number(base)||0):
           specialConsortReducedCost(state,base,[['wang_zhaojun',15]]);
       const specialEmperorDecay=ability=>ability<=120?1:ability<=150?.8:ability<=180?.6:ability<=200?.4:ability<=250?.2:.1;
@@ -938,7 +938,8 @@
       const campaignStageStrength=(enemy,stage,state,year=state?.dynastyYear)=>Math.max(1,Math.round(enemyActualStrength(enemy,state,year)*Number(stage?.strengthRate||1)));
       const campaignStageIntelBonus=(state,stage)=>Math.max(0,Math.min(15,(campaignEnemyProgress(state,stage?.enemyId).intel?.[stage?.id]||0)*5));
       const campaignRulesLabel=state=>usesCampaignRules(state)?'區域25關戰役制':'經典10區單戰制';
-      const warEnemyDefeated=(state,enemy)=>!!(state.foreignPacifiedIds||[]).includes(enemy?.id);
+      const warEnemyDefeated=(state,enemy)=>foreignNationById(enemy?.id)?foreignNationIsSubject(state,enemy.id):
+          !!(state.foreignPacifiedIds||[]).includes(enemy?.id);
       const DIPLOMACY_GIFTS = [
           {silver:200,relation:8,label:'薄禮'},
           {silver:500,relation:15,label:'厚禮'},
@@ -1016,11 +1017,12 @@
           const latest=campaignLastClearedStage(state,line.campaignEnemyId);
           return !!latest&&latest.id===line.campaignStageId;
       });
-      const initialEnemyDiplomacy = () => Object.fromEntries(ENEMIES.map(enemy=>[enemy.id,{relation:50,lastGiftYear:null,lastInvasionYear:null,lastTributeYear:null,invasionCooldownUntilYear:null,nextInvasionPowerReduction:0}]));
-      const normalizeEnemyDiplomacy = raw => Object.fromEntries([...ENEMIES,...(typeof EXPEDITION_COUNTRIES==='undefined'?[]:EXPEDITION_COUNTRIES.filter(country=>raw&&raw[country.id]))].map(enemy=>{
-          const saved=raw&&raw[enemy.id]||{};
+      const initialEnemyDiplomacy = () => Object.fromEntries(FOREIGN_NATIONS.map(nation=>[nation.id,{relation:nation.initialRelation,lastGiftYear:null,lastInvasionYear:null,lastTributeYear:null,invasionCooldownUntilYear:null,nextInvasionPowerReduction:0}]));
+      const normalizeEnemyDiplomacy = raw => Object.fromEntries(FOREIGN_NATIONS.map(nation=>{
+          const legacyId=Object.keys(FOREIGN_LEGACY_DIPLOMACY_IDS).find(key=>FOREIGN_LEGACY_DIPLOMACY_IDS[key]===nation.id);
+          const saved=raw?.[nation.id]||(legacyId?raw?.[legacyId]:null)||(nation.id==='foreign_dai_viet'?raw?.dai_viet:null)||{};
           const yearOrNull=value=>value!=null&&Number.isFinite(Number(value))?Number(value):null;
-          return [enemy.id,{relation:Math.max(0,Math.min(100,Number.isFinite(Number(saved.relation))?Number(saved.relation):50)),
+          return [nation.id,{relation:Math.max(0,Math.min(100,Number.isFinite(Number(saved.relation))?Number(saved.relation):nation.initialRelation)),
               lastGiftYear:yearOrNull(saved.lastGiftYear),lastInvasionYear:yearOrNull(saved.lastInvasionYear),lastTributeYear:yearOrNull(saved.lastTributeYear),
               invasionCooldownUntilYear:yearOrNull(saved.invasionCooldownUntilYear),nextInvasionPowerReduction:Math.max(0,Math.min(.5,Number(saved.nextInvasionPowerReduction)||0))}];
       }));
@@ -1066,7 +1068,8 @@
           secured:{headline:'邊疆已定',badge:'勝利／談和',icon:'🕊️',panel:'from-emerald-50 to-cyan-50 border-emerald-600',accent:'text-emerald-950'}
       });
       const warResultPresentation=(key,kind='draw')=>WAR_RESULT_PRESENTATIONS[key]||WAR_RESULT_PRESENTATIONS[kind==='win'?'win':kind==='loss'?'defeat':'draw'];
-      const enemyById = id => ENEMIES.find(enemy=>enemy.id===id)||(typeof EXPEDITION_COUNTRIES==='undefined'?null:EXPEDITION_COUNTRIES.find(country=>country.id===id));
+      const enemyById = id => foreignNationById(id)||ENEMIES.find(enemy=>enemy.id===id)||
+          (typeof LEGACY_EXPEDITION_COUNTRIES==='undefined'?null:LEGACY_EXPEDITION_COUNTRIES.find(country=>country.id===id));
       const dynastyEnemyGrowth = year => {
           const y=Math.max(1,Math.floor(Number(year)||1));
           return Math.min(y,20)*5+Math.max(0,Math.min(y-20,40))*3+Math.max(0,y-60);
@@ -1171,19 +1174,13 @@
           });
           let diplomacy=normalizeEnemyDiplomacy(sourceState.enemyDiplomacy);
           const campaignState=normalizeCampaignState(sourceState),campaignMode=usesCampaignRules(campaignState);
-          ENEMIES.forEach((enemy,index)=>{
-              if(warEnemyDefeated(campaignState,enemy,index))return;
+          FOREIGN_NATIONS.forEach(enemy=>{
               const protectedMarriage=marriages.find(m=>m.kind==='foreign'&&m.enemyId===enemy.id&&m.status==='active'&&!m.protectionSuspended);
               const decay=diplomacyAnnualDecay(sourceState,!!protectedMarriage);
               diplomacy[enemy.id]={...diplomacy[enemy.id],relation:Math.max(0,diplomacy[enemy.id].relation-decay)};
           });
-          (typeof EXPEDITION_COUNTRIES==='undefined'?[]:EXPEDITION_COUNTRIES).forEach(country=>{
-              if(!sourceState.expedition?.A?.countries?.[country.id]?.completionClaimed||!diplomacy[country.id])return;
-              const protectedMarriage=marriages.find(item=>item.kind==='foreign'&&item.enemyId===country.id&&item.status==='active'&&!item.protectionSuspended);
-              diplomacy[country.id]={...diplomacy[country.id],relation:Math.max(0,diplomacy[country.id].relation-diplomacyAnnualDecay(sourceState,!!protectedMarriage))};
-          });
           const threshold=150+targetYear*40;
-          const eligible=ENEMIES.filter((enemy,index)=>enemy.strength<=threshold&&!warEnemyDefeated(campaignState,enemy,index));
+          const eligible=FOREIGN_NATIONS.filter(enemy=>enemy.strength<=threshold&&!foreignNationIsSubject(sourceState,enemy.id));
           const chanceEligible=eligible.filter(enemy=>targetYear>enemyInvasionCooldownUntil(diplomacy[enemy.id]));
           const temp=normalizeCampaignState({...sourceState,enemyDiplomacy:diplomacy,royalMarriages:marriages});
           const attacks=[];
@@ -1209,7 +1206,7 @@
           const grouped=new Map();
           attacks.forEach(attack=>{const key=String(attack.provinceId);if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(attack);});
           const lines=[...grouped.values()].map((items,index)=>{
-              const attackers=items.slice().sort((a,b)=>b.strength-a.strength||ENEMIES.findIndex(e=>e.id===a.enemyId)-ENEMIES.findIndex(e=>e.id===b.enemyId));
+              const attackers=items.slice().sort((a,b)=>b.strength-a.strength||FOREIGN_NATIONS.findIndex(e=>e.id===a.enemyId)-FOREIGN_NATIONS.findIndex(e=>e.id===b.enemyId));
               let coalition=0;
               const detailed=attackers.map((attacker,rank)=>{const ratio=COALITION_RATIOS[rank]??.2,powerMultiplier=Math.max(.5,Math.min(1,Number(attacker.invasionPowerMultiplier)||1));const contribution=attacker.strength*ratio*powerMultiplier;coalition+=contribution;return {...attacker,ratio,invasionPowerMultiplier:powerMultiplier,contribution:Math.round(contribution)};});
               return {id:`battle_${targetYear}_${index}_${items[0].provinceId}`,provinceId:items[0].provinceId,provinceName:items[0].provinceName,
@@ -1255,7 +1252,7 @@
           if(year<=2||(state.pendingBattleLines||[]).length)return null;
           // v1.6.0：天災由 activeDisasters 獨立生成與跨年治理；本函式只保留真實邦交進貢。
           const diplomacy=normalizeEnemyDiplomacy(state.enemyDiplomacy);
-          const eligible=ENEMIES.filter((enemy,index)=>!warEnemyDefeated(state,enemy,index)&&diplomacy[enemy.id].relation>=80&&
+          const eligible=FOREIGN_NATIONS.filter(enemy=>!foreignNationIsSubject(state,enemy.id)&&diplomacy[enemy.id].relation>=80&&
               (diplomacy[enemy.id].lastInvasionYear==null||year>Number(diplomacy[enemy.id].lastInvasionYear)+2)&&
               !(state.pendingBattleLines||[]).some(line=>(line.attackers||[]).some(attacker=>attacker.enemyId===enemy.id))&&
               Number(diplomacy[enemy.id].lastTributeYear)!==year-1);
@@ -1310,7 +1307,7 @@
               const silver=600+Math.max(0,relation-80)*10;
               const finish=(source,gain,patch)=>{const diplomacy=normalizeEnemyDiplomacy(source.enemyDiplomacy),old=diplomacy[affair.enemyId];
                   const actualGain=positiveDiplomacyGain(source,gain);
-                  diplomacy[affair.enemyId]={...old,relation:Math.min(100,old.relation+actualGain),lastTributeYear:affair.year};
+                  if(old)diplomacy[affair.enemyId]={...old,relation:Math.min(100,old.relation+actualGain),lastTributeYear:affair.year};
                   return completeAnnualAffair({...source,...patch,enemyDiplomacy:diplomacy,lastForeignTributeYear:affair.year},affair.id);};
               return {id:affair.id,title:`🎁 ${affair.enemyName}遣使進貢`,description:`${affair.enemyName}因邦交深厚，遣使入京進貢。\n目前邦交 ${Math.round(relation)}（${diplomacyRelationTier(relation)}），請決定如何接納。`,options:[
                   {text:`收納歲幣（銀+${silver}、邦交+${positiveDiplomacyGain(state,2)}）`,effect:s=>({...finish(s,2,{treasury:(Number(s.treasury)||0)+silver}),logsAdd:`【邦交進貢】${affair.enemyName}進獻歲幣${silver}兩，邦交+${positiveDiplomacyGain(s,2)}。`})},

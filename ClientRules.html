@@ -1032,7 +1032,8 @@
                   pendingAnnualAffairs:(Array.isArray(saved.pendingAnnualAffairs)?saved.pendingAnnualAffairs:[]).filter(item=>
                       item&&typeof item.id==='string'&&['tribute','border_raid'].includes(item.kind)).map(item=>({
                           id:item.id,kind:item.kind,year:Math.max(1,Number(item.year)||Number(saved.dynastyYear)||1),
-                          enemyId:ENEMIES.some(enemy=>enemy.id===item.enemyId)?item.enemyId:ENEMIES[0].id,
+                          enemyId:FOREIGN_LEGACY_DIPLOMACY_IDS[item.enemyId]||
+                              (item.enemyId==='dai_viet'?'foreign_dai_viet':item.enemyId),
                           enemyName:String(item.enemyName||enemyById(item.enemyId)?.name||'藩邦'),
                           ...(item.kind==='border_raid'?{type:BORDER_RAID_MAP[item.type]?item.type:'R01',provinceId:item.provinceId||null,
                               provinceName:String(item.provinceName||''),
@@ -1047,7 +1048,7 @@
                   lastForeignTributeYear:saved.lastForeignTributeYear!=null&&Number.isFinite(Number(saved.lastForeignTributeYear))?Number(saved.lastForeignTributeYear):null,
                   pendingBattleLines:sanitizePendingBattleLines(Array.isArray(saved.pendingBattleLines)?saved.pendingBattleLines:
                       (saved.incomingInvasion?[{id:royalNewId('battle_line'),provinceId:saved.incomingInvasion.provinceId,
-                          provinceName:saved.incomingInvasion.provinceName,attackers:[{enemyId:ENEMIES.find(e=>e.name===saved.incomingInvasion.name)?.id||'hui',
+                          provinceName:saved.incomingInvasion.provinceName,attackers:[{enemyId:FOREIGN_NATIONS.find(e=>e.name===saved.incomingInvasion.name)?.id||ENEMIES.find(e=>e.name===saved.incomingInvasion.name)?.id||'hui',
                               name:saved.incomingInvasion.name,strength:Number(saved.incomingInvasion.strength)||100}],
                           assignedTroops:0,commanderId:null,viceId:null,strategistId:null,abandon:false}]:[]),saved),
                   incomingInvasion:null,

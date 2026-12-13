@@ -1,14 +1,21 @@
       // 遠征資料與存檔結構。未完成的模式只顯示入口，不執行戰鬥或結算。
-      const EXPEDITION_DATA_VERSION=1;
-      const EXPEDITION_RULES_VERSION=1;
+      const EXPEDITION_DATA_VERSION=2;
+      const EXPEDITION_RULES_VERSION=2;
       const EXPEDITION_MODE_READY=Object.freeze({A:true,B:true,C:true});
-      const EXPEDITION_COUNTRIES=Object.freeze([
-          {id:'dai_viet',name:'大越國',stageCount:4,powerMultiplier:1,trait:'南境山河',traitEffect:'我軍進攻戰力 -10%',general:'陳興道',generalSkill:'山河固守',generalEffect:'我軍進攻戰力 -15%'},
-          {id:'timurid',name:'帖木兒帝國',stageCount:6,powerMultiplier:1.3,trait:'遠道征伐',traitEffect:'遠征軍費 +20%',general:'帖木兒',generalSkill:'征服之王',generalEffect:'我軍戰鬥損耗 +20%'},
-          {id:'mongol',name:'蒙古帝國',stageCount:8,powerMultiplier:1.6,trait:'草原鐵騎',traitEffect:'敵軍戰力 +10%',general:'成吉思汗',generalSkill:'蒼狼鐵騎',generalEffect:'敵軍戰力 +20%'}
+      const expeditionEffectText=(kind,rate)=>kind==='silver'?`遠征軍費 +${Math.round(rate*100)}%`:
+          kind==='attackPower'?`我軍進攻戰力 ${Math.round(rate*100)}%`:
+          kind==='casualty'?`我軍戰鬥損耗 +${Math.round(rate*100)}%`:`敵軍戰力 +${Math.round(rate*100)}%`;
+      const EXPEDITION_COUNTRIES=Object.freeze(FOREIGN_NATIONS.map(nation=>Object.freeze({...nation,
+          traitEffect:expeditionEffectText(nation.traitKind,nation.traitRate),
+          generalEffect:expeditionEffectText(nation.bossKind,nation.bossRate)})));
+      // 已生成的舊 B 敵軍及進行中的 C 戰役依舊規則完成；不得改抽或改寫。
+      const LEGACY_EXPEDITION_COUNTRIES=Object.freeze([
+          {id:'dai_viet',name:'大越國',stageCount:4,powerMultiplier:1,traitKind:'attackPower',traitRate:-.10,bossKind:'attackPower',bossRate:-.15,general:'陳興道',generalSkill:'山河固守'},
+          {id:'timurid',name:'帖木兒帝國',stageCount:6,powerMultiplier:1.3,traitKind:'silver',traitRate:.20,bossKind:'casualty',bossRate:.20,general:'帖木兒',generalSkill:'征服之王'},
+          {id:'mongol',name:'蒙古帝國',stageCount:8,powerMultiplier:1.6,traitKind:'enemyPower',traitRate:.10,bossKind:'enemyPower',bossRate:.20,general:'成吉思汗',generalSkill:'蒼狼鐵騎'}
       ]);
       const EXPEDITION_BALANCE=Object.freeze({
-          A:{ordinary:{silver:800,energy:20,rewardSilver:300,merit:100},advanced:{silver:1200,energy:25,rewardSilver:500,merit:150},boss:{silver:2000,energy:30,rewardSilver:1500,merit:500},completion:{dai_viet:{silver:3000,merit:1000},timurid:{silver:5000,merit:1500},mongol:{silver:8000,merit:2000}}},
+          A:{ordinary:{silver:800,energy:20,rewardSilver:300,merit:100},advanced:{silver:1200,energy:25,rewardSilver:500,merit:150},boss:{silver:2000,energy:30,rewardSilver:1500,merit:500},completion:Object.fromEntries(FOREIGN_NATIONS.map(nation=>[nation.id,{silver:nation.completionSilver,merit:nation.completionMerit}]))},
           B:{ordinary:{silver:1000,energy:20,rewardSilver:200,merit:80},elite:{silver:1500,energy:25,rewardSilver:500,merit:150},boss:{silver:2500,energy:30,rewardSilver:1000,merit:300},milestone:{interval:50,silver:5000,merit:1500}},
           C:{small:{nodes:5,minSilver:3000,maxMarches:8,completionMerit:300,power:1},
               medium:{nodes:10,minSilver:6000,maxMarches:15,completionMerit:700,power:1.25},
@@ -20,8 +27,7 @@
           // 待實測項目保持空值；不可默認為正式平衡數值。
           // 原戰役最後一關「昆明府」固定基準：美利堅基礎 1600 × 終關 .9 = 1440。
           finalCampaignPower:1440,
-          // 財政平衡值：邦交 50 時實收 150／225／325；見遠征驗收紀錄。
-          tributeBase:{dai_viet:300,timurid:450,mongol:650},cEnemyMultiplier:null
+          tributeBase:Object.fromEntries(FOREIGN_NATIONS.map(nation=>[nation.id,nation.tributeBase])),cEnemyMultiplier:null
       });
       const expeditionFiniteInt=(value,fallback=0,max=Number.MAX_SAFE_INTEGER)=>{
           const number=Number(value);
@@ -55,12 +61,26 @@
           const base=createExpeditionState(),raw=original.expedition&&typeof original.expedition==='object'?original.expedition:{};
           const unified=!!(raw.unlocked||original.gameWon||(typeof hasConqueredAllEnemies==='function'&&hasConqueredAllEnemies(original)));
           const countries={...base.A.countries};
+          const oldDaiViet=Number(raw.dataVersion)===1?raw.A?.countries?.dai_viet:null;
+          const migratingLegacy=Number(raw.dataVersion)===1;
+          const removedCountries=migratingLegacy?{timurid:raw.A?.countries?.timurid||null,mongol:raw.A?.countries?.mongol||null}:null;
+          const compensationIds=migratingLegacy?['timurid','mongol'].filter(id=>removedCountries[id]?.completionClaimed).map(id=>`expedition-v2-legacy-tribute-${id}`):[];
+          const compensationSilver=compensationIds.reduce((sum,id)=>sum+(id.endsWith('timurid')?450:650)*10,0);
           EXPEDITION_COUNTRIES.forEach(country=>{
-              const prior=raw.A?.countries?.[country.id]||{};
-              countries[country.id]={...prior,cleared:expeditionFiniteInt(prior.cleared,0,country.stageCount),completionClaimed:prior.completionClaimed===true};
+              const prior=raw.A?.countries?.[country.id]||(country.id==='foreign_dai_viet'?oldDaiViet:null)||{};
+              const previouslyAttacked=country.id==='foreign_dai_viet'&&oldDaiViet&&(
+                  expeditionFiniteInt(oldDaiViet.cleared)>0||oldDaiViet.completionClaimed===true||
+                  (raw.A?.battleLog||[]).some(item=>item?.countryId==='dai_viet'));
+              countries[country.id]={...prior,cleared:expeditionFiniteInt(prior.cleared,0,country.stageCount),
+                  completionClaimed:prior.completionClaimed===true,warOpened:prior.warOpened===true||!!previouslyAttacked};
           });
           const normalized={
-              ...base,...raw,dataVersion:EXPEDITION_DATA_VERSION,rulesVersion:EXPEDITION_RULES_VERSION,
+              ...base,...raw,dataVersion:EXPEDITION_DATA_VERSION,
+              rulesVersion:EXPEDITION_RULES_VERSION,
+              legacyArchive:migratingLegacy?{...(raw.legacyArchive||{}),removedCountries,
+                  originalDiplomacy:original.enemyDiplomacy||{},
+                  compensationTransactionIds:compensationIds,compensationSilver,
+                  previousWarMerit:{A:expeditionFiniteInt(raw.warMerit?.A),B:expeditionFiniteInt(raw.warMerit?.B),C:expeditionFiniteInt(raw.warMerit?.C)}}:(raw.legacyArchive||null),
               unlocked:unified,unlockedYear:unified?(raw.unlockedYear==null?expeditionFiniteInt(original.dynastyYear||original.year,1):expeditionFiniteInt(raw.unlockedYear,1)):null,
               warMerit:Object.fromEntries(['A','B','C'].map(mode=>[mode,expeditionFiniteInt(raw.warMerit?.[mode])])),
               lastDeployment:Object.fromEntries(['A','B','C'].map(mode=>[mode,expeditionNormalizeDeployment(raw.lastDeployment?.[mode])])),
@@ -78,11 +98,17 @@
                   stats:expeditionNormalizeStats(raw.C?.stats,['victories','withdrawals','defeats'])}
           };
           const diplomacy={...(original.enemyDiplomacy||{})};
+          if(migratingLegacy)Object.entries(FOREIGN_LEGACY_DIPLOMACY_IDS).forEach(([oldId,newId])=>{
+              if(diplomacy[oldId]&&!diplomacy[newId])diplomacy[newId]={...diplomacy[oldId]};
+          });
           EXPEDITION_COUNTRIES.forEach(country=>{
               if(normalized.A.countries[country.id].completionClaimed&&!diplomacy[country.id])
                   diplomacy[country.id]={relation:50,lastGiftYear:null,lastInvasionYear:null,lastTributeYear:null,invasionCooldownUntilYear:null,nextInvasionPowerReduction:0};
           });
-          return {...original,enemyDiplomacy:diplomacy,expedition:normalized};
+          const marriages=migratingLegacy?(original.royalMarriages||[]).map(marriage=>marriage.kind==='foreign'&&FOREIGN_LEGACY_DIPLOMACY_IDS[marriage.enemyId]?
+              {...marriage,legacyEnemyId:marriage.enemyId,enemyId:FOREIGN_LEGACY_DIPLOMACY_IDS[marriage.enemyId]}:marriage):original.royalMarriages;
+          return {...original,enemyDiplomacy:diplomacy,royalMarriages:marriages,
+              treasury:migratingLegacy?Number(original.treasury||0)+compensationSilver:original.treasury,expedition:normalized};
       };
       const expeditionPrepareDeployment=(state,mode,input=null)=>{
           if(!['A','B','C'].includes(mode))throw new Error('未知遠征模式');
@@ -111,9 +137,11 @@
           const normalized=normalizeExpeditionState(state),safe=expeditionNormalizeDeployment(deployment);
           return {...normalized,expedition:{...normalized.expedition,lastDeployment:{...normalized.expedition.lastDeployment,[mode]:safe}}};
       };
-      const expeditionACountry=id=>EXPEDITION_COUNTRIES.find(country=>country.id===id)||null;
+      const expeditionACountry=id=>EXPEDITION_COUNTRIES.find(country=>country.id===id)||
+          LEGACY_EXPEDITION_COUNTRIES.find(country=>country.id===id)||null;
       const expeditionAStageType=(country,index)=>{
           if(index===country.stageCount-1)return 'boss';
+          if(Number.isInteger(country.ordinary))return index<country.ordinary?'ordinary':'advanced';
           const advanced=Math.ceil((country.stageCount-1)/2);
           return index>=country.stageCount-1-advanced?'advanced':'ordinary';
       };
@@ -137,9 +165,10 @@
           const vice=deployment.viceId==null?null:person(deployment.viceId);
           const strategist=deployment.strategistId==null?null:person(deployment.strategistId);
           const base=EXPEDITION_BALANCE.A[stage.kind];
-          const cost=nationalBattleCost(state,Math.ceil(base.silver*(countryId==='timurid'?1.2:1)));
+          const cost=nationalBattleCost(state,Math.ceil(base.silver*(country.traitKind==='silver'?1+country.traitRate:1)));
           const energy=applyChallengeEnergyCost(Math.max(1,Math.floor(base.energy*((state.unlockedTechs||[]).includes('grand_council')?.8:1))),state);
-          const enemyBase=stage.basePower*(countryId==='mongol'?1.1:1)*(stage.isBoss&&countryId==='mongol'?1.2:1);
+          const enemyBase=stage.basePower*(country.traitKind==='enemyPower'?1+country.traitRate:1)*
+              (stage.isBoss&&country.bossKind==='enemyPower'?1+country.bossRate:1);
           const enemyTroops=enemyBase;
           const commanderWeight=Number(commander?.military)||0,viceWeight=Number(vice?.military)||0;
           const strategistWeight=(Number(strategist?.civil)||0)+(Number(strategist?.military)||0);
@@ -149,8 +178,8 @@
           const skillBonus=Math.min(60,battlePlayerSpecialPowerBonus(state,commander,strategist,deployment.troops,enemyTroops)+
               (commander?.specialId==='xiang_yu'&&preliminary<50?25:0));
           const targetDebuff=battleEnemyPowerReduction('ATTACK',commander,vice,strategist,deployment.troops,enemyTroops);
-          const ourTrait=countryId==='dai_viet'?.9:1;
-          const generalDebuff=stage.isBoss&&countryId==='dai_viet'?.85:1;
+          const ourTrait=country.traitKind==='attackPower'?1+country.traitRate:1;
+          const generalDebuff=stage.isBoss&&country.bossKind==='attackPower'?1+country.bossRate:1;
           const ourPower=Math.floor(Math.floor(basePower*(1+skillBonus/100))*challengePlayerPowerMultiplier(state)*ourTrait*generalDebuff);
           const enemyPower=enemyBase*(1-targetDebuff/100)*challengeEnemyPowerMultiplier(state);
           const specialWinBonus=(commander?.specialId==='guan_yu'?5:0)+(strategist?.specialId==='zhang_liang'?5:0);
@@ -166,26 +195,32 @@
           const rolls=Array.isArray(randomRolls)?randomRolls:[Math.random(),Math.random()];let drawIndex=0;
           const outcome=battleOutcome(quote.winRate,()=>rolls[drawIndex++]??1);
           const won=outcome.kind==='win',damage=Math.min(quote.deployment.troops,Math.floor(quote.deployment.troops*outcome.casualty*
-              battleLossMultiplier('ATTACK',outcome.kind,quote.vice)*(quote.stage.isBoss&&countryId==='timurid'?1.2:1)));
+              battleLossMultiplier('ATTACK',outcome.kind,quote.vice)*(quote.stage.isBoss&&quote.country.bossKind==='casualty'?1+quote.country.bossRate:1)));
           const previous=expedition.A.countries[countryId],completed=won&&quote.stage.isBoss;
           const reward=won?EXPEDITION_BALANCE.A[quote.stage.kind]:null;
           const finalBonus=completed?EXPEDITION_BALANCE.A.completion[countryId]:null;
           const morale=outcome.kind==='draw'?0:nationalWarMorale(normalized,won?(quote.stage.isBoss?2:1)+(completed?5:0):-3,outcome.kind);
-          const nextCountry={...previous,cleared:previous.cleared+(won?1:0),completionClaimed:completed||previous.completionClaimed,
+          const nextCountry={...previous,warOpened:true,cleared:previous.cleared+(won?1:0),completionClaimed:completed||previous.completionClaimed,
               ...(completed?{conqueredYear:expeditionFiniteInt(normalized.dynastyYear||normalized.year,1)}:{})};
-          const diplomacy=completed?{...normalized.enemyDiplomacy,[countryId]:{relation:50,lastGiftYear:null,lastInvasionYear:null,
-              lastTributeYear:null,invasionCooldownUntilYear:null,nextInvasionPowerReduction:0}}:normalized.enemyDiplomacy;
+          const previousRelation=Number(normalized.enemyDiplomacy?.[countryId]?.relation??quote.country.initialRelation??50);
+          const relationLoss=previous.warOpened?5:20;
+          const diplomacy={...normalized.enemyDiplomacy,[countryId]:completed?
+              {...(normalized.enemyDiplomacy?.[countryId]||{}),relation:50,lastTributeYear:null,invasionCooldownUntilYear:null,nextInvasionPowerReduction:0}:
+              {...(normalized.enemyDiplomacy?.[countryId]||{}),relation:Math.max(0,previousRelation-relationLoss)}};
+          const marriages=(normalized.royalMarriages||[]).map(marriage=>marriage.kind==='foreign'&&marriage.enemyId===countryId&&
+              marriage.status==='active'&&!marriage.protectionSuspended?{...marriage,status:'suspended',protectionSuspended:true,
+                  breachedAtDynastyYear:Number(normalized.dynastyYear||normalized.year)||1}:marriage);
           const nextExpedition={...expedition,warMerit:{...expedition.warMerit,A:expedition.warMerit.A+(reward?.merit||0)+(finalBonus?.merit||0)},
-              lastDeployment:won?{...expedition.lastDeployment,A:quote.deployment}:expedition.lastDeployment,
+              lastDeployment:{...expedition.lastDeployment,A:quote.deployment},
               A:{...expedition.A,countries:{...expedition.A.countries,[countryId]:nextCountry},battleIds:[...expedition.A.battleIds,battleId],
                   battleLog:[...expedition.A.battleLog,{id:battleId,countryId,stage:quote.stage.number,year:normalized.dynastyYear||normalized.year,
                       outcome:outcome.kind,damage,merit:(reward?.merit||0)+(finalBonus?.merit||0)}].slice(-200),
                   stats:{...expedition.A.stats,[won?'wins':outcome.kind==='draw'?'draws':'losses']:expedition.A.stats[won?'wins':outcome.kind==='draw'?'draws':'losses']+1}}};
-          const next={...normalized,expedition:nextExpedition,enemyDiplomacy:diplomacy,
+          const next={...normalized,expedition:nextExpedition,enemyDiplomacy:diplomacy,royalMarriages:marriages,
               treasury:Number(normalized.treasury)-quote.cost+(reward?.rewardSilver||0)+(finalBonus?.silver||0),
               energy:Number(normalized.energy)-quote.energy,army:Math.max(0,Number(normalized.army)-damage),
               stability:Math.max(0,Number(normalized.stability)+morale)};
-          return {state:next,result:{outcome,damage,morale,quote,won,completed,rewardSilver:(reward?.rewardSilver||0)+(finalBonus?.silver||0),
+          return {state:next,result:{outcome,damage,morale,quote,won,completed,relationLoss,rewardSilver:(reward?.rewardSilver||0)+(finalBonus?.silver||0),
               merit:(reward?.merit||0)+(finalBonus?.merit||0),battleId}};
       };
       const expeditionSubjectTribute=(state,targetYear)=>{
@@ -228,10 +263,11 @@
           const commander=deployment.commanderId==null?null:person(deployment.commanderId);
           const vice=deployment.viceId==null?null:person(deployment.viceId);
           const strategist=deployment.strategistId==null?null:person(deployment.strategistId);
-          const cost=nationalBattleCost(state,Math.ceil(base.silver*(country.id==='timurid'?1.2:1)));
+          const cost=nationalBattleCost(state,Math.ceil(base.silver*(country.traitKind==='silver'?1+country.traitRate:1)));
           const energy=applyChallengeEnergyCost(Math.max(1,Math.floor(base.energy*((state.unlockedTechs||[]).includes('grand_council')?.8:1))),state);
           const stageBoss=enemy.kind==='boss';
-          const enemyBase=enemy.basePower*(country.id==='mongol'?1.1:1)*(stageBoss&&country.id==='mongol'?1.2:1);
+          const enemyBase=enemy.basePower*(country.traitKind==='enemyPower'?1+country.traitRate:1)*
+              (stageBoss&&country.bossKind==='enemyPower'?1+country.bossRate:1);
           const rawLeader=(Number(commander?.military)||0)*1.2+(Number(vice?.military)||0)*.8+
               ((Number(strategist?.civil)||0)+(Number(strategist?.military)||0))*(strategist?.specialId==='li_jing'?.75:.5);
           const basePower=Math.floor(deployment.troops*armyBasePowerMultiplier(state)*(1+rawLeader/100));
@@ -240,7 +276,8 @@
               (commander?.specialId==='xiang_yu'&&preliminary<50?25:0));
           const targetDebuff=battleEnemyPowerReduction('ATTACK',commander,vice,strategist,deployment.troops,enemyBase);
           const ourPower=Math.floor(Math.floor(basePower*(1+skillBonus/100))*challengePlayerPowerMultiplier(state)*
-              (country.id==='dai_viet'?.9:1)*(stageBoss&&country.id==='dai_viet'?.85:1));
+              (country.traitKind==='attackPower'?1+country.traitRate:1)*
+              (stageBoss&&country.bossKind==='attackPower'?1+country.bossRate:1));
           const enemyPower=enemyBase*(1-targetDebuff/100)*challengeEnemyPowerMultiplier(state);
           const specialWinBonus=(commander?.specialId==='guan_yu'?5:0)+(strategist?.specialId==='zhang_liang'?5:0);
           const winRate=deployment.troops>0?Math.min(95,Math.max(0,Math.round(ourPower/(enemyPower*1.8)*100)+emperorPolicyBonus(state,'military')+specialWinBonus)):0;
@@ -281,7 +318,7 @@
           const randoms=Array.isArray(rolls)?rolls:[Math.random(),Math.random(),Math.random()];let rollIndex=0;
           const outcome=battleOutcome(quote.winRate,()=>randoms[rollIndex++]??1),won=outcome.kind==='win';
           const damage=Math.min(quote.deployment.troops,Math.floor(quote.deployment.troops*outcome.casualty*
-              battleLossMultiplier('ATTACK',outcome.kind,quote.vice)*(quote.enemy.kind==='boss'&&quote.country.id==='timurid'?1.2:1)));
+              battleLossMultiplier('ATTACK',outcome.kind,quote.vice)*(quote.enemy.kind==='boss'&&quote.country.bossKind==='casualty'?1+quote.country.bossRate:1)));
           const reward=won?EXPEDITION_BALANCE.B[quote.enemy.kind]:null;
           const multiplier=Math.min(2,1+.1*Math.floor((quote.enemy.stage-1)/50));
           const milestone=won&&quote.enemy.stage%EXPEDITION_BALANCE.B.milestone.interval===0&&
@@ -296,7 +333,7 @@
               claimedMilestones:milestone?[...expedition.B.claimedMilestones,String(quote.enemy.stage)]:expedition.B.claimedMilestones,
               battleIds:[...expedition.B.battleIds,battleId],stats:{...expedition.B.stats,[key]:expedition.B.stats[key]+1}};
           const next={...normalized,expedition:{...expedition,B,warMerit:{...expedition.warMerit,B:expedition.warMerit.B+merit},
-              lastDeployment:won?{...expedition.lastDeployment,B:quote.deployment}:expedition.lastDeployment},
+              lastDeployment:{...expedition.lastDeployment,B:quote.deployment}},
               treasury:Number(normalized.treasury)-quote.cost+rewardSilver,energy:Number(normalized.energy)-quote.energy,
               army:Math.max(0,Number(normalized.army)-damage),stability:Math.max(0,Number(normalized.stability)+morale)};
           return {state:next,result:{outcome,won,damage,morale,quote,rewardSilver,merit,milestone,battleId}};

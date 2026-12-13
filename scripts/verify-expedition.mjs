@@ -16,23 +16,47 @@ const context={hasConqueredAllEnemies:state=>state.originalRegionsComplete===tru
     battleOutcome:(rate,random)=>random()<rate/100?{key:'win',label:'勝利',kind:'win',casualty:.1}:{key:'defeat',label:'戰敗',kind:'loss',casualty:.4},
     nationalWarMorale:(state,value)=>value};
 vm.createContext(context);
-vm.runInContext(`${read('ClientExpedition.html')}\n${read('ClientExpeditionC.html')}\nglobalThis.expeditionTest={createExpeditionState,normalizeExpeditionState,expeditionHasUnsupportedVersion,expeditionPrepareDeployment,expeditionRememberSuccessfulDeployment,expeditionAStage,expeditionAQuote,expeditionASettle,expeditionSubjectTribute,expeditionBStageType,expeditionBBasePower,expeditionBEnsureEnemy,expeditionBQuote,expeditionRecommendedTroops,expeditionBSettle,expeditionCGenerateMap,expeditionCStart,expeditionCAvailableNodes,expeditionCQuote,expeditionCBattle,expeditionCResolveNode,expeditionCFinish,expeditionCCanMarch,expeditionCAnnualUsed,EXPEDITION_C_EVENTS,EXPEDITION_MODE_READY,EXPEDITION_COUNTRIES};`,context);
+vm.runInContext(`${read('ClientForeignNations.html')}\n${read('ClientExpedition.html')}\n${read('ClientExpeditionC.html')}\nglobalThis.expeditionTest={createExpeditionState,normalizeExpeditionState,expeditionHasUnsupportedVersion,expeditionPrepareDeployment,expeditionRememberSuccessfulDeployment,expeditionAStage,expeditionAQuote,expeditionASettle,expeditionSubjectTribute,expeditionBStageType,expeditionBBasePower,expeditionBEnsureEnemy,expeditionBQuote,expeditionRecommendedTroops,expeditionBSettle,expeditionCGenerateMap,expeditionCStart,expeditionCAvailableNodes,expeditionCQuote,expeditionCBattle,expeditionCResolveNode,expeditionCFinish,expeditionCCanMarch,expeditionCAnnualUsed,EXPEDITION_C_EVENTS,EXPEDITION_MODE_READY,EXPEDITION_COUNTRIES,FOREIGN_NATIONS};`,context);
 const x=context.expeditionTest;
 const oldSave={treasury:7654,army:20,stability:83,population:4321,originalRegionsComplete:false,dynastyYear:11};
 const migrated=x.normalizeExpeditionState(oldSave);
-assert(migrated.expedition.dataVersion===1&&!migrated.expedition.unlocked,'unfinished old save must stay locked');
+assert(migrated.expedition.dataVersion===2&&!migrated.expedition.unlocked,'unfinished old save must stay locked');
 assert(['treasury','army','stability','population'].every(key=>migrated[key]===oldSave[key]),'migration changed original resources');
 assert(JSON.stringify(x.normalizeExpeditionState(migrated))===JSON.stringify(migrated),'migration must be idempotent');
 assert(x.normalizeExpeditionState({...oldSave,gameWon:true}).expedition.unlocked,'old unified save must unlock');
 const achieved=x.normalizeExpeditionState({...oldSave,originalRegionsComplete:true});
 assert(achieved.expedition.unlocked&&achieved.expedition.unlockedYear===11,'conquest must unlock in the current dynasty year');
 assert(x.normalizeExpeditionState({...achieved,originalRegionsComplete:false}).expedition.unlocked,'unlock must persist after territory loss');
-const future={...oldSave,expedition:{dataVersion:2,unknownField:'keep'}};
+const future={...oldSave,expedition:{dataVersion:3,unknownField:'keep'}};
 assert(x.expeditionHasUnsupportedVersion(future),'future version must be detected');
 assert(x.normalizeExpeditionState(future)===future,'future version must remain untouched');
 assert(x.expeditionHasUnsupportedVersion({...future,expedition:{dataVersion:'invalid'}}),'malformed version must not be rewritten');
 assert(Object.values(x.EXPEDITION_MODE_READY).every(Boolean),'all three completed modes must open');
-assert(x.EXPEDITION_COUNTRIES.reduce((sum,country)=>sum+country.stageCount,0)===18,'first conquest set must have 18 stages');
+assert(x.EXPEDITION_COUNTRIES.length===10&&x.EXPEDITION_COUNTRIES.reduce((sum,country)=>sum+country.stageCount,0)===71,'ten nations must have 71 stages');
+assert(x.EXPEDITION_COUNTRIES.every(country=>country.ordinary+country.advanced+1===country.stageCount),
+    'every nation must have the configured ordinary, advanced, and boss stage counts');
+assert(x.EXPEDITION_COUNTRIES.reduce((sum,country)=>sum+country.ordinary,0)===27&&
+    x.EXPEDITION_COUNTRIES.reduce((sum,country)=>sum+country.advanced,0)===34,
+    'the ten nations must contain 27 ordinary and 34 advanced stages');
+const legacyV1={...oldSave,treasury:1000,enemyDiplomacy:{dzungar:{relation:93,lastGiftYear:8}},
+    royalMarriages:[{id:'marriage-old',kind:'foreign',enemyId:'dzungar',status:'active'}],
+    expedition:{dataVersion:1,unlocked:true,warMerit:{A:1234,B:2345,C:3456},
+        A:{countries:{dai_viet:{cleared:2,completionClaimed:false},timurid:{cleared:6,completionClaimed:true},
+            mongol:{cleared:8,completionClaimed:true}},battleLog:[{id:'dai-battle',countryId:'dai_viet'}]},
+        B:{highestCleared:25,currentEnemy:{stage:26,countryId:'mongol',kind:'ordinary',basePower:10000}},
+        C:{active:{id:'old-campaign',map:{nodes:[{id:'old-node',countryId:'timurid'}]}}}}};
+const migratedV1=x.normalizeExpeditionState(legacyV1);
+assert(migratedV1.treasury===12000&&migratedV1.expedition.legacyArchive.compensationTransactionIds.length===2&&
+    migratedV1.expedition.legacyArchive.compensationSilver===11000,'conquered removed nations must receive ten years of old tribute once');
+assert(JSON.stringify(x.normalizeExpeditionState(migratedV1))===JSON.stringify(migratedV1),
+    'legacy compensation and ID migration must be idempotent');
+assert(migratedV1.expedition.A.countries.foreign_dai_viet.cleared===2&&
+    migratedV1.expedition.A.countries.foreign_dai_viet.warOpened&&
+    migratedV1.expedition.B.currentEnemy.countryId==='mongol'&&
+    migratedV1.expedition.C.active.map.nodes[0].countryId==='timurid','old progress and generated enemies must remain intact');
+assert(migratedV1.enemyDiplomacy.foreign_dzungar.relation===93&&
+    migratedV1.royalMarriages[0].enemyId==='foreign_dzungar'&&
+    migratedV1.royalMarriages[0].legacyEnemyId==='dzungar','valid old diplomacy and marriage histories must map to the new nation');
 const ministers=[{id:1,name:'在朝主將'},{id:2,name:'失效副將',alive:false},{id:3,name:'地方軍師'},{id:4,name:'防守軍師'}];
 const remembered=x.expeditionRememberSuccessfulDeployment({...migrated,ministers,provinces:[{officials:[3,null]}],pendingBattleLines:[{strategistId:4}]},'A',
     {troops:40,commanderId:1,viceId:2,strategistId:3});
@@ -46,54 +70,54 @@ const b=x.expeditionRememberSuccessfulDeployment(remembered,'B',{troops:7,comman
 assert(b.expedition.lastDeployment.A.troops===40&&b.expedition.lastDeployment.B.troops===7,'saving B must not overwrite A');
 const occupied=x.expeditionPrepareDeployment({...b,expedition:{...b.expedition,lastDeployment:{...b.expedition.lastDeployment,B:{troops:7,commanderId:4,viceId:null,strategistId:null}}}},'B');
 assert(occupied.deployment.commanderId===null,'minister assigned to defense must not be reused');
-assert(x.expeditionAStage('dai_viet',0).basePower===1440&&x.expeditionAStage('dai_viet',3).basePower===2880,'fixed P0 and stage scaling must not depend on player resources');
-assert(x.expeditionAStage('timurid',5).basePower===3744&&x.expeditionAStage('mongol',7).basePower===4608,'country and final-stage multipliers must match');
+assert(x.expeditionAStage('foreign_dai_viet',0).basePower===1440&&x.expeditionAStage('foreign_dai_viet',3).basePower===2880,'fixed P0 and stage scaling must not depend on player resources');
+assert(x.expeditionAStage('foreign_joseon',3).basePower===2304&&x.expeditionAStage('foreign_france',9).basePower===6912,'country and final-stage multipliers must match');
 let conquest=x.normalizeExpeditionState({...oldSave,gameWon:true,army:10000,treasury:100000,energy:100,dynastyYear:22,enemyDiplomacy:{}});
 const deployed={troops:5000,commanderId:null,viceId:null,strategistId:null};
-const quote=x.expeditionAQuote(conquest,'dai_viet',deployed);
+const quote=x.expeditionAQuote(conquest,'foreign_dai_viet',deployed);
 for(const mode of ['A','B'])for(const specialId of ['xiang_yu','han_xin','zhou_yu']){
     const state=mode==='A'?conquest:x.expeditionBEnsureEnemy(conquest,.1);
     const candidate={...state,army:3000,ministers:[{id:101,alive:true,military:80,specialId},{id:102,alive:true,civil:70,specialId}]};
     const deployment={troops:0,commanderId:specialId==='zhou_yu'?null:101,viceId:null,strategistId:specialId==='zhou_yu'?102:null};
-    const actual=x.expeditionRecommendedTroops(candidate,mode,'dai_viet',deployment);
+    const actual=x.expeditionRecommendedTroops(candidate,mode,'foreign_dai_viet',deployment);
     let brute={troops:1,winRate:-1};
     for(let troops=1;troops<=candidate.army;troops++){
-        const quote=mode==='A'?x.expeditionAQuote(candidate,'dai_viet',{...deployment,troops}):x.expeditionBQuote(candidate,{...deployment,troops});
+        const quote=mode==='A'?x.expeditionAQuote(candidate,'foreign_dai_viet',{...deployment,troops}):x.expeditionBQuote(candidate,{...deployment,troops});
         if(quote.winRate>brute.winRate)brute={troops,winRate:quote.winRate};
     }
     assert(actual.troops===brute.troops&&actual.winRate===brute.winRate,`${mode} ${specialId} recommendation must match complete search`);
 }
 assert(quote.cost===800&&quote.energy===20&&quote.deployment.troops===5000&&quote.winRate>0,'A quote must use actual troops and configured cost');
-assert(!x.expeditionAQuote({...conquest,pendingBattleLines:[{id:'pending'}]},'dai_viet',deployed).canFight,'mandatory defense must block expedition attack');
-assert(x.expeditionAQuote(conquest,'timurid',deployed).cost===960,'Timurid military cost must rise 20 percent');
-assert(Math.abs(x.expeditionAQuote(conquest,'mongol',deployed).enemyPower-1440*1.6*1.1)<.001,'Mongol national trait must affect enemy power');
-const defeated=x.expeditionASettle(conquest,'dai_viet',deployed,'battle-loss',[1,1]);
-assert(defeated.result?.outcome.kind==='loss'&&defeated.state.expedition.A.countries.dai_viet.cleared===0&&defeated.state.stability===80,'defeat must preserve stage and deduct 3 morale');
-const first=x.expeditionASettle(conquest,'dai_viet',deployed,'battle-one',[0,0]);
-assert(first.result?.won&&first.state.expedition.A.countries.dai_viet.cleared===1&&first.state.treasury===99500,'victory must deduct cost once and award silver');
+assert(!x.expeditionAQuote({...conquest,pendingBattleLines:[{id:'pending'}]},'foreign_dai_viet',deployed).canFight,'mandatory defense must block expedition attack');
+assert(x.expeditionAQuote(conquest,'foreign_tokugawa',deployed).cost===920,'Tokugawa military cost must rise 15 percent');
+assert(Math.abs(x.expeditionAQuote(conquest,'foreign_france',deployed).enemyPower-Math.round(1440*2.4)*1.2)<.001,'French national trait must affect enemy power');
+const defeated=x.expeditionASettle(conquest,'foreign_dai_viet',deployed,'battle-loss',[1,1]);
+assert(defeated.result?.outcome.kind==='loss'&&defeated.state.expedition.A.countries.foreign_dai_viet.cleared===0&&defeated.state.stability===80,'defeat must preserve stage and deduct 3 morale');
+const first=x.expeditionASettle(conquest,'foreign_dai_viet',deployed,'battle-one',[0,0]);
+assert(first.result?.won&&first.state.expedition.A.countries.foreign_dai_viet.cleared===1&&first.state.treasury===99500,'victory must deduct cost once and award silver');
 assert(first.state.army===9500&&first.state.expedition.warMerit.A===100,'only deployed casualties may be deducted');
 assert(first.state.expedition.A.battleLog[0].id==='battle-one','battle history must retain settlement identity');
-const repeated=x.expeditionASettle(first.state,'dai_viet',deployed,'battle-one',[0,0]);
+const repeated=x.expeditionASettle(first.state,'foreign_dai_viet',deployed,'battle-one',[0,0]);
 assert(repeated.result===null&&repeated.state.treasury===first.state.treasury&&repeated.state.army===first.state.army,'duplicate battle id must not settle twice');
 let next=first.state;
-for(let index=1;index<4;index++)next=x.expeditionASettle(next,'dai_viet',deployed,`battle-${index}`,[0,0]).state;
-assert(next.expedition.A.countries.dai_viet.completionClaimed&&next.enemyDiplomacy.dai_viet.relation===50,'final victory must create a subject with relation 50');
+for(let index=1;index<4;index++)next=x.expeditionASettle(next,'foreign_dai_viet',deployed,`battle-${index}`,[0,0]).state;
+assert(next.expedition.A.countries.foreign_dai_viet.completionClaimed&&next.enemyDiplomacy.foreign_dai_viet.relation===50,'final victory must create a subject with relation 50');
 assert(x.expeditionSubjectTribute(next,22).total===0,'conquest year must not pay tribute');
-assert(x.expeditionSubjectTribute(next,23).total===150,'next year tribute must use relation 50');
-assert(x.expeditionSubjectTribute({...next,enemyDiplomacy:{dai_viet:{relation:19}}},23).total===0,'relation below 20 stops tribute');
-assert(x.expeditionSubjectTribute({...next,enemyDiplomacy:{dai_viet:{relation:50,lastTributeYear:23}}},23).total===0,'paid year cannot pay again');
+assert(x.expeditionSubjectTribute(next,23).total===225,'next year tribute must use relation 50');
+assert(x.expeditionSubjectTribute({...next,enemyDiplomacy:{foreign_dai_viet:{relation:19}}},23).total===0,'relation below 20 stops tribute');
+assert(x.expeditionSubjectTribute({...next,enemyDiplomacy:{foreign_dai_viet:{relation:50,lastTributeYear:23}}},23).total===0,'paid year cannot pay again');
 const allSubjects=x.normalizeExpeditionState({...next,expedition:{...next.expedition,A:{...next.expedition.A,countries:Object.fromEntries(x.EXPEDITION_COUNTRIES.map(country=>[country.id,{cleared:country.stageCount,completionClaimed:true,conqueredYear:22}]))}},enemyDiplomacy:Object.fromEntries(x.EXPEDITION_COUNTRIES.map(country=>[country.id,{relation:50,lastTributeYear:null}]))});
-assert(x.expeditionSubjectTribute(allSubjects,23).total===700,'all three subjects at relation 50 must stay within balanced annual tribute');
+assert(x.expeditionSubjectTribute(allSubjects,23).total===4048,'all ten subjects at relation 50 must stay within balanced annual tribute');
 assert(x.expeditionBBasePower(1)===1440&&x.expeditionBBasePower(5)===Math.round(1440*1.1*1.15),'B ordinary and elite scaling must match');
 assert(x.expeditionBStageType(10)==='boss'&&x.expeditionBBasePower(10)===Math.round(1440*1.225*1.3),'boss must take precedence over elite');
 assert(Number.isFinite(x.expeditionBBasePower(1000000))&&Number.isFinite(x.expeditionBBasePower(Number.MAX_SAFE_INTEGER)),'extreme B stages must remain finite');
 let endless=x.expeditionBEnsureEnemy(conquest,.8);
-assert(endless.expedition.B.currentEnemy.countryId==='mongol','B first enemy must use saved random faction');
-assert(x.expeditionBEnsureEnemy(endless,.1).expedition.B.currentEnemy.countryId==='mongol','B enemy must not reroll on reload');
+assert(endless.expedition.B.currentEnemy.countryId==='foreign_england','B first enemy must use saved random faction');
+assert(x.expeditionBEnsureEnemy(endless,.1).expedition.B.currentEnemy.countryId==='foreign_england','B enemy must not reroll on reload');
 const bLose=x.expeditionBSettle(endless,deployed,'endless-loss',[1,1,.2]);
-assert(bLose.result?.outcome.kind==='loss'&&bLose.state.expedition.B.currentEnemy.countryId==='mongol'&&bLose.state.expedition.B.highestCleared===0,'B defeat must keep the same enemy and stage');
+assert(bLose.result?.outcome.kind==='loss'&&bLose.state.expedition.B.currentEnemy.countryId==='foreign_england'&&bLose.state.expedition.B.highestCleared===0,'B defeat must keep the same enemy and stage');
 const bWin=x.expeditionBSettle(endless,deployed,'endless-win',[0,0,.2]);
-assert(bWin.result?.won&&bWin.state.expedition.B.highestCleared===1&&bWin.state.expedition.B.currentEnemy.countryId==='dai_viet','B victory must generate and save the next enemy');
+assert(bWin.result?.won&&bWin.state.expedition.B.highestCleared===1&&bWin.state.expedition.B.currentEnemy.countryId==='foreign_ayutthaya','B victory must generate and save the next enemy');
 assert(x.expeditionBSettle(bWin.state,deployed,'endless-win',[0,0,.1]).result===null,'B duplicate battle must not pay twice');
 const milestone=x.normalizeExpeditionState({...conquest,expedition:{...conquest.expedition,B:{...conquest.expedition.B,highestCleared:49,currentEnemy:null}}});
 const milestoneEnemy=x.expeditionBEnsureEnemy(milestone,.1),mileWin=x.expeditionBSettle(milestoneEnemy,deployed,'mile-50',[0,0,.3]);

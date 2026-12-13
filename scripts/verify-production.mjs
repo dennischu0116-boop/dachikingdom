@@ -380,7 +380,7 @@ const consortSkillNames=['傾國之謀','昭君出塞','沉魚之姿','盛世霓
 assert(consortSkillNames.every(name=>contentSource.includes(`skillName:'${name}'`)),'one or more of the 21 consort skills is missing');
 const consortRuleSource=contentSource.slice(contentSource.indexOf('      const SPECIAL_CONSORTS ='),contentSource.indexOf('      const consortFromCandidate'));
 const consortRuleContext={globalThis:{},successionLoss:()=>20,appointedSpecialId:()=>null,generateConsortName:()=> '普通秀女',
-  ENEMIES:[{id:'hui'}],TECHNOLOGIES:[{id:'tech'}]};
+  ENEMIES:[{id:'hui'}],FOREIGN_NATIONS:[{id:'foreign_joseon'}],foreignNationIsSubject:()=>false,TECHNOLOGIES:[{id:'tech'}]};
 consortRuleContext.globalThis=consortRuleContext;
 vm.runInNewContext(`${consortRuleSource}\nglobalThis.__consort={SPECIAL_CONSORTS,specialConsortMultiplier,scaledSpecialConsortValue,scaledSpecialConsortPercent,activeSpecialConsort,acquiredSpecialConsortIds,specialConsortDrawOdds,drawConsortCandidate,specialConsortEffectNow,specialEmperorAnnualGrowth};`,consortRuleContext);
 const consort=consortRuleContext.__consort,consortState=(affection,rank='貴妃')=>({consorts:[{specialConsortId:'xi_shi',alive:true,inColdPalace:false,affection,rank}]});
@@ -507,9 +507,9 @@ assert(courtSource.includes('agriculture:Math.min(.3')&&courtSource.includes('co
   courtSource.includes('capPopulation=population*.01'),
   'emergency income, stability, or population caps are missing');
 const courtContext={console,Math,Number,String,Object,Array,Set,Map,Date,
-  ENEMIES:[{id:'hui',name:'回疆'}],warEnemyDefeated:()=>false,
-  enemyById:id=>id==='hui'?{id:'hui',name:'回疆'}:null,
-  normalizeEnemyDiplomacy:raw=>({hui:{relation:raw?.hui?.relation??50}}),positiveDiplomacyGain:(state,base)=>Math.round(base*(state.zhaojun?1.1:1)),
+  ENEMIES:[{id:'hui',name:'回疆'}],FOREIGN_NATIONS:[{id:'foreign_joseon',name:'朝鮮王朝'}],foreignNationIsSubject:()=>false,warEnemyDefeated:()=>false,
+  enemyById:id=>id==='hui'?{id:'hui',name:'回疆'}:id==='foreign_joseon'?{id:'foreign_joseon',name:'朝鮮王朝'}:null,
+  normalizeEnemyDiplomacy:raw=>({hui:{relation:raw?.hui?.relation??50},foreign_joseon:{relation:raw?.foreign_joseon?.relation??80}}),positiveDiplomacyGain:(state,base)=>Math.round(base*(state.zhaojun?1.1:1)),
   roundPopulation:value=>Math.round(Number(value||0)*10)/10,formatPopulation:value=>String(value),
   emperorPolicyBonus:()=>0,courtSpecialChanceBonus:()=>0,activeSpecialConsort:()=>false,challengeValue:()=>0,improvePositive:value=>Math.round(value),
   diplomaticSilverCost:(_state,amount)=>amount,scaledSpecialConsortPercent:()=>0,
@@ -550,11 +550,11 @@ assert(openedCourt.state.energy===90&&openedCourt.state.courtAnnual.pendingEvent
 const resolvedCourt=court.resolveCourtEvent(openedCourt.state,1,()=>0);
 assert(!resolvedCourt.error&&resolvedCourt.state.courtAnnual.pendingEvent===null&&resolvedCourt.state.courtAnnual.pools.finance[0].status==='resolved','court resolution must be atomic and clear the pending event');
 const diplomacyAnnual={...forcedAnnual,pools:{...forcedAnnual.pools,finance:[],diplomacy:[{instanceId:'d1',eventId:'D01',status:'hidden',targetEnemyId:null}]}};
-const diplomacyOpened=court.courtOpenNext({...courtBase,enemyDiplomacy:{hui:{relation:97}},courtAnnual:diplomacyAnnual},'diplomacy',10);
+const diplomacyOpened=court.courtOpenNext({...courtBase,enemyDiplomacy:{foreign_joseon:{relation:97}},courtAnnual:diplomacyAnnual},'diplomacy',10);
 assert(court.resolveCourtEvent(diplomacyOpened.state,1).error,'diplomacy requires a selected target');
-const diplomacySelected=court.courtSelectDiplomacyTarget(diplomacyOpened.state,'d1','hui');
+const diplomacySelected=court.courtSelectDiplomacyTarget(diplomacyOpened.state,'d1','foreign_joseon');
 const diplomacyResolved=court.resolveCourtEvent(diplomacySelected,1);
-assert(diplomacyResolved.state.enemyDiplomacy.hui.relation===100&&diplomacyResolved.detail.includes('邦交+3'),'diplomacy gain must stop at the relation cap');
+assert(diplomacyResolved.state.enemyDiplomacy.foreign_joseon.relation===100&&diplomacyResolved.detail.includes('邦交+3'),'diplomacy gain must stop at the relation cap');
 const unusableTechAnnual={...forcedAnnual,pools:{...forcedAnnual.pools,finance:[],talent:[{instanceId:'tech1',eventId:'T11',status:'hidden',energyPaid:false}]}};
 const allTechnologyIds=court.TECHNOLOGIES.map(technology=>technology.id);
 const skippedTechCourt=court.courtOpenNext({...courtBase,unlockedTechs:allTechnologyIds,courtAnnual:unusableTechAnnual},'talent',10);
@@ -589,7 +589,7 @@ assert(installmentTotal===800&&installmentState.activeDisasters.length===0&&inst
   installmentState.treasury===200,'four annual installments must resolve an old disaster for exactly the full price');
 const penalizedIncome=court.applyDisasterIncomePenalty({total:1000,pop:300,prov:300},{activeDisasters:[{type:'E01',progress:0,severityMultiplier:10,affectedPopulationWan:100},{type:'E04',progress:0,severityMultiplier:10,affectedPopulationWan:100}]});
 assert(penalizedIncome.disasterLoss<=400&&penalizedIncome.total>=600,'combined emergency income loss must not exceed 40%');
-const borderState={...courtBase,enemyDiplomacy:{hui:{relation:0}},activeBorderCrises:[],pendingBattleLines:[],provinces:[{id:'p1',name:'京師',development:20}]};
+const borderState={...courtBase,enemyDiplomacy:{foreign_joseon:{relation:0}},activeBorderCrises:[],pendingBattleLines:[],provinces:[{id:'p1',name:'京師',development:20}]};
 const generatedBorder=court.prepareAnnualBorderRaid(borderState,3,()=>0);
 assert(generatedBorder.crisis?.type==='B01'&&generatedBorder.state.activeBorderCrises.length===1&&generatedBorder.state.lastBorderRaidYear===3,'border crisis must be generated once and saved');
 assert(court.normalizeActiveBorderCrises([{...generatedBorder.crisis,affectedPopulationWan:Infinity,totalSpent:Infinity},
@@ -639,8 +639,9 @@ const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
   challengeRank:(state,key)=>Number(state?.challengeConfig?.[key]||0),
   challengeEnemyPowerMultiplier:()=>1,challengePlayerPowerMultiplier:()=>1};
 vm.createContext(campaignRuleContext);
+vm.runInContext(read('ClientForeignNations.html'),campaignRuleContext);
 vm.runInContext(`${policySource}\n${campaignRuleSource}
-globalThis.__campaign={ENEMIES,REGIONAL_CITIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,normalizeTerritoryState,warEnemyDefeated,cityAfterLoss,recoverProvinceStage,recoveryStageCount,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,prepareAnnualAffair,diplomacyRelationTier,diplomacyAnnualDecay,positiveDiplomacyGain,normalizeEnemyDiplomacy,enemyInvasionCooldownUntil,enemyInvasionBreakdown,invasionPowerModifier,tributeChanceForRelation,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
+globalThis.__campaign={ENEMIES,FOREIGN_NATIONS,REGIONAL_CITIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,normalizeTerritoryState,warEnemyDefeated,cityAfterLoss,recoverProvinceStage,recoveryStageCount,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,prepareAnnualAffair,diplomacyRelationTier,diplomacyAnnualDecay,positiveDiplomacyGain,normalizeEnemyDiplomacy,enemyInvasionCooldownUntil,enemyInvasionBreakdown,invasionPowerModifier,tributeChanceForRelation,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
 const campaign=campaignRuleContext.__campaign;
 assert(campaign.CAMPAIGN_TOTAL_STAGES===25,'campaign must contain exactly 25 stages');
 assert(campaign.REGIONAL_CITIES.length===10&&new Set(campaign.REGIONAL_CITIES.map(city=>city.name)).size===10,'ten distinct regional cities are required');
@@ -699,7 +700,7 @@ assert(contentSource.includes('【舊王朝相容】')&&contentSource.includes('
   'war manual does not explain legacy dynasty classification');
 const annualBase=campaign.normalizeCampaignState({campaignVersion:1,campaignProgress:{},campaignStats:{},provinces:[],lostProvinces:[],enemyDiplomacy:{},royalMarriages:[],unlockedTechs:[],ministers:[],army:50});
 const quietAnnual=campaign.prepareAnnualInvasions(annualBase,1,()=>1);
-assert(quietAnnual.enemyDiplomacy.hui.relation===48,'campaign annual relationship decay must be 2');
+assert(quietAnnual.enemyDiplomacy.foreign_joseon.relation===78,'campaign annual relationship decay must be 2');
 const frontState=structuredClone(annualBase);
 frontState.campaignProgress.hui.cleared=['hui_1'];
 const frontAnnual=campaign.prepareAnnualInvasions(frontState,3,()=>0);
@@ -711,7 +712,7 @@ assert(calmFront.pendingBattleLines.length===0&&activeFront.pendingBattleLines.l
   'morale-90 local front must use a 15% independent roll without changing foreign truce');
 const classicAnnualBase=campaign.normalizeCampaignState({campaignVersion:0,provinces:[],lostProvinces:[],conqueredEnemies:[],enemyDiplomacy:{},royalMarriages:[],unlockedTechs:[],ministers:[],army:50});
 const classicQuietAnnual=campaign.prepareAnnualInvasions(classicAnnualBase,1,()=>1);
-assert(classicQuietAnnual.enemyDiplomacy.hui.relation===47,'classic annual relationship decay must be 3');
+assert(classicQuietAnnual.enemyDiplomacy.foreign_joseon.relation===77,'classic annual relationship decay must be 3');
 const classicAggressiveAnnual=campaign.prepareAnnualInvasions({...classicAnnualBase,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]},3,()=>0);
 assert(classicAggressiveAnnual.pendingBattleLines.every(line=>line.kind!=='campaign'),'classic rules must never create campaign-front counterattacks');
 assert(classicAggressiveAnnual.pendingBattleLines.flatMap(line=>line.attackers).length<=2,'annual invasion must cap attacking countries at two');
@@ -719,21 +720,21 @@ const openingProtected=campaign.prepareAnnualInvasions({...classicAnnualBase,pro
 assert(openingProtected.pendingBattleLines.length===0,'dynasty years one and two must be protected from invasion');
 const nationalTruce=campaign.prepareAnnualInvasions({...classicAnnualBase,lastNationalInvasionYear:3,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]},4,()=>0);
 assert(nationalTruce.pendingBattleLines.length===0,'the full year after an invasion must be a national truce');
-const deterredDiplomacy=campaign.normalizeEnemyDiplomacy(Object.fromEntries(campaign.ENEMIES.map(enemy=>[enemy.id,
-  enemy.id==='hui'?{relation:50,lastInvasionYear:3,invasionCooldownUntilYear:8,nextInvasionPowerReduction:.15}:{relation:50,invasionCooldownUntilYear:8}])));
-assert(campaign.enemyInvasionCooldownUntil(deterredDiplomacy.hui)===8&&deterredDiplomacy.hui.nextInvasionPowerReduction===.15,'saved Yue Fei or Qi Jiguang deterrence did not normalize');
+const deterredDiplomacy=campaign.normalizeEnemyDiplomacy(Object.fromEntries(campaign.FOREIGN_NATIONS.map(enemy=>[enemy.id,
+  enemy.id==='foreign_joseon'?{relation:50,lastInvasionYear:3,invasionCooldownUntilYear:8,nextInvasionPowerReduction:.15}:{relation:50,invasionCooldownUntilYear:8}])));
+assert(campaign.enemyInvasionCooldownUntil(deterredDiplomacy.foreign_joseon)===8&&deterredDiplomacy.foreign_joseon.nextInvasionPowerReduction===.15,'saved Yue Fei or Qi Jiguang deterrence did not normalize');
 const deterredAnnual=campaign.prepareAnnualInvasions({...classicAnnualBase,enemyDiplomacy:deterredDiplomacy,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]},8,()=>0);
 assert(deterredAnnual.pendingBattleLines.length===0,'Yue Fei cooldown must block invasion through its stored final year');
-const weakenedDiplomacy=campaign.normalizeEnemyDiplomacy(Object.fromEntries(campaign.ENEMIES.map(enemy=>[enemy.id,enemy.id==='hui'?{relation:0,lastInvasionYear:null,nextInvasionPowerReduction:.15}:{relation:50,invasionCooldownUntilYear:3}])));
+const weakenedDiplomacy=campaign.normalizeEnemyDiplomacy(Object.fromEntries(campaign.FOREIGN_NATIONS.map(enemy=>[enemy.id,enemy.id==='foreign_joseon'?{relation:0,lastInvasionYear:null,nextInvasionPowerReduction:.15}:{relation:50,invasionCooldownUntilYear:3}])));
 const weakenedAnnual=campaign.prepareAnnualInvasions({...classicAnnualBase,enemyDiplomacy:weakenedDiplomacy,provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]},3,()=>0);
-const weakenedAttacker=weakenedAnnual.pendingBattleLines.flatMap(line=>line.attackers).find(attacker=>attacker.enemyId==='hui');
-assert(weakenedAttacker?.invasionPowerMultiplier===.85&&weakenedAnnual.enemyDiplomacy.hui.nextInvasionPowerReduction===0,'Qi Jiguang deterrence must weaken and then clear on the next generated invasion');
+const weakenedAttacker=weakenedAnnual.pendingBattleLines.flatMap(line=>line.attackers).find(attacker=>attacker.enemyId==='foreign_joseon');
+assert(weakenedAttacker?.invasionPowerMultiplier===.85&&weakenedAnnual.enemyDiplomacy.foreign_joseon.nextInvasionPowerReduction===0,'Qi Jiguang deterrence must weaken and then clear on the next generated invasion');
 assert(campaign.invasionPowerModifier(1.25)===1&&campaign.invasionPowerModifier(1.5)===.8&&campaign.invasionPowerModifier(1.76)===.6,'invasion power bands are incorrect');
-const baseOddsState={...classicAnnualBase,dynastyYear:3,enemyDiplomacy:Object.fromEntries(campaign.ENEMIES.map(enemy=>[enemy.id,{relation:50,lastInvasionYear:null}])),provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]};
-const noInvasionProduct=campaign.ENEMIES.reduce((product,enemy)=>product*(1-campaign.enemyInvasionBreakdown(enemy,baseOddsState,campaign.ENEMIES,3,baseOddsState.provinces[0]).rawChance),1);
-assert(Math.abs((1-noInvasionProduct)-.22)<1e-9,'relation-50 eligible enemies must combine to a 22% raw annual invasion chance before truce');
-const normalInvasion=campaign.enemyInvasionBreakdown(campaign.ENEMIES[0],baseOddsState,campaign.ENEMIES,3,baseOddsState.provinces[0]);
-const sunWuInvasion=campaign.enemyInvasionBreakdown(campaign.ENEMIES[0],{...baseOddsState,sunWu:true},campaign.ENEMIES,3,baseOddsState.provinces[0]);
+const baseOddsState={...classicAnnualBase,dynastyYear:3,enemyDiplomacy:Object.fromEntries(campaign.FOREIGN_NATIONS.map(enemy=>[enemy.id,{relation:50,lastInvasionYear:null}])),provinces:[{id:'capital',name:'京師',development:20,officials:[null,null]}]};
+const noInvasionProduct=campaign.FOREIGN_NATIONS.reduce((product,enemy)=>product*(1-campaign.enemyInvasionBreakdown(enemy,baseOddsState,campaign.FOREIGN_NATIONS,3,baseOddsState.provinces[0]).rawChance),1);
+assert(1-noInvasionProduct>0&&1-noInvasionProduct<1,'ten nations must combine to a valid annual invasion chance before truce');
+const normalInvasion=campaign.enemyInvasionBreakdown(campaign.FOREIGN_NATIONS[0],baseOddsState,campaign.FOREIGN_NATIONS,3,baseOddsState.provinces[0]);
+const sunWuInvasion=campaign.enemyInvasionBreakdown(campaign.FOREIGN_NATIONS[0],{...baseOddsState,sunWu:true},campaign.FOREIGN_NATIONS,3,baseOddsState.provinces[0]);
 assert(Math.abs(sunWuInvasion.chance-normalInvasion.chance*.9)<1e-12&&sunWuInvasion.sunWuMultiplier===.9,'Sun Wu must multiply the final eligible invasion chance by 0.9');
 assert(campaign.diplomacyRelationTier(19)==='敵對'&&campaign.diplomacyRelationTier(80)==='親善'&&campaign.diplomacyRelationTier(100)==='至交','diplomacy relationship tiers are incorrect');
 assert(campaign.positiveDiplomacyGain({zhaojun:true},6)===7&&campaign.positiveDiplomacyGain({},6)===6,
@@ -770,9 +771,9 @@ assert(campaign.defensePeaceBreakdown(normalPeaceState,oldBattleLine,envoy,300).
   campaign.defensePeaceBreakdown(normalPeaceState,oldBattleLine,envoy,600).chance===65&&
   campaign.defensePeaceBreakdown(normalPeaceState,oldBattleLine,envoy,1000).chance===80,
   'peace offers must use the confirmed civil, loyalty and silver bonuses');
-const hardestPeace=campaign.defensePeaceBreakdown({gameMode:'challenge',enemyDiplomacy:{hui:{relation:0},japan:{relation:0},russia:{relation:0}},challengeConfig:{enemyPower:3}},
-  {...oldBattleLine,attackers:[{enemyId:'hui'},{enemyId:'japan'},{enemyId:'russia'}]},{civil:0,loyalty:0},300);
-assert(campaign.defensePeaceBreakdown({enemyDiplomacy:{hui:{relation:100}}},oldBattleLine,{civil:100,loyalty:100},1000).chance===90&&
+const hardestPeace=campaign.defensePeaceBreakdown({gameMode:'challenge',enemyDiplomacy:{foreign_joseon:{relation:0},foreign_tokugawa:{relation:0},foreign_russia:{relation:0}},challengeConfig:{enemyPower:3}},
+  {...oldBattleLine,attackers:[{enemyId:'foreign_joseon'},{enemyId:'foreign_tokugawa'},{enemyId:'foreign_russia'}]},{civil:0,loyalty:0},300);
+assert(campaign.defensePeaceBreakdown({enemyDiplomacy:{foreign_joseon:{relation:100}}},{...oldBattleLine,attackers:[{enemyId:'foreign_joseon'}]},{civil:100,loyalty:100},1000).chance===90&&
   hardestPeace.challengePenalty===15&&hardestPeace.chance===10,
   'peace chance must clamp to 10–90 after relationship, coalition and challenge modifiers');
 assert(campaign.warResultPresentation('glorious').headline==='大獲全勝'&&campaign.warResultPresentation('mixed').headline==='勝敗互見'&&

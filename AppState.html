@@ -16,7 +16,8 @@
         },[gameState.gameId,gameState.ministers,gameState.consorts,gameState.retiredMinisters,gameState.deceasedConsorts,gameState.historicalConsorts,gameState.childrenList,gameState.royalFamily,gameState.pendingRecruitDraw,gameState.pendingAnnualDraft]);
         const [currentView, setCurrentView] = useState('THRONE');
         const [expeditionViewMode,setExpeditionViewMode]=useState('home');
-        const [expeditionCountryId,setExpeditionCountryId]=useState('dai_viet');
+        const [diplomacyFilter,setDiplomacyFilter]=useState('all');
+        const [expeditionCountryId,setExpeditionCountryId]=useState('foreign_joseon');
         const [expeditionDeployment,setExpeditionDeployment]=useState(expeditionEmptyDeployment);
         const expeditionSettlementRef=useRef(false);
         const [expeditionRanks,setExpeditionRanks]=useState([]);
@@ -2695,8 +2696,7 @@
         const eligiblePrincesses = () => (gameState.royalFamily||[]).filter(person=>person.gender==='female'&&person.alive!==false&&!person.expelled&&Number(person.age)>=16&&!princessMarriageOf(person.id));
         const giveDiplomaticGift = (enemyId,gift) => {
             const enemy=enemyById(enemyId),current=normalizeEnemyDiplomacy(gameState.enemyDiplomacy)[enemyId];
-            if(!enemy||!gift)return;
-            if((gameState.conqueredEnemies||[]).some(index=>Number(index)===ENEMIES.findIndex(item=>item.id===enemyId))){showMessage(`${enemy.name}已被征服，不再進行邦交`,'error');return;}
+            if(!foreignNationById(enemyId)||!current||!gift)return;
             if(Number(current.lastGiftYear)===Number(gameState.dynastyYear)){showMessage(`本年度已向${enemy.name}贈禮`,'error');return;}
             const silverCost=diplomaticSilverCost(gameState,gift.silver);
             if(gameState.treasury<silverCost){showMessage(`國庫不足，需要${silverCost}兩`,'error');return;}
@@ -2707,8 +2707,7 @@
         };
         const marryPrincessToEnemy = (princessId,enemyId) => {
             const princess=(gameState.royalFamily||[]).find(p=>String(p.id)===String(princessId)),enemy=enemyById(enemyId);
-            if(enemy&&(gameState.conqueredEnemies||[]).some(index=>Number(index)===ENEMIES.findIndex(item=>item.id===enemyId))){showMessage(`${enemy.name}已被征服，不能再安排和親`,'error');return;}
-            if(!princess||princess.gender!=='female'||princess.alive===false||princess.expelled||Number(princess.age)<16||princessMarriageOf(princess.id)||!enemy){showMessage('公主不符合和親資格','error');return;}
+            if(!princess||princess.gender!=='female'||princess.alive===false||princess.expelled||Number(princess.age)<16||princessMarriageOf(princess.id)||!foreignNationById(enemyId)){showMessage('公主不符合和親資格','error');return;}
             setGameState(prev=>{
                 const minister=prev.ministers.find(m=>
                     (m.royalId!=null&&String(m.royalId)===String(princess.id))||
@@ -2725,7 +2724,7 @@
                         spouseName:enemy.name,marriedAtDynastyYear:prev.dynastyYear,status:'active',protectionSuspended:false}]
                 });
             });
-            addLog(`【和親】成年公主${princess.name}奉旨嫁往${enemy.name}，${EXPEDITION_COUNTRIES.some(country=>country.id===enemyId)?'婚姻有效期間減緩邦交衰退。':'婚姻有效期間降低其入侵意願。'}`);setMarriageDialog(null);
+            addLog(`【和親】成年公主${princess.name}奉旨嫁往${enemy.name}，婚姻有效期間降低其入侵意願並減緩邦交衰退。`);setMarriageDialog(null);
         };
         const marryPrincessToMinister = (princessId,ministerId) => {
             const princess=(gameState.royalFamily||[]).find(p=>String(p.id)===String(princessId)),minister=gameState.ministers.find(m=>String(m.id)===String(ministerId));
@@ -2741,7 +2740,7 @@
         };
         const renegotiateMarriage = enemyId => {
             const marriage=(gameState.royalMarriages||[]).find(m=>m.kind==='foreign'&&m.enemyId===enemyId&&m.status==='suspended');
-            if((gameState.conqueredEnemies||[]).some(index=>Number(index)===ENEMIES.findIndex(item=>item.id===enemyId))){showMessage('該國已被征服，不再進行議和','error');return;}
+            if(!foreignNationById(enemyId)){showMessage('外交目標無效','error');return;}
             const relation=normalizeEnemyDiplomacy(gameState.enemyDiplomacy)[enemyId]?.relation||0;
             const silverCost=diplomaticSilverCost(gameState,500);
             if(!marriage||Number(gameState.dynastyYear)<Number(marriage.breachedAtDynastyYear||0)+2||relation<60||gameState.treasury<silverCost||
