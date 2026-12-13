@@ -15,9 +15,13 @@
                 cSelected?.kind==='rest'?[{label:'休整營地（糧-5、士氣+25）',effect:{food:-5,morale:25}}]:cEvent?.options||[];
             const beginMode=mode=>{
                 if(!state.unlocked||!EXPEDITION_MODE_READY[mode])return;
-                const prepared=expeditionPrepareDeployment(gameState,mode);
-                setExpeditionDeployment(prepared.deployment);setExpeditionViewMode(mode);
-                if(mode==='B')setGameState(previous=>expeditionBEnsureEnemy(previous,Math.random()));
+                const nextState=mode==='B'?expeditionBEnsureEnemy(gameState,Math.random()):gameState;
+                const prepared=expeditionPrepareDeployment(nextState,mode);
+                const deployment={...prepared.deployment};
+                if((mode==='A'||mode==='B')&&!deployment.troops)
+                    deployment.troops=expeditionRecommendedTroops(nextState,mode,expeditionCountryId,deployment).troops;
+                setExpeditionDeployment(deployment);setExpeditionViewMode(mode);
+                if(mode==='B')setGameState(nextState);
                 if(mode==='C')setExpeditionCSelectedNodeId(null);
                 if(prepared.notices.length)showMessage(prepared.notices.join(' '),'error');
             };
@@ -151,6 +155,15 @@
             const localIds=new Set((gameState.provinces||[]).flatMap(province=>province.officials||[]).filter(Boolean).map(String));
             const occupiedIds=new Set((gameState.pendingBattleLines||[]).flatMap(line=>['commanderId','viceId','strategistId'].map(role=>line[role])).filter(Boolean).map(String));
             const eligible=(gameState.ministers||[]).filter(person=>person.alive!==false&&!person.dead&&!localIds.has(String(person.id))&&!occupiedIds.has(String(person.id)));
+            const deploymentRoles=<div className="mt-3 grid gap-3 sm:grid-cols-3">{[['commanderId','主將'],['viceId','副將'],['strategistId','軍師']].map(([key,label])=><label key={key} className="text-sm font-bold">{label}<select value={expeditionDeployment[key]??''} onChange={event=>setExpeditionDeployment(previous=>{
+                const selected=event.target.value||null;
+                const next={...previous,[key]:selected};
+                if(selected)for(const other of ['commanderId','viceId','strategistId'])if(other!==key&&String(next[other])===String(selected))next[other]=null;
+                return next;
+            })} className="mt-1 w-full rounded border p-2"><option value="">無</option>{eligible.filter(person=>String(person.id)===String(expeditionDeployment[key])||
+                ['commanderId','viceId','strategistId'].every(other=>other===key||String(expeditionDeployment[other])!==String(person.id)))
+                .map(person=><option key={person.id} value={person.id}>{person.name}・文{person.civil}／武{person.military}</option>)}</select></label>)}</div>;
+            const troopInput=mode=><div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-sm font-bold">投入兵力（千）<input type="number" min="0" max={gameState.army} value={expeditionDeployment.troops} onChange={event=>setExpeditionDeployment(previous=>({...previous,troops:Math.max(0,Math.floor(Number(event.target.value)||0))}))} className="mt-1 w-full rounded border p-2"/></label><div className="rounded bg-stone-100 p-2 text-sm"><p>國內可用軍力 {gameState.army} 千。戰後只扣實際損兵；勝率最高 95%，達上限後增兵仍會增加可能傷亡。</p><div className="mt-2 flex flex-wrap gap-2"><button type="button" onClick={()=>setExpeditionDeployment(previous=>({...previous,troops:expeditionRecommendedTroops(gameState,mode,expeditionCountryId,previous).troops}))} className="rounded border border-amber-700 bg-amber-50 px-3 py-1 font-bold text-amber-950">建議兵力</button><button type="button" onClick={()=>setExpeditionDeployment(previous=>({...previous,troops:Math.max(0,Number(gameState.army)||0)}))} className="rounded border border-stone-500 bg-white px-3 py-1">投入全部</button></div></div></div>;
             return <div className="h-full overflow-y-auto bg-stone-100"><ResourceBar/><div className="mx-auto max-w-5xl p-3 sm:p-6">
                 <button onClick={()=>expeditionViewMode==='home'?setCurrentView('THRONE'):setExpeditionViewMode('home')} className="screen-page-return mb-4 font-bold">← {expeditionViewMode==='home'?'返回朝堂':'返回遠征司'}</button>
                 <h2 className="text-center font-serif text-2xl font-bold text-red-950">兵部・遠征司{expeditionViewMode==='A'?'・域外征服':''}</h2>
@@ -165,8 +178,8 @@
                     <section className="mt-4 rounded-xl border border-amber-300 bg-white p-4"><h3 className="font-serif text-xl font-bold text-red-950">{country.name}{quote?`・第 ${quote.stage.number} 關`:'・已征服'}</h3>
                         <p className="mt-2 text-sm">國家特色：{country.traitEffect}。首領：{country.general}・{country.generalEffect}。</p>
                         {quote?<><p className="mt-2 text-sm">敵軍基礎戰力 {quote.stage.basePower}・有效戰力 {Math.round(quote.enemyPower)}{quote.stage.isBoss?`・${quote.stage.general}`:''}</p>
-                            <div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-sm font-bold">投入兵力（千）<input type="number" min="0" max={gameState.army} value={expeditionDeployment.troops} onChange={event=>setExpeditionDeployment(previous=>({...previous,troops:Math.max(0,Math.floor(Number(event.target.value)||0))}))} className="mt-1 w-full rounded border p-2"/></label><p className="rounded bg-stone-100 p-2 text-sm">國內可用軍力 {gameState.army}千。戰後只扣實際損兵，其餘返回。</p></div>
-                            <div className="mt-3 grid gap-3 sm:grid-cols-3">{[['commanderId','主將'],['viceId','副將'],['strategistId','軍師']].map(([key,label])=><label key={key} className="text-sm font-bold">{label}<select value={expeditionDeployment[key]??''} onChange={event=>setExpeditionDeployment(previous=>({...previous,[key]:event.target.value||null}))} className="mt-1 w-full rounded border p-2"><option value="">無</option>{eligible.map(person=><option key={person.id} value={person.id}>{person.name}・文{person.civil}／武{person.military}</option>)}</select></label>)}</div>
+                            {troopInput('A')}
+                            {deploymentRoles}
                             {(quote.notices.length>0||(gameState.pendingBattleLines||[]).length>0)&&<p className="mt-3 rounded border border-red-300 bg-red-50 p-2 text-sm text-red-900">{quote.notices.join(' ')}{(gameState.pendingBattleLines||[]).length>0?'請先完成兵部待處理戰線。':''}</p>}
                             <div className="mt-4 grid grid-cols-2 gap-2 rounded bg-amber-50 p-3 text-sm sm:grid-cols-4"><div>銀兩支出<b className="block">{quote.cost}兩</b></div><div>體力支出<b className="block">{quote.energy}點</b></div><div>我軍戰力<b className="block">{quote.ourPower}</b></div><div>預估勝率<b className="block">{quote.winRate}%</b></div></div>
                             <p className="mt-2 text-xs text-stone-600">勝利：銀 {EXPEDITION_BALANCE.A[quote.stage.kind].rewardSilver} 兩、戰功 {EXPEDITION_BALANCE.A[quote.stage.kind].merit}{quote.stage.isBoss?'，另有首次征服獎勵':''}。現有技能、科技、國策與難度已計入。</p>
@@ -177,8 +190,8 @@
                     <h3 className="font-serif text-xl font-bold text-red-950">無盡遠征・第 {state.B.highestCleared+1} 關</h3>
                     <p className="mt-2 text-sm">最高已通過 {state.B.highestCleared} 關・距下一個 50 關里程碑 {50-state.B.highestCleared%50} 關。戰敗或平局可重試，敵軍不會重新抽取。</p>
                     {bQuote?<><p className="mt-3 rounded bg-amber-50 p-3 text-sm">{bQuote.country.name}・{bQuote.enemy.kind==='boss'?'首領':bQuote.enemy.kind==='elite'?'精英':'普通'}關・基礎戰力 {bQuote.enemy.basePower.toLocaleString()}・有效戰力 {Math.round(bQuote.enemyPower).toLocaleString()}<br/>{bQuote.country.traitEffect}{bQuote.enemy.kind==='boss'?`；${bQuote.country.general}：${bQuote.country.generalEffect}`:''}</p>
-                        <div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-sm font-bold">投入兵力（千）<input type="number" min="0" max={gameState.army} value={expeditionDeployment.troops} onChange={event=>setExpeditionDeployment(previous=>({...previous,troops:Math.max(0,Math.floor(Number(event.target.value)||0))}))} className="mt-1 w-full rounded border p-2"/></label><p className="rounded bg-stone-100 p-2 text-sm">國內可用軍力 {gameState.army}千。每場獨立結算，只扣實際損兵。</p></div>
-                        <div className="mt-3 grid gap-3 sm:grid-cols-3">{[['commanderId','主將'],['viceId','副將'],['strategistId','軍師']].map(([key,label])=><label key={key} className="text-sm font-bold">{label}<select value={expeditionDeployment[key]??''} onChange={event=>setExpeditionDeployment(previous=>({...previous,[key]:event.target.value||null}))} className="mt-1 w-full rounded border p-2"><option value="">無</option>{eligible.map(person=><option key={person.id} value={person.id}>{person.name}・文{person.civil}／武{person.military}</option>)}</select></label>)}</div>
+                        {troopInput('B')}
+                        {deploymentRoles}
                         {(bQuote.notices.length>0||(gameState.pendingBattleLines||[]).length>0)&&<p className="mt-3 rounded border border-red-300 bg-red-50 p-2 text-sm text-red-900">{bQuote.notices.join(' ')}{(gameState.pendingBattleLines||[]).length>0?'請先完成兵部待處理戰線。':''}</p>}
                         <div className="mt-4 grid grid-cols-2 gap-2 rounded bg-amber-50 p-3 text-sm sm:grid-cols-4"><div>銀兩支出<b className="block">{bQuote.cost}兩</b></div><div>體力支出<b className="block">{bQuote.energy}點</b></div><div>我軍戰力<b className="block">{bQuote.ourPower.toLocaleString()}</b></div><div>預估勝率<b className="block">{bQuote.winRate}%</b></div></div>
                         <p className="mt-2 text-xs text-stone-600">勝利：銀 {EXPEDITION_BALANCE.B[bQuote.enemy.kind].rewardSilver} 兩、基礎戰功 {EXPEDITION_BALANCE.B[bQuote.enemy.kind].merit}；每 50 關另有固定里程碑獎勵。</p>
@@ -195,7 +208,7 @@
                         {state.C.lastResult&&<p className="mt-2 rounded bg-stone-100 p-2 text-sm">上次戰役：{state.C.lastResult.status}・戰功 {state.C.lastResult.merit}・返還兵力 {state.C.lastResult.returnedTroops} 千。</p>}
                         <div className="mt-4 grid gap-2 sm:grid-cols-3">{[['small','小型'],['medium','中型'],['large','大型']].map(([size,label])=><button key={size} onClick={()=>{setExpeditionCSize(size);setExpeditionCWarChest(previous=>Math.max(previous,EXPEDITION_BALANCE.C[size].minSilver));}} className={`rounded border-2 p-3 text-left ${expeditionCSize===size?'border-red-900 bg-red-50':'border-amber-300'}`}><b className="block">{label}戰役</b><span className="text-sm">{EXPEDITION_BALANCE.C[size].nodes}節點・最低{EXPEDITION_BALANCE.C[size].minSilver}兩・最多{EXPEDITION_BALANCE.C[size].maxMarches}次行軍</span></button>)}</div>
                         <div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-sm font-bold">投入兵力（千）<input type="number" min="0" max={gameState.army} value={expeditionDeployment.troops} onChange={event=>setExpeditionDeployment(previous=>({...previous,troops:Math.max(0,Math.floor(Number(event.target.value)||0))}))} className="mt-1 w-full rounded border p-2"/></label><label className="text-sm font-bold">預留軍費（兩）<input type="number" min={EXPEDITION_BALANCE.C[expeditionCSize].minSilver} max={gameState.treasury} value={expeditionCWarChest} onChange={event=>setExpeditionCWarChest(Math.max(0,Math.floor(Number(event.target.value)||0)))} className="mt-1 w-full rounded border p-2"/></label></div>
-                        <div className="mt-3 grid gap-3 sm:grid-cols-3">{[['commanderId','主將'],['viceId','副將'],['strategistId','軍師']].map(([key,label])=><label key={key} className="text-sm font-bold">{label}<select value={expeditionDeployment[key]??''} onChange={event=>setExpeditionDeployment(previous=>({...previous,[key]:event.target.value||null}))} className="mt-1 w-full rounded border p-2"><option value="">無</option>{eligible.map(person=><option key={person.id} value={person.id}>{person.name}・文{person.civil}／武{person.military}</option>)}</select></label>)}</div>
+                        {deploymentRoles}
                         <p className="mt-3 text-xs text-stone-600">軍費及兵力出征時先預留，戰役結束後返還剩餘部分；將領在戰役中固定。初始軍糧 100、士氣 80。</p>
                         <button onClick={startC} disabled={expeditionCAnnualUsed(gameState)>=EXPEDITION_BALANCE.C.annualMarchLimit||(gameState.pendingBattleLines||[]).length>0||expeditionDeployment.troops<=0||expeditionCWarChest<EXPEDITION_BALANCE.C[expeditionCSize].minSilver||expeditionCWarChest>gameState.treasury} className="mt-4 w-full rounded bg-red-900 py-3 font-bold text-white disabled:bg-stone-300 disabled:text-stone-600">確認部署並出征</button>
                     </section>:<>

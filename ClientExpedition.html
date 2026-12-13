@@ -155,7 +155,7 @@
           const enemyPower=enemyBase*(1-targetDebuff/100)*challengeEnemyPowerMultiplier(state);
           const specialWinBonus=(commander?.specialId==='guan_yu'?5:0)+(strategist?.specialId==='zhang_liang'?5:0);
           const winRate=deployment.troops>0?Math.min(95,Math.max(0,Math.round(ourPower/(enemyPower*1.8)*100)+emperorPolicyBonus(state,'military')+specialWinBonus)):0;
-          return {country,stage,deployment,notices,commander,vice,strategist,cost,energy,ourPower,enemyPower,winRate,
+          return {country,stage,deployment,notices,commander,vice,strategist,cost,energy,ourPower,enemyPower,enemyTroops,preliminary,winRate,
               canFight:deployment.troops>0&&!(state.pendingBattleLines||[]).length&&Number(state.treasury)>=cost&&Number(state.energy)>=energy};
       };
       const expeditionASettle=(state,countryId,deployment,battleId,randomRolls)=>{
@@ -244,8 +244,34 @@
           const enemyPower=enemyBase*(1-targetDebuff/100)*challengeEnemyPowerMultiplier(state);
           const specialWinBonus=(commander?.specialId==='guan_yu'?5:0)+(strategist?.specialId==='zhang_liang'?5:0);
           const winRate=deployment.troops>0?Math.min(95,Math.max(0,Math.round(ourPower/(enemyPower*1.8)*100)+emperorPolicyBonus(state,'military')+specialWinBonus)):0;
-          return {enemy,country,deployment,notices,commander,vice,strategist,cost,energy,ourPower,enemyPower,winRate,
+          return {enemy,country,deployment,notices,commander,vice,strategist,cost,energy,ourPower,enemyPower,enemyTroops:enemyBase,preliminary,winRate,
               canFight:deployment.troops>0&&!(state.pendingBattleLines||[]).length&&Number(state.treasury)>=cost&&Number(state.energy)>=energy};
+      };
+      // 技能在兵力門檻及項羽初步勝率 50% 處可能使勝率下降；每個連續區間分別搜尋。
+      const expeditionRecommendedTroops=(state,mode,countryId,deployment)=>{
+          const available=expeditionFiniteInt(state?.army);
+          if(!available||!['A','B'].includes(mode))return {troops:0,winRate:0};
+          const quoteFor=troops=>mode==='A'?expeditionAQuote(state,countryId,{...deployment,troops}):expeditionBQuote(state,{...deployment,troops});
+          const first=quoteFor(1);
+          if(!first)return {troops:0,winRate:0};
+          const boundaries=[1,available+1];
+          const enemyThreshold=Math.ceil(Number(first.enemyTroops)||0);
+          if(enemyThreshold>1&&enemyThreshold<=available)boundaries.push(enemyThreshold);
+          if(first.preliminary<50&&quoteFor(available).preliminary>=50){
+              let low=1,high=available;
+              while(low<high){const middle=Math.floor((low+high)/2);if(quoteFor(middle).preliminary>=50)high=middle;else low=middle+1;}
+              boundaries.push(low);
+          }
+          boundaries.sort((a,b)=>a-b);
+          let best={troops:1,winRate:-1};
+          for(let index=0;index<boundaries.length-1;index++){
+              let low=boundaries[index],high=boundaries[index+1]-1;
+              if(low>high)continue;
+              const winRate=quoteFor(high).winRate;
+              while(low<high){const middle=Math.floor((low+high)/2);if(quoteFor(middle).winRate>=winRate)high=middle;else low=middle+1;}
+              if(winRate>best.winRate||winRate===best.winRate&&low<best.troops)best={troops:low,winRate};
+          }
+          return best;
       };
       const expeditionBSettle=(state,deployment,battleId,rolls)=>{
           const normalized=normalizeExpeditionState(state),expedition=normalized.expedition;

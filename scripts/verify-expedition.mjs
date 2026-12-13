@@ -9,11 +9,14 @@ const assert=(condition,message)=>{if(!condition)throw new Error(message);};
 const context={hasConqueredAllEnemies:state=>state.originalRegionsComplete===true,
     nationalBattleCost:(state,value)=>value,applyChallengeEnergyCost:value=>value,armyBasePowerMultiplier:()=>1,
     challengePlayerPowerMultiplier:()=>1,challengeEnemyPowerMultiplier:()=>1,emperorPolicyBonus:()=>0,
-    battlePlayerSpecialPowerBonus:()=>0,battleEnemyPowerReduction:()=>0,battleLossMultiplier:()=>1,
+    battlePlayerSpecialPowerBonus:(state,commander,strategist,troops,enemy)=>
+        (commander?.specialId==='han_xin'&&troops>=enemy?troops>=enemy*2?15:10:0),
+    battleEnemyPowerReduction:(mode,commander,vice,strategist,troops,enemy)=>
+        strategist?.specialId==='zhou_yu'&&troops<enemy?15:0,battleLossMultiplier:()=>1,
     battleOutcome:(rate,random)=>random()<rate/100?{key:'win',label:'勝利',kind:'win',casualty:.1}:{key:'defeat',label:'戰敗',kind:'loss',casualty:.4},
     nationalWarMorale:(state,value)=>value};
 vm.createContext(context);
-vm.runInContext(`${read('ClientExpedition.html')}\n${read('ClientExpeditionC.html')}\nglobalThis.expeditionTest={createExpeditionState,normalizeExpeditionState,expeditionHasUnsupportedVersion,expeditionPrepareDeployment,expeditionRememberSuccessfulDeployment,expeditionAStage,expeditionAQuote,expeditionASettle,expeditionSubjectTribute,expeditionBStageType,expeditionBBasePower,expeditionBEnsureEnemy,expeditionBQuote,expeditionBSettle,expeditionCGenerateMap,expeditionCStart,expeditionCAvailableNodes,expeditionCQuote,expeditionCBattle,expeditionCResolveNode,expeditionCFinish,expeditionCCanMarch,expeditionCAnnualUsed,EXPEDITION_C_EVENTS,EXPEDITION_MODE_READY,EXPEDITION_COUNTRIES};`,context);
+vm.runInContext(`${read('ClientExpedition.html')}\n${read('ClientExpeditionC.html')}\nglobalThis.expeditionTest={createExpeditionState,normalizeExpeditionState,expeditionHasUnsupportedVersion,expeditionPrepareDeployment,expeditionRememberSuccessfulDeployment,expeditionAStage,expeditionAQuote,expeditionASettle,expeditionSubjectTribute,expeditionBStageType,expeditionBBasePower,expeditionBEnsureEnemy,expeditionBQuote,expeditionRecommendedTroops,expeditionBSettle,expeditionCGenerateMap,expeditionCStart,expeditionCAvailableNodes,expeditionCQuote,expeditionCBattle,expeditionCResolveNode,expeditionCFinish,expeditionCCanMarch,expeditionCAnnualUsed,EXPEDITION_C_EVENTS,EXPEDITION_MODE_READY,EXPEDITION_COUNTRIES};`,context);
 const x=context.expeditionTest;
 const oldSave={treasury:7654,army:20,stability:83,population:4321,originalRegionsComplete:false,dynastyYear:11};
 const migrated=x.normalizeExpeditionState(oldSave);
@@ -48,6 +51,18 @@ assert(x.expeditionAStage('timurid',5).basePower===3744&&x.expeditionAStage('mon
 let conquest=x.normalizeExpeditionState({...oldSave,gameWon:true,army:10000,treasury:100000,energy:100,dynastyYear:22,enemyDiplomacy:{}});
 const deployed={troops:5000,commanderId:null,viceId:null,strategistId:null};
 const quote=x.expeditionAQuote(conquest,'dai_viet',deployed);
+for(const mode of ['A','B'])for(const specialId of ['xiang_yu','han_xin','zhou_yu']){
+    const state=mode==='A'?conquest:x.expeditionBEnsureEnemy(conquest,.1);
+    const candidate={...state,army:3000,ministers:[{id:101,alive:true,military:80,specialId},{id:102,alive:true,civil:70,specialId}]};
+    const deployment={troops:0,commanderId:specialId==='zhou_yu'?null:101,viceId:null,strategistId:specialId==='zhou_yu'?102:null};
+    const actual=x.expeditionRecommendedTroops(candidate,mode,'dai_viet',deployment);
+    let brute={troops:1,winRate:-1};
+    for(let troops=1;troops<=candidate.army;troops++){
+        const quote=mode==='A'?x.expeditionAQuote(candidate,'dai_viet',{...deployment,troops}):x.expeditionBQuote(candidate,{...deployment,troops});
+        if(quote.winRate>brute.winRate)brute={troops,winRate:quote.winRate};
+    }
+    assert(actual.troops===brute.troops&&actual.winRate===brute.winRate,`${mode} ${specialId} recommendation must match complete search`);
+}
 assert(quote.cost===800&&quote.energy===20&&quote.deployment.troops===5000&&quote.winRate>0,'A quote must use actual troops and configured cost');
 assert(!x.expeditionAQuote({...conquest,pendingBattleLines:[{id:'pending'}]},'dai_viet',deployed).canFight,'mandatory defense must block expedition attack');
 assert(x.expeditionAQuote(conquest,'timurid',deployed).cost===960,'Timurid military cost must rise 20 percent');
