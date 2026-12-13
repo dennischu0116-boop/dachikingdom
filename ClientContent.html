@@ -1004,7 +1004,7 @@
           return !!latest&&latest.id===line.campaignStageId;
       });
       const initialEnemyDiplomacy = () => Object.fromEntries(ENEMIES.map(enemy=>[enemy.id,{relation:50,lastGiftYear:null,lastInvasionYear:null,lastTributeYear:null,invasionCooldownUntilYear:null,nextInvasionPowerReduction:0}]));
-      const normalizeEnemyDiplomacy = raw => Object.fromEntries(ENEMIES.map(enemy=>{
+      const normalizeEnemyDiplomacy = raw => Object.fromEntries([...ENEMIES,...(typeof EXPEDITION_COUNTRIES==='undefined'?[]:EXPEDITION_COUNTRIES.filter(country=>raw&&raw[country.id]))].map(enemy=>{
           const saved=raw&&raw[enemy.id]||{};
           const yearOrNull=value=>value!=null&&Number.isFinite(Number(value))?Number(value):null;
           return [enemy.id,{relation:Math.max(0,Math.min(100,Number.isFinite(Number(saved.relation))?Number(saved.relation):50)),
@@ -1053,7 +1053,7 @@
           secured:{headline:'邊疆已定',badge:'勝利／談和',icon:'🕊️',panel:'from-emerald-50 to-cyan-50 border-emerald-600',accent:'text-emerald-950'}
       });
       const warResultPresentation=(key,kind='draw')=>WAR_RESULT_PRESENTATIONS[key]||WAR_RESULT_PRESENTATIONS[kind==='win'?'win':kind==='loss'?'defeat':'draw'];
-      const enemyById = id => ENEMIES.find(enemy=>enemy.id===id);
+      const enemyById = id => ENEMIES.find(enemy=>enemy.id===id)||(typeof EXPEDITION_COUNTRIES==='undefined'?null:EXPEDITION_COUNTRIES.find(country=>country.id===id));
       const dynastyEnemyGrowth = year => {
           const y=Math.max(1,Math.floor(Number(year)||1));
           return Math.min(y,20)*5+Math.max(0,Math.min(y-20,40))*3+Math.max(0,y-60);
@@ -1163,6 +1163,11 @@
               const protectedMarriage=marriages.find(m=>m.kind==='foreign'&&m.enemyId===enemy.id&&m.status==='active'&&!m.protectionSuspended);
               const decay=diplomacyAnnualDecay(sourceState,!!protectedMarriage);
               diplomacy[enemy.id]={...diplomacy[enemy.id],relation:Math.max(0,diplomacy[enemy.id].relation-decay)};
+          });
+          (typeof EXPEDITION_COUNTRIES==='undefined'?[]:EXPEDITION_COUNTRIES).forEach(country=>{
+              if(!sourceState.expedition?.A?.countries?.[country.id]?.completionClaimed||!diplomacy[country.id])return;
+              const protectedMarriage=marriages.find(item=>item.kind==='foreign'&&item.enemyId===country.id&&item.status==='active'&&!item.protectionSuspended);
+              diplomacy[country.id]={...diplomacy[country.id],relation:Math.max(0,diplomacy[country.id].relation-diplomacyAnnualDecay(sourceState,!!protectedMarriage))};
           });
           const threshold=150+targetYear*40;
           const eligible=ENEMIES.filter((enemy,index)=>enemy.strength<=threshold&&!warEnemyDefeated(campaignState,enemy,index));

@@ -536,6 +536,7 @@
                                   <span>基礎撥款: {Number(yearReport.income.base||0).toLocaleString()}兩</span>
                                   <span>人口稅收: {Number(yearReport.income.pop||0).toLocaleString()}兩</span>
                                   <span>地方上繳: {Number(yearReport.income.prov||0).toLocaleString()}兩</span>
+                                  {Number(yearReport.income.subjectTribute)>0&&<span>藩屬朝貢: {Number(yearReport.income.subjectTribute).toLocaleString()}兩</span>}
                                   <span>戶部加成: {Number(yearReport.income.ministry||0).toLocaleString()}兩</span>
                                   {yearReport.income.special > 0 && <span className="text-amber-700">蕭何「國士無雙」加成: {Number(yearReport.income.special||0).toLocaleString()}兩</span>}
                                   {yearReport.income.tech > 0 && <span className="text-blue-600">科技加成: {Number(yearReport.income.tech||0).toLocaleString()}兩</span>}

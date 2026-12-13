@@ -137,8 +137,10 @@
       const courtAppointedMinisters=state=>{const ids=courtAppointedMinisterIds(state);return (state.ministers||[]).filter(m=>ids.has(String(m.id)));};
       const courtDiplomacyTargets=state=>{
         const diplomacy=normalizeEnemyDiplomacy(state.enemyDiplomacy);
-        return ENEMIES.filter((enemy,index)=>!warEnemyDefeated(state,enemy,index)&&diplomacy[enemy.id].relation<100&&
+        const original=ENEMIES.filter((enemy,index)=>!warEnemyDefeated(state,enemy,index)&&diplomacy[enemy.id].relation<100&&
           !(state.pendingBattleLines||[]).some(line=>(line.attackers||[]).some(attacker=>attacker.enemyId===enemy.id)));
+        const subjects=(typeof EXPEDITION_COUNTRIES==='undefined'?[]:EXPEDITION_COUNTRIES).filter(country=>state.expedition?.A?.countries?.[country.id]?.completionClaimed&&diplomacy[country.id]?.relation<100);
+        return [...original,...subjects];
       };
       const courtEventEligible=(event,state)=>{
         if(event.category==='diplomacy')return courtDiplomacyTargets(state).length>0;

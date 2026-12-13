@@ -15,6 +15,10 @@
             });
         },[gameState.gameId,gameState.ministers,gameState.consorts,gameState.retiredMinisters,gameState.deceasedConsorts,gameState.historicalConsorts,gameState.childrenList,gameState.royalFamily,gameState.pendingRecruitDraw,gameState.pendingAnnualDraft]);
         const [currentView, setCurrentView] = useState('THRONE');
+        const [expeditionViewMode,setExpeditionViewMode]=useState('home');
+        const [expeditionCountryId,setExpeditionCountryId]=useState('dai_viet');
+        const [expeditionDeployment,setExpeditionDeployment]=useState(expeditionEmptyDeployment);
+        const expeditionSettlementRef=useRef(false);
         const [technologyCategory,setTechnologyCategory]=useState('finance');
         const [selectedTechnologyId,setSelectedTechnologyId]=useState('tax_reform');
         const [technologyCompletion,setTechnologyCompletion]=useState(null);
@@ -2039,9 +2043,11 @@
             const rawTotal = subtotal + xiaoHeBonus;
             const challengeReduction=challengeValue(state,'income');
             const total = Math.floor(rawTotal*(1-challengeReduction/100));
-            return applyBorderIncomePenalty(applyDisasterIncomePenalty({ base: baseIncome, pop: popTax, basePopulationTax, prov: provIncome, ministry: ministryIncome,
+            const taxed=applyBorderIncomePenalty(applyDisasterIncomePenalty({ base: baseIncome, pop: popTax, basePopulationTax, prov: provIncome, ministry: ministryIncome,
                 tech: techIncome, special: xiaoHeBonus, taxRate, rawTotal,challengeReduction,
                 challengeLoss:rawTotal-total,total },state),state);
+            const tribute=expeditionSubjectTribute(state,settlementYear);
+            return {...taxed,subjectTribute:tribute.total,subjectTributeItems:tribute.items,total:taxed.total+tribute.total};
         };
         const projectedAcademyTuition = state => {
             if(state.academyTuitionVersion!==1)return {royal:0,minister:0};
@@ -2539,6 +2545,15 @@
                 activeBorderCrises:borderSettlement.state.activeBorderCrises,
               };
 
+              if(incomeData.subjectTributeItems?.length){
+                  const updated={...normalizeEnemyDiplomacy(nextState.enemyDiplomacy)};
+                  incomeData.subjectTributeItems.forEach(item=>{
+                      updated[item.countryId]={...updated[item.countryId],lastTributeYear:nextState.dynastyYear};
+                      addLog(`【藩屬朝貢】${item.name}按邦交進貢${item.amount}兩。`);
+                  });
+                  nextState={...nextState,enemyDiplomacy:updated};
+              }
+
               // 年結舊政策結算完畢後，下一年預定國策才開始生效。
               nextState=advanceNationalPolicies(nextState,nextState.dynastyYear);
               // 同步解除已亡宗室官職，避免中央與地方繼續引用已故官員。
@@ -2696,7 +2711,7 @@
                         spouseName:enemy.name,marriedAtDynastyYear:prev.dynastyYear,status:'active',protectionSuspended:false}]
                 });
             });
-            addLog(`【和親】成年公主${princess.name}奉旨嫁往${enemy.name}，婚姻有效期間降低其入侵意願。`);setMarriageDialog(null);
+            addLog(`【和親】成年公主${princess.name}奉旨嫁往${enemy.name}，${EXPEDITION_COUNTRIES.some(country=>country.id===enemyId)?'婚姻有效期間減緩邦交衰退。':'婚姻有效期間降低其入侵意願。'}`);setMarriageDialog(null);
         };
         const marryPrincessToMinister = (princessId,ministerId) => {
             const princess=(gameState.royalFamily||[]).find(p=>String(p.id)===String(princessId)),minister=gameState.ministers.find(m=>String(m.id)===String(ministerId));
@@ -2921,13 +2936,14 @@
             ]});
 
             // 2. 藩屬進貢：文治影響談判及互市收益。
-            const tributeName = generateConsortName(gameState, 'tribute');
-            courtEvents.push({title:'藩屬使臣入朝',description:`藩屬使臣帶來方物與互市請求，並獻上佳麗「${tributeName}」。皇上可議定互市條款，或婉拒入宮。`,options:[
+            const courtSubject=EXPEDITION_COUNTRIES.find(country=>gameState.expedition?.A?.countries?.[country.id]?.completionClaimed);
+            if(courtSubject){const tributeName = generateConsortName(gameState, 'tribute');
+            courtEvents.push({title:`${courtSubject.name}使臣入朝`,description:`${courtSubject.name}使臣帶來方物與互市請求，並獻上佳麗「${tributeName}」。皇上可議定互市條款，或婉拒入宮。`,options:[
                 checkedOption('議定互市、收納貢品','civil',60,
-                    s=>maybeGrantInventoryItem({...s,treasury:s.treasury+improvePositive(900,s,'civil'),stability:addStability(s,4),logsAdd:'談判順利，互市條款對朝廷有利，貢品與商稅入庫。'},['imperial_silk','imperial_gold','jade_ruyi'],'上朝・藩屬使臣進貢'),
+                    s=>{const relation=normalizeEnemyDiplomacy(s.enemyDiplomacy),old=relation[courtSubject.id]||{relation:50};return maybeGrantInventoryItem({...s,treasury:s.treasury+improvePositive(900,s,'civil'),stability:addStability(s,4),enemyDiplomacy:{...relation,[courtSubject.id]:{...old,relation:Math.min(100,old.relation+2)}},logsAdd:'談判順利，互市條款對朝廷有利，貢品與商稅入庫。'},['imperial_silk','imperial_gold','jade_ruyi'],'上朝・藩屬使臣進貢');},
                     s=>({...s,treasury:s.treasury+200,stability:addStability(s,-2),logsAdd:'談判未能取得理想條款，只收下少量方物。'})),
                 directOption('婉拒佳麗與厚禮，維持禮制（民心+3）',s=>({...s,stability:addStability(s,3),logsAdd:`婉拒${tributeName}入宮，命使臣依禮回國。`}))
-            ]});
+            ]});}
 
             // 3. 海貿豐收：文治提升財政成果。
             courtEvents.push({title:'海貿豐收',description:'市舶司上奏，沿海商船往來頻繁，關稅大增。戶部請示如何處置盈餘。',options:[
