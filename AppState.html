@@ -20,7 +20,6 @@
         const [expeditionCountryId,setExpeditionCountryId]=useState('foreign_joseon');
         const [expeditionDeployment,setExpeditionDeployment]=useState(expeditionEmptyDeployment);
         const expeditionSettlementRef=useRef(false);
-        const expeditionRankingSignatureRef=useRef('');
         const [expeditionRanks,setExpeditionRanks]=useState([]);
         const [expeditionRankMetric,setExpeditionRankMetric]=useState('highest');
         const [expeditionRankMine,setExpeditionRankMine]=useState(null);
@@ -318,6 +317,23 @@
         const [leaderboardExpeditionDifficulty,setLeaderboardExpeditionDifficulty]=useState(
             initialSave?.gameState?.gameMode==='challenge'?challengeTierOf(initialSave.gameState.challengePoints).label:'艱難');
         const leaderboardExpeditionRequestRef=useRef(0);
+        const [dynastyRankMode,setDynastyRankMode]=useState(initialSave?.gameState?.gameMode==='challenge'?'challenge':'standard');
+        const [dynastyRankMetric,setDynastyRankMetric]=useState(()=>{try{
+            const metric=localStorage.getItem('qing_dynasty_rank_metric')||'UNITY';
+            return metric==='CHALLENGE'&&initialSave?.gameState?.gameMode!=='challenge'?'UNITY':metric;
+        }catch(error){return 'UNITY';}});
+        const [dynastyRankSearch,setDynastyRankSearch]=useState('');
+        const [dynastyRankRows,setDynastyRankRows]=useState([]);
+        const [dynastyRankMine,setDynastyRankMine]=useState(null);
+        const [dynastyRankError,setDynastyRankError]=useState('');
+        const [dynastyRankLoading,setDynastyRankLoading]=useState(false);
+        const [dynastyRankUpdatedAt,setDynastyRankUpdatedAt]=useState(null);
+        const [dynastyRankExpanded,setDynastyRankExpanded]=useState(null);
+        const [dynastyRankRefresh,setDynastyRankRefresh]=useState(0);
+        const dynastyRankRequestRef=useRef(0);
+        const dynastyRankSubmittedRef=useRef('');
+        const dynastyRankInFlightRef=useRef(false);
+        useEffect(()=>{try{localStorage.setItem('qing_dynasty_rank_metric',dynastyRankMetric);}catch(error){}},[dynastyRankMetric]);
 
         // Google OAuth2 授權碼登入與五槽雲端存檔；Session Token 僅保存在目前分頁。
         const [showCloudPanel, setShowCloudPanel] = useState(false);
@@ -652,6 +668,15 @@
             setTimeout(() => URL.revokeObjectURL(url), 3000);
         };
 
+        useEffect(()=>{
+            if(!isGameStarted||!gameState.gameId)return;
+            setGameState(previous=>{
+                const ranking=dynastyLeaderboardOf(previous);
+                return JSON.stringify(previous.dynastyRanking||null)===JSON.stringify(ranking)
+                    ?previous:{...previous,dynastyRanking:ranking};
+            });
+        },[isGameStarted,gameState]);
+
         // 每次遊戲數據或起居注變更後立即寫入本機，重新開啟網頁自動恢復。
         // 不使用 debounce：避免使用者操作後立刻關閉分頁而遺失最後一次操作。
         const [autoSaveStatus, setAutoSaveStatus] = useState(initialSave ? '已恢復上次進度' : '待開始遊戲');
@@ -673,29 +698,6 @@
                 setAutoSaveStatus('自動存檔失敗');
             }
         }, [isGameStarted, gameState, logs, betaPortraitAssignments, cloudBinding]);
-
-        // 先確認本機存檔已包含本次戰功；已綁定雲端時等同步完成才提交新版排行。
-        useEffect(()=>{
-            if(!isGameStarted||typeof google==='undefined'||!google.script?.run)return;
-            if(cloudBindingMatches(cloudBindingRef.current,gameState)&&
-                (cloudSyncPhase!=='synced'||cloudDirtyRef.current||cloudWritingRef.current))return;
-            const saved=readAutoSave()?.gameState;
-            if(!saved||saved.gameId!==gameState.gameId)return;
-            const payload=expeditionLeaderboardPayload(saved);
-            if(!payload)return;
-            const signature=[payload.gameId,payload.gameMode,payload.rulesVersion,payload.highestCleared,
-                payload.merit,payload.totalMerit,payload.challengePoints].join(':');
-            if(signature===expeditionRankingSignatureRef.current)return;
-            expeditionRankingSignatureRef.current=signature;
-            google.script.run.withSuccessHandler(response=>{
-                if(response?.ok)return;
-                expeditionRankingSignatureRef.current='';
-                console.warn('遠征排行未更新：',response?.error);
-            }).withFailureHandler(error=>{
-                expeditionRankingSignatureRef.current='';
-                console.warn('遠征排行連線失敗：',error);
-            }).submitExpeditionLeaderboardScore(payload);
-        },[isGameStarted,gameState,cloudSyncPhase]);
 
         const handleSave = () => {
             try {
@@ -1349,25 +1351,10 @@
                 })
                 .getLeaderboard(gameState.gameId || '',mode,rulesVersion,consortVersion);
         };
-        const fetchLeaderboard = (requestedMode = leaderboardMode, requestedRulesVersion = leaderboardRulesVersion,
-            requestedConsortVersion=leaderboardConsortRulesVersion) => {
-            const mode=requestedMode==='challenge'?'challenge':'standard';
-            const rulesVersion=Number(requestedRulesVersion)===0?0:CAMPAIGN_RULES_VERSION;
-            const consortVersion=Number(requestedConsortVersion)===0?0:SPECIAL_CONSORT_RULES_VERSION;
-            const requestId=++leaderboardRequestRef.current;
-            setLeaderboardMode(mode);
-            setLeaderboardRulesVersion(rulesVersion);
-            setLeaderboardConsortRulesVersion(consortVersion);
-            setLeaderboardExpandedId(null);
+        const fetchLeaderboard=(requestedMode=gameState.gameMode)=>{
+            setDynastyRankMode(requestedMode==='challenge'?'challenge':'standard');
+            setDynastyRankExpanded(null);
             setShowLeaderboard(true);
-            setIsLeaderboardLoading(true);
-            setLeaderboardError('');
-            if (isGameStarted && gameState.gameId && (gameState.gameMode==='challenge'?'challenge':'standard')===mode &&
-                typeof google !== 'undefined' && google.script?.run) {
-                submitScore(gameState, true,()=>{if(requestId===leaderboardRequestRef.current)loadLeaderboard(mode,rulesVersion,consortVersion,requestId);});
-                return;
-            }
-            loadLeaderboard(mode,rulesVersion,consortVersion,requestId);
         };
         const fetchWorldExpeditionLeaderboard=(requestedMode=leaderboardMode,requestedMetric='highest',
             requestedVersion=leaderboardExpeditionVersion,requestedDifficulty=leaderboardExpeditionDifficulty)=>{
@@ -1418,91 +1405,61 @@
             }).getLeaderboardAvatar(id,leaderboardMode,leaderboardRulesVersion,leaderboardConsortRulesVersion);
         };
 
-        const submitScore = (stateToSave = gameState, silent = false, onDone = null) => {
-            if (typeof google === 'undefined' || !google.script || !google.script.run) {
-                if (!silent) showMessage('目前無法連線至世界排行榜', 'error');
-                if (onDone) onDone();
-                return;
+        const fetchDynastyLeaderboard=(mode=dynastyRankMode,metric=dynastyRankMetric,search=dynastyRankSearch)=>{
+            const requestId=++dynastyRankRequestRef.current;
+            setDynastyRankLoading(true);setDynastyRankError('');
+            if(typeof google==='undefined'||!google.script?.run){
+                setDynastyRankError('請由 Google Apps Script 網頁開啟排行榜。');setDynastyRankLoading(false);return;
             }
-            try {
-                const currentMaxMinister = peakNonRoyalMinister(stateToSave.ministers);
-                const currentMaxChild = (stateToSave.childrenList || []).reduce((acc, curr) => {
-                    const score = Number(curr.civil || 0) + Number(curr.military || 0);
-                    return score > acc.score ? { name: curr.name, score } : acc;
-                }, { name: '無', score: 0 });
-                const history = stateToSave.statsHistory || {};
-                const minister = historicalNonRoyalMinister(history, currentMaxMinister);
-                const child = history.maxChild?.score >= currentMaxChild.score ? history.maxChild : currentMaxChild;
-                const peaks = leaderboardPeaksOf(stateToSave);
-                const campaignStats = {...emptyCampaignStats(),...(stateToSave.campaignStats||{})};
-                const record = {
-                    gameMode:stateToSave.gameMode==='challenge'?'challenge':'standard',
-                    name: stateToSave.playerName || '無名氏',
-                    years: stateToSave.year,
-                    eraName: stateToSave.eraName || '天命',
-                    maxMinisterScore: minister.score,
-                    maxMinisterName: minister.name,
-                    maxChildScore: child.score,
-                    maxChildName: child.name,
-                    gameId: stateToSave.gameId,
-                    dynastyId: stateToSave.dynastyId || '',
-                    unificationOwnerGameId: stateToSave.unificationGameId ||
-                        (stateToSave.unificationAttributionUnknown ? 'unknown' : ''),
-                    gameWon: !!(stateToSave.unificationGameId &&
-                        stateToSave.unificationGameId === stateToSave.gameId &&
-                        (stateToSave.gameWon || hasConqueredAllEnemies(stateToSave))),
-                    winYears: stateToSave.unificationGameId === stateToSave.gameId
-                        ? (stateToSave.unificationYear || stateToSave.year) : 0,
-                    campaignRulesVersion:Number(stateToSave.campaignVersion)===CAMPAIGN_RULES_VERSION?CAMPAIGN_RULES_VERSION:0,
-                    regionalWarVersion:Number(stateToSave.regionalWarVersion)===2?2:0,
-                    specialConsortRulesVersion:Number(stateToSave.specialConsortRulesVersion)===SPECIAL_CONSORT_RULES_VERSION?SPECIAL_CONSORT_RULES_VERSION:0,
-                    campaignCompletedStages:campaignCompletedStageCount(stateToSave),
-                    campaignAttackWins:campaignStats.attackWins,
-                    campaignAttackLosses:campaignStats.attackLosses,
-                    campaignDraws:campaignStats.draws,
-                    campaignDefenseWins:campaignStats.defenseWins,
-                    campaignFrontLosses:campaignStats.frontLosses,
-                    campaignCasualties:campaignStats.casualties,
-                    dynastyWinYears:stateToSave.unificationGameId===stateToSave.gameId
-                        ? (stateToSave.unificationDynastyYear||stateToSave.dynastyYear||stateToSave.year):0,
-                    challengeConfig:stateToSave.gameMode==='challenge'?normalizeChallengeConfig(stateToSave.challengeConfig):emptyChallengeConfig(),
-                    challengePoints:stateToSave.gameMode==='challenge'?calculateChallengePoints(stateToSave.challengeConfig):0,
-                    challengeTier:stateToSave.gameMode==='challenge'?challengeTierOf(calculateChallengePoints(stateToSave.challengeConfig)).label:'',
-                    challengeProgress:stateToSave.gameMode==='challenge'
-                        ?(Number(stateToSave.campaignVersion)===CAMPAIGN_RULES_VERSION
-                            ?campaignCompletedStageCount(stateToSave):(stateToSave.conqueredEnemies||[]).length):0,
-                    challengeMaxPopulation:stateToSave.gameMode==='challenge'?Math.max(0,Number(stateToSave.population)||0):0,
-                    challengeMaxArmy:stateToSave.gameMode==='challenge'?Math.max(0,Number(stateToSave.army)||0):0,
-                    challengeMaxStability:stateToSave.gameMode==='challenge'?Math.max(0,Number(stateToSave.stability)||0):0,
-                    challengeMaxTechCount:stateToSave.gameMode==='challenge'?(stateToSave.unlockedTechs||[]).length:0,
-                    ...emperorLeaderboardAvatarPayload(stateToSave),
-                    ...peaks
-                };
-                if (!record.gameId) return;
-                google.script.run
-                    .withSuccessHandler(result => {
-                        if (!result?.ok) {
-                            console.warn('世界排行榜儲存失敗：', result?.error);
-                            if (!silent) showMessage(result?.error || '成績儲存失敗', 'error');
-                            if (onDone) onDone();
-                            return;
-                        }
-                        if (!silent) showMessage(record.gameMode==='challenge'?'挑戰模式排行榜成績已更新！':'世界排行榜成績已更新！', 'success');
-                        if (onDone) onDone();
-                        else if (showLeaderboard) loadLeaderboard(leaderboardMode,leaderboardRulesVersion);
-                    })
-                    .withFailureHandler(error => {
-                        console.warn('世界排行榜連線失敗：', error);
-                        if (!silent) showMessage('排行榜儲存失敗：' + (error?.message || error), 'error');
-                        if (onDone) onDone();
-                    })
-                    .submitLeaderboardScore(record);
-            } catch (err) {
-                console.error(err);
-                if (!silent) showMessage('無法提交排行榜', 'error');
-                if (onDone) onDone();
-            }
+            google.script.run.withSuccessHandler(result=>{
+                if(requestId!==dynastyRankRequestRef.current)return;
+                if(!result?.ok){setDynastyRankError(result?.error||'排行榜資料無法讀取');setDynastyRankRows([]);setDynastyRankMine(null);}
+                else{setDynastyRankRows(result.data||[]);setDynastyRankMine(result.mine||null);setDynastyRankUpdatedAt(result.updatedAt||Date.now());}
+                setDynastyRankLoading(false);
+            }).withFailureHandler(error=>{
+                if(requestId!==dynastyRankRequestRef.current)return;
+                setDynastyRankError(error?.message||String(error));setDynastyRankLoading(false);
+            }).getDynastyLeaderboard(mode,metric,search,gameState.dynastyId||'');
         };
+        const submitDynastyScore=(silent=true,onDone=null)=>{
+            const saveEnvelope=readAutoSave(),saved=saveEnvelope?.gameState;
+            if(!saved||saved.gameId!==gameState.gameId||typeof google==='undefined'||!google.script?.run){if(onDone)onDone();return;}
+            if(!gameState.dynastyRanking||JSON.stringify(saved.dynastyRanking)!==JSON.stringify(gameState.dynastyRanking)){
+                if(onDone)onDone();return;
+            }
+            if(cloudBindingMatches(cloudBindingRef.current,gameState)&&
+                (cloudSyncPhase!=='synced'||cloudDirtyRef.current||cloudWritingRef.current)){if(onDone)onDone();return;}
+            if(dynastyRankInFlightRef.current){if(onDone)onDone();return;}
+            const record={...dynastyLeaderboardOf(saved),snapshotAt:saveEnvelope.savedAt,
+                ...emperorLeaderboardAvatarPayload(saved)};
+            const signature=JSON.stringify({...record,snapshotAt:null});
+            if(signature===dynastyRankSubmittedRef.current){if(onDone)onDone();return;}
+            dynastyRankSubmittedRef.current=signature;
+            dynastyRankInFlightRef.current=true;
+            google.script.run.withSuccessHandler(result=>{
+                dynastyRankInFlightRef.current=false;
+                if(!result?.ok){dynastyRankSubmittedRef.current='';console.warn('王朝排行未更新：',result?.error);
+                    if(!silent)showMessage(result?.error||'排行榜同步失敗，稍後會重試','error');}
+                else setDynastyRankRefresh(previous=>previous+1);
+                if(onDone)onDone();
+            }).withFailureHandler(error=>{
+                dynastyRankInFlightRef.current=false;
+                dynastyRankSubmittedRef.current='';console.warn('王朝排行連線失敗：',error);
+                if(!silent)showMessage('排行榜同步失敗，稍後會重試','error');
+                if(onDone)onDone();
+            }).submitDynastyLeaderboardScore(record);
+        };
+        const submitScore=(stateToSave=gameState,silent=false,onDone=null)=>submitDynastyScore(silent,onDone);
+        useEffect(()=>{
+            if(!isGameStarted||!gameState.gameId)return;
+            submitDynastyScore(true);
+        },[isGameStarted,gameState,cloudSyncPhase,dynastyRankRefresh]);
+        useEffect(()=>{
+            if(!showLeaderboard)return;
+            const timer=setTimeout(()=>fetchDynastyLeaderboard(dynastyRankMode,dynastyRankMetric,dynastyRankSearch),
+                dynastyRankSearch?250:0);
+            return ()=>clearTimeout(timer);
+        },[showLeaderboard,dynastyRankMode,dynastyRankMetric,dynastyRankSearch,dynastyRankRefresh]);
 
         useEffect(() => { if (showVictoryModal) submitScore(gameState, true); }, [showVictoryModal]);
         useEffect(() => { if (gameState.gameOver && gameState.gameId) submitScore(gameState, true); }, [gameState.gameOver]);
@@ -1914,6 +1871,7 @@
                     endReason:'',incomingInvasion:null,
                     ministers,centralOfficials,provinces,warSetup,defenseSetup,childrenList:newChildren,crownPrinceId:null,
                     ministerTrainingRoster:Object.fromEntries(Object.entries(prev.ministerTrainingRoster||{}).filter(([id])=>ministers.some(m=>String(m.id)===String(id)))),
+                    dynastyRanking:dynastyLeaderboardOf(prev),
                     statsHistory:{
                         maxMinister:peakNonRoyalMinister(ministers),maxChild:{name:'無',score:0},
                         maxTreasury:Math.max(0,Math.floor(Number(prev.treasury)||0)),

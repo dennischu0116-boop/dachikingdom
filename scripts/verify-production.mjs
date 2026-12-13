@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.7.1', 'package.json must be v1.7.1');
-assert(manifest.version === 'v1.7.1' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.7.1');
+assert(packageJson.version === '1.7.2', 'package.json must be v1.7.2');
+assert(manifest.version === 'v1.7.2' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.7.2');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.1"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.2"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -62,7 +62,7 @@ assert(read('AppGovernment.html').includes("{id:'investigation',label:'待調查
 assert(read('AppWarAndMain.html').includes('待調查 {(gameState.corruptionCases||[])')&&
   read('AppWarAndMain.html').includes("待裁決 {(gameState.corruptionCases||[]).filter(c=>c.status==='evidence').length}"),
   'throne corruption counts are not separated');
-assert(read('ClientContent.html').includes("version:'v1.7.1'")&&read('ClientContent.html').includes("version:'v1.7.0'")&&read('ClientContent.html').includes("version:'v1.6.13'")&&read('ClientContent.html').includes("version:'v1.6.12'")&&read('ClientContent.html').includes("version:'v1.6.11'")&&read('ClientContent.html').includes("version:'v1.6.10'")&&read('ClientContent.html').includes("version:'v1.6.9'")&&
+assert(read('ClientContent.html').includes("version:'v1.7.2'")&&read('ClientContent.html').includes("version:'v1.7.1'")&&read('ClientContent.html').includes("version:'v1.7.0'")&&read('ClientContent.html').includes("version:'v1.6.13'")&&read('ClientContent.html').includes("version:'v1.6.12'")&&read('ClientContent.html').includes("version:'v1.6.11'")&&read('ClientContent.html').includes("version:'v1.6.10'")&&read('ClientContent.html').includes("version:'v1.6.9'")&&
   read('ClientContent.html').includes('【官員書院與進修】')&&
   read('ClientContent.html').includes('五類科技樹全面重製')&&read('ClientContent.html').includes('工部 - 五類科技樹')&&
   read('ClientContent.html').includes('【新版特殊武將技能】'),
@@ -256,8 +256,9 @@ assert(actionsColumnIndex>=0&&annualSummaryIndex>actionsColumnIndex&&
 const serverSource=read('程式碼.js');
 assert(serverSource.includes("'challengeProgress', 'challengeMaxPopulation', 'challengeMaxArmy'")&&
   serverSource.includes('b.challengeTotalScore-a.challengeTotalScore')&&
-  stateSource.includes('challengeMaxTechCount:stateToSave.gameMode'),
-  'challenge progress, development peaks, or total-score ranking is missing');
+  read('ClientDynastyLeaderboard.html').includes('tech:Math.max(dynastyRankNumber(challengeOld.tech')&&
+  read('CodeDynastyLeaderboard.js').includes('function dynastyRankChallenge_'),
+  'legacy challenge scoring and new dynasty development peaks must both remain available');
 const challengePerformanceStart=serverSource.indexOf('function roundChallengeScore_');
 const challengePerformanceEnd=serverSource.indexOf('function normalizeChallengeScore_',challengePerformanceStart);
 assert(challengePerformanceStart>=0&&challengePerformanceEnd>challengePerformanceStart,'challenge performance calculator is missing');
@@ -279,9 +280,9 @@ const partialChallenge=challengeScoreContext.__performance({...maxChallenge,game
   maxTreasury:1000,challengeMaxPopulation:3000,challengeMaxArmy:50,challengeMaxStability:70,challengeMaxTechCount:0});
 assert(partialChallenge.challengeProgressScore===40&&partialChallenge.challengeSurvivalScore===30&&partialChallenge.challengeTotalScore===140,
   'partial 27-point challenge runs must receive progress and survival credit without unification');
-assert(read('AppModals.html').includes("label:'挑戰總榜'")&&read('AppModals.html').includes('生存分30年封頂')&&
-  read('ClientContent.html').includes('挑戰總分＝（進度分＋生存分＋發展分＋統一獎勵）×難度倍率'),
-  'challenge total-board UI or full gameplay documentation is missing');
+assert(read('AppModals.html').includes('天下王朝排行榜')&&read('AppModals.html').includes("['CHALLENGE','挑戰功勳']")&&
+  read('ClientContent.html').includes('基礎分由國內征服100')&&read('CodeDynastyLeaderboard.js').includes('Math.min(640'),
+  'dynasty challenge leaderboard UI or current scoring documentation is missing');
 const warRoleStart=stateSource.indexOf("        const WAR_ROLE_KEYS=['commanderId','viceId','strategistId'];");
 const warRoleEnd=stateSource.indexOf('        const isMinisterAvailable =',warRoleStart);
 assert(warRoleStart>=0&&warRoleEnd>warRoleStart, 'war-role collision guard is missing');
@@ -1234,7 +1235,7 @@ for(const [id,relative] of emperorEntries){
   assert(buffer.length<=96*1024,`${relative} exceeds 96KB`);
 }
 const cityManifest=JSON.parse(read('assets/cities/manifest.json'));
-assert(cityManifest.version==='v1.7.1'&&cityManifest.status==='PRODUCTION','city image manifest version mismatch');
+assert(cityManifest.version==='v1.7.2'&&cityManifest.status==='PRODUCTION','city image manifest version mismatch');
 assert(cityManifest.tiers.length===4&&cityManifest.tiers.map(tier=>tier.minDevelopment).join(',')==='0,50,100,150','city image thresholds mismatch');
 for(const tier of cityManifest.tiers){
   assert(tier.file===`tier-${tier.level}.webp`,`unexpected city image name ${tier.file}`);
@@ -1318,13 +1319,13 @@ assert(state.includes('betaPortraitAssignments:latest.betaPortraitAssignments||{
 assert(state.includes('setBetaPortraitAssignments(normalized.betaPortraitAssignments||{})'), 'cloud load omits portrait assignments');
 assert(!state.includes('圖片測試版已停用排行榜連線'), 'beta leaderboard guard remains');
 assert(!read('AppWarAndMain.html').includes('圖片效能實驗室'), 'image performance lab remains in player UI');
-assert(state.includes('...emperorLeaderboardAvatarPayload(stateToSave)'), 'leaderboard submission omits emperor avatar');
-assert(state.includes('leaderboardRequestRef=useRef(0)')&&state.includes('requestId!==leaderboardRequestRef.current')&&
-  state.includes('loadLeaderboard(mode,rulesVersion,consortVersion,requestId)')&&state.includes('else if (showLeaderboard) loadLeaderboard(leaderboardMode,leaderboardRulesVersion)'),
-  'leaderboard refresh must ignore stale mode responses and sync once without recursion');
-assert(state.includes(".getLeaderboard(gameState.gameId || '',mode,rulesVersion,consortVersion)")&&
+assert(state.includes('...emperorLeaderboardAvatarPayload(saved)'), 'dynasty leaderboard submission omits emperor avatar');
+assert(state.includes('dynastyRankRequestRef=useRef(0)')&&state.includes('requestId!==dynastyRankRequestRef.current')&&
+  state.includes('dynastyRankSubmittedRef.current=signature')&&state.includes('dynastyRankSubmittedRef.current=\'\''),
+  'dynasty leaderboard refresh must ignore stale responses and retry failed submissions');
+assert(state.includes('.getDynastyLeaderboard(mode,metric,search,gameState.dynastyId||\'\')')&&
   !read('AppModals.html').includes('現行區域版')&&!read('AppModals.html').includes('查看舊版紀錄'),
-  'regional scores must share the existing leaderboard without extra version controls');
+  'dynasty scores must use one ranking interface without version controls');
 assert(!state.includes("qing_leaderboard_migrated_v1")&&!read('程式碼.js').includes('function importExistingLeaderboardScores('),
   'retired leaderboard import must not run or expose an unused server endpoint');
 assert(read('ClientRules.html').includes("['tribute','border_raid'].includes(item.kind)")&&
@@ -1345,7 +1346,7 @@ assert(safeShopNotice?.year===12&&safeShopNotice.items.length===1&&safeShopNotic
   shopNoticeCoreContext.normalizePendingShopNotice({year:12,items:[{id:'unknown',count:1}]})===null,
   'loaded shop notices must discard invalid items and use canonical item names');
 assert(state.includes('submitScore(next,true)'), 'avatar changes must immediately update the leaderboard');
-assert(read('AppModals.html').includes("id===String(gameState.gameId||'')") && read('AppModals.html').includes('assets={gameState.emperorAvatarAssets}'), 'current leaderboard entry must use the local avatar');
+assert(read('AppModals.html').includes('record.dynastyId===gameState.dynastyId') && read('AppModals.html').includes('assets={gameState.emperorAvatarAssets}'), 'current dynasty leaderboard entry must use the local avatar');
 const leaderboardServer=read('程式碼.js');
 assert(leaderboardServer.includes("'avatarKind', 'avatarValue'"), 'leaderboard avatar columns are missing');
 assert(leaderboardServer.includes('function getLeaderboardAvatar(gameId)'), 'on-demand leaderboard avatar endpoint is missing');
@@ -1356,10 +1357,12 @@ assert(leaderboardServer.includes('challengeLeaderboardKeys_')&&leaderboardServe
 assert(leaderboardServer.includes("'campaignRulesVersion', 'campaignCompletedStages'")&&leaderboardServer.includes('record.campaignRulesVersion===rulesVersion'), 'legacy and campaign leaderboard records are not separated');
 assert(leaderboardServer.includes("'specialConsortRulesVersion', 'regionalWarVersion'")&&
   leaderboardServer.includes('return `${Number(record&&record.campaignRulesVersion)===0?0:1}:${String(record&&record.gameId||\'\')}`;')&&
-  state.includes('regionalWarVersion:Number(stateToSave.regionalWarVersion)===2?2:0'),
-  'regional version must remain stored while rankings collapse across versions');
-assert(state.includes("gameMode:stateToSave.gameMode==='challenge'?'challenge':'standard'")&&state.includes('challengeConfig:stateToSave.gameMode'), 'challenge leaderboard payload is missing');
-assert(state.includes('campaignCompletedStages:campaignCompletedStageCount(stateToSave)')&&state.includes('dynastyWinYears:stateToSave.unificationGameId===stateToSave.gameId'), 'campaign leaderboard payload is missing');
+  read('CodeDynastyLeaderboard.js').includes('const DYNASTY_RANK_SHEET=\'王朝排行榜\''),
+  'legacy regional records must remain available while dynasty rankings ignore versions');
+assert(read('ClientDynastyLeaderboard.html').includes('challengeConfig:state?.gameMode')&&
+  read('ClientDynastyLeaderboard.html').includes('campaignCompletedStageCount(state)'), 'dynasty challenge progress payload is missing');
+assert(read('ClientDynastyLeaderboard.html').includes('unificationDynastyYear')&&
+  read('ClientDynastyLeaderboard.html').includes('firstUnification'), 'dynasty first-unification record is missing');
 const leaderboardContext={console,Date,Math,JSON,Object,Array,String,Number,Boolean,RegExp,Error,Set,Map};
 vm.createContext(leaderboardContext);
 vm.runInContext(leaderboardServer,leaderboardContext);
@@ -1592,4 +1595,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.7.1 expedition, city scenes, historical rankings, cloud save integrity, character and audio assets.');
+console.log('Production verification passed: v1.7.2 expedition, city scenes, historical rankings, cloud save integrity, character and audio assets.');

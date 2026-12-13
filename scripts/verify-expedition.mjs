@@ -249,7 +249,9 @@ assert(['expedition_subject','expedition_endless_50','expedition_campaign'].ever
 assert(read('AppRoyal.html').includes('expeditionRecord')&&read('AppState.html').includes('expeditionRecord:{'),'emperor chronicle must archive expedition statistics');
 assert(read('Index.html').includes("include('ClientExpedition')")&&read('Index.html').includes("include('AppExpedition')"),'expedition fragments must be included');
 assert(read('ClientRules.html').includes('expeditionHasUnsupportedVersion(raw.gameState)'),'unknown save versions must be rejected before cleaning');
-assert(read('ClientShell.html').includes('return normalizeExpeditionState('),'local and cloud saves must normalize expedition');
+assert(read('ClientShell.html').includes('const normalized=normalizeExpeditionState(')&&
+  read('ClientShell.html').includes('dynastyRanking:dynastyLeaderboardOf(normalized)'),
+  'local and cloud saves must normalize expedition and preserve dynasty records');
 assert(read('ClientShell.html').includes('const writeLocalGameSave=')&&read('AppState.html').includes('writeLocalGameSave(JSON.stringify(payload))'),'local writes must guard unknown future versions');
 assert(!read('AppState.html').includes('localStorage.setItem(QING_SAVE_KEY'),'game code must not bypass protected local writes');
 console.log('Expedition phase 1 migration, deployment, lock, and integration verified.');

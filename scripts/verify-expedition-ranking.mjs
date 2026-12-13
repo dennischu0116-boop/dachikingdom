@@ -52,8 +52,9 @@ assert(!api.submitExpeditionLeaderboardScore({...redesigned,totalMerit:200}).ok,
 assert(!api.getExpeditionLeaderboard('standard',3,'').ok,'unknown rules version must be rejected');
 assert(sheets.size===1&&sheets.has('無盡遠征排行榜'),'expedition ranking must not modify existing sheets');
 const client=fs.readFileSync(path.join(root,'AppExpedition.html'),'utf8');
-assert(fs.readFileSync(path.join(root,'AppState.html'),'utf8').includes('.submitExpeditionLeaderboardScore(payload)')&&
-    client.includes('.getExpeditionLeaderboard('),'saved A/B/C progress must submit and read the independent ranking');
+assert(!fs.readFileSync(path.join(root,'AppState.html'),'utf8').includes('.submitExpeditionLeaderboardScore(payload)')&&
+    client.includes("setDynastyRankMetric('ENDLESS')")&&client.includes("setDynastyRankMetric('MERIT')"),
+    'new scores must use the dynasty leaderboard while legacy expedition data stays intact');
 assert(fs.readFileSync(path.join(root,'AppState.html'),'utf8').includes("cloudSyncPhase!=='synced'||cloudDirtyRef.current||cloudWritingRef.current"),
     'bound cloud saves must finish the current revision before the new ranking is submitted');
 console.log('Expedition leaderboard validation, merge, difficulty partition, and sheet isolation verified.');

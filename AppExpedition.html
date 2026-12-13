@@ -34,18 +34,6 @@
                 if(mode==='C')setExpeditionCSelectedNodeId(null);
                 if(prepared.notices.length)showMessage(prepared.notices.join(' '),'error');
             };
-            const expeditionRankingDifficulty=gameState.gameMode==='challenge'?challengeTierOf(gameState.challengePoints).label:'一般';
-            const loadExpeditionRanks=(metric=expeditionRankMetric)=>{
-                setExpeditionRankMetric(metric);setExpeditionRanks([]);setExpeditionRankMine(null);
-                setExpeditionRankLoading(true);setExpeditionRankError('');
-                if(typeof google==='undefined'||!google.script?.run){setExpeditionRankLoading(false);setExpeditionRankError('排行榜需由 GAS 網頁開啟。');return;}
-                google.script.run.withSuccessHandler(response=>{
-                    setExpeditionRankLoading(false);
-                    if(!response?.ok){setExpeditionRankError(response?.error||'讀取排行榜失敗');return;}
-                    setExpeditionRanks(response.data||[]);setExpeditionRankMine(response.mine||null);
-                }).withFailureHandler(error=>{setExpeditionRankLoading(false);setExpeditionRankError(error?.message||String(error));})
-                    .getExpeditionLeaderboard(gameState.gameMode==='challenge'?'challenge':'standard',EXPEDITION_RULES_VERSION,gameState.gameId,expeditionRankingDifficulty,metric);
-            };
             const attack=async()=>{
                 if(expeditionSettlementRef.current||!quote?.canFight||quote.notices.length)return;
                 if(!await confirmLowEnergySpend(quote.energy,`遠征${country.name}`))return;
@@ -209,12 +197,7 @@
                         <p className="mt-2 text-xs text-stone-600">勝利：銀 {bQuote.rewardSilver.toLocaleString()} 兩（依固定敵軍戰力成長）、基礎戰功 {EXPEDITION_BALANCE.B[bQuote.enemy.kind].merit}；每 50 關另有固定里程碑獎勵。</p>
                         <button disabled={!bQuote.canFight||bQuote.notices.length>0} onClick={attackB} className="mt-4 w-full rounded bg-red-900 py-3 font-bold text-white disabled:bg-stone-300 disabled:text-stone-600">挑戰第 {bQuote.enemy.stage} 關</button>
                     </>:<p className="mt-4 rounded bg-stone-100 p-3">正在確認本關敵軍資料…</p>}
-                    <div className="mt-5 border-t pt-4"><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-bold">{expeditionRankMetric==='merit'?'新版累計戰功':'新版新增通關'}排行榜・{expeditionRankingDifficulty}・規則 v{EXPEDITION_RULES_VERSION}</h4><div className="flex gap-2"><button onClick={()=>loadExpeditionRanks('highest')} disabled={expeditionRankLoading} className="rounded border border-amber-600 bg-amber-100 px-3 py-2 text-sm disabled:opacity-50">新增通關</button><button onClick={()=>loadExpeditionRanks('merit')} disabled={expeditionRankLoading} className="rounded border border-amber-600 bg-amber-100 px-3 py-2 text-sm disabled:opacity-50">新版戰功</button></div></div>
-                    <p className="mt-1 text-xs text-stone-600">舊存檔保留原關卡與戰功；本榜僅計 1.7.1 更新後新通過的關卡和新取得的戰功。</p>
-                        {expeditionRankError&&<p className="mt-2 text-sm text-red-700">{expeditionRankError}</p>}
-                        {expeditionRanks.length>0&&<ol className="mt-2 space-y-1 text-sm">{expeditionRanks.map((entry,index)=><li key={`${entry.gameId}_${index}`} className="flex justify-between gap-2 rounded bg-stone-50 p-2"><span>{index+1}. {entry.eraName}・{entry.name}</span><b>{expeditionRankMetric==='merit'?`${Number(entry.totalMerit).toLocaleString()} 戰功`:`新增 ${Number(entry.highestCleared).toLocaleString()} 關`}</b></li>)}</ol>}
-                        {expeditionRankMine&&<p className="mt-2 text-sm">本局名次：{expeditionRankMine.rank}・{expeditionRankMetric==='merit'?`${Number(expeditionRankMine.record.totalMerit).toLocaleString()} 戰功`:`新增 ${Number(expeditionRankMine.record.highestCleared).toLocaleString()} 關`}</p>}
-                    </div>
+                    <div className="mt-5 border-t pt-4 flex flex-wrap gap-2 items-center"><span className="text-sm text-stone-600">王朝遠征成績</span><button onClick={()=>{setDynastyRankMetric('ENDLESS');fetchLeaderboard(gameState.gameMode);}} className="rounded bg-stone-700 text-white px-3 py-2 text-sm">查看無盡遠征榜</button><button onClick={()=>{setDynastyRankMetric('MERIT');fetchLeaderboard(gameState.gameMode);}} className="rounded bg-amber-700 text-white px-3 py-2 text-sm">查看遠征戰功榜</button></div>
                 </section>:expeditionViewMode==='C'?<div className="mt-4 space-y-4">
                     <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">年度行軍 {expeditionCAnnualUsed(gameState)}／{EXPEDITION_BALANCE.C.annualMarchLimit}。查看地圖、退出頁面和撤軍不消耗行軍；本年結束前須完成戰役或撤軍。</div>
                     {!cActive?<section className="rounded-xl border border-amber-300 bg-white p-4"><h3 className="font-serif text-xl font-bold text-red-950">籌組遠征軍</h3>
