@@ -10,7 +10,7 @@ const QING_SPREADSHEET_ID = '1-4Jbgl5C7_HoJj7VNY2E4GyVm5h1AIWSBxyufWgwKPE';
 const QING_SHEET_NAME = '世界排行榜';
 const QING_CHALLENGE_SHEET_NAME = '挑戰模式排行榜';
 const QING_EXPEDITION_SHEET_NAME = '無盡遠征排行榜';
-const QING_EXPEDITION_HEADERS = ['gameId','dynastyId','name','eraName','gameMode','difficulty','rulesVersion','highestCleared','merit','wins','challengePoints','timestamp'];
+const QING_EXPEDITION_HEADERS = ['gameId','dynastyId','name','eraName','gameMode','difficulty','rulesVersion','highestCleared','merit','wins','challengePoints','timestamp','totalMerit'];
 const QING_LEGACY_HEADERS = [
   'gameId', 'name', 'eraName', 'years', 'maxMinisterScore',
   'maxMinisterName', 'maxChildScore', 'maxChildName', 'timestamp', 'gameWon'
@@ -94,15 +94,18 @@ function normalizeExpeditionRank_(input) {
   if(!/^run_[A-Za-z0-9_-]{1,80}$/.test(gameId)||/test|debug|preview/i.test(gameId))throw new Error('測試或無效存檔不能參加遠征排行榜');
   if(input.unlocked!==true||input.gameWon!==true)throw new Error('尚未完成原有天下一統');
   const gameMode=input.gameMode==='challenge'?'challenge':input.gameMode==='standard'?'standard':null;
-  if(!gameMode||Number(input.rulesVersion)!==1)throw new Error('遠征模式或規則版本無效');
+  const rulesVersion=Number(input.rulesVersion);
+  if(!gameMode||![1,2].includes(rulesVersion))throw new Error('遠征模式或規則版本無效');
   const highestCleared=safeNumber_(input.highestCleared,1000000),wins=safeNumber_(input.wins,1000000);
   const merit=safeNumber_(input.merit,1000000000);
-  if(!highestCleared||wins<highestCleared||merit>wins*3000)throw new Error('遠征成績數值異常');
+  const totalMerit=rulesVersion===2?safeNumber_(input.totalMerit,1000000000):merit;
+  if((rulesVersion===1&&!highestCleared)||(rulesVersion===2&&!highestCleared&&!totalMerit)||
+      wins<highestCleared||merit>wins*3000||totalMerit<merit)throw new Error('遠征成績數值異常');
   const challengePoints=gameMode==='challenge'?challengePoints_(normalizeChallengeConfig_(input.challengeConfig)):0;
   if(gameMode==='challenge'&&(!challengePoints||Number(input.challengePoints)!==challengePoints))throw new Error('挑戰條件與積分不一致');
   return {gameId,dynastyId:safeText_(input.dynastyId||'',120),name:safeText_(input.name||'無名氏',30),
     eraName:safeText_(input.eraName||'天命',20),gameMode,difficulty:gameMode==='challenge'?challengeTier_(challengePoints):'一般',
-    rulesVersion:1,highestCleared,merit,wins,challengePoints,timestamp:Date.now()};
+    rulesVersion,highestCleared,merit,totalMerit,wins,challengePoints,timestamp:Date.now()};
 }
 function expeditionRankRow_(record) {return QING_EXPEDITION_HEADERS.map(header=>record[header]);}
 function expeditionRankObject_(row) {return Object.fromEntries(QING_EXPEDITION_HEADERS.map((header,index)=>[header,row[index]]));}
@@ -113,11 +116,12 @@ function submitExpeditionLeaderboardScore(input) {
     lock.waitLock(30000);locked=true;
     const sheet=getExpeditionLeaderboardSheet_(),last=sheet.getLastRow();
     const rows=last>1?sheet.getRange(2,1,last-1,QING_EXPEDITION_HEADERS.length).getValues():[];
-    const index=rows.findIndex(row=>{const old=expeditionRankObject_(row);return old.gameId===incoming.gameId&&old.gameMode===incoming.gameMode&&old.difficulty===incoming.difficulty&&Number(old.rulesVersion)===1;});
+    const index=rows.findIndex(row=>{const old=expeditionRankObject_(row);return old.gameId===incoming.gameId&&old.gameMode===incoming.gameMode&&old.difficulty===incoming.difficulty&&Number(old.rulesVersion)===incoming.rulesVersion;});
     if(index>=0){
       const old=expeditionRankObject_(rows[index]);
       const merged={...incoming,highestCleared:Math.max(Number(old.highestCleared)||0,incoming.highestCleared),
-        merit:Math.max(Number(old.merit)||0,incoming.merit),wins:Math.max(Number(old.wins)||0,incoming.wins),
+        merit:Math.max(Number(old.merit)||0,incoming.merit),totalMerit:Math.max(Number(old.totalMerit)||0,incoming.totalMerit),
+        wins:Math.max(Number(old.wins)||0,incoming.wins),
         timestamp:Number(old.timestamp)||incoming.timestamp};
       sheet.getRange(index+2,1,1,QING_EXPEDITION_HEADERS.length).setValues([expeditionRankRow_(merged)]);
     }else sheet.appendRow(expeditionRankRow_(incoming));
@@ -125,17 +129,21 @@ function submitExpeditionLeaderboardScore(input) {
   }catch(error){console.error('submitExpeditionLeaderboardScore: '+error);return {ok:false,error:String(error.message||error)};}
   finally{if(locked)lock.releaseLock();}
 }
-function getExpeditionLeaderboard(gameMode,requestedRulesVersion,playerGameId,requestedDifficulty) {
+function getExpeditionLeaderboard(gameMode,requestedRulesVersion,playerGameId,requestedDifficulty,metric) {
   try{
     const mode=gameMode==='challenge'?'challenge':'standard',version=Number(requestedRulesVersion);
-    if(version!==1)throw new Error('遠征規則版本無效');
+    if(![1,2].includes(version))throw new Error('遠征規則版本無效');
     const difficulty=mode==='standard'?'一般':String(requestedDifficulty||'');
     if(mode==='challenge'&&!['艱難','嚴苛','地獄','絕境'].includes(difficulty))throw new Error('挑戰難度無效');
     const sheet=getExpeditionLeaderboardSheet_(),last=sheet.getLastRow();
     const rows=last>1?sheet.getRange(2,1,last-1,QING_EXPEDITION_HEADERS.length).getValues():[];
+    const meritRanking=version===2&&metric==='merit';
     const all=rows.map(expeditionRankObject_).filter(row=>row.gameMode===mode&&row.difficulty===difficulty&&Number(row.rulesVersion)===version&&
-      /^run_[A-Za-z0-9_-]{1,80}$/.test(String(row.gameId||''))&&Number(row.highestCleared)>0)
-      .sort((a,b)=>(Number(b.highestCleared)||0)-(Number(a.highestCleared)||0)||
+      /^run_[A-Za-z0-9_-]{1,80}$/.test(String(row.gameId||''))&&
+      (meritRanking?Number(row.totalMerit)>0:Number(row.highestCleared)>0))
+      .sort((a,b)=>meritRanking?(Number(b.totalMerit)||0)-(Number(a.totalMerit)||0)||
+        (Number(b.highestCleared)||0)-(Number(a.highestCleared)||0)||(Number(a.timestamp)||0)-(Number(b.timestamp)||0):
+        (Number(b.highestCleared)||0)-(Number(a.highestCleared)||0)||
         (Number(b.merit)||0)-(Number(a.merit)||0)||(Number(a.timestamp)||0)-(Number(b.timestamp)||0));
     const position=all.findIndex(row=>row.gameId===String(playerGameId||''));
     return {ok:true,data:all.slice(0,20),mine:position>=0?{rank:position+1,record:all[position]}:null};

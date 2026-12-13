@@ -20,7 +20,9 @@
         const [expeditionCountryId,setExpeditionCountryId]=useState('foreign_joseon');
         const [expeditionDeployment,setExpeditionDeployment]=useState(expeditionEmptyDeployment);
         const expeditionSettlementRef=useRef(false);
+        const expeditionRankingSignatureRef=useRef('');
         const [expeditionRanks,setExpeditionRanks]=useState([]);
+        const [expeditionRankMetric,setExpeditionRankMetric]=useState('highest');
         const [expeditionRankMine,setExpeditionRankMine]=useState(null);
         const [expeditionRankLoading,setExpeditionRankLoading]=useState(false);
         const [expeditionRankError,setExpeditionRankError]=useState('');
@@ -663,6 +665,28 @@
                 setAutoSaveStatus('自動存檔失敗');
             }
         }, [isGameStarted, gameState, logs, betaPortraitAssignments, cloudBinding]);
+
+        // 先確認本機存檔已包含本次戰功；已綁定雲端時等同步完成才提交新版排行。
+        useEffect(()=>{
+            if(!isGameStarted||typeof google==='undefined'||!google.script?.run)return;
+            if(cloudBindingMatches(cloudBindingRef.current,gameState)&&cloudSyncPhase!=='synced')return;
+            const saved=readAutoSave()?.gameState;
+            if(!saved||saved.gameId!==gameState.gameId)return;
+            const payload=expeditionLeaderboardPayload(saved);
+            if(!payload)return;
+            const signature=[payload.gameId,payload.gameMode,payload.rulesVersion,payload.highestCleared,
+                payload.merit,payload.totalMerit,payload.challengePoints].join(':');
+            if(signature===expeditionRankingSignatureRef.current)return;
+            expeditionRankingSignatureRef.current=signature;
+            google.script.run.withSuccessHandler(response=>{
+                if(response?.ok)return;
+                expeditionRankingSignatureRef.current='';
+                console.warn('遠征排行未更新：',response?.error);
+            }).withFailureHandler(error=>{
+                expeditionRankingSignatureRef.current='';
+                console.warn('遠征排行連線失敗：',error);
+            }).submitExpeditionLeaderboardScore(payload);
+        },[isGameStarted,gameState,cloudSyncPhase]);
 
         const handleSave = () => {
             try {
@@ -2060,8 +2084,9 @@
             const taxed=applyBorderIncomePenalty(applyDisasterIncomePenalty({ base: baseIncome, pop: popTax, basePopulationTax, prov: provIncome, ministry: ministryIncome,
                 tech: techIncome, special: xiaoHeBonus, taxRate, rawTotal,challengeReduction,
                 challengeLoss:rawTotal-total,total },state),state);
-            const tribute=expeditionSubjectTribute(state,settlementYear);
-            return {...taxed,subjectTribute:tribute.total,subjectTributeItems:tribute.items,total:taxed.total+tribute.total};
+            const tribute=expeditionSubjectTribute(state,settlementYear,total);
+            return {...taxed,domesticIncomeSnapshot:total,subjectPowerMultiplier:tribute.power,
+                subjectTribute:tribute.total,subjectTributeItems:tribute.items,total:taxed.total+tribute.total};
         };
         const projectedAcademyTuition = state => {
             if(state.academyTuitionVersion!==1)return {royal:0,minister:0};
@@ -2563,8 +2588,9 @@
               if(incomeData.subjectTributeItems?.length){
                   const updated={...normalizeEnemyDiplomacy(nextState.enemyDiplomacy)};
                   incomeData.subjectTributeItems.forEach(item=>{
+                      if(item.amount<=0)return;
                       updated[item.countryId]={...updated[item.countryId],lastTributeYear:nextState.dynastyYear};
-                      addLog(`【藩屬朝貢】${item.name}按邦交進貢${item.amount}兩。`);
+                      addLog(`【藩屬朝貢】${item.name}按邦交 ${Math.round(item.relation)}、國力 ×${item.power.toFixed(2)}，進貢 ${item.amount} 兩。`);
                   });
                   nextState={...nextState,enemyDiplomacy:updated};
               }

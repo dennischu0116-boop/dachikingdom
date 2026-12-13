@@ -8,6 +8,7 @@ const read=name=>fs.readFileSync(path.join(root,name),'utf8');
 const assert=(condition,message)=>{if(!condition)throw new Error(message);};
 const context={hasConqueredAllEnemies:state=>state.originalRegionsComplete===true,
     nationalBattleCost:(state,value)=>value,applyChallengeEnergyCost:value=>value,armyBasePowerMultiplier:()=>1,
+    armyDefensePowerMultiplier:()=>1,
     challengePlayerPowerMultiplier:()=>1,challengeEnemyPowerMultiplier:()=>1,emperorPolicyBonus:()=>0,
     battlePlayerSpecialPowerBonus:(state,commander,strategist,troops,enemy)=>
         (commander?.specialId==='han_xin'&&troops>=enemy?troops>=enemy*2?15:10:0),
@@ -16,7 +17,7 @@ const context={hasConqueredAllEnemies:state=>state.originalRegionsComplete===tru
     battleOutcome:(rate,random)=>random()<rate/100?{key:'win',label:'勝利',kind:'win',casualty:.1}:{key:'defeat',label:'戰敗',kind:'loss',casualty:.4},
     nationalWarMorale:(state,value)=>value};
 vm.createContext(context);
-vm.runInContext(`${read('ClientForeignNations.html')}\n${read('ClientExpedition.html')}\n${read('ClientExpeditionC.html')}\nglobalThis.expeditionTest={createExpeditionState,normalizeExpeditionState,expeditionHasUnsupportedVersion,expeditionPrepareDeployment,expeditionRememberSuccessfulDeployment,expeditionAStage,expeditionAQuote,expeditionASettle,expeditionSubjectTribute,expeditionBStageType,expeditionBBasePower,expeditionBEnsureEnemy,expeditionBQuote,expeditionRecommendedTroops,expeditionBSettle,expeditionCGenerateMap,expeditionCStart,expeditionCAvailableNodes,expeditionCQuote,expeditionCBattle,expeditionCResolveNode,expeditionCFinish,expeditionCCanMarch,expeditionCAnnualUsed,EXPEDITION_C_EVENTS,EXPEDITION_MODE_READY,EXPEDITION_COUNTRIES,FOREIGN_NATIONS};`,context);
+vm.runInContext(`${read('ClientForeignNations.html')}\n${read('ClientExpedition.html')}\n${read('ClientExpeditionC.html')}\nglobalThis.expeditionTest={createExpeditionState,normalizeExpeditionState,expeditionHasUnsupportedVersion,expeditionPrepareDeployment,expeditionRememberSuccessfulDeployment,expeditionAStage,expeditionAQuote,expeditionASettle,expeditionSubjectTribute,expeditionBStageType,expeditionBBasePower,expeditionBEnsureEnemy,expeditionBQuote,expeditionRecommendedTroops,warRecommendedTroops,warBattlePreview,warBattleCost,expeditionBSettle,expeditionLeaderboardPayload,expeditionCGenerateMap,expeditionCStart,expeditionCAvailableNodes,expeditionCQuote,expeditionCBattle,expeditionCResolveNode,expeditionCFinish,expeditionCCanMarch,expeditionCAnnualUsed,EXPEDITION_C_EVENTS,EXPEDITION_MODE_READY,EXPEDITION_COUNTRIES,FOREIGN_NATIONS};`,context);
 const x=context.expeditionTest;
 const oldSave={treasury:7654,army:20,stability:83,population:4321,originalRegionsComplete:false,dynastyYear:11};
 const migrated=x.normalizeExpeditionState(oldSave);
@@ -33,17 +34,25 @@ assert(x.normalizeExpeditionState(future)===future,'future version must remain u
 assert(x.expeditionHasUnsupportedVersion({...future,expedition:{dataVersion:'invalid'}}),'malformed version must not be rewritten');
 assert(Object.values(x.EXPEDITION_MODE_READY).every(Boolean),'all three completed modes must open');
 assert(x.EXPEDITION_COUNTRIES.length===10&&x.EXPEDITION_COUNTRIES.reduce((sum,country)=>sum+country.stageCount,0)===71,'ten nations must have 71 stages');
+assert(x.warBattleCost({},800,5000).finalCost===1100&&x.warBattleCost({},800,5000,.15).finalCost===1265,
+    'fixed cost, troop cost, then foreign logistics must apply in order');
+const attackBattle=x.warBattlePreview({}, {troops:300,enemyBasePower:1000,commander:{military:100}});
+const defenseBattle=x.warBattlePreview({}, {kind:'DEFEND',troops:300,enemyBasePower:1000,commander:{military:100},development:100});
+assert(defenseBattle.ourPower>attackBattle.ourPower&&attackBattle.winRate>0,
+    'shared battle core must apply local development to defense while preserving attack');
 assert(x.EXPEDITION_COUNTRIES.every(country=>country.ordinary+country.advanced+1===country.stageCount),
     'every nation must have the configured ordinary, advanced, and boss stage counts');
 assert(x.EXPEDITION_COUNTRIES.reduce((sum,country)=>sum+country.ordinary,0)===27&&
     x.EXPEDITION_COUNTRIES.reduce((sum,country)=>sum+country.advanced,0)===34,
     'the ten nations must contain 27 ordinary and 34 advanced stages');
 const legacyV1={...oldSave,treasury:1000,enemyDiplomacy:{dzungar:{relation:93,lastGiftYear:8}},
+    courtAnnual:{yearKey:11,pools:{diplomacy:[{instanceId:'court-old',eventId:'foreign_envoy',targetEnemyId:'dzungar'},
+        {instanceId:'court-removed',eventId:'foreign_envoy',targetEnemyId:'hui'}]},pendingEvent:{instanceId:'court-old'}},
     royalMarriages:[{id:'marriage-old',kind:'foreign',enemyId:'dzungar',status:'active'}],
     expedition:{dataVersion:1,unlocked:true,warMerit:{A:1234,B:2345,C:3456},
         A:{countries:{dai_viet:{cleared:2,completionClaimed:false},timurid:{cleared:6,completionClaimed:true},
             mongol:{cleared:8,completionClaimed:true}},battleLog:[{id:'dai-battle',countryId:'dai_viet'}]},
-        B:{highestCleared:25,currentEnemy:{stage:26,countryId:'mongol',kind:'ordinary',basePower:10000}},
+        B:{highestCleared:25,stats:{wins:25},currentEnemy:{stage:26,countryId:'mongol',kind:'ordinary',basePower:10000}},
         C:{active:{id:'old-campaign',map:{nodes:[{id:'old-node',countryId:'timurid'}]}}}}};
 const migratedV1=x.normalizeExpeditionState(legacyV1);
 assert(migratedV1.treasury===12000&&migratedV1.expedition.legacyArchive.compensationTransactionIds.length===2&&
@@ -57,6 +66,17 @@ assert(migratedV1.expedition.A.countries.foreign_dai_viet.cleared===2&&
 assert(migratedV1.enemyDiplomacy.foreign_dzungar.relation===93&&
     migratedV1.royalMarriages[0].enemyId==='foreign_dzungar'&&
     migratedV1.royalMarriages[0].legacyEnemyId==='dzungar','valid old diplomacy and marriage histories must map to the new nation');
+assert(migratedV1.courtAnnual.pools.diplomacy[0].targetEnemyId==='foreign_dzungar'&&
+    migratedV1.courtAnnual.pools.diplomacy[1].targetEnemyId===null&&
+    migratedV1.courtAnnual.pools.diplomacy[1].legacyTargetEnemyId==='hui',
+    'pending court diplomacy must map surviving nations and ask again for archived nations');
+assert(x.expeditionLeaderboardPayload({...migratedV1,gameId:'run_1790000000000_standard'})===null,
+    'legacy B progress and merit must not enter the new rules ranking on migration');
+const afterNewB={...migratedV1,gameId:'run_1790000000000_standard',expedition:{...migratedV1.expedition,
+    B:{...migratedV1.expedition.B,highestCleared:26,stats:{wins:26}},warMerit:{...migratedV1.expedition.warMerit,B:2445}}};
+const newRank=x.expeditionLeaderboardPayload(afterNewB);
+assert(newRank.highestCleared===1&&newRank.wins===1&&newRank.merit===100,
+    'new ranking must count only post-migration stages and merit');
 const preExpedition=x.normalizeExpeditionState({...oldSave,enemyDiplomacy:{japan:{relation:77,lastGiftYear:10}},
     royalMarriages:[{id:'earlier-marriage',kind:'foreign',enemyId:'japan',status:'active'}]});
 assert(preExpedition.enemyDiplomacy.foreign_tokugawa.relation===77&&
@@ -92,10 +112,17 @@ for(const mode of ['A','B'])for(const specialId of ['xiang_yu','han_xin','zhou_y
         if(quote.winRate>brute.winRate)brute={troops,winRate:quote.winRate};
     }
     assert(actual.troops===brute.troops&&actual.winRate===brute.winRate,`${mode} ${specialId} recommendation must match complete search`);
+    for(const target of [70,85,95]){
+        const quoteFor=troops=>mode==='A'?x.expeditionAQuote(candidate,'foreign_dai_viet',{...deployment,troops}):x.expeditionBQuote(candidate,{...deployment,troops});
+        const selected=x.warRecommendedTroops(candidate.army,quoteFor,target);
+        const reached=Array.from({length:candidate.army},(_,index)=>index+1).find(troops=>quoteFor(troops).winRate>=target);
+        assert(selected.troops===(reached||brute.troops),`${mode} ${specialId} ${target}% strategy must choose the minimum legal army`);
+    }
 }
-assert(quote.cost===800&&quote.energy===20&&quote.deployment.troops===5000&&quote.winRate>0,'A quote must use actual troops and configured cost');
+assert(quote.cost===1100&&quote.costParts.fixedCost===600&&quote.costParts.troopCost===500&&
+    quote.energy===20&&quote.deployment.troops===5000&&quote.winRate>0,'A quote must combine fixed and deployed-troop cost');
 assert(!x.expeditionAQuote({...conquest,pendingBattleLines:[{id:'pending'}]},'foreign_dai_viet',deployed).canFight,'mandatory defense must block expedition attack');
-assert(x.expeditionAQuote(conquest,'foreign_tokugawa',deployed).cost===920,'Tokugawa military cost must rise 15 percent');
+assert(x.expeditionAQuote(conquest,'foreign_tokugawa',deployed).cost===1265,'Tokugawa military cost must rise 15 percent after troop cost');
 assert(Math.abs(x.expeditionAQuote(conquest,'foreign_france',deployed).enemyPower-Math.round(1440*2.4)*1.2)<.001,'French national trait must affect enemy power');
 const defeated=x.expeditionASettle(conquest,'foreign_dai_viet',deployed,'battle-loss',[1,1]);
 assert(defeated.result?.outcome.kind==='loss'&&defeated.state.expedition.A.countries.foreign_dai_viet.cleared===0&&defeated.state.stability===80,'defeat must preserve stage and deduct 3 morale');
@@ -106,7 +133,7 @@ assert(x.expeditionASettle(defeated.state,'foreign_dai_viet',deployed,'battle-se
     'later valid battles must reduce relation by five');
 assert(conquest.enemyDiplomacy.foreign_dai_viet==null,'preview must leave diplomacy unchanged');
 const first=x.expeditionASettle(conquest,'foreign_dai_viet',deployed,'battle-one',[0,0]);
-assert(first.result?.won&&first.state.expedition.A.countries.foreign_dai_viet.cleared===1&&first.state.treasury===99500,'victory must deduct cost once and award silver');
+assert(first.result?.won&&first.state.expedition.A.countries.foreign_dai_viet.cleared===1&&first.state.treasury===99200,'victory must deduct cost once and award silver');
 assert(first.state.army===9500&&first.state.expedition.warMerit.A===100,'only deployed casualties may be deducted');
 assert(first.state.expedition.A.battleLog[0].id==='battle-one','battle history must retain settlement identity');
 const repeated=x.expeditionASettle(first.state,'foreign_dai_viet',deployed,'battle-one',[0,0]);
@@ -117,13 +144,24 @@ assert(next.expedition.A.countries.foreign_dai_viet.completionClaimed&&next.enem
 assert(x.expeditionASettle(next,'foreign_dai_viet',deployed,'extra-clear',[0,0]).result===null,'cleared nations must not be farmable');
 assert(x.expeditionSubjectTribute(next,22).total===0,'conquest year must not pay tribute');
 assert(x.expeditionSubjectTribute(next,23).total===225,'next year tribute must use relation 50');
+assert(x.expeditionSubjectTribute(next,23,80000).total===450&&
+    x.expeditionSubjectTribute(next,23,80000).power===2,'domestic income must scale subject tribute without including tribute itself');
 assert(x.expeditionSubjectTribute({...next,enemyDiplomacy:{foreign_dai_viet:{relation:19}}},23).total===0,'relation below 20 stops tribute');
+assert(x.expeditionSubjectTribute({...next,enemyDiplomacy:{foreign_dai_viet:{relation:19}}},23).items[0].pausedReason,
+    'paused subjects must expose the reason in revenue details');
 assert(x.expeditionSubjectTribute({...next,enemyDiplomacy:{foreign_dai_viet:{relation:50,lastTributeYear:23}}},23).total===0,'paid year cannot pay again');
 const allSubjects=x.normalizeExpeditionState({...next,expedition:{...next.expedition,A:{...next.expedition.A,countries:Object.fromEntries(x.EXPEDITION_COUNTRIES.map(country=>[country.id,{cleared:country.stageCount,completionClaimed:true,conqueredYear:22}]))}},enemyDiplomacy:Object.fromEntries(x.EXPEDITION_COUNTRIES.map(country=>[country.id,{relation:50,lastTributeYear:null}]))});
 assert(x.expeditionSubjectTribute(allSubjects,23).total===4048,'all ten subjects at relation 50 must stay within balanced annual tribute');
 assert(x.expeditionBBasePower(1)===1440&&x.expeditionBBasePower(5)===Math.round(1440*1.1*1.15),'B ordinary and elite scaling must match');
 assert(x.expeditionBStageType(10)==='boss'&&x.expeditionBBasePower(10)===Math.round(1440*1.225*1.3),'boss must take precedence over elite');
 assert(Number.isFinite(x.expeditionBBasePower(1000000))&&Number.isFinite(x.expeditionBBasePower(Number.MAX_SAFE_INTEGER)),'extreme B stages must remain finite');
+for(const stage of [50,100,250,500,1000]){
+    const enemy={stage,countryId:'foreign_france',kind:x.expeditionBStageType(stage),basePower:x.expeditionBBasePower(stage)};
+    const late={...conquest,expedition:{...conquest.expedition,B:{...conquest.expedition.B,highestCleared:stage-1,currentEnemy:enemy}}};
+    const lateQuote=x.expeditionBQuote(late,deployed);
+    assert(Number.isSafeInteger(lateQuote.rewardSilver)&&lateQuote.rewardSilver>=0&&
+        Number.isFinite(lateQuote.cost)&&lateQuote.enemyPower>0,`B stage ${stage} must have finite cost and reward`);
+}
 let endless=x.expeditionBEnsureEnemy(conquest,.8);
 assert(endless.expedition.B.currentEnemy.countryId==='foreign_england','B first enemy must use saved random faction');
 assert(x.expeditionBEnsureEnemy(endless,.1).expedition.B.currentEnemy.countryId==='foreign_england','B enemy must not reroll on reload');
@@ -134,7 +172,8 @@ assert(bWin.result?.won&&bWin.state.expedition.B.highestCleared===1&&bWin.state.
 assert(x.expeditionBSettle(bWin.state,deployed,'endless-win',[0,0,.1]).result===null,'B duplicate battle must not pay twice');
 const milestone=x.normalizeExpeditionState({...conquest,expedition:{...conquest.expedition,B:{...conquest.expedition.B,highestCleared:49,currentEnemy:null}}});
 const milestoneEnemy=x.expeditionBEnsureEnemy(milestone,.1),mileWin=x.expeditionBSettle(milestoneEnemy,deployed,'mile-50',[0,0,.3]);
-assert(mileWin.result?.milestone&&mileWin.result.merit===Math.round(300*1)+1500&&mileWin.result.rewardSilver===6000,'level 50 must grant one fixed milestone reward');
+assert(mileWin.result?.milestone&&mileWin.result.merit===Math.round(300*1)+1500&&
+    mileWin.result.rewardSilver===mileWin.result.quote.rewardSilver+5000,'level 50 must grant one fixed milestone reward');
 assert(mileWin.state.expedition.B.claimedMilestones.includes('50'),'milestone claim must persist');
 assert(x.EXPEDITION_C_EVENTS.length===12&&x.EXPEDITION_C_EVENTS.every(event=>event.options.length>=2),'C must have twelve usable events');
 for(const [size,count] of [['small',5],['medium',10],['large',15]]){
