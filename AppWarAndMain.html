@@ -32,7 +32,8 @@
           const peaceEnvoyIds=new Set(lines.filter(line=>line.peaceAttempted&&line.peaceEnvoyId!=null).map(line=>String(line.peaceEnvoyId)));
           const militaryIds=new Set(lines.flatMap(line=>line.peaceSucceeded?[]:['commanderId','viceId','strategistId'].map(key=>line[key]).filter(Boolean).map(String)));
           const localOfficialIds=new Set((gameState.provinces||[]).flatMap(province=>(province.officials||[]).filter(Boolean).map(String)));
-          const usedElsewhere=(lineId,roleKey,ministerId)=>peaceEnvoyIds.has(String(ministerId))||lines.some(line=>!line.peaceSucceeded&&line.id!==lineId&&['commanderId','viceId','strategistId'].some(key=>String(line[key])===String(ministerId)))||
+          const expeditionOfficerIds=new Set(['commanderId','viceId','strategistId'].map(role=>gameState.expedition?.C?.active?.deployment?.[role]).filter(id=>id!=null).map(String));
+          const usedElsewhere=(lineId,roleKey,ministerId)=>expeditionOfficerIds.has(String(ministerId))||peaceEnvoyIds.has(String(ministerId))||lines.some(line=>!line.peaceSucceeded&&line.id!==lineId&&['commanderId','viceId','strategistId'].some(key=>String(line[key])===String(ministerId)))||
               lines.some(line=>!line.peaceSucceeded&&line.id===lineId&&['commanderId','viceId','strategistId'].some(key=>key!==roleKey&&String(line[key])===String(ministerId)));
           const preview=line=>{
               const cmd=getOfficialStats(line.commanderId),vice=getOfficialStats(line.viceId),strat=getOfficialStats(line.strategistId);
@@ -61,7 +62,7 @@
               const offerCost=diplomaticSilverCost(gameState,offer.silver);
               if(!minister){showMessage('請先選擇談和使臣','error');return;}
               if(localOfficialIds.has(String(minister.id))){showMessage('地方官員必須留守，不能出使','error');return;}
-              if(militaryIds.has(String(minister.id))||peaceEnvoyIds.has(String(minister.id))){showMessage('該官員已擔任軍職或出使其他戰線','error');return;}
+              if(militaryIds.has(String(minister.id))||peaceEnvoyIds.has(String(minister.id))||expeditionOfficerIds.has(String(minister.id))){showMessage('該官員已擔任軍職、隨軍遠征或出使其他戰線','error');return;}
               if(Number(gameState.treasury)<offerCost){showMessage(`國庫不足，需要${offerCost}兩`,'error');return;}
               const detail=defensePeaceBreakdown(gameState,line,minister,offer.silver);
               const confirmed=await requestGameConfirm(`派${minister.name}攜${offer.label}，支付${offerCost}兩，向${line.attackers.map(item=>item.name).join('、')}談和？\n\n成功率 ${detail.chance}%：基礎10＋文治${detail.civilBonus}＋忠誠${detail.loyaltyBonus}＋禮金${detail.offer.bonus}${detail.relationBonus>=0?'＋':''}${detail.relationBonus}邦交－${detail.coalitionPenalty}聯軍－${detail.challengePenalty}挑戰。\n無論成敗都會支付禮金，且本戰線不能再次談和。`,{title:'確認遣使談和',confirmLabel:'遣使談和'});
@@ -98,7 +99,7 @@
               if(totalAssigned>Number(gameState.army)){showMessage('各戰線分配兵力超過全國總兵力','error');return;}
               if(lines.some(line=>!line.peaceSucceeded&&!line.abandon&&battleTroops(line)<=0)){showMessage(singleFront?'目前沒有可投入的兵力':'每條未談和戰線都必須分配兵力或明確選擇棄守','error');return;}
               const allAssigned=lines.flatMap(line=>line.abandon||line.peaceSucceeded?[]:[line.commanderId,line.viceId,line.strategistId].filter(Boolean).map(String));
-              if(new Set(allAssigned).size!==allAssigned.length||allAssigned.some(id=>peaceEnvoyIds.has(id))){showMessage('同一官員不能跨戰線、兼任軍職或在出使後參戰','error');return;}
+              if(new Set(allAssigned).size!==allAssigned.length||allAssigned.some(id=>peaceEnvoyIds.has(id)||expeditionOfficerIds.has(id))){showMessage('同一官員不能跨戰線、兼任軍職、隨軍遠征或在出使後參戰','error');return;}
               const resolvedByPeace=lines.filter(line=>line.peaceSucceeded).length;
               const confirmation=resolvedByPeace===lines.length?`確定完成${lines.length}條談和戰線的統一結算？`:
                   singleFront?`確定以全軍${totalAssigned}千迎戰並結算？確認後不可更改。`:`確定鎖定${lines.length}條戰線並一次結算？${resolvedByPeace}條已談和，已分配${totalAssigned}千兵力。`;
@@ -167,7 +168,7 @@
             <div className="mb-3 rounded-lg border-2 border-red-700 bg-red-100 p-3 text-center text-sm font-bold text-red-950">⚠️ 邊疆告急為年度強制階段；完成全部 {lines.length} 條戰線後才能返回朝堂。無力迎戰時可免費選擇棄守。本機進度會自動保留，稍後可接續處理；雲端狀態請另看頂端標示。</div>
             {lines.some(line=>line.kind!=='campaign')&&<p className="mb-3 rounded border border-amber-300 bg-amber-50 p-2 text-center text-xs text-amber-950">城市戰線失敗有 5% 機率遭屠城，主動棄守為 15%；若發生，該城發展度降至初始值。地方反撲只會退回一關，不會屠城。</p>}
             <div className="sticky top-0 z-30 bg-stone-900 text-white rounded p-3 mb-3 flex flex-wrap justify-around gap-2 text-sm"><b>全國兵力 {gameState.army}千</b><span>{singleFront?'單一戰線':`已分配 ${totalAssigned}千`}</span><span>預備兵 {remaining}千</span><span>談和成功 {lines.filter(line=>line.peaceSucceeded).length}條</span></div>
-            <div className="space-y-4">{lines.map(line=>{const info=preview(line),envoy=gameState.ministers.find(item=>String(item.id)===String(line.peaceEnvoyId));const peace=defensePeaceBreakdown(gameState,line,envoy,line.peaceSilver);const eligibleEnvoys=gameState.ministers.filter(minister=>!localOfficialIds.has(String(minister.id))&&!militaryIds.has(String(minister.id))&&(!peaceEnvoyIds.has(String(minister.id))||String(line.peaceEnvoyId)===String(minister.id))).sort((a,b)=>(Number(b.civil)||0)-(Number(a.civil)||0));const activeSkills=[['commanderId',info.cmd],['viceId',info.vice],['strategistId',info.strat]].filter(([role,minister])=>minister.specialId&&hasSpecialSkillForPost(minister,role,'DEFEND'));return <section key={line.id} className={`rounded-xl border-2 p-4 ${line.peaceSucceeded?'bg-cyan-50 border-cyan-500':line.abandon?'bg-stone-200 border-stone-500':'bg-red-50 border-red-300'}`}>
+            <div className="space-y-4">{lines.map(line=>{const info=preview(line),envoy=gameState.ministers.find(item=>String(item.id)===String(line.peaceEnvoyId));const peace=defensePeaceBreakdown(gameState,line,envoy,line.peaceSilver);const eligibleEnvoys=gameState.ministers.filter(minister=>!localOfficialIds.has(String(minister.id))&&!militaryIds.has(String(minister.id))&&!expeditionOfficerIds.has(String(minister.id))&&(!peaceEnvoyIds.has(String(minister.id))||String(line.peaceEnvoyId)===String(minister.id))).sort((a,b)=>(Number(b.civil)||0)-(Number(a.civil)||0));const activeSkills=[['commanderId',info.cmd],['viceId',info.vice],['strategistId',info.strat]].filter(([role,minister])=>minister.specialId&&hasSpecialSkillForPost(minister,role,'DEFEND'));return <section key={line.id} className={`rounded-xl border-2 p-4 ${line.peaceSucceeded?'bg-cyan-50 border-cyan-500':line.abandon?'bg-stone-200 border-stone-500':'bg-red-50 border-red-300'}`}>
               <div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-bold text-lg">⚔️ {line.provinceName}戰線</h3><p className="text-xs text-red-900">{line.attackers.map(item=>`${item.name} ${item.strength}×${Math.round(item.ratio*100)}%=${item.contribution}`).join('＋')}</p></div><b>{line.attackers.length>1?'聯軍':'敵軍'} {line.coalitionStrength}</b></div>
               {line.peaceSucceeded?<div className="mt-3 rounded-lg border border-cyan-300 bg-white p-4 text-center"><div className="text-2xl font-bold text-cyan-900">🤝 談和成功・敵軍已撤</div><p className="mt-2 text-sm">使臣{line.peaceEnvoyName}・禮金{line.peaceSilver}兩・成功率{line.peaceChance}%</p></div>:<>
                 {line.kind!=='campaign'&&<div className="mt-3 rounded-lg border border-cyan-300 bg-cyan-50 p-3"><div className="font-bold text-cyan-950">🤝 遣使談和（每條戰線限一次）</div>
@@ -226,13 +227,15 @@
       const winRate=target?Math.min(95,Math.round(finalPower/(enemyPower*1.8)*100)+emperorPolicyBonus(gameState,'military')+specialWinBonus+intelligenceBonus):0;
       const energyCost=stage?val(stage.energyCost):0;
       const battleSilverCost=stage?nationalBattleCost(gameState,stage.silverCost):0;
-      const attackBlockReason=completed||!stage?'此區域已平定':Number(gameState.army)<=0?'兵力不足：請先在兵部招募軍隊':Number(gameState.treasury)<battleSilverCost?`銀兩還差 ${battleSilverCost-Number(gameState.treasury)} 兩`:Number(gameState.energy)<energyCost?`體力還差 ${energyCost-Number(gameState.energy)} 點`:'';
+      const expeditionOfficerIds=new Set(['commanderId','viceId','strategistId'].map(role=>gameState.expedition?.C?.active?.deployment?.[role]).filter(id=>id!=null).map(String));
+      const attackBlockReason=completed||!stage?'此區域已平定':['commanderId','viceId','strategistId'].some(role=>gameState.warSetup?.[role]!=null&&expeditionOfficerIds.has(String(gameState.warSetup[role])))?'所選軍職正在隨軍遠征':Number(gameState.army)<=0?'兵力不足：請先在兵部招募軍隊':Number(gameState.treasury)<battleSilverCost?`銀兩還差 ${battleSilverCost-Number(gameState.treasury)} 兩`:Number(gameState.energy)<energyCost?`體力還差 ${energyCost-Number(gameState.energy)} 點`:'';
       const renderSelect=(roleKey,roleLabel,sortKey)=>{
           const current=gameState.ministers.find(m=>String(m.id)===String(gameState.warSetup[roleKey]));
           return <div className="bg-white p-2 rounded border shadow-sm"><div className="text-xs font-bold text-gray-500 mb-1">{roleLabel}{current&&hasSpecialSkillForPost(current,roleKey,'ATTACK')?' ★':''}</div><select className="w-full text-sm border rounded p-2" value={gameState.warSetup[roleKey]||''} onChange={event=>{const selectedId=resolveMinisterSelectId(event.target.value);if(selectedId&&['commanderId','viceId','strategistId'].some(key=>key!==roleKey&&String(gameState.warSetup[key])===String(selectedId))){showMessage('同一官員不可重複擔任軍職','error');return;}setGameState(previous=>({...previous,warSetup:{...previous.warSetup,[roleKey]:selectedId}}));}}><option value="">-- 無 --</option>{gameState.ministers.filter(m=>String(m.id)===String(gameState.warSetup[roleKey])||(isMinisterAvailable(m.id,true)&&!isMinisterAssignedToOtherWarRole(gameState.warSetup,roleKey,m.id))).sort((a,b)=>compareWarRoleCandidates(a,b,roleKey,sortKey)).map(m=><option key={m.id} value={m.id}>{m.name}{hasSpecialSkillForPost(m,roleKey,'ATTACK')?' ★':''} {inferMinisterAge(m,gameState)}歲（文{Math.round(Number(m.civil)||0)} 武{Math.round(Number(m.military)||0)}）</option>)}</select></div>;
       };
       const attack=async()=>{
           if(!stage||completed){showMessage('此區域已平定，請選擇其他目標','error');return;}
+          if(['commanderId','viceId','strategistId'].some(role=>gameState.warSetup?.[role]!=null&&expeditionOfficerIds.has(String(gameState.warSetup[role])))){showMessage('所選軍職正在隨軍遠征','error');return;}
           if(Number(gameState.army)<=0){showMessage('沒有士兵，無法出征！','error');return;}
           if(Number(gameState.treasury)<nationalBattleCost(gameState,stage.silverCost)){showMessage(`國庫不足！此關需要${nationalBattleCost(gameState,stage.silverCost)}兩。`,'error');return;}
           if(Number(gameState.energy)<energyCost){showMessage(`體力不足！此關需要${energyCost}體力。`,'error');return;}

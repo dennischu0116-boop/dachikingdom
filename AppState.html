@@ -23,6 +23,9 @@
         const [expeditionRankMine,setExpeditionRankMine]=useState(null);
         const [expeditionRankLoading,setExpeditionRankLoading]=useState(false);
         const [expeditionRankError,setExpeditionRankError]=useState('');
+        const [expeditionCSize,setExpeditionCSize]=useState('small');
+        const [expeditionCWarChest,setExpeditionCWarChest]=useState(3000);
+        const [expeditionCSelectedNodeId,setExpeditionCSelectedNodeId]=useState(null);
         const [technologyCategory,setTechnologyCategory]=useState('finance');
         const [selectedTechnologyId,setSelectedTechnologyId]=useState('tax_reform');
         const [technologyCompletion,setTechnologyCompletion]=useState(null);
@@ -1938,6 +1941,7 @@
         const isMinisterAvailable = (ministerId, isForWar = false) => {
             if (!ministerId) return true;
             const key=String(ministerId);
+            if(['commanderId','viceId','strategistId'].some(role=>String(gameState.expedition?.C?.active?.deployment?.[role])===key))return false;
             for (let p of gameState.provinces) if ((p.officials||[]).some(id=>String(id)===key)) return false;
             if (Object.values(gameState.centralOfficials||{}).some(id=>String(id)===key)) return isForWar;
             return true;
@@ -2213,6 +2217,7 @@
         },[isGameStarted,gameState.gameId,throneNotificationSignature]);
         const nextYear = () => {
           if(rescueCandidates.length){setFullRescueBatch(rescueBatch);return;}
+          if(gameState.expedition?.C?.active){showMessage('遠征軍仍在戰役中，請先完成戰役或主動撤軍。');setExpeditionViewMode('C');setCurrentView('EXPEDITION');return;}
           if((gameState.pendingBattleLines||[]).length){showMessage('請先完成兵部多線防守部署與結算');setCurrentView('DEFEND');return;}
           if(gameState.courtAnnual?.pendingEvent){showMessage('尚有已呈上的奏摺，請先處理或明確放棄');setCurrentView('COURT');return;}
           if((gameState.pendingAnnualAffairs||[]).length){
