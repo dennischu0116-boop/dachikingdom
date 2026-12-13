@@ -54,4 +54,6 @@ assert(sheets.size===1&&sheets.has('無盡遠征排行榜'),'expedition ranking 
 const client=fs.readFileSync(path.join(root,'AppExpedition.html'),'utf8');
 assert(fs.readFileSync(path.join(root,'AppState.html'),'utf8').includes('.submitExpeditionLeaderboardScore(payload)')&&
     client.includes('.getExpeditionLeaderboard('),'saved A/B/C progress must submit and read the independent ranking');
+assert(fs.readFileSync(path.join(root,'AppState.html'),'utf8').includes("cloudSyncPhase!=='synced'||cloudDirtyRef.current||cloudWritingRef.current"),
+    'bound cloud saves must finish the current revision before the new ranking is submitted');
 console.log('Expedition leaderboard validation, merge, difficulty partition, and sheet isolation verified.');

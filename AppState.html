@@ -669,7 +669,8 @@
         // 先確認本機存檔已包含本次戰功；已綁定雲端時等同步完成才提交新版排行。
         useEffect(()=>{
             if(!isGameStarted||typeof google==='undefined'||!google.script?.run)return;
-            if(cloudBindingMatches(cloudBindingRef.current,gameState)&&cloudSyncPhase!=='synced')return;
+            if(cloudBindingMatches(cloudBindingRef.current,gameState)&&
+                (cloudSyncPhase!=='synced'||cloudDirtyRef.current||cloudWritingRef.current))return;
             const saved=readAutoSave()?.gameState;
             if(!saved||saved.gameId!==gameState.gameId)return;
             const payload=expeditionLeaderboardPayload(saved);
