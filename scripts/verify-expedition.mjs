@@ -95,9 +95,20 @@ for(const [size,count] of [['small',5],['medium',10],['large',15]]){
     const forced=Array.from({length:map.layers},(_,layer)=>map.nodes.filter(node=>node.layer===layer).map(node=>node.kind));
     assert(forced.some(kinds=>kinds.every(kind=>kind==='supply'))&&forced.some(kinds=>kinds.every(kind=>kind==='rest')),'every route must encounter supply and rest');
 }
+for(const size of ['small','medium','large'])for(let seed=1;seed<=200;seed++){
+    const map=x.expeditionCGenerateMap(size,seed);
+    let reachable=new Set(map.nodes.filter(node=>node.layer===0).map(node=>node.id));
+    for(let layer=1;layer<map.layers;layer++){
+        reachable=new Set([...reachable].flatMap(id=>map.edges[id]||[]));
+        assert(reachable.size>0,'every generated map layer must remain connected');
+    }
+    assert([...reachable].every(id=>map.nodes.find(node=>node.id===id)?.kind==='boss'),'every branch must reach the final boss');
+}
 const cStart=x.expeditionCStart(conquest,'small',deployed,3000,123456,'campaign-one');
 assert(cStart.result?.active&&cStart.state.army===5000&&cStart.state.treasury===97000,'C must reserve army and war chest exactly once');
 assert(JSON.stringify(x.normalizeExpeditionState(cStart.state).expedition.C.active.map)===JSON.stringify(cStart.state.expedition.C.active.map),'C map must survive save normalization');
+const cSerialized=JSON.parse(JSON.stringify(cStart.state));
+assert(JSON.stringify(x.normalizeExpeditionState(cSerialized).expedition.C.active.map)===JSON.stringify(cStart.state.expedition.C.active.map),'C seed and map must survive a real JSON save round trip');
 const cRetreat=x.expeditionCFinish(cStart.state,'voluntary');
 assert(cRetreat.state.army===10000&&cRetreat.state.treasury===100000&&cRetreat.result.merit===0,'withdrawal before battle must restore all reserved resources');
 assert(x.expeditionCFinish(cRetreat.state,'voluntary').result===null,'C resources must not be returned twice');
@@ -134,6 +145,7 @@ assert(campaign.expedition.C.lastResult?.status==='victory'&&campaign.expedition
 assert(campaign.enemyDiplomacy===conquest.enemyDiplomacy||JSON.stringify(campaign.enemyDiplomacy)===JSON.stringify(conquest.enemyDiplomacy),'C must not alter diplomacy');
 const capped=x.normalizeExpeditionState({...conquest,expedition:{...conquest.expedition,C:{...conquest.expedition.C,annualMarchYear:22,annualMarches:22}}});
 assert(x.expeditionCStart(capped,'small',deployed,3000,654,'blocked').result===null,'22 annual marches must block new C campaigns');
+assert(read('AppState.html').includes('if(gameState.expedition?.C?.active){showMessage('),'year end must stop during an active C campaign');
 assert(read('AppState.html').includes('lastTributeYear:nextState.dynastyYear'),'annual settlement must mark subject payment year');
 assert(read('AppRoyal.html').includes('域外藩屬國')&&read('ClientCourt.html').includes('const subjects='),'subjects must use existing diplomacy and court screens');
 assert(['expedition_subject','expedition_endless_50','expedition_campaign'].every(id=>read('ClientContent.html').includes(`id: '${id}'`)),'expedition achievements must use the existing achievement list');
