@@ -19,6 +19,10 @@
         const [expeditionCountryId,setExpeditionCountryId]=useState('dai_viet');
         const [expeditionDeployment,setExpeditionDeployment]=useState(expeditionEmptyDeployment);
         const expeditionSettlementRef=useRef(false);
+        const [expeditionRanks,setExpeditionRanks]=useState([]);
+        const [expeditionRankMine,setExpeditionRankMine]=useState(null);
+        const [expeditionRankLoading,setExpeditionRankLoading]=useState(false);
+        const [expeditionRankError,setExpeditionRankError]=useState('');
         const [technologyCategory,setTechnologyCategory]=useState('finance');
         const [selectedTechnologyId,setSelectedTechnologyId]=useState('tax_reform');
         const [technologyCompletion,setTechnologyCompletion]=useState(null);

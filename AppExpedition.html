@@ -5,11 +5,24 @@
             const subjectCount=countries.filter(country=>state.A.countries[country.id]?.completionClaimed).length;
             const country=expeditionACountry(expeditionCountryId);
             const quote=expeditionViewMode==='A'?expeditionAQuote(gameState,country.id,expeditionDeployment):null;
+            const bQuote=expeditionViewMode==='B'?expeditionBQuote(gameState,expeditionDeployment):null;
             const beginMode=mode=>{
                 if(!state.unlocked||!EXPEDITION_MODE_READY[mode])return;
                 const prepared=expeditionPrepareDeployment(gameState,mode);
                 setExpeditionDeployment(prepared.deployment);setExpeditionViewMode(mode);
+                if(mode==='B')setGameState(previous=>expeditionBEnsureEnemy(previous,Math.random()));
                 if(prepared.notices.length)showMessage(prepared.notices.join(' '),'error');
+            };
+            const expeditionRankingDifficulty=gameState.gameMode==='challenge'?challengeTierOf(gameState.challengePoints).label:'一般';
+            const loadExpeditionRanks=()=>{
+                setExpeditionRankLoading(true);setExpeditionRankError('');
+                if(typeof google==='undefined'||!google.script?.run){setExpeditionRankLoading(false);setExpeditionRankError('排行榜需由 GAS 網頁開啟。');return;}
+                google.script.run.withSuccessHandler(response=>{
+                    setExpeditionRankLoading(false);
+                    if(!response?.ok){setExpeditionRankError(response?.error||'讀取排行榜失敗');return;}
+                    setExpeditionRanks(response.data||[]);setExpeditionRankMine(response.mine||null);
+                }).withFailureHandler(error=>{setExpeditionRankLoading(false);setExpeditionRankError(error?.message||String(error));})
+                    .getExpeditionLeaderboard(gameState.gameMode==='challenge'?'challenge':'standard',EXPEDITION_RULES_VERSION,gameState.gameId,expeditionRankingDifficulty);
             };
             const attack=async()=>{
                 if(expeditionSettlementRef.current||!quote?.canFight||quote.notices.length)return;
@@ -33,6 +46,42 @@
                             {label:'銀兩支出',value:`-${result.quote.cost}兩`},{label:'銀兩獎勵',value:`+${result.rewardSilver}兩`},
                             {label:'體力',value:`-${result.quote.energy}點`},{label:'民心',value:`${result.morale>=0?'+':''}${result.morale}點`},
                             {label:'戰功',value:`+${result.merit}`}]},options:[{text:'朕知道了',effect:source=>source}]});
+                setCurrentView('MEMORIAL');playPalaceCue(result.outcome.kind);
+                setTimeout(()=>{expeditionSettlementRef.current=false;},500);
+            };
+            const attackB=async()=>{
+                if(expeditionSettlementRef.current||!bQuote?.canFight||bQuote.notices.length)return;
+                if(!await confirmLowEnergySpend(bQuote.energy,`無盡遠征第${bQuote.enemy.stage}關`))return;
+                if(expeditionSettlementRef.current)return;
+                const latest=cloudLatestRef.current.gameState;
+                if(latest.gameId!==gameState.gameId||latest.expedition?.B?.currentEnemy?.stage!==bQuote.enemy.stage){showMessage('敵軍資料已變動，請重新確認。','error');return;}
+                expeditionSettlementRef.current=true;
+                const battleId=royalNewId('expedition_b');
+                const settlement=expeditionBSettle(latest,expeditionDeployment,battleId,[Math.random(),Math.random(),Math.random()]);
+                if(!settlement.result){expeditionSettlementRef.current=false;showMessage('部署或資源已變動，請重新確認。','error');return;}
+                const result=settlement.result;
+                setGameState(settlement.state);
+                if(result.won&&gameState.gameId&&typeof google!=='undefined'&&google.script?.run){
+                    const next=settlement.state;
+                    google.script.run.withSuccessHandler(response=>{if(!response?.ok)console.warn('無盡遠征排行未更新：',response?.error);})
+                        .withFailureHandler(error=>console.warn('無盡遠征排行連線失敗：',error))
+                        .submitExpeditionLeaderboardScore({gameId:next.gameId,dynastyId:next.dynastyId||'',name:next.playerName||'無名氏',
+                            eraName:next.eraName||'天命',gameMode:next.gameMode==='challenge'?'challenge':'standard',
+                            rulesVersion:EXPEDITION_RULES_VERSION,highestCleared:next.expedition.B.highestCleared,
+                            wins:next.expedition.B.stats.wins,merit:next.expedition.warMerit.B,
+                            challengeConfig:next.challengeConfig,challengePoints:next.challengePoints||0,
+                            unlocked:next.expedition.unlocked,gameWon:!!(next.gameWon||hasConqueredAllEnemies(next))});
+                }
+                const summary=result.won?`突破無盡遠征第${result.quote.enemy.stage}關${result.milestone?'，領取里程碑獎勵':''}！`:
+                    result.outcome.kind==='draw'?`第${result.quote.enemy.stage}關相持，敵軍保持不變。`:`第${result.quote.enemy.stage}關戰敗，敵軍保持不變。`;
+                addLog(`【無盡遠征】${summary}損兵${result.damage}千，戰功+${result.merit}。`);
+                setCurrentEvent({id:`EXPEDITION_B_${battleId}`,title:result.outcome.label,description:summary,
+                    warResult:{key:result.outcome.key,kind:result.outcome.kind,label:result.outcome.label,summary,
+                        metrics:[{label:'關卡',value:`第${result.quote.enemy.stage}關・${result.quote.country.name}`},{label:'勝率',value:`${result.quote.winRate}%`},
+                            {label:'投入兵力',value:`${result.quote.deployment.troops}千`},{label:'損兵',value:`-${result.damage}千`},
+                            {label:'銀兩支出',value:`-${result.quote.cost}兩`},{label:'銀兩獎勵',value:`+${result.rewardSilver}兩`},
+                            {label:'民心',value:`${result.morale>=0?'+':''}${result.morale}點`},{label:'戰功',value:`+${result.merit}`}]},
+                    options:[{text:'朕知道了',effect:source=>source}]});
                 setCurrentView('MEMORIAL');playPalaceCue(result.outcome.kind);
                 setTimeout(()=>{expeditionSettlementRef.current=false;},500);
             };
@@ -60,6 +109,22 @@
                             <button disabled={!quote.canFight||quote.notices.length>0} onClick={attack} className="mt-4 w-full rounded bg-red-900 py-3 font-bold text-white disabled:bg-stone-300 disabled:text-stone-600">出征{country.name}</button>
                         </>:<p className="mt-4 rounded bg-emerald-50 p-3 text-emerald-900">該國已成為藩屬國，邦交與朝貢請到禮部查看。</p>}
                     </section>
-                </>:null}
+                </>:expeditionViewMode==='B'?<section className="mt-4 rounded-xl border border-amber-300 bg-white p-4">
+                    <h3 className="font-serif text-xl font-bold text-red-950">無盡遠征・第 {state.B.highestCleared+1} 關</h3>
+                    <p className="mt-2 text-sm">最高已通過 {state.B.highestCleared} 關・距下一個 50 關里程碑 {50-state.B.highestCleared%50} 關。戰敗或平局可重試，敵軍不會重新抽取。</p>
+                    {bQuote?<><p className="mt-3 rounded bg-amber-50 p-3 text-sm">{bQuote.country.name}・{bQuote.enemy.kind==='boss'?'首領':bQuote.enemy.kind==='elite'?'精英':'普通'}關・基礎戰力 {bQuote.enemy.basePower.toLocaleString()}・有效戰力 {Math.round(bQuote.enemyPower).toLocaleString()}<br/>{bQuote.country.traitEffect}{bQuote.enemy.kind==='boss'?`；${bQuote.country.general}：${bQuote.country.generalEffect}`:''}</p>
+                        <div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-sm font-bold">投入兵力（千）<input type="number" min="0" max={gameState.army} value={expeditionDeployment.troops} onChange={event=>setExpeditionDeployment(previous=>({...previous,troops:Math.max(0,Math.floor(Number(event.target.value)||0))}))} className="mt-1 w-full rounded border p-2"/></label><p className="rounded bg-stone-100 p-2 text-sm">國內可用軍力 {gameState.army}千。每場獨立結算，只扣實際損兵。</p></div>
+                        <div className="mt-3 grid gap-3 sm:grid-cols-3">{[['commanderId','主將'],['viceId','副將'],['strategistId','軍師']].map(([key,label])=><label key={key} className="text-sm font-bold">{label}<select value={expeditionDeployment[key]??''} onChange={event=>setExpeditionDeployment(previous=>({...previous,[key]:event.target.value||null}))} className="mt-1 w-full rounded border p-2"><option value="">無</option>{eligible.map(person=><option key={person.id} value={person.id}>{person.name}・文{person.civil}／武{person.military}</option>)}</select></label>)}</div>
+                        {(bQuote.notices.length>0||(gameState.pendingBattleLines||[]).length>0)&&<p className="mt-3 rounded border border-red-300 bg-red-50 p-2 text-sm text-red-900">{bQuote.notices.join(' ')}{(gameState.pendingBattleLines||[]).length>0?'請先完成兵部待處理戰線。':''}</p>}
+                        <div className="mt-4 grid grid-cols-2 gap-2 rounded bg-amber-50 p-3 text-sm sm:grid-cols-4"><div>銀兩支出<b className="block">{bQuote.cost}兩</b></div><div>體力支出<b className="block">{bQuote.energy}點</b></div><div>我軍戰力<b className="block">{bQuote.ourPower.toLocaleString()}</b></div><div>預估勝率<b className="block">{bQuote.winRate}%</b></div></div>
+                        <p className="mt-2 text-xs text-stone-600">勝利：銀 {EXPEDITION_BALANCE.B[bQuote.enemy.kind].rewardSilver} 兩、基礎戰功 {EXPEDITION_BALANCE.B[bQuote.enemy.kind].merit}；每 50 關另有固定里程碑獎勵。</p>
+                        <button disabled={!bQuote.canFight||bQuote.notices.length>0} onClick={attackB} className="mt-4 w-full rounded bg-red-900 py-3 font-bold text-white disabled:bg-stone-300 disabled:text-stone-600">挑戰第 {bQuote.enemy.stage} 關</button>
+                    </>:<p className="mt-4 rounded bg-stone-100 p-3">正在確認本關敵軍資料…</p>}
+                    <div className="mt-5 border-t pt-4"><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-bold">最高通關排行榜・{expeditionRankingDifficulty}・規則 v{EXPEDITION_RULES_VERSION}</h4><button onClick={loadExpeditionRanks} disabled={expeditionRankLoading} className="rounded border border-amber-600 bg-amber-100 px-3 py-2 text-sm disabled:opacity-50">{expeditionRankLoading?'讀取中…':'查看排行榜'}</button></div>
+                        {expeditionRankError&&<p className="mt-2 text-sm text-red-700">{expeditionRankError}</p>}
+                        {expeditionRanks.length>0&&<ol className="mt-2 space-y-1 text-sm">{expeditionRanks.map((entry,index)=><li key={`${entry.gameId}_${index}`} className="flex justify-between gap-2 rounded bg-stone-50 p-2"><span>{index+1}. {entry.eraName}・{entry.name}</span><b>第 {Number(entry.highestCleared).toLocaleString()} 關</b></li>)}</ol>}
+                        {expeditionRankMine&&<p className="mt-2 text-sm">本局名次：{expeditionRankMine.rank}・第 {Number(expeditionRankMine.record.highestCleared).toLocaleString()} 關</p>}
+                    </div>
+                </section>:null}
             </div></div>;
         };

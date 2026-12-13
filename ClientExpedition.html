@@ -1,7 +1,7 @@
       // 遠征資料與存檔結構。未完成的模式只顯示入口，不執行戰鬥或結算。
       const EXPEDITION_DATA_VERSION=1;
       const EXPEDITION_RULES_VERSION=1;
-      const EXPEDITION_MODE_READY=Object.freeze({A:true,B:false,C:false});
+      const EXPEDITION_MODE_READY=Object.freeze({A:true,B:true,C:false});
       const EXPEDITION_COUNTRIES=Object.freeze([
           {id:'dai_viet',name:'大越國',stageCount:4,powerMultiplier:1,trait:'南境山河',traitEffect:'我軍進攻戰力 -10%',general:'陳興道',generalSkill:'山河固守',generalEffect:'我軍進攻戰力 -15%'},
           {id:'timurid',name:'帖木兒帝國',stageCount:6,powerMultiplier:1.3,trait:'遠道征伐',traitEffect:'遠征軍費 +20%',general:'帖木兒',generalSkill:'征服之王',generalEffect:'我軍戰鬥損耗 +20%'},
@@ -61,7 +61,7 @@
               A:{...base.A,...raw.A,countries,battleIds:expeditionNormalizeIdList(raw.A?.battleIds),
                   battleLog:Array.isArray(raw.A?.battleLog)?raw.A.battleLog.filter(item=>item&&typeof item.id==='string').slice(-200):[],
                   stats:expeditionNormalizeStats(raw.A?.stats,['wins','draws','losses'])},
-              B:{...base.B,...raw.B,highestCleared:expeditionFiniteInt(raw.B?.highestCleared),
+              B:{...base.B,...raw.B,highestCleared:expeditionFiniteInt(raw.B?.highestCleared,0,Number.MAX_SAFE_INTEGER-2),
                   currentEnemy:raw.B?.currentEnemy&&typeof raw.B.currentEnemy==='object'?raw.B.currentEnemy:null,
                   claimedMilestones:expeditionNormalizeIdList(raw.B?.claimedMilestones),battleIds:expeditionNormalizeIdList(raw.B?.battleIds),
                   stats:expeditionNormalizeStats(raw.B?.stats,['wins','draws','losses'])},
@@ -192,4 +192,80 @@
               if(amount>0)items.push({countryId:country.id,name:country.name,amount});
           });
           return {items,total:items.reduce((sum,item)=>sum+item.amount,0)};
+      };
+      const expeditionBStageNumber=state=>Math.min(Number.MAX_SAFE_INTEGER-1,expeditionFiniteInt(state?.expedition?.B?.highestCleared)+1);
+      const expeditionBStageType=number=>number%10===0?'boss':number%5===0?'elite':'ordinary';
+      const expeditionBBasePower=number=>{
+          const n=Math.max(1,Math.min(Number.MAX_SAFE_INTEGER-1,expeditionFiniteInt(number,1))),k=Math.floor((n-1)/10),j=(n-1)%10;
+          // 超高層保留有限整數，避免 Math.pow 溢位進入存檔。
+          const growth=Math.pow(1.25,Math.min(k,240));
+          const multiplier=n%10===0?1.3:n%5===0?1.15:1;
+          return Math.max(1,Math.min(Number.MAX_SAFE_INTEGER,Math.round(EXPEDITION_BALANCE.finalCampaignPower*growth*(1+.025*j)*multiplier)));
+      };
+      const expeditionBEnemyForStage=(number,roll)=>{
+          const country=EXPEDITION_COUNTRIES[Math.min(EXPEDITION_COUNTRIES.length-1,Math.floor(Math.max(0,Math.min(.999999,Number(roll)||0))*EXPEDITION_COUNTRIES.length))];
+          return {stage:number,countryId:country.id,kind:expeditionBStageType(number),basePower:expeditionBBasePower(number)};
+      };
+      const expeditionBEnsureEnemy=(state,roll)=>{
+          const normalized=normalizeExpeditionState(state),expedition=normalized.expedition;
+          if(!expedition.unlocked||!EXPEDITION_MODE_READY.B||expedition.B.currentEnemy)return normalized;
+          const enemy=expeditionBEnemyForStage(expeditionBStageNumber(normalized),roll);
+          return {...normalized,expedition:{...expedition,B:{...expedition.B,currentEnemy:enemy}}};
+      };
+      const expeditionBQuote=(state,rawDeployment)=>{
+          const enemy=state?.expedition?.B?.currentEnemy;
+          if(!enemy||enemy.stage!==expeditionBStageNumber(state))return null;
+          const country=expeditionACountry(enemy.countryId),base=EXPEDITION_BALANCE.B[enemy.kind];
+          if(!country||!base||!Number.isFinite(enemy.basePower)||enemy.basePower<=0)return null;
+          const {deployment,notices}=expeditionPrepareDeployment(state,'B',rawDeployment);
+          const person=id=>(state.ministers||[]).find(minister=>String(minister.id)===String(id))||null;
+          const commander=deployment.commanderId==null?null:person(deployment.commanderId);
+          const vice=deployment.viceId==null?null:person(deployment.viceId);
+          const strategist=deployment.strategistId==null?null:person(deployment.strategistId);
+          const cost=nationalBattleCost(state,Math.ceil(base.silver*(country.id==='timurid'?1.2:1)));
+          const energy=applyChallengeEnergyCost(Math.max(1,Math.floor(base.energy*((state.unlockedTechs||[]).includes('grand_council')?.8:1))),state);
+          const stageBoss=enemy.kind==='boss';
+          const enemyBase=enemy.basePower*(country.id==='mongol'?1.1:1)*(stageBoss&&country.id==='mongol'?1.2:1);
+          const rawLeader=(Number(commander?.military)||0)*1.2+(Number(vice?.military)||0)*.8+
+              ((Number(strategist?.civil)||0)+(Number(strategist?.military)||0))*(strategist?.specialId==='li_jing'?.75:.5);
+          const basePower=Math.floor(deployment.troops*armyBasePowerMultiplier(state)*(1+rawLeader/100));
+          const preliminary=Math.min(95,Math.round(basePower*challengePlayerPowerMultiplier(state)/(enemyBase*challengeEnemyPowerMultiplier(state)*1.8)*100)+emperorPolicyBonus(state,'military'));
+          const skillBonus=Math.min(60,battlePlayerSpecialPowerBonus(state,commander,strategist,deployment.troops,enemyBase)+
+              (commander?.specialId==='xiang_yu'&&preliminary<50?25:0));
+          const targetDebuff=battleEnemyPowerReduction('ATTACK',commander,vice,strategist,deployment.troops,enemyBase);
+          const ourPower=Math.floor(Math.floor(basePower*(1+skillBonus/100))*challengePlayerPowerMultiplier(state)*
+              (country.id==='dai_viet'?.9:1)*(stageBoss&&country.id==='dai_viet'?.85:1));
+          const enemyPower=enemyBase*(1-targetDebuff/100)*challengeEnemyPowerMultiplier(state);
+          const specialWinBonus=(commander?.specialId==='guan_yu'?5:0)+(strategist?.specialId==='zhang_liang'?5:0);
+          const winRate=deployment.troops>0?Math.min(95,Math.max(0,Math.round(ourPower/(enemyPower*1.8)*100)+emperorPolicyBonus(state,'military')+specialWinBonus)):0;
+          return {enemy,country,deployment,notices,commander,vice,strategist,cost,energy,ourPower,enemyPower,winRate,
+              canFight:deployment.troops>0&&!(state.pendingBattleLines||[]).length&&Number(state.treasury)>=cost&&Number(state.energy)>=energy};
+      };
+      const expeditionBSettle=(state,deployment,battleId,rolls)=>{
+          const normalized=normalizeExpeditionState(state),expedition=normalized.expedition;
+          if(!expedition.unlocked||!EXPEDITION_MODE_READY.B||expedition.B.battleIds.includes(battleId))return {state:normalized,result:null};
+          const quote=expeditionBQuote(normalized,deployment);
+          if(!quote||!quote.canFight||quote.notices.length)return {state:normalized,result:null};
+          const randoms=Array.isArray(rolls)?rolls:[Math.random(),Math.random(),Math.random()];let rollIndex=0;
+          const outcome=battleOutcome(quote.winRate,()=>randoms[rollIndex++]??1),won=outcome.kind==='win';
+          const damage=Math.min(quote.deployment.troops,Math.floor(quote.deployment.troops*outcome.casualty*
+              battleLossMultiplier('ATTACK',outcome.kind,quote.vice)*(quote.enemy.kind==='boss'&&quote.country.id==='timurid'?1.2:1)));
+          const reward=won?EXPEDITION_BALANCE.B[quote.enemy.kind]:null;
+          const multiplier=Math.min(2,1+.1*Math.floor((quote.enemy.stage-1)/50));
+          const milestone=won&&quote.enemy.stage%EXPEDITION_BALANCE.B.milestone.interval===0&&
+              !expedition.B.claimedMilestones.includes(String(quote.enemy.stage));
+          const rewardSilver=(reward?.rewardSilver||0)+(milestone?EXPEDITION_BALANCE.B.milestone.silver:0);
+          const merit=Math.round((reward?.merit||0)*multiplier)+(milestone?EXPEDITION_BALANCE.B.milestone.merit:0);
+          const morale=outcome.kind==='draw'?0:nationalWarMorale(normalized,won&&quote.enemy.kind==='boss'?1:won?0:-2,outcome.kind);
+          const highest=expedition.B.highestCleared+(won?1:0);
+          const nextEnemy=won?expeditionBEnemyForStage(Math.min(Number.MAX_SAFE_INTEGER-1,highest+1),randoms[2]??0):quote.enemy;
+          const key=won?'wins':outcome.kind==='draw'?'draws':'losses';
+          const B={...expedition.B,highestCleared:highest,currentEnemy:nextEnemy,
+              claimedMilestones:milestone?[...expedition.B.claimedMilestones,String(quote.enemy.stage)]:expedition.B.claimedMilestones,
+              battleIds:[...expedition.B.battleIds,battleId],stats:{...expedition.B.stats,[key]:expedition.B.stats[key]+1}};
+          const next={...normalized,expedition:{...expedition,B,warMerit:{...expedition.warMerit,B:expedition.warMerit.B+merit},
+              lastDeployment:won?{...expedition.lastDeployment,B:quote.deployment}:expedition.lastDeployment},
+              treasury:Number(normalized.treasury)-quote.cost+rewardSilver,energy:Number(normalized.energy)-quote.energy,
+              army:Math.max(0,Number(normalized.army)-damage),stability:Math.max(0,Number(normalized.stability)+morale)};
+          return {state:next,result:{outcome,won,damage,morale,quote,rewardSilver,merit,milestone,battleId}};
       };
