@@ -1,0 +1,27 @@
+        const ExpeditionView=()=>{
+            const state=normalizeExpeditionState(gameState).expedition;
+            const completed=EXPEDITION_COUNTRIES.reduce((count,country)=>count+Math.min(country.stageCount,state.A.countries[country.id]?.cleared||0),0);
+            const subjects=EXPEDITION_COUNTRIES.filter(country=>state.A.countries[country.id]?.completionClaimed).length;
+            const merit=Object.values(state.warMerit).reduce((sum,value)=>sum+value,0);
+            const cards=[
+                {key:'A',title:'域外征服',icon:'🏯',summary:`已通過 ${completed}／18 關`,detail:'自由選擇三國，逐關征服並建立藩屬國。'},
+                {key:'B',title:'無盡遠征',icon:'⚔️',summary:`最高通關 ${state.B.highestCleared} 關`,detail:'敵軍固定保存，逐關突破並挑戰里程碑。'},
+                {key:'C',title:'隨機戰役',icon:'🗺️',summary:state.C.active?'有進行中的戰役':'目前沒有進行中的戰役',detail:'率領固定遠征軍穿越分支地圖，擊敗最終名將。'}
+            ];
+            return <div className="h-full overflow-y-auto bg-stone-100"><ResourceBar/><div className="mx-auto max-w-5xl p-3 sm:p-6">
+                <button onClick={()=>setCurrentView('THRONE')} className="screen-page-return mb-4 font-bold">← 返回朝堂</button>
+                <h2 className="text-center font-serif text-2xl font-bold text-red-950">兵部・遠征司</h2>
+                <p className="mt-2 text-center text-sm text-stone-600">三種遠征共用將領與戰鬥規則，各自保存進度。</p>
+                <div className="mt-5 grid grid-cols-2 gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-center text-sm sm:grid-cols-4">
+                    <div>藩屬國 <b className="block text-xl">{subjects}</b></div><div>域外關卡 <b className="block text-xl">{completed}／18</b></div>
+                    <div>無盡最高 <b className="block text-xl">{state.B.highestCleared}</b></div><div>累計戰功 <b className="block text-xl">{merit}</b></div>
+                </div>
+                {!state.unlocked&&<div className="mt-4 rounded-lg border-2 border-amber-500 bg-white p-4 text-amber-950" role="status"><b>尚未解鎖遠征</b><p className="mt-1 text-sm">平定原有全部區域並完成一統後即可解鎖；舊存檔已一統天下也會自動解鎖。</p></div>}
+                <div className="mt-4 grid gap-3 md:grid-cols-3">{cards.map(card=><section key={card.key} className="rounded-xl border border-stone-300 bg-white p-4 shadow-sm">
+                    <h3 className="font-serif text-xl font-bold text-red-950">{card.icon} {card.title}</h3><p className="mt-3 font-bold">{card.summary}</p><p className="mt-2 min-h-12 text-sm text-stone-600">{card.detail}</p>
+                    <button type="button" disabled={!state.unlocked||!EXPEDITION_MODE_READY[card.key]} className="mt-3 w-full rounded bg-red-900 px-3 py-2 font-bold text-white disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-600">
+                        {!state.unlocked?'完成一統後解鎖':!EXPEDITION_MODE_READY[card.key]?'尚在開發中':'進入遠征'}
+                    </button>
+                </section>)}</div>
+            </div></div>;
+        };

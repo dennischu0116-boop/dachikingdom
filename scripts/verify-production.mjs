@@ -955,6 +955,8 @@ const cloudClientContext={
   setCloudSlot:slot=>clientWrites.push(['slot',slot]),setCloudGuard:guard=>clientWrites.push(['guard',guard]),setCloudSyncPhase:phase=>clientWrites.push(['phase',phase]),
   setGameState:state=>clientWrites.push(['game',state])
 };
+// Production now routes every local write through the future-version guard.
+cloudClientContext.writeLocalGameSave=value=>cloudClientContext.localStorage.setItem('qing_saveData',value);
 for(const name of ['BetaPortraitAssignments','Logs','IsGameStarted','CurrentView','CurrentEvent','TechnologyCompletion','YearReport','ShowVictoryModal',
   'ShowHeirSelection','RecruitReveal','ExamResult','DeathEvent','RetireEvent','ShowCloudPanel','ShowSystemSettings',
   'CloudRevision','CloudName','CloudSavedAt','CloudStatus']) cloudClientContext['set'+name]=()=>{};

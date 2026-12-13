@@ -1,6 +1,7 @@
       function App() {
         // 初始化時先載入舊存檔，避免首次 render 用預設值覆蓋存檔。
         const [initialSave] = useState(readAutoSave);
+        const [unknownExpeditionSave] = useState(expeditionUnknownLocalSave);
         const initialCloudBinding=cloudBindingMatches(initialSave?.cloudBinding,initialSave?.gameState)?initialSave.cloudBinding:null;
         const [isGameStarted, setIsGameStarted] = useState(!!initialSave);
         const [gameState, setGameState] = useState(initialSave ? initialSave.gameState : INITIAL_STATE);
@@ -22,7 +23,7 @@
         const [pendingCloudReplace,setPendingCloudReplace]=useState(null);
         const [blockingLoadMessage,setBlockingLoadMessage]=useState('');
         const [replayOpeningCinematic,setReplayOpeningCinematic]=useState(false);
-        const scene=!isGameStarted||pendingCloudNewGameSlot||gameState.openingCinematicPending||replayOpeningCinematic?'title':['WAR','DEFEND'].includes(currentView)?'war':'court';
+        const scene=!isGameStarted||pendingCloudNewGameSlot||gameState.openingCinematicPending||replayOpeningCinematic?'title':['WAR','DEFEND','EXPEDITION'].includes(currentView)?'war':'court';
         const {preferences,change:changePreferences,reduceMotion,play:playPalaceCue}=usePlayerPreferences(scene);
         const completeOpeningCinematic=()=>{
             setReplayOpeningCinematic(false);
@@ -536,6 +537,7 @@
         };
 
         const handleStartGame = async (eraName, playerName, avatarSelection) => {
+            if(unknownExpeditionSave||expeditionUnknownLocalSave()){showMessage('本機存檔含較新版本的遠征資料，請使用支援該版本的遊戲開啟；目前不會覆寫原檔。','error');return;}
             if(cloudActionRef.current)return;
             const targetSlot=pendingCloudNewGameSlot;
             if(targetSlot){
@@ -642,7 +644,7 @@
                     betaPortraitAssignments,
                     cloudBinding:cloudBindingMatches(cloudBindingRef.current,gameState)?cloudBindingRef.current:null
                 };
-                localStorage.setItem(QING_SAVE_KEY, JSON.stringify(payload));
+                writeLocalGameSave(JSON.stringify(payload));
                 setAutoSaveStatus('已自動存檔');
             } catch (error) {
                 console.error('即時存檔失敗：', error);
@@ -652,7 +654,7 @@
 
         const handleSave = () => {
             try {
-                localStorage.setItem(QING_SAVE_KEY, JSON.stringify({
+                writeLocalGameSave(JSON.stringify({
                     version: 2, savedAt: Date.now(),
                     gameState: cleanGameStateForSave(normalizeRoyalState(gameState)), logs, betaPortraitAssignments,
                     cloudBinding:cloudBindingMatches(cloudBindingRef.current,gameState)?cloudBindingRef.current:null
@@ -916,7 +918,7 @@
             }
             const binding=recoverLocal?null:cloudBindingFor(loaded);
             // 一次寫入完整進度與綁定，成功後才切換畫面。
-            localStorage.setItem(QING_SAVE_KEY,JSON.stringify({version:2,savedAt:Date.now(),
+            writeLocalGameSave(JSON.stringify({version:2,savedAt:Date.now(),
                 gameState:cleanGameStateForSave(normalized.gameState),logs:normalized.logs,
                 betaPortraitAssignments:normalized.betaPortraitAssignments,cloudBinding:binding}));
             clearCloudSyncTimer();cloudPauseRef.current=true;
@@ -1050,7 +1052,7 @@
                 const saved=await qingCloudGas('saveCloudGame',cloudToken,slotRecord.slot,saveName,payload,slotRecord.revision,slotRecord.gameId,slotRecord.slotIdentity,gameState.gameId,true);
                 if(String(saved.userId)!==String(cloudUser.id)||saved.slot!==slotRecord.slot||saved.dynastyId!==cloudDynastyId(gameState))throw new Error('雲端回覆與目前本機進度不符。');
                 const nextBinding=cloudBindingFor(saved);
-                localStorage.setItem(QING_SAVE_KEY,JSON.stringify({...payload,cloudBinding:nextBinding}));
+                writeLocalGameSave(JSON.stringify({...payload,cloudBinding:nextBinding}));
                 bindCloudRecord(saved,nextBinding);
                 showMessage(`已用本機進度覆蓋雲端槽位 ${slotRecord.slot}`,'success');
             }catch(error){
@@ -1087,7 +1089,7 @@
                 const binding={...cloudBindingFor(saved),dirty:!!saved.payload};
                 if(saved.userId!==cloudUser.id||saved.slot!==slotRecord.slot||!saved.slotIdentity||
                     binding.dynastyId!==cloudDynastyId(gameState))throw new Error('雲端回覆與目前王朝不符。');
-                localStorage.setItem(QING_SAVE_KEY,JSON.stringify({...payload,cloudBinding:binding}));
+                writeLocalGameSave(JSON.stringify({...payload,cloudBinding:binding}));
                 bindCloudRecord(saved,binding);
                 showMessage(`目前進度已建立於雲端槽位 ${slotRecord.slot}`,'success');
             }catch(error){
@@ -1226,6 +1228,7 @@
         };
         const processImport = (code) => {
             try {
+                if(expeditionUnknownLocalSave())return {ok:false,error:'本機存檔含較新版本的遠征資料，原檔已保留，不能由此版本覆寫。'};
                 const parsed = decodeSaveText(code);
                 const imported = normalizeLoadedGame(parsed);
                 if (!imported) return {ok: false, error: '找不到有效的 gameState。請使用本遊戲導出的完整存檔，不是排行榜或單一人物資料。'};
@@ -1436,7 +1439,7 @@
             let tutorialKey = null;
             if (currentView === 'MINISTERS') tutorialKey = 'MINISTERS';
             else if (currentView === 'PROVINCES') tutorialKey = 'PROVINCES';
-            else if (currentView === 'WAR' || currentView === 'DEFEND') tutorialKey = 'WAR';
+            else if (currentView === 'WAR' || currentView === 'DEFEND' || currentView === 'EXPEDITION') tutorialKey = 'WAR';
             else if (currentView === 'HAREM') tutorialKey = 'HAREM';
             else if (currentView === 'SCHOOL') tutorialKey = 'SCHOOL';
             else if (currentView === 'BUREAU') tutorialKey = 'BUREAU';
@@ -1874,7 +1877,7 @@
                 saveCloudDraft(null);setTechnologyCompletion(null);setShowRestartConfirm(false);setShowSystemSettings(false);setIsGameStarted(false);
                 return;
             }
-            try { localStorage.removeItem(QING_SAVE_KEY); } catch (err) { console.warn(err); }
+            try { if(expeditionUnknownLocalSave())throw new Error('較新版本存檔不得刪除');localStorage.removeItem(QING_SAVE_KEY); } catch (err) { console.warn(err); }
             setBetaPortraitAssignments({});
             setShowRestartConfirm(false);
             setShowSystemSettings(false);

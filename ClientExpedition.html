@@ -1,0 +1,97 @@
+      // 遠征資料與存檔結構。未完成的模式只顯示入口，不執行戰鬥或結算。
+      const EXPEDITION_DATA_VERSION=1;
+      const EXPEDITION_RULES_VERSION=1;
+      const EXPEDITION_MODE_READY=Object.freeze({A:false,B:false,C:false});
+      const EXPEDITION_COUNTRIES=Object.freeze([
+          {id:'dai_viet',name:'大越國',stageCount:4,powerMultiplier:1,trait:'南境山河',traitEffect:'我軍進攻戰力 -10%',general:'陳興道',generalSkill:'山河固守',generalEffect:'我軍進攻戰力 -15%'},
+          {id:'timurid',name:'帖木兒帝國',stageCount:6,powerMultiplier:1.3,trait:'遠道征伐',traitEffect:'遠征軍費 +20%',general:'帖木兒',generalSkill:'征服之王',generalEffect:'我軍戰鬥損耗 +20%'},
+          {id:'mongol',name:'蒙古帝國',stageCount:8,powerMultiplier:1.6,trait:'草原鐵騎',traitEffect:'敵軍戰力 +10%',general:'成吉思汗',generalSkill:'蒼狼鐵騎',generalEffect:'敵軍戰力 +20%'}
+      ]);
+      const EXPEDITION_BALANCE=Object.freeze({
+          A:{ordinary:{silver:800,energy:20,rewardSilver:300,merit:100},advanced:{silver:1200,energy:25,rewardSilver:500,merit:150},boss:{silver:2000,energy:30,rewardSilver:1500,merit:500},completion:{dai_viet:{silver:3000,merit:1000},timurid:{silver:5000,merit:1500},mongol:{silver:8000,merit:2000}}},
+          B:{ordinary:{silver:1000,energy:20,rewardSilver:200,merit:80},elite:{silver:1500,energy:25,rewardSilver:500,merit:150},boss:{silver:2500,energy:30,rewardSilver:1000,merit:300},milestone:{interval:50,silver:5000,merit:1500}},
+          C:{small:{nodes:5,minSilver:3000,maxMarches:8,completionMerit:300},medium:{nodes:10,minSilver:6000,maxMarches:15,completionMerit:700},large:{nodes:15,minSilver:10000,maxMarches:22,completionMerit:1200},annualMarchLimit:22,initialFood:100,initialMorale:80},
+          // 待實測項目保持空值；不可默認為正式平衡數值。
+          finalCampaignPower:null,tributeBase:{dai_viet:null,timurid:null,mongol:null},cEnemyMultiplier:null
+      });
+      const expeditionFiniteInt=(value,fallback=0,max=Number.MAX_SAFE_INTEGER)=>{
+          const number=Number(value);
+          return Number.isFinite(number)?Math.min(max,Math.max(0,Math.floor(number))):fallback;
+      };
+      const expeditionEmptyDeployment=()=>({troops:0,commanderId:null,viceId:null,strategistId:null});
+      const expeditionNormalizeDeployment=raw=>{
+          const value=raw&&typeof raw==='object'?raw:{};
+          return {troops:expeditionFiniteInt(value.troops),commanderId:value.commanderId??null,viceId:value.viceId??null,strategistId:value.strategistId??null};
+      };
+      const createExpeditionState=()=>({
+          dataVersion:EXPEDITION_DATA_VERSION,rulesVersion:EXPEDITION_RULES_VERSION,
+          unlocked:false,unlockedYear:null,
+          warMerit:{A:0,B:0,C:0},
+          lastDeployment:{A:expeditionEmptyDeployment(),B:expeditionEmptyDeployment(),C:expeditionEmptyDeployment()},
+          A:{countries:Object.fromEntries(EXPEDITION_COUNTRIES.map(country=>[country.id,{cleared:0,completionClaimed:false}])),battleIds:[],stats:{wins:0,draws:0,losses:0}},
+          B:{highestCleared:0,currentEnemy:null,claimedMilestones:[],battleIds:[],stats:{wins:0,draws:0,losses:0}},
+          C:{active:null,annualMarchYear:null,annualMarches:0,settledBattleIds:[],stats:{victories:0,withdrawals:0,defeats:0}}
+      });
+      const expeditionHasUnsupportedVersion=state=>{
+          const raw=state?.expedition;
+          if(!raw||typeof raw!=='object'||raw.dataVersion==null)return false;
+          const version=Number(raw.dataVersion);
+          return !Number.isInteger(version)||version<1||version>EXPEDITION_DATA_VERSION;
+      };
+      const expeditionNormalizeIdList=raw=>Array.isArray(raw)?[...new Set(raw.filter(value=>typeof value==='string'&&value.length>0&&value.length<=120))]:[];
+      const expeditionNormalizeStats=(raw,keys)=>Object.fromEntries(keys.map(key=>[key,expeditionFiniteInt(raw?.[key])]));
+      const normalizeExpeditionState=state=>{
+          if(expeditionHasUnsupportedVersion(state))return state;
+          const original=state&&typeof state==='object'?state:{};
+          const base=createExpeditionState(),raw=original.expedition&&typeof original.expedition==='object'?original.expedition:{};
+          const unified=!!(raw.unlocked||original.gameWon||(typeof hasConqueredAllEnemies==='function'&&hasConqueredAllEnemies(original)));
+          const countries={...base.A.countries};
+          EXPEDITION_COUNTRIES.forEach(country=>{
+              const prior=raw.A?.countries?.[country.id]||{};
+              countries[country.id]={...prior,cleared:expeditionFiniteInt(prior.cleared,0,country.stageCount),completionClaimed:prior.completionClaimed===true};
+          });
+          const normalized={
+              ...base,...raw,dataVersion:EXPEDITION_DATA_VERSION,rulesVersion:EXPEDITION_RULES_VERSION,
+              unlocked:unified,unlockedYear:unified?(raw.unlockedYear==null?expeditionFiniteInt(original.dynastyYear||original.year,1):expeditionFiniteInt(raw.unlockedYear,1)):null,
+              warMerit:Object.fromEntries(['A','B','C'].map(mode=>[mode,expeditionFiniteInt(raw.warMerit?.[mode])])),
+              lastDeployment:Object.fromEntries(['A','B','C'].map(mode=>[mode,expeditionNormalizeDeployment(raw.lastDeployment?.[mode])])),
+              A:{...base.A,...raw.A,countries,battleIds:expeditionNormalizeIdList(raw.A?.battleIds),stats:expeditionNormalizeStats(raw.A?.stats,['wins','draws','losses'])},
+              B:{...base.B,...raw.B,highestCleared:expeditionFiniteInt(raw.B?.highestCleared),
+                  currentEnemy:raw.B?.currentEnemy&&typeof raw.B.currentEnemy==='object'?raw.B.currentEnemy:null,
+                  claimedMilestones:expeditionNormalizeIdList(raw.B?.claimedMilestones),battleIds:expeditionNormalizeIdList(raw.B?.battleIds),
+                  stats:expeditionNormalizeStats(raw.B?.stats,['wins','draws','losses'])},
+              C:{...base.C,...raw.C,active:raw.C?.active&&typeof raw.C.active==='object'?raw.C.active:null,
+                  annualMarchYear:raw.C?.annualMarchYear==null?null:expeditionFiniteInt(raw.C.annualMarchYear),
+                  annualMarches:expeditionFiniteInt(raw.C?.annualMarches,0,EXPEDITION_BALANCE.C.annualMarchLimit),
+                  settledBattleIds:expeditionNormalizeIdList(raw.C?.settledBattleIds),
+                  stats:expeditionNormalizeStats(raw.C?.stats,['victories','withdrawals','defeats'])}
+          };
+          return {...original,expedition:normalized};
+      };
+      const expeditionPrepareDeployment=(state,mode)=>{
+          if(!['A','B','C'].includes(mode))throw new Error('未知遠征模式');
+          const saved=expeditionNormalizeDeployment(state?.expedition?.lastDeployment?.[mode]);
+          const notices=[];
+          const available=expeditionFiniteInt(state?.army);
+          const troops=Math.min(saved.troops,available);
+          if(troops<saved.troops)notices.push(`可用兵力不足，已將投入兵力調整為 ${troops} 千。`);
+          const assigned=new Set((state?.provinces||[]).flatMap(province=>province?.officials||[]).filter(id=>id!=null).map(String));
+          const occupied=new Set((state?.pendingBattleLines||[]).flatMap(line=>['commanderId','viceId','strategistId'].map(key=>line?.[key])).filter(id=>id!=null).map(String));
+          if(state?.expedition?.C?.active)for(const key of ['commanderId','viceId','strategistId']){
+              const id=state.expedition.C.active.deployment?.[key];if(id!=null)occupied.add(String(id));
+          }
+          const ministers=new Map((state?.ministers||[]).map(minister=>[String(minister.id),minister]));
+          const used=new Set(),result={troops};
+          for(const [key,label] of [['commanderId','主將'],['viceId','副將'],['strategistId','軍師']]){
+              const id=saved[key],person=id==null?null:ministers.get(String(id));
+              if(id!=null&&(!person||person.alive===false||person.dead===true||person.status==='dead'||assigned.has(String(id))||occupied.has(String(id))||used.has(String(id)))){
+                  result[key]=null;notices.push(`${label}已離任、受其他職務占用或無法出戰，已清除。`);
+              }else{result[key]=id;if(id!=null)used.add(String(id));}
+          }
+          return {deployment:result,notices};
+      };
+      const expeditionRememberSuccessfulDeployment=(state,mode,deployment)=>{
+          if(!['A','B','C'].includes(mode))throw new Error('未知遠征模式');
+          const normalized=normalizeExpeditionState(state),safe=expeditionNormalizeDeployment(deployment);
+          return {...normalized,expedition:{...normalized.expedition,lastDeployment:{...normalized.expedition.lastDeployment,[mode]:safe}}};
+      };

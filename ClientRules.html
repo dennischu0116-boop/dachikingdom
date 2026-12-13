@@ -907,6 +907,8 @@
       };
       const normalizeLoadedGame = (raw) => {
           if (!raw || typeof raw !== 'object' || !raw.gameState || typeof raw.gameState !== 'object') return null;
+          // 未知的未來資料版本必須保留原檔；不能將其當舊檔覆寫。
+          if (expeditionHasUnsupportedVersion(raw.gameState)) return null;
           const saved = sanitizeAppointments(normalizeTerritoryState(
               migrateLegacyConsortNames(ensureMinisterAges(cleanGameStateForSave(raw.gameState)))));
           const missingGameId=!saved.gameId;
@@ -959,7 +961,7 @@
               return [id,{...record,course,nextCourse}];
           }));
           return {
-              gameState: normalizeTechnologyState(normalizeCourtSystemState(normalizeChallengeState(normalizeCampaignState(normalizeEmperorAvatarState(normalizeRoyalState({
+              gameState: normalizeTechnologyState(normalizeCourtSystemState(normalizeExpeditionState(normalizeChallengeState(normalizeCampaignState(normalizeEmperorAvatarState(normalizeRoyalState({
                   ...INITIAL_STATE, ...saved,
                   campaignVersion:campaignRulesVersionOf(saved),
                   specialConsortRulesVersion:SPECIAL_CONSORT_RULES_VERSION,
@@ -1079,7 +1081,7 @@
                   unlockedAchievements: saved.unlockedAchievements || [],
                   statsHistory: saved.statsHistory || INITIAL_STATE.statsHistory,
                   corruptionRate: normalizeCorruptionRate(saved.corruptionRate)
-              })))))),
+              }))))))),
               logs: Array.isArray(raw.logs) ? raw.logs : [],
               betaPortraitAssignments: raw.betaPortraitAssignments && typeof raw.betaPortraitAssignments==='object'
                   ? raw.betaPortraitAssignments
