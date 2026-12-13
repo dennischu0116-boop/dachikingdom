@@ -63,6 +63,7 @@
           const countries={...base.A.countries};
           const oldDaiViet=Number(raw.dataVersion)===1?raw.A?.countries?.dai_viet:null;
           const migratingLegacy=Number(raw.dataVersion)===1;
+          const migratingForeign=raw.dataVersion==null||migratingLegacy;
           const removedCountries=migratingLegacy?{timurid:raw.A?.countries?.timurid||null,mongol:raw.A?.countries?.mongol||null}:null;
           const compensationIds=migratingLegacy?['timurid','mongol'].filter(id=>removedCountries[id]?.completionClaimed).map(id=>`expedition-v2-legacy-tribute-${id}`):[];
           const compensationSilver=compensationIds.reduce((sum,id)=>sum+(id.endsWith('timurid')?450:650)*10,0);
@@ -77,7 +78,7 @@
           const normalized={
               ...base,...raw,dataVersion:EXPEDITION_DATA_VERSION,
               rulesVersion:EXPEDITION_RULES_VERSION,
-              legacyArchive:migratingLegacy?{...(raw.legacyArchive||{}),removedCountries,
+              legacyArchive:migratingForeign?{...(raw.legacyArchive||{}),removedCountries,
                   originalDiplomacy:original.enemyDiplomacy||{},
                   compensationTransactionIds:compensationIds,compensationSilver,
                   previousWarMerit:{A:expeditionFiniteInt(raw.warMerit?.A),B:expeditionFiniteInt(raw.warMerit?.B),C:expeditionFiniteInt(raw.warMerit?.C)}}:(raw.legacyArchive||null),
@@ -98,14 +99,14 @@
                   stats:expeditionNormalizeStats(raw.C?.stats,['victories','withdrawals','defeats'])}
           };
           const diplomacy={...(original.enemyDiplomacy||{})};
-          if(migratingLegacy)Object.entries(FOREIGN_LEGACY_DIPLOMACY_IDS).forEach(([oldId,newId])=>{
+          if(migratingForeign)Object.entries(FOREIGN_LEGACY_DIPLOMACY_IDS).forEach(([oldId,newId])=>{
               if(diplomacy[oldId]&&!diplomacy[newId])diplomacy[newId]={...diplomacy[oldId]};
           });
           EXPEDITION_COUNTRIES.forEach(country=>{
               if(normalized.A.countries[country.id].completionClaimed&&!diplomacy[country.id])
                   diplomacy[country.id]={relation:50,lastGiftYear:null,lastInvasionYear:null,lastTributeYear:null,invasionCooldownUntilYear:null,nextInvasionPowerReduction:0};
           });
-          const marriages=migratingLegacy?(original.royalMarriages||[]).map(marriage=>marriage.kind==='foreign'&&FOREIGN_LEGACY_DIPLOMACY_IDS[marriage.enemyId]?
+          const marriages=migratingForeign?(original.royalMarriages||[]).map(marriage=>marriage.kind==='foreign'&&FOREIGN_LEGACY_DIPLOMACY_IDS[marriage.enemyId]?
               {...marriage,legacyEnemyId:marriage.enemyId,enemyId:FOREIGN_LEGACY_DIPLOMACY_IDS[marriage.enemyId]}:marriage):original.royalMarriages;
           return {...original,enemyDiplomacy:diplomacy,royalMarriages:marriages,
               treasury:migratingLegacy?Number(original.treasury||0)+compensationSilver:original.treasury,expedition:normalized};

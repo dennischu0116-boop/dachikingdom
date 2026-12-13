@@ -57,6 +57,12 @@ assert(migratedV1.expedition.A.countries.foreign_dai_viet.cleared===2&&
 assert(migratedV1.enemyDiplomacy.foreign_dzungar.relation===93&&
     migratedV1.royalMarriages[0].enemyId==='foreign_dzungar'&&
     migratedV1.royalMarriages[0].legacyEnemyId==='dzungar','valid old diplomacy and marriage histories must map to the new nation');
+const preExpedition=x.normalizeExpeditionState({...oldSave,enemyDiplomacy:{japan:{relation:77,lastGiftYear:10}},
+    royalMarriages:[{id:'earlier-marriage',kind:'foreign',enemyId:'japan',status:'active'}]});
+assert(preExpedition.enemyDiplomacy.foreign_tokugawa.relation===77&&
+    preExpedition.royalMarriages[0].enemyId==='foreign_tokugawa'&&
+    preExpedition.expedition.legacyArchive.originalDiplomacy.japan.relation===77,
+    'pre-expedition saves must retain foreign diplomacy and marriage history');
 const ministers=[{id:1,name:'在朝主將'},{id:2,name:'失效副將',alive:false},{id:3,name:'地方軍師'},{id:4,name:'防守軍師'}];
 const remembered=x.expeditionRememberSuccessfulDeployment({...migrated,ministers,provinces:[{officials:[3,null]}],pendingBattleLines:[{strategistId:4}]},'A',
     {troops:40,commanderId:1,viceId:2,strategistId:3});
@@ -93,6 +99,12 @@ assert(x.expeditionAQuote(conquest,'foreign_tokugawa',deployed).cost===920,'Toku
 assert(Math.abs(x.expeditionAQuote(conquest,'foreign_france',deployed).enemyPower-Math.round(1440*2.4)*1.2)<.001,'French national trait must affect enemy power');
 const defeated=x.expeditionASettle(conquest,'foreign_dai_viet',deployed,'battle-loss',[1,1]);
 assert(defeated.result?.outcome.kind==='loss'&&defeated.state.expedition.A.countries.foreign_dai_viet.cleared===0&&defeated.state.stability===80,'defeat must preserve stage and deduct 3 morale');
+assert(defeated.state.enemyDiplomacy.foreign_dai_viet.relation===45&&
+    defeated.state.expedition.A.countries.foreign_dai_viet.warOpened,
+    'the first valid battle must reduce relation by 20 even after defeat');
+assert(x.expeditionASettle(defeated.state,'foreign_dai_viet',deployed,'battle-second-loss',[1,1]).state.enemyDiplomacy.foreign_dai_viet.relation===40,
+    'later valid battles must reduce relation by five');
+assert(conquest.enemyDiplomacy.foreign_dai_viet==null,'preview must leave diplomacy unchanged');
 const first=x.expeditionASettle(conquest,'foreign_dai_viet',deployed,'battle-one',[0,0]);
 assert(first.result?.won&&first.state.expedition.A.countries.foreign_dai_viet.cleared===1&&first.state.treasury===99500,'victory must deduct cost once and award silver');
 assert(first.state.army===9500&&first.state.expedition.warMerit.A===100,'only deployed casualties may be deducted');
@@ -102,6 +114,7 @@ assert(repeated.result===null&&repeated.state.treasury===first.state.treasury&&r
 let next=first.state;
 for(let index=1;index<4;index++)next=x.expeditionASettle(next,'foreign_dai_viet',deployed,`battle-${index}`,[0,0]).state;
 assert(next.expedition.A.countries.foreign_dai_viet.completionClaimed&&next.enemyDiplomacy.foreign_dai_viet.relation===50,'final victory must create a subject with relation 50');
+assert(x.expeditionASettle(next,'foreign_dai_viet',deployed,'extra-clear',[0,0]).result===null,'cleared nations must not be farmable');
 assert(x.expeditionSubjectTribute(next,22).total===0,'conquest year must not pay tribute');
 assert(x.expeditionSubjectTribute(next,23).total===225,'next year tribute must use relation 50');
 assert(x.expeditionSubjectTribute({...next,enemyDiplomacy:{foreign_dai_viet:{relation:19}}},23).total===0,'relation below 20 stops tribute');
