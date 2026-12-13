@@ -310,6 +310,14 @@
         const [leaderboardAvatarLoading,setLeaderboardAvatarLoading]=useState({});
         const [leaderboardAvatarErrors,setLeaderboardAvatarErrors]=useState({});
         const leaderboardRequestRef=useRef(0);
+        const [leaderboardExpeditionData,setLeaderboardExpeditionData]=useState([]);
+        const [leaderboardExpeditionMine,setLeaderboardExpeditionMine]=useState(null);
+        const [leaderboardExpeditionLoading,setLeaderboardExpeditionLoading]=useState(false);
+        const [leaderboardExpeditionError,setLeaderboardExpeditionError]=useState('');
+        const [leaderboardExpeditionVersion,setLeaderboardExpeditionVersion]=useState(EXPEDITION_RULES_VERSION);
+        const [leaderboardExpeditionDifficulty,setLeaderboardExpeditionDifficulty]=useState(
+            initialSave?.gameState?.gameMode==='challenge'?challengeTierOf(initialSave.gameState.challengePoints).label:'艱難');
+        const leaderboardExpeditionRequestRef=useRef(0);
 
         // Google OAuth2 授權碼登入與五槽雲端存檔；Session Token 僅保存在目前分頁。
         const [showCloudPanel, setShowCloudPanel] = useState(false);
@@ -1360,6 +1368,33 @@
                 return;
             }
             loadLeaderboard(mode,rulesVersion,consortVersion,requestId);
+        };
+        const fetchWorldExpeditionLeaderboard=(requestedMode=leaderboardMode,requestedMetric='highest',
+            requestedVersion=leaderboardExpeditionVersion,requestedDifficulty=leaderboardExpeditionDifficulty)=>{
+            const mode=requestedMode==='challenge'?'challenge':'standard';
+            const version=Number(requestedVersion)===1?1:EXPEDITION_RULES_VERSION;
+            const metric=version===1?'highest':requestedMetric==='merit'?'merit':'highest';
+            const tiers=['艱難','嚴苛','地獄','絕境'];
+            const difficulty=mode==='challenge'&&tiers.includes(requestedDifficulty)?requestedDifficulty:
+                mode==='challenge'?'艱難':'一般';
+            const requestId=++leaderboardExpeditionRequestRef.current;
+            setLeaderboardMode(mode);setLeaderboardTab(metric==='merit'?'EXPEDITION_MERIT':'EXPEDITION_HIGHEST');
+            setLeaderboardExpeditionVersion(version);if(mode==='challenge')setLeaderboardExpeditionDifficulty(difficulty);
+            setShowLeaderboard(true);setLeaderboardExpandedId(null);
+            setLeaderboardExpeditionLoading(true);setLeaderboardExpeditionError('');
+            setLeaderboardExpeditionData([]);setLeaderboardExpeditionMine(null);
+            if(typeof google==='undefined'||!google.script?.run){
+                setLeaderboardExpeditionLoading(false);setLeaderboardExpeditionError('請由部署後的 Google Apps Script 網頁開啟遊戲。');return;
+            }
+            google.script.run.withSuccessHandler(result=>{
+                if(requestId!==leaderboardExpeditionRequestRef.current)return;
+                if(!result?.ok||!Array.isArray(result.data))setLeaderboardExpeditionError(result?.error||'遠征排行榜回傳格式不正確');
+                else {setLeaderboardExpeditionData(result.data);setLeaderboardExpeditionMine(result.mine||null);}
+                setLeaderboardExpeditionLoading(false);
+            }).withFailureHandler(error=>{
+                if(requestId!==leaderboardExpeditionRequestRef.current)return;
+                setLeaderboardExpeditionError(error?.message||String(error));setLeaderboardExpeditionLoading(false);
+            }).getExpeditionLeaderboard(mode,version,gameState.gameId||'',difficulty,metric);
         };
         const toggleLeaderboardDetails=entry=>{
             const id=String(entry?.gameId||'');
