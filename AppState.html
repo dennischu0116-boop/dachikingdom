@@ -1785,6 +1785,11 @@
                     unificationYear: prev.unificationGameId === prev.gameId ? prev.unificationYear : null,
                     unificationDynastyYear: prev.unificationGameId === prev.gameId ? prev.unificationDynastyYear : null,
                     provinceCount: (prev.provinces || []).length, endingTreasury: prev.treasury,
+                    expeditionRecord:{subjects:EXPEDITION_COUNTRIES.filter(country=>prev.expedition?.A?.countries?.[country.id]?.completionClaimed).length,
+                        conquestStages:EXPEDITION_COUNTRIES.reduce((total,country)=>total+(Number(prev.expedition?.A?.countries?.[country.id]?.cleared)||0),0),
+                        endlessHighest:Number(prev.expedition?.B?.highestCleared)||0,
+                        campaignVictories:Number(prev.expedition?.C?.stats?.victories)||0,
+                        totalMerit:Object.values(prev.expedition?.warMerit||{}).reduce((total,value)=>total+(Number(value)||0),0)},
                     childCount: (prev.childrenList || []).length, archivedAt: new Date().toISOString()
                 }];
                 const family = normalized.royalFamily.map(r => r.id === nowRulerId ?

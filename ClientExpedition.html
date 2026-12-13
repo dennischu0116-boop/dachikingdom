@@ -20,8 +20,8 @@
           // 待實測項目保持空值；不可默認為正式平衡數值。
           // 原戰役最後一關「昆明府」固定基準：美利堅基礎 1600 × 終關 .9 = 1440。
           finalCampaignPower:1440,
-          // 首輪測試值，邦交 50 時實收 200／300／450；待長期經濟回歸後再調整。
-          tributeBase:{dai_viet:400,timurid:600,mongol:900},cEnemyMultiplier:null
+          // 財政平衡值：邦交 50 時實收 150／225／325；見遠征驗收紀錄。
+          tributeBase:{dai_viet:300,timurid:450,mongol:650},cEnemyMultiplier:null
       });
       const expeditionFiniteInt=(value,fallback=0,max=Number.MAX_SAFE_INTEGER)=>{
           const number=Number(value);

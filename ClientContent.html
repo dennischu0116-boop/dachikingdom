@@ -1471,6 +1471,9 @@
           { id: 'technocrat', name: '革新先驅', desc: '完成全部科技', condition: (s) => TECHNOLOGIES.every(tech => (s.unlockedTechs || []).includes(tech.id)), title: '維新領袖' },
           { id: 'talent_magnet', name: '廣納賢才', desc: '擁有 20 名以上官員', condition: (s) => s.ministers.length >= 20, title: '伯樂再世' },
           { id: 'harem_master', name: '後宮佳麗', desc: '擁有 10 名以上妃嬪', condition: (s) => s.consorts.length >= 10, title: '風流天子' },
+          { id: 'expedition_subject', name: '開疆拓土', desc: '征服一個域外國家', condition: (s) => EXPEDITION_COUNTRIES.some(country=>s.expedition?.A?.countries?.[country.id]?.completionClaimed), title: '威加四海' },
+          { id: 'expedition_endless_50', name: '百戰不殆', desc: '無盡遠征通過第 50 關', condition: (s) => Number(s.expedition?.B?.highestCleared)>=50, title: '常勝帝君' },
+          { id: 'expedition_campaign', name: '遠征凱旋', desc: '完成一次隨機戰役', condition: (s) => Number(s.expedition?.C?.stats?.victories)>=1, title: '遠征統帥' },
       ];
 
       const initialMaxMinister = DEFAULT_MINISTERS.reduce((acc, curr) => {
