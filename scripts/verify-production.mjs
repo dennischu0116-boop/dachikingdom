@@ -294,8 +294,14 @@ assert(warRoleContext.__isAssigned({targetIndex:2,commanderId:null,viceId:'2',st
 const strategistCandidates=[{name:'范文程',civil:'95',military:'20'},{name:'周培公',civil:'94',military:'88'},{name:'姚啟聖',civil:'89',military:'70'}]
   .sort((a,b)=>warRoleContext.__compareWarRoleCandidates(a,b,'strategistId','civil'));
 assert(strategistCandidates.map(item=>item.name).join(',')==='周培公,姚啟聖,范文程','strategists must sort by numeric civil plus military score');
+const commanderCandidates=[{name:'武力低',military:'50'},{name:'武力高',military:'105'},{name:'武力中',military:'84'}]
+  .sort((a,b)=>warRoleContext.__compareWarRoleCandidates(a,b,'commanderId'));
+assert(commanderCandidates.map(item=>item.name).join(',')==='武力高,武力中,武力低',
+  'commanders must sort by numeric military score');
 assert((warSource.match(/compareWarRoleCandidates\(a,b,(?:key|roleKey),sortKey|compareWarRoleCandidates\(a,b,key,stat/g)||[]).length===2,
   'defense and the unified regional attack screen must share the military-role comparator');
+assert(read('AppExpedition.html').includes('.sort((a,b)=>compareWarRoleCandidates(a,b,key))'),
+  'expedition commander, vice and strategist selections must keep the same role-based descending order');
 assert((warSource.match(/isMinisterAssignedToOtherWarRole\(gameState\.warSetup,roleKey,m\.id\)/g)||[]).length===1&&!warSource.includes('Object.values(gameState.warSetup)'), 'regional attack must use only the three military roles when filtering ministers');
 const modalSource=read('AppModals.html');
 const dialogSource=read('ClientShell.html').slice(read('ClientShell.html').indexOf('      const GameDialogModal ='));

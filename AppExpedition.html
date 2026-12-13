@@ -149,6 +149,7 @@
                 return next;
             })} className="mt-1 w-full rounded border p-2"><option value="">無</option>{eligible.filter(person=>String(person.id)===String(expeditionDeployment[key])||
                 ['commanderId','viceId','strategistId'].every(other=>other===key||String(expeditionDeployment[other])!==String(person.id)))
+                .sort((a,b)=>compareWarRoleCandidates(a,b,key))
                 .map(person=><option key={person.id} value={person.id}>{person.name}・文{person.civil}／武{person.military}</option>)}</select></label>)}</div>;
             const troopInput=mode=><div className="mt-4 space-y-2"><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[
                 ['elite','精兵・70%'],['balanced','穩健・85%'],['maximum','全力・95%'],['custom','自訂兵力']
