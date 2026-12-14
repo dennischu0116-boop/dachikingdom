@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app';
+import packageJson from '../../package.json';
 import {
   GoogleAuthProvider,
   browserLocalPersistence,
@@ -16,10 +17,12 @@ import {
   collection,
   connectFirestoreEmulator,
   deleteDoc,
+  disableNetwork,
   doc,
   getDoc,
   getDocs,
   getFirestore,
+  enableNetwork,
   query,
   runTransaction,
   setDoc,
@@ -34,6 +37,7 @@ const firebaseConfig = {
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
   appId: import.meta.env.VITE_FIREBASE_APP_ID
 };
+const gameVersion = `v${packageJson.version}`;
 
 const firebaseEnvironment = String(import.meta.env.VITE_FIREBASE_ENVIRONMENT || 'disabled').toLowerCase();
 const expectedTestProjectId = String(import.meta.env.VITE_FIREBASE_EXPECTED_TEST_PROJECT_ID || '');
@@ -94,6 +98,10 @@ const safeNumber = (value, max = Number.MAX_SAFE_INTEGER) => {
   return Number.isFinite(result) ? Math.max(0, Math.min(max, result)) : 0;
 };
 const randomId = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+let emulatorNetworkEnabled = true;
+const requireRemoteNetwork = () => {
+  if (useEmulators && !emulatorNetworkEnabled) throw new Error('Firebase Emulator 連線已中斷；本機遊戲與存檔仍可使用。');
+};
 const userResult = user => ({
   id: user.uid,
   name: user.displayName || user.email?.split('@')[0] || 'Firebase 玩家',
@@ -102,6 +110,7 @@ const userResult = user => ({
 
 async function currentUser({ googleRequired = false } = {}) {
   if (!configured) failUnconfigured();
+  requireRemoteNetwork();
   await authReadyPromise;
   let user = auth.currentUser;
   if (!user && !googleRequired) user = (await signInAnonymously(auth)).user;
@@ -110,8 +119,23 @@ async function currentUser({ googleRequired = false } = {}) {
   return user;
 }
 
+const base64Url = value => btoa(unescape(encodeURIComponent(JSON.stringify(value))))
+  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+async function loginWithEmulatorGoogle(profile: { id?: string; email?: string; name?: string } = {}) {
+  if (!useEmulators) throw new Error('模擬 Google 登入只允許在 Firebase Emulator 測試模式使用。');
+  await authReadyPromise;
+  const id = cleanText(profile.id, 60, 'phase03-player-one').replace(/[^a-zA-Z0-9_-]/g, '');
+  const email = cleanText(profile.email, 120, `${id}@example.test`);
+  const name = cleanText(profile.name, 80, 'Emulator 測試玩家');
+  const fakeIdToken = `${base64Url({ alg: 'none', typ: 'JWT' })}.${base64Url({ sub: id, email, name })}.`;
+  const credential = GoogleAuthProvider.credential(fakeIdToken, `FirebaseAuthEmulator_${id}`);
+  const result = await signInWithCredential(auth, credential);
+  return { ok: true, sessionToken: result.user.uid, user: userResult(result.user), simulated: true };
+}
+
 async function loginWithGoogle() {
   if (!configured) failUnconfigured();
+  if (useEmulators) return loginWithEmulatorGoogle();
   await authReadyPromise;
   let credential;
   if (auth.currentUser?.isAnonymous) {
@@ -195,7 +219,7 @@ function saveSummary(game) {
     unified: Boolean(game.gameWon || game.unificationGameId),
     campaignRulesVersion: Number(game.campaignVersion) === 1 ? 1 : 0,
     regionalWarVersion: safeNumber(game.regionalWarVersion, 10),
-    gameVersion: cleanText(game.appVersion || game.version, 20, 'v1.7.3')
+    gameVersion: cleanText(game.appVersion || game.version, 20, gameVersion)
   };
 }
 function publicSlot(data) {
@@ -820,7 +844,17 @@ export function installFirebaseBridge() {
     environment: firebaseEnvironment,
     usingEmulators: useEmulators,
     disabledReason: configurationReason,
-    loginWithGoogle
+    loginWithGoogle,
+    loginWithEmulatorGoogle: useEmulators ? loginWithEmulatorGoogle : undefined,
+    getEmulatorAuthState: useEmulators ? async () => {
+      await authReadyPromise;
+      const user = auth.currentUser;
+      return user ? { uid: user.uid, anonymous: user.isAnonymous, ...userResult(user) } : null;
+    } : undefined,
+    setEmulatorNetworkEnabled: useEmulators ? async enabled => {
+      emulatorNetworkEnabled = Boolean(enabled);
+      return enabled ? enableNetwork(db) : disableNetwork(db);
+    } : undefined
   };
   globalThis.google = { script: { run: createRunner() } };
 }

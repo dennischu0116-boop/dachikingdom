@@ -16,25 +16,35 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.enabled == true;
     }
 
+    function validSaveSlot(slotId, slot) {
+      return (slotId == '1' && slot == 1)
+        || (slotId == '2' && slot == 2)
+        || (slotId == '3' && slot == 3)
+        || (slotId == '4' && slot == 4)
+        || (slotId == '5' && slot == 5);
+    }
+
     match /users/{userId} {
       allow read, write: if false;
 
       match /saves/{slotId} {
-        allow read: if googleUser() && request.auth.uid == userId;
+        allow list: if googleUser() && request.auth.uid == userId;
+        allow get: if googleUser() && request.auth.uid == userId;
         allow create: if googleUser()
           && request.auth.uid == userId
           && request.resource.data.ownerUid == userId
-          && request.resource.data.slot >= 1
-          && request.resource.data.slot <= 5
+          && validSaveSlot(slotId, request.resource.data.slot)
           && request.resource.data.revision == 1;
         allow update: if googleUser()
           && request.auth.uid == userId
           && resource.data.ownerUid == userId
           && request.resource.data.ownerUid == userId
+          && validSaveSlot(slotId, request.resource.data.slot)
           && request.resource.data.slot == resource.data.slot
           && request.resource.data.slotIdentity == resource.data.slotIdentity
           && request.resource.data.revision == resource.data.revision + 1;
-        allow delete: if googleUser() && request.auth.uid == userId;
+        allow delete: if googleUser() && request.auth.uid == userId
+          && validSaveSlot(slotId, resource.data.slot);
       }
     }
 

@@ -1,6 +1,6 @@
 export default {
   content: [
-    './index.html',
+    './spa/index.html',
     './*.html',
     './src/**/*.{js,jsx,ts,tsx}'
   ],

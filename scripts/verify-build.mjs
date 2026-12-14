@@ -3,6 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+const gameVersion = `v${packageJson.version}`;
 const required = [
   'dist/index.html',
   'dist/assets/characters/manifest.json',
@@ -36,7 +38,10 @@ for (const fragment of ['ClientPolicies.html', 'ClientForeignNations.html', 'Cli
   'ClientExpeditionC.html', 'ClientDynastyLeaderboard.html', 'ClientCityImages.html', 'AppExpedition.html']) {
   if (!generated.includes(`===== ${fragment} =====`)) throw new Error(`Generated React source missing ${fragment}`);
 }
-if (!generated.includes('const APP_VERSION = "v1.7.3"')) throw new Error('SPA is not built from game version v1.7.3');
+const generatedVersion = generated.match(/const APP_VERSION\s*=\s*["']([^"']+)["']/)?.[1];
+if (generatedVersion !== gameVersion) {
+  throw new Error(`SPA game version ${generatedVersion || '(missing)'} does not match package ${gameVersion}`);
+}
 for (const method of ['submitDynastyLeaderboardScore', 'getDynastyLeaderboard',
   'getDynastyLeaderboardAvatar', 'getExpeditionLeaderboard']) {
   if (!firebaseBridge.includes(method)) throw new Error(`Firebase bridge missing ${method}`);

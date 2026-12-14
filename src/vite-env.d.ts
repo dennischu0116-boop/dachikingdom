@@ -30,6 +30,9 @@ declare global {
     usingEmulators: boolean;
     disabledReason: string;
     loginWithGoogle: () => Promise<unknown>;
+    loginWithEmulatorGoogle?: (profile?: { id?: string; email?: string; name?: string }) => Promise<unknown>;
+    getEmulatorAuthState?: () => Promise<unknown>;
+    setEmulatorNetworkEnabled?: (enabled: boolean) => Promise<void>;
   };
   var google: {
     script: {

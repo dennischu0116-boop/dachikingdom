@@ -8,6 +8,8 @@ const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 
 const packageJson = JSON.parse(read('package.json'));
+const gameVersion = `v${packageJson.version}`;
+const clientVersion = read('ClientCore.html').match(/const APP_VERSION\s*=\s*["']([^"']+)["']/)?.[1];
 const appState = read('AppState.html');
 const clientShell = read('ClientShell.html');
 const bridge = read('src/firebase/bridge.ts');
@@ -15,7 +17,10 @@ const envDefault = read('.env.example');
 const envTest = read('.env.test.example');
 const firebaseJson = JSON.parse(read('firebase.json'));
 
-assert(packageJson.version === '1.7.3', 'SPA migration must keep the v1.7.3 game baseline');
+assert(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(packageJson.version),
+  'package.json version must be valid semver');
+assert(clientVersion === gameVersion,
+  `SPA game version ${clientVersion || '(missing)'} does not match package ${gameVersion}`);
 assert(packageJson.scripts['verify:production'], 'existing GAS verification command was removed');
 assert(packageJson.scripts['build:gas-production'], 'existing GAS production build command was removed');
 assert(packageJson.scripts['verify:spa'] && packageJson.scripts['verify:all'], 'SPA verification commands are missing');
@@ -53,8 +58,8 @@ assert(appState.includes('handleExportSave') && appState.includes('processImport
   'save import/export handlers are missing');
 assert(appState.includes('normalizeRoyalState') && appState.includes('version:2'),
   'legacy save normalization or save schema version is missing');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.3"'),
-  'SPA source is not using the latest GAS game version');
+assert(JSON.parse(read('assets/characters/manifest.json')).version === gameVersion,
+  'SPA character assets do not match the current game version');
 
 const codecStart = clientShell.indexOf('      const decodeSaveText =');
 const codecEnd = clientShell.indexOf('      // 自動存檔：', codecStart);
