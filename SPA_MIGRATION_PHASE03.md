@@ -103,7 +103,9 @@
 | `npm run verify:spa` | 通過 |
 | `npm run verify:all` | 通過；依序完成 GAS 與 SPA 全套驗證 |
 | `npm run verify:emulator` | 通過；Rules 與 Playwright 測試均成功 |
-| GitHub Actions Linux／Emulator／Windows | 推送後核對 |
+| GitHub Actions Linux／Emulator／Windows | 通過；Linux `verify:all`、Windows GAS／SPA／大小寫檢查、Emulator Rules／Playwright 均成功 |
+
+首輪遠端驗證：[GitHub Actions run 49355348093](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/49355348093)。
 
 ## 5. 真實 Google OAuth 尚需設定
 
