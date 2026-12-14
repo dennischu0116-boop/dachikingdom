@@ -2,17 +2,37 @@
   "name": "dachikingdom-tools",
   "private": true,
   "version": "1.7.3",
+  "type": "module",
   "scripts": {
     "build:beta-preview": "node scripts/build-beta-preview.mjs && tailwindcss -i scripts/beta-preview-tailwind.css -o .beta-preview/tailwind.css --content .beta-preview/index.html --minify",
     "build:gas-production": "node scripts/build-gas-production.mjs",
-    "verify:production": "node scripts/verify-imperial-items.mjs && node scripts/verify-dynasty-leaderboard.mjs && node scripts/verify-expedition.mjs && node scripts/verify-expedition-ranking.mjs && node scripts/verify-opening-cinematic.mjs && node scripts/verify-national-policies.mjs && node scripts/verify-production.mjs && npm run build:gas-production && node scripts/verify-gas-build.mjs"
+    "verify:production": "node scripts/verify-imperial-items.mjs && node scripts/verify-dynasty-leaderboard.mjs && node scripts/verify-expedition.mjs && node scripts/verify-expedition-ranking.mjs && node scripts/verify-opening-cinematic.mjs && node scripts/verify-national-policies.mjs && node scripts/verify-production.mjs && npm run build:gas-production && node scripts/verify-gas-build.mjs",
+    "generate:spa": "node scripts/generate-game.mjs",
+    "prepare:spa-assets": "node scripts/prepare-spa-assets.mjs",
+    "dev:spa": "npm run generate:spa && npm run prepare:spa-assets && vite",
+    "dev:spa:test": "npm run generate:spa && npm run prepare:spa-assets && vite --mode test",
+    "typecheck:spa": "npm run generate:spa && tsc --noEmit",
+    "build:spa": "npm run generate:spa && npm run prepare:spa-assets && vite build",
+    "preview:spa": "vite preview",
+    "verify:spa": "node scripts/verify-spa-phase02.mjs && npm run typecheck:spa && npm run build:spa && node scripts/verify-build.mjs",
+    "verify:all": "npm run verify:production && npm run verify:spa"
+  },
+  "dependencies": {
+    "firebase": "^11.3.1"
   },
   "devDependencies": {
     "@babel/core": "7.28.5",
     "@babel/preset-react": "7.28.5",
     "@babel/standalone": "7.28.5",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.5.2",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "tailwindcss": "3.4.18"
+    "tailwindcss": "3.4.18",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
   }
 }

@@ -1,0 +1,83 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
+const assert = (condition, message) => { if (!condition) throw new Error(message); };
+
+const packageJson = JSON.parse(read('package.json'));
+const appState = read('AppState.html');
+const clientShell = read('ClientShell.html');
+const bridge = read('src/firebase/bridge.ts');
+const envDefault = read('.env.example');
+const envTest = read('.env.test.example');
+const firebaseJson = JSON.parse(read('firebase.json'));
+
+assert(packageJson.version === '1.7.3', 'SPA migration must keep the v1.7.3 game baseline');
+assert(packageJson.scripts['verify:production'], 'existing GAS verification command was removed');
+assert(packageJson.scripts['build:gas-production'], 'existing GAS production build command was removed');
+assert(packageJson.scripts['verify:spa'] && packageJson.scripts['verify:all'], 'SPA verification commands are missing');
+assert(!Object.keys(packageJson.scripts).some(name => name.startsWith('deploy:')),
+  'phase 02 must not add a deployment command');
+
+for (const method of ['getGoogleAuthUrl', 'consumeCloudLoginHandoff', 'listCloudSaves', 'saveCloudGame',
+  'getAnnouncements', 'saveAnnouncement']) {
+  assert(clientShell.includes(method), `GAS cloud interface was not preserved: ${method}`);
+}
+assert(appState.includes('const firebaseBridge=globalThis.qingFirebase'),
+  'Google login UI is not connected to the Firebase bridge');
+assert(appState.includes('await firebaseBridge.loginWithGoogle()'),
+  'Google login UI does not call Firebase loginWithGoogle');
+assert(appState.includes("qingCloudGas('getGoogleAuthUrl'"), 'GAS Google OAuth fallback was removed');
+
+assert(bridge.includes("VITE_FIREBASE_ENVIRONMENT || 'disabled'"), 'Firebase must default to disabled');
+assert(bridge.includes('firebaseConfig.projectId === expectedTestProjectId'),
+  'test Firebase Project ID confirmation guard is missing');
+assert(bridge.includes('recognizableTestProject') && bridge.includes('firebaseConfig.projectId !== productionProjectId'),
+  'test Firebase naming or production Project ID guard is missing');
+assert(bridge.includes("firebaseEnvironment === 'production' && import.meta.env.DEV"),
+  'local production Firebase guard is missing');
+assert(bridge.includes('connectAuthEmulator') && bridge.includes('connectFirestoreEmulator'),
+  'Firebase emulator integration is missing');
+assert(envDefault.includes('VITE_FIREBASE_ENVIRONMENT=disabled'), 'default environment must be offline');
+assert(envTest.includes('VITE_FIREBASE_EXPECTED_TEST_PROJECT_ID=demo-dachikingdom-spa'),
+  'isolated test project confirmation example is missing');
+assert(firebaseJson.emulators?.auth?.port === 9099 && firebaseJson.emulators?.firestore?.port === 8080,
+  'Firebase Auth or Firestore emulator is not isolated');
+assert(!firebaseJson.hosting, 'phase 02 must not configure a Firebase Hosting deployment target');
+
+assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(clientShell), 'local save key changed');
+assert(appState.includes('handleExportSave') && appState.includes('processImport'),
+  'save import/export handlers are missing');
+assert(appState.includes('normalizeRoyalState') && appState.includes('version:2'),
+  'legacy save normalization or save schema version is missing');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.3"'),
+  'SPA source is not using the latest GAS game version');
+
+const codecStart = clientShell.indexOf('      const decodeSaveText =');
+const codecEnd = clientShell.indexOf('      // 自動存檔：', codecStart);
+assert(codecStart >= 0 && codecEnd > codecStart, 'save import/export codec cannot be located');
+const codecContext = { TextEncoder, TextDecoder, btoa, atob };
+vm.createContext(codecContext);
+vm.runInContext(`${clientShell.slice(codecStart, codecEnd)}\n` +
+  'globalThis.__saveCodec={encodeSaveText,decodeSaveText};', codecContext);
+const sampleSave = { version: 2, savedAt: 1734250000000,
+  gameState: { gameId: 'run_phase02', dynastyId: 'dynasty_phase02', playerName: '測試皇帝',
+    ministers: [], provinces: [] }, logs: ['離線存檔相容測試'] };
+const encodedSave = codecContext.__saveCodec.encodeSaveText(sampleSave);
+assert(JSON.stringify(codecContext.__saveCodec.decodeSaveText(encodedSave)) === JSON.stringify(sampleSave),
+  'Base64 save export/import round trip failed');
+assert(JSON.stringify(codecContext.__saveCodec.decodeSaveText(JSON.stringify(sampleSave))) === JSON.stringify(sampleSave),
+  'JSON save import compatibility failed');
+const urlSafeSave = encodedSave.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+assert(JSON.stringify(codecContext.__saveCodec.decodeSaveText(`qing-save:${urlSafeSave}`)) === JSON.stringify(sampleSave),
+  'legacy URL-safe save import compatibility failed');
+
+for (const manifest of ['assets/characters/manifest.json', 'assets/audio/manifest.json',
+  'assets/cities/manifest.json']) {
+  assert(fs.existsSync(path.join(root, manifest)), `missing source asset manifest: ${manifest}`);
+}
+
+console.log('Verified phase 02 login wiring, Firebase isolation, GAS fallback, local saves, and game baseline.');

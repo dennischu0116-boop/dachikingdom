@@ -826,10 +826,27 @@
 
         const beginCloudLogin = async (mode='popup') => {
             const sameTab=mode==='same_tab';
-            const popup=sameTab?null:window.open('about:blank','qing_google_login','popup,width=520,height=720');
+            const firebaseBridge=globalThis.qingFirebase;
+            const popup=firebaseBridge||sameTab?null:window.open('about:blank','qing_google_login','popup,width=520,height=720');
             setCloudBusy(true);
             setCloudStatus('正在建立 Google 授權…');
             try{
+                if(firebaseBridge?.loginWithGoogle){
+                    setCloudStatus('正在開啟 Firebase Google 登入…');
+                    const handoff=await firebaseBridge.loginWithGoogle();
+                    if(!handoff?.sessionToken)throw new Error('Firebase 未回傳有效登入狀態。');
+                    setBlockingLoadMessage('Google 帳號已授權，正在載入雲端槽位…');
+                    const slotsResult=await refreshCloudSlots(handoff.sessionToken);
+                    if(!slotsResult)throw new Error('雲端登入狀態已變更，請重新登入。');
+                    setCloudToken(handoff.sessionToken);setCloudUser(slotsResult.user||handoff.user||null);
+                    setCloudLoginState('');setCloudAuthUrl('');
+                    try{sessionStorage.setItem('qing_cloud_session',handoff.sessionToken);sessionStorage.removeItem('qing_cloud_oauth_state');}catch(error){}
+                    const restored=restoreCloudBinding(slotsResult,handoff.sessionToken);
+                    if(!restored)setCloudStatus(`已登入：${slotsResult.user?.name||handoff.user?.name||'Google 玩家'}`);
+                    setShowCloudPanel(!restored||cloudSyncBlockedRef.current);
+                    showMessage('Google 帳號登入成功','success');
+                    return;
+                }
                 const result=await qingCloudGas('getGoogleAuthUrl',sameTab?'same_tab':'popup');
                 setCloudLoginState(result.state);
                 setCloudAuthUrl(result.url);
@@ -845,7 +862,7 @@
             }catch(error){
                 if(popup)popup.close();
                 setCloudStatus('登入啟動失敗');showMessage(error.message||'無法開啟 Google 登入','error');
-            }finally{setCloudBusy(false);}
+            }finally{setBlockingLoadMessage('');setCloudBusy(false);}
         };
 
         const finishCloudLogin = async state => {
