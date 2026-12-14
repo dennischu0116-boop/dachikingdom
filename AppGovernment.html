@@ -913,9 +913,9 @@
             const state=normalizeInventoryState(gameState),inventory=state.inventory||{};
             const quantityFor=item=>Math.max(1,Math.min(Number(inventory[item.id])||1,Number(itemActionQuantities[item.id])||1));
             const quantityControl=(value,onChange,max,label)=><div className="inline-flex h-10 items-stretch overflow-hidden rounded border border-stone-300 bg-white" role="group" aria-label={label}>
-                <button type="button" aria-label={`${label}減少`} onClick={()=>onChange(String(Math.max(1,(Number(value)||1)-1)))} className="w-9 border-r bg-stone-100 text-lg">−</button>
+                <button type="button" aria-label={`${label}減少`} onClick={()=>onChange(String(Math.max(1,(Number(value)||1)-1)))} className="w-9 border-r bg-stone-100 text-sm">▼</button>
                 <input type="number" inputMode="numeric" min="1" max={max} aria-label={label} value={value} onChange={event=>onChange(event.target.value)} onBlur={()=>onChange(String(Math.max(1,Math.min(max,Number(value)||1))))} className="w-14 text-center text-sm [appearance:textfield]"/>
-                <button type="button" aria-label={`${label}增加`} onClick={()=>onChange(String(Math.min(max,(Number(value)||0)+1)))} className="w-9 border-l bg-stone-100 text-lg">＋</button>
+                <button type="button" aria-label={`${label}增加`} onClick={()=>onChange(String(Math.min(max,(Number(value)||0)+1)))} className="w-9 border-l bg-stone-100 text-sm">▲</button>
             </div>;
             const pending=(state.pendingItemRewards||[])[0]||null;
             const migrationIssues=Object.entries(state.inventoryMigrationBackup?.inventory||{})
