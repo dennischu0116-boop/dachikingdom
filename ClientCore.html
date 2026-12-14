@@ -162,10 +162,25 @@
       const IMPERIAL_ITEM_MAP = Object.fromEntries(IMPERIAL_ITEMS.map(item=>[item.id,item]));
       const IMPERIAL_ITEM_ASSET_BASE=String(globalThis.QING_ITEM_ASSET_BASE||
           'https://dennischu0116-boop.github.io/dachikingdom/assets/items/').replace(/\/?$/, '/');
+      // Each pair is the alpha-weighted visual centre inside its 7×8 sprite cell.
+      // The artwork is safely inside each cell, but the painted objects are not centred on the grid.
+      const IMPERIAL_ICON_CENTERS=[
+          [[.619,.660],[.635,.730],[.578,.698],[.505,.732],[.440,.680],[.425,.699],[.395,.695]],
+          [[.610,.670],[.600,.677],[.565,.680],[.472,.649],[.427,.686],[.418,.664],[.457,.635]],
+          [[.613,.636],[.589,.654],[.563,.655],[.502,.663],[.440,.687],[.426,.637],[.402,.598]],
+          [[.584,.568],[.590,.566],[.552,.548],[.502,.568],[.456,.566],[.432,.565],[.407,.563]],
+          [[.592,.501],[.591,.505],[.555,.500],[.508,.502],[.456,.492],[.425,.500],[.407,.503]],
+          [[.581,.423],[.589,.447],[.573,.439],[.510,.472],[.450,.447],[.408,.454],[.405,.445]],
+          [[.584,.321],[.593,.350],[.577,.320],[.507,.301],[.437,.318],[.416,.311],[.400,.327]],
+          [[.597,.323],[.583,.290],[.540,.306],[.501,.294],[.469,.296],[.425,.298],[.408,.296]]
+      ];
       const imperialItemIconStyle=item=>{
           const index=IMPERIAL_ITEMS.findIndex(entry=>entry.id===item?.id);
-          return {backgroundImage:`url("${IMPERIAL_ITEM_ASSET_BASE}imperial-items-v2.png?v=1.7.3-crop")`,
-              backgroundSize:'700% 800%',backgroundPosition:`${index%7/6*100}% ${Math.floor(index/7)/7*100}%`,
+          const column=Math.max(0,index)%7,row=Math.floor(Math.max(0,index)/7);
+          const [centerX,centerY]=IMPERIAL_ICON_CENTERS[row]?.[column]||[.5,.5];
+          return {backgroundImage:`url("${IMPERIAL_ITEM_ASSET_BASE}imperial-items-v2.png?v=1.7.3-center")`,
+              backgroundSize:'700% 800%',
+              backgroundPosition:`${(column+centerX-.5)/6*100}% ${(row+centerY-.5)/7*100}%`,
               backgroundRepeat:'no-repeat'};
       };
       const IMPERIAL_GENERAL_ITEMS=IMPERIAL_ITEMS.slice(0,34).map(item=>item.id);
