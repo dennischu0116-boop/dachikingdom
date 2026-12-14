@@ -58,7 +58,7 @@ jobs:
           mkdir -p _site/assets/foreign
           cp assets/foreign/*.webp _site/assets/foreign/
           mkdir -p _site/assets/items
-          cp assets/items/imperial-items-v1.png _site/assets/items/
+          cp assets/items/imperial-items-v1.png assets/items/imperial-items-v2.png _site/assets/items/
 
       - uses: actions/configure-pages@v5
         with:
