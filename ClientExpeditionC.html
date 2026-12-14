@@ -81,10 +81,11 @@
           const skill=Math.min(60,battlePlayerSpecialPowerBonus(state,commander,strategist,active.troops,enemyBase)+
               (commander?.specialId==='xiang_yu'&&preliminary<50?25:0));
           const enemyReduction=battleEnemyPowerReduction('ATTACK',commander,vice,strategist,active.troops,enemyBase);
+          const horseHolder=imperialBattleHorseHolder(commander,vice,strategist);
           const ourPower=Math.floor(Math.floor(basePower*(1+skill/100))*challengePlayerPowerMultiplier(state)*
               expeditionCMoralePower(active.morale)*expeditionCFoodPower(active.food)*
               (country.traitKind==='attackPower'?1+country.traitRate:1)*
-              (node.kind==='boss'&&country.bossKind==='attackPower'?1+country.bossRate:1));
+              (node.kind==='boss'&&country.bossKind==='attackPower'?1+country.bossRate:1)*(horseHolder?1.10:1));
           const enemyPower=enemyBase*(country.traitKind==='enemyPower'?1+country.traitRate:1)*
               (node.kind==='boss'&&country.bossKind==='enemyPower'?1+country.bossRate:1)*
               (1-enemyReduction/100)*challengeEnemyPowerMultiplier(state);
@@ -93,6 +94,7 @@
                   (commander?.specialId==='guan_yu'?5:0)+(strategist?.specialId==='zhang_liang'?5:0))):0;
           const cost=Math.ceil(battle.silver*(country.traitKind==='silver'?1+country.traitRate:1));
           return {active,node,country,commander,vice,strategist,cost,foodCost:battle.food,ourPower,enemyPower,winRate,
+              horseHolderId:horseHolder?.id||null,
               canFight:expeditionCCanMarch(state,active)&&active.troops>0&&active.food>0&&active.morale>0&&active.warChest>=cost};
       };
       const expeditionCFinish=(state,status,skipLastDefeat=false)=>{
@@ -167,7 +169,7 @@
               completedIds:won?[...active.completedIds,quote.node.id]:active.completedIds};
           const C={...expedition.C,active:nextActive,annualMarchYear:normalized.dynastyYear||normalized.year,
               annualMarches:expeditionCAnnualUsed(normalized)+1};
-          const next={...normalized,expedition:{...expedition,C}};
+          const next=consumeImperialBattleHorse({...normalized,expedition:{...expedition,C}},quote.horseHolderId,transactionId);
           const result={node:quote.node,outcome,damage,injured,food,morale,cost:quote.cost,merit:won?EXPEDITION_BALANCE.C.battle[quote.node.kind].merit:0};
           const finishStatus=nextActive.troops<=0?'wiped':nextActive.morale<=0?'forced':won&&quote.node.kind==='boss'?'victory':null;
           if(finishStatus){const finished=expeditionCFinish(next,finishStatus,outcome.kind==='loss');return {state:finished.state,result:{...result,finished:finished.result}};}

@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.7.2', 'package.json must be v1.7.2');
-assert(manifest.version === 'v1.7.2' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.7.2');
+assert(packageJson.version === '1.7.3', 'package.json must be v1.7.3');
+assert(manifest.version === 'v1.7.3' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.7.3');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.2"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.3"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -62,7 +62,7 @@ assert(read('AppGovernment.html').includes("{id:'investigation',label:'待調查
 assert(read('AppWarAndMain.html').includes('待調查 {(gameState.corruptionCases||[])')&&
   read('AppWarAndMain.html').includes("待裁決 {(gameState.corruptionCases||[]).filter(c=>c.status==='evidence').length}"),
   'throne corruption counts are not separated');
-assert(read('ClientContent.html').includes("version:'v1.7.2'")&&read('ClientContent.html').includes("version:'v1.7.1'")&&read('ClientContent.html').includes("version:'v1.7.0'")&&read('ClientContent.html').includes("version:'v1.6.13'")&&read('ClientContent.html').includes("version:'v1.6.12'")&&read('ClientContent.html').includes("version:'v1.6.11'")&&read('ClientContent.html').includes("version:'v1.6.10'")&&read('ClientContent.html').includes("version:'v1.6.9'")&&
+assert(read('ClientContent.html').includes("version:'v1.7.3'")&&read('ClientContent.html').includes("version:'v1.7.1'")&&read('ClientContent.html').includes("version:'v1.7.0'")&&read('ClientContent.html').includes("version:'v1.6.13'")&&read('ClientContent.html').includes("version:'v1.6.12'")&&read('ClientContent.html').includes("version:'v1.6.11'")&&read('ClientContent.html').includes("version:'v1.6.10'")&&read('ClientContent.html').includes("version:'v1.6.9'")&&
   read('ClientContent.html').includes('【官員書院與進修】')&&
   read('ClientContent.html').includes('五類科技樹全面重製')&&read('ClientContent.html').includes('工部 - 五類科技樹')&&
   read('ClientContent.html').includes('【新版特殊武將技能】'),
@@ -637,9 +637,10 @@ assert(taxRaidResult.treasury===560&&taxRaidResult.stability===68&&
   'the local tax-raid choice must trade money for morale and omit zero losses');
 assert(courtContext.__borderRaidLossSummary({silver:0,population:0,stability:0,army:0,development:0})==='無額外損失',
   'zero-loss border event summaries must stay readable');
-assert(contentSource.includes("drawInventoryItem(['imperial_silk','imperial_gold','jade_ruyi','night_pearl'])")&&
-  contentSource.includes('lastTributeYear:affair.year')&&contentSource.includes('lastForeignTributeYear:affair.year'),
-  'tribute rewards or persistence markers are missing');
+assert(contentSource.includes('foreignNationIsSubject(state,enemy.id)&&diplomacy[enemy.id].relation>=80')&&
+  contentSource.includes('drawSubjectTributeItem(affair.enemyId,relation)')&&
+  contentSource.includes('lastTreasureTributeYear:affair.year')&&contentSource.includes('lastForeignTributeYear:affair.year'),
+  'subject-only treasure tribute or independent cooldown markers are missing');
 const campaignRuleSource=contentSource.slice(contentSource.indexOf('      const ENEMIES ='),contentSource.indexOf('      const TECHNOLOGIES ='));
 assert(campaignRuleSource.includes("makeCampaignStages('america',['滇東高原','滇池沿岸','昆明府'])"), 'regional campaign stage definitions are incomplete');
 const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
@@ -1241,7 +1242,7 @@ for(const [id,relative] of emperorEntries){
   assert(buffer.length<=96*1024,`${relative} exceeds 96KB`);
 }
 const cityManifest=JSON.parse(read('assets/cities/manifest.json'));
-assert(cityManifest.version==='v1.7.2'&&cityManifest.status==='PRODUCTION','city image manifest version mismatch');
+assert(cityManifest.version==='v1.7.3'&&cityManifest.status==='PRODUCTION','city image manifest version mismatch');
 assert(cityManifest.tiers.length===4&&cityManifest.tiers.map(tier=>tier.minDevelopment).join(',')==='0,50,100,150','city image thresholds mismatch');
 for(const tier of cityManifest.tiers){
   assert(tier.file===`tier-${tier.level}.webp`,`unexpected city image name ${tier.file}`);
@@ -1343,7 +1344,7 @@ assert(read('ClientShell.html').includes("['notices','通知']")&&
   read('AppWarAndMain.html').includes('gameState.pendingShopNotice?.items?.length>0')&&
   state.includes('imperialShopNoticeItems(nextState,preferences)'),
   'settings tabs or new-year shop notice are not connected to the game');
-const shopNoticeCoreSource=coreSource.slice(coreSource.indexOf('      const INVENTORY_CAPACITY'),coreSource.indexOf('      const inventoryUsedSlots'));
+const shopNoticeCoreSource=coreSource.slice(coreSource.indexOf('      const INVENTORY_SCHEMA_VERSION'),coreSource.indexOf('      const inventoryUsedSlots'));
 const shopNoticeCoreContext={};
 vm.createContext(shopNoticeCoreContext);
 vm.runInContext(`${shopNoticeCoreSource}\nglobalThis.normalizePendingShopNotice=normalizePendingShopNotice;`,shopNoticeCoreContext);
@@ -1516,7 +1517,7 @@ assert(challengeResubmission.ok&&challengeResubmission.removedStandardRecords===
 assert(read('ClientCore.html').includes("{id:'recruitment',name:'募兵困難'")&&read('ClientCore.html').includes('calculateChallengePoints'), 'challenge rules are missing');
 assert(read('ClientShell.html').includes('fullCanvas.width=256')&&read('ClientShell.html').includes('boardCanvas.width=96'), 'avatar upload resize rules are missing');
 
-const challengeRuleMatch=read('ClientCore.html').match(/      const CHALLENGE_DEBUFFS =[\s\S]*?(?=      const INVENTORY_CAPACITY)/);
+const challengeRuleMatch=read('ClientCore.html').match(/      const CHALLENGE_DEBUFFS =[\s\S]*?(?=      const INVENTORY_SCHEMA_VERSION)/);
 assert(challengeRuleMatch,'could not isolate challenge rules');
 const challengeContext={globalThis:{},normalizeCorruptionRate:(rate,state)=>Math.max(Number(rate)||.1,(state?.challengeConfig?.corruptionFloor?(.05+state.challengeConfig.corruptionFloor*.05):.05))};
 challengeContext.globalThis=challengeContext;
@@ -1601,4 +1602,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.7.2 expedition, city scenes, historical rankings, cloud save integrity, character and audio assets.');
+console.log('Production verification passed: v1.7.3 expedition, city scenes, historical rankings, cloud save integrity, character and audio assets.');

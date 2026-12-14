@@ -1,4 +1,11 @@
       const PALACE_RELEASE_NOTES = [
+          {version:'v1.7.3',title:'皇家寶庫與物品系統重製',details:[
+              '皇家寶庫擴充為56種物品，保留原有13種物品ID與庫存；取消背包種類容量，舊版待領獎勵自動入庫。',
+              '皇家商店每王朝年度固定進貨16件；常規可售物品採固定價格與半價回收，新增批次購買、出售及使用。',
+              '物品效果涵蓋健康與體力、官員和妃嬪賞賜、培養、受孕、延後退休及汗血馬戰鬥增益；新增十國限定貢品。',
+              '微服及年度物品事件改用主題掉落池；物品進貢改由已征服藩屬國提供，銀兩朝貢仍獨立結算。',
+              '國內首次奪城、域外征服、無盡遠征與指定科技加入一次性物品獎勵；本版不新增成就與成就物品獎勵。'
+          ]},
           {version:'v1.7.2',title:'天下王朝排行榜',details:[
               '一般模式八榜、挑戰模式九榜合為單一「天下王朝排行榜」，以排名依據下拉選單切換；搜尋涵蓋全榜，保留原始名次、前20名與本局王朝名次。',
               '排行榜以王朝 ID 計算，皇位繼承沿用同一王朝紀錄；歷史國庫、人才、皇嗣、在位年數、首次統一、十國征服、無盡關卡及 A／B／C 戰功不因繼位歸零。',
@@ -1032,13 +1039,14 @@
           const latest=campaignLastClearedStage(state,line.campaignEnemyId);
           return !!latest&&latest.id===line.campaignStageId;
       });
-      const initialEnemyDiplomacy = () => Object.fromEntries(FOREIGN_NATIONS.map(nation=>[nation.id,{relation:nation.initialRelation,lastGiftYear:null,lastInvasionYear:null,lastTributeYear:null,invasionCooldownUntilYear:null,nextInvasionPowerReduction:0}]));
+      const initialEnemyDiplomacy = () => Object.fromEntries(FOREIGN_NATIONS.map(nation=>[nation.id,{relation:nation.initialRelation,lastGiftYear:null,lastInvasionYear:null,lastTributeYear:null,lastTreasureTributeYear:null,invasionCooldownUntilYear:null,nextInvasionPowerReduction:0}]));
       const normalizeEnemyDiplomacy = raw => Object.fromEntries(FOREIGN_NATIONS.map(nation=>{
           const legacyId=Object.keys(FOREIGN_LEGACY_DIPLOMACY_IDS).find(key=>FOREIGN_LEGACY_DIPLOMACY_IDS[key]===nation.id);
           const saved=raw?.[nation.id]||(legacyId?raw?.[legacyId]:null)||(nation.id==='foreign_dai_viet'?raw?.dai_viet:null)||{};
           const yearOrNull=value=>value!=null&&Number.isFinite(Number(value))?Number(value):null;
           return [nation.id,{relation:Math.max(0,Math.min(100,Number.isFinite(Number(saved.relation))?Number(saved.relation):nation.initialRelation)),
               lastGiftYear:yearOrNull(saved.lastGiftYear),lastInvasionYear:yearOrNull(saved.lastInvasionYear),lastTributeYear:yearOrNull(saved.lastTributeYear),
+              lastTreasureTributeYear:yearOrNull(saved.lastTreasureTributeYear),
               invasionCooldownUntilYear:yearOrNull(saved.invasionCooldownUntilYear),nextInvasionPowerReduction:Math.max(0,Math.min(.5,Number(saved.nextInvasionPowerReduction)||0))}];
       }));
       const enemyInvasionCooldownUntil=record=>Math.max(Number(record?.lastInvasionYear)||-Infinity,(Number(record?.lastInvasionYear)||-Infinity)+2,Number(record?.invasionCooldownUntilYear)||-Infinity);
@@ -1268,10 +1276,10 @@
           if(year<=2||(state.pendingBattleLines||[]).length)return null;
           // v1.6.0：天災由 activeDisasters 獨立生成與跨年治理；本函式只保留真實邦交進貢。
           const diplomacy=normalizeEnemyDiplomacy(state.enemyDiplomacy);
-          const eligible=FOREIGN_NATIONS.filter(enemy=>!foreignNationIsSubject(state,enemy.id)&&diplomacy[enemy.id].relation>=80&&
+          const eligible=FOREIGN_NATIONS.filter(enemy=>foreignNationIsSubject(state,enemy.id)&&diplomacy[enemy.id].relation>=80&&
               (diplomacy[enemy.id].lastInvasionYear==null||year>Number(diplomacy[enemy.id].lastInvasionYear)+2)&&
               !(state.pendingBattleLines||[]).some(line=>(line.attackers||[]).some(attacker=>attacker.enemyId===enemy.id))&&
-              Number(diplomacy[enemy.id].lastTributeYear)!==year-1);
+              Number(diplomacy[enemy.id].lastTreasureTributeYear)!==year-1);
           if(!eligible.length)return null;
           const total=eligible.reduce((sum,enemy)=>sum+Math.max(1,diplomacy[enemy.id].relation),0);
           let roll=random()*total,chosen=eligible[eligible.length-1];
@@ -1280,6 +1288,17 @@
           return {id:`annual_tribute_${year}_${chosen.id}`,kind:'tribute',year,enemyId:chosen.id,enemyName:chosen.name};
       };
       const completeAnnualAffair=(state,id)=>({...state,pendingAnnualAffairs:(state.pendingAnnualAffairs||[]).filter(item=>item.id!==id)});
+      const drawSubjectTributeItem=(enemyId,relation)=>{
+          const nationItems=IMPERIAL_ITEMS.filter(item=>item.exclusiveNationId===enemyId);
+          if(nationItems.length!==2)throw new Error('藩屬貢品設定不完整');
+          const tier=relation>=100?{general:25,rare:50,legendary:25,weights:{common:35,rare:45,legendary:20}}:
+              relation>=90?{general:50,rare:40,legendary:10,weights:{common:50,rare:40,legendary:10}}:
+              {general:75,rare:23,legendary:2,weights:{common:65,rare:30,legendary:5}};
+          const type=weightedChoice([{value:'general',weight:tier.general},{value:'rare',weight:tier.rare},
+              {value:'legendary',weight:tier.legendary}]);
+          return type==='general'?drawInventoryItem('GENERAL',tier.weights):
+              nationItems.find(item=>item.rarity===type)?.id;
+      };
       const borderRaidChoiceLosses=(state,affair,paid)=>{
           const def=BORDER_RAID_MAP[affair.type],stored=affair.losses||{},factor=paid?.5:1;
           const silverEvent=affair.type==='R02'||affair.type==='R03';
@@ -1323,11 +1342,11 @@
               const silver=600+Math.max(0,relation-80)*10;
               const finish=(source,gain,patch)=>{const diplomacy=normalizeEnemyDiplomacy(source.enemyDiplomacy),old=diplomacy[affair.enemyId];
                   const actualGain=positiveDiplomacyGain(source,gain);
-                  if(old)diplomacy[affair.enemyId]={...old,relation:Math.min(100,old.relation+actualGain),lastTributeYear:affair.year};
+                  if(old)diplomacy[affair.enemyId]={...old,relation:Math.min(100,old.relation+actualGain),lastTreasureTributeYear:affair.year};
                   return completeAnnualAffair({...source,...patch,enemyDiplomacy:diplomacy,lastForeignTributeYear:affair.year},affair.id);};
               return {id:affair.id,title:`🎁 ${affair.enemyName}遣使進貢`,description:`${affair.enemyName}因邦交深厚，遣使入京進貢。\n目前邦交 ${Math.round(relation)}（${diplomacyRelationTier(relation)}），請決定如何接納。`,options:[
                   {text:`收納歲幣（銀+${silver}、邦交+${positiveDiplomacyGain(state,2)}）`,effect:s=>({...finish(s,2,{treasury:(Number(s.treasury)||0)+silver}),logsAdd:`【邦交進貢】${affair.enemyName}進獻歲幣${silver}兩，邦交+${positiveDiplomacyGain(s,2)}。`})},
-                  {text:`收納珍寶（隨機貢品、邦交+${positiveDiplomacyGain(state,3)}）`,effect:s=>{const item=drawInventoryItem(['imperial_silk','imperial_gold','jade_ruyi','night_pearl']);return {...grantInventoryItem(finish(s,3,{}),item,`${affair.enemyName}進貢`),logsAdd:`【邦交進貢】${affair.enemyName}進獻珍寶，邦交+${positiveDiplomacyGain(s,3)}。`};}},
+                  {text:`收納珍寶（隨機貢品、邦交+${positiveDiplomacyGain(state,3)}）`,effect:s=>{const item=drawSubjectTributeItem(affair.enemyId,relation);return {...grantInventoryItem(finish(s,3,{}),item,`${affair.enemyName}進貢`),logsAdd:`【邦交進貢】${affair.enemyName}進獻珍寶，邦交+${positiveDiplomacyGain(s,3)}。`};}},
                   {text:`厚加撫慰、與民同賀（民心+6、邦交+${positiveDiplomacyGain(state,6)}）`,effect:s=>({...finish(s,6,{stability:(Number(s.stability)||0)+6}),logsAdd:`【邦交進貢】厚加撫慰${affair.enemyName}使團，民心+6、邦交+${positiveDiplomacyGain(s,6)}。`})}
               ]};
           }
@@ -1607,6 +1626,8 @@
         pendingAnnualDraft: null,
         pendingAdventureCandidate: null,
         inventory: {},
+        inventorySchemaVersion: 2,
+        imperialRewardMigrationVersion: 2,
         imperialShopYear: null,
         imperialShopStock: [],
         pendingItemRewards: [],
@@ -1671,7 +1692,7 @@
           CHALLENGE: {title:'挑戰模式・負面條件與獨立榜',desc:'開始新遊戲時可選擇挑戰模式，並至少啟用一項條件。每項有三級，登基後永久鎖定，不能在進行中取消或降級。\n\n● 募兵困難：實際募兵數降低15%/30%/45%；銀兩與體力不變，人口依實際入伍人數扣除。\n● 稅收不振：正常年度正向歲入降低10%/20%/30%；事件、物品及強徵稅賦等一次性獲得不受影響。\n● 軍力受限：攻守戰我軍最終有效戰力降低10%/20%/30%。\n● 強敵環伺：攻守戰敵軍最終有效戰力提高10%/20%/30%。\n● 政務繁重：所有原本需要體力的主動行動消耗提高10%/20%/30%，套用科技減免後無條件進位。\n● 貪腐難治：國家貪腐率最低值改為10%/15%/20%，政策與查辦不能降到下限以下。\n● 民心動盪：每年完成其他結算後額外扣除2/4/6點民心。\n\n積分1～4為艱難、5～9為嚴苛、10～16為地獄、17～27為絕境。挑戰局只提交到獨立挑戰榜；功勳榜只收錄已完成統一的挑戰局，先比積分，再比統一年數。既有與缺少挑戰欄位的存檔自動視為一般模式。'},
           INTRO: { title: "皇上吉祥", desc: "歡迎登基！\n\n🏆 遊戲目標：【征服天下】，消滅所有敵對勢力！\n\n【國庫】0兩以下立即破產\n【民心】歸零則起義；民心可以超過100，但人口稅收最多按100民心計算\n【健康】歸零則先進行還魂或繼位判定\n\n破產、民變、人口耗盡及疆土全失會優先進入結局，不必再處理尚未完成的年度事件。每年會恢復【體力】，但健康越低，體力上限會從100逐漸降至80；養生亦十分重要。王朝累計年份不會因皇帝繼位重置，會持續影響敵國解鎖、敵軍成長與前期戰敗民心保護。\n\n【事件資源保底】所有必須裁決才能繼續的事件，在銀兩或體力不足時都至少保留一個免費選項；0兩選項即使國庫為負數仍可使用。若舊存檔或未來事件資料異常，系統會提供免費暫緩退路並扣民心2點，確保遊戲不會卡死。\n\n【天下王朝排行榜】一般模式八榜、挑戰模式九榜，以王朝為單位，皇位繼承不會重複上榜。排名依據可用下拉選單切換；搜尋整個榜單並保留原始名次，前20名與本局完整名次都可查看。版本、戰爭規則及挑戰難度不分榜；只有挑戰功勳使用積分倍率。" },
           CLOUD: { title: "Google 登入與五槽雲端存檔", desc: "每個 Google 帳號有 5 個槽位。主畫面及雲端面板標示目前是本機進度、已連結哪個槽位，或原槽位仍待核對。沒有綁定的本機進度可離線遊玩。\n\n● 點選空白槽的「建立新遊戲」，輸入年號與皇帝姓名後再按登基大典。建立成功前可保留原局；可取消，也可重試同一次建立。若槽位已被占用，面板會更新清單並保留已輸入的開局設定。\n● 遊戲中可把尚未綁定的進度存入空白槽。讀取雲端前會要求確認。核對版本並保存本機資料後才切換，失敗時仍保留目前進度。切換前可先從面板下載本機備份。\n● 已綁定的王朝會自動同步，繼位仍沿用同一槽位。版本變更或帳號不符時暫停寫入，請核對原槽位，必要時先下載本機備份。\n● 檔案遺失、損毀或歸屬無法確認的槽位會顯示「需核對」。可重新整理，問題持續時請保留本機備份並聯絡管理員。\n● 健康槽位可改名或刪除，刪除須確認。登出會保留存檔資料。槽位摘要依實際檔案顯示年號、年份、皇帝和進度。" },
-          TREASURY: { title:'皇家寶庫・背包、商店與物品', desc:'皇家寶庫分為背包與皇家商店。\n\n【背包】\n● 背包最多100格，依持有的物品種類計算；同一種物品不論數量只占一格。物品預設按稀世、珍貴、普通排序，可篩選健康藥品、賞賜物品、文武培養及特殊物品。\n● 使用一件物品不消耗體力，也沒有年度次數限制。皇帝健康、官員忠誠及妃嬪好感上限100；皇嗣文武沿用999上限，官員文武沿用既有無硬上限規則。\n● 普通人參、百年人參、宮廷秘製靈藥分別使現任皇帝健康+2、+5、+15。御賜錦緞與御賜金錠使在世官員忠誠+5、+12。金簪、玉如意、夜明珠使現任後宮在世妃嬪好感+5、+10、+25，冷宮妃嬪也可使用。\n● 啟蒙書冊使在世皇嗣文治+3；孫子兵法使官員或皇嗣武力+5；帝王治世秘典使官員或皇嗣文治+12；武穆遺書使官員或皇嗣武力+12。九轉還魂丹不能在背包主動使用。\n● 使用前須選擇人物並確認；已達上限的人物仍會顯示但不可選。丟棄物品永久生效且不退款，稀世物品須二次確認。\n\n【皇家商店】\n● 每個王朝年度只進貨一次，繼位不刷新。一張商品卡等於一件庫存，購買後該卡標示已售出。\n● 御賜錦緞、金簪、啟蒙書冊每種3至8件；御賜金錠、玉如意、孫子兵法每種1至3件。普通人參每年獨立10%機率上架一件；稀世物品不販售。\n\n【事件取得】\n● 每次微服有15%進入6種物品事件；每次上朝有10%進入4種物品事件。年度物品事件只在原有30%年度事件門檻通過後，占事件池10%，不另外增加年度事件。\n● 查辦貪官、商賈獻策、私訪書院、良醫獻方、民間節慶及藩屬進貢的指定正面結果有20%取得合理物品；其他未指定舊事件不強行掉落。\n● 滿100格又抽到新種類時，原物品固定進入待領佇列。整理出空格後可領取同一件物品，不能重抽；放棄付費取物事件時只退該次交易銀兩，體力及其他事件結果不退。\n\n【九轉還魂】\n● 九轉還魂丹只在人物正在判定死亡、尚未正式死亡時使用；已故人物不能事後復活。自然死亡會合併列出，事件致死、妃嬪病危及皇帝健康歸零會在死亡提交前裁定。\n● 每救一人消耗一顆；皇帝獲救後健康固定30並取消該次駕崩，其他人物保留原ID、身分、年齡、能力、官職、婚姻與親屬資料。獲救者當年不重複死亡，未來年度恢復正常判定。\n● 奉旨處死、賜死及依法行刑是玩家主動裁決，不可使用還魂丹。背包、商店、待領獎勵及救治流程都會寫入本機與五槽雲端存檔。' },
+          TREASURY: { title:'皇家寶庫・物品與商店', desc:'皇家寶庫共有56種物品，分為健康體力、官員賞賜、妃嬪賞賜、文武培養、特殊救治與異國貢品。未取得的物品仍可查看效果與來源。可搜尋名稱及效果，依分類、稀有度及持有數篩選排序，切換清單或卡片。\n\n【使用】\n● 使用物品不耗體力、不限年度次數；普通操作直接結算，稀世物品需確認。可選多人批次使用，先驗證全部目標及庫存。健康、忠誠、好感上限100；體力可暫時超過自然恢復額，年度交替仍依健康重設。健康物品依皇帝年齡降低恢復量，顯示一位小數。\n● 書籍可用於皇帝、官員與在世未逐出皇嗣。文武、資質及生育不設遊戲性上限。名師親授帖與慈母金冊各生效五年，可延長，同時生效加算。丹書鐵券永久延後官員退休五年。受孕與下一胎物品在相應時點消耗。草原汗血馬永久提升武力，另在本人實際參戰時提供一次全場戰力加成。\n\n【皇家商店】\n● 每個王朝年度生成16件商品，舊年度庫存及已購記錄不重抽；售價固定，可售常規物品回收售價一半。可選商品批次購買，或在寶庫批次出售。稀世及異國貢品不可出售。\n\n【取得】\n● 微服私訪有10種物品子事件，年度隨機事件有物品子池；指定成功政務及一般微服事件有額外掉落。一般池不含文武天書、九轉還魂丹及異國限定貢品。\n● 只有已征服藩屬國可觸發珍寶進貢；邦交越高，取得該國限定物品的機率越高。銀兩朝貢依原規則獨立結算。國內首次奪城、域外征服、無盡遠征每十關及指定科技另有一次性物品獎勵。\n\n【九轉還魂】\n● 還魂丹只可在死亡正式確認前救治，不能復活已故人物；皇帝獲救後健康固定30。庫存及效果隨本機與雲端存檔延續。' },
           FINANCE: { title: "戶部 - 歲入與貪腐", desc: "每年會收到基礎撥款、人口稅收、地方上繳與戶部／科技加成。實際民心可以超過100，但人口稅收倍率最多只按100民心計算。\n\n● 國家貪腐率同時代表年度歲入損耗比例與新貪污案件觸發機率；新遊戲初始10%，最低5%，最高30%。\n● 每年只擲一次全國案件判定；案件觸發後，才依官員忠誠加權抽選涉案者。忠誠越低，抽選權重越高；官員人數不會提高全國觸發機率。\n● 貪腐損耗 = 當年歲入 × 國家貪腐率，只扣一次；個別案件金額只是該筆損耗分帳，不會再額外扣國庫。\n● 軍機處可簡查、徹查、追查同黨及重查退休／離職／死亡官員舊案；案件會保存犯案時職位與文、武、忠誠、資質及年齡。\n● 簡查消耗2體力、徹查5體力、追查同黨4體力；銀兩成本及調查成功率公式維持不變。\n● 小案、中案、大案正式定罪分別降低貪腐率0.5、1、2個百分點；每年查貪最多降低3個百分點，且不可低於5%。\n● 從寬發落不降低貪腐率；證據不足強行判刑可能造成冤案，且不降低貪腐率。\n● 追贓只追回案件剩餘未追回金額，不會重複入庫或重複扣款。\n● 年度財報限制在螢幕高度內，中央內容可用滾輪或手機滑動；關閉鍵與底部「朕知道了」固定可見。\n● 財報中的百官皇家書院結果會逐人顯示訓練前數值、實際增加量及訓練後文治／武力總值。\n● 科舉單抽銀300、十連銀3,000，兩者皆不消耗體力，並共用招募池及100抽保底。" },
           CORRUPTION: { title: '軍機處・貪官密查', desc: '年度結算時，任職官員依忠誠進行貪污判定；貪污金額計入國家年度貪腐損耗，不額外扣款。軍機處可調查、揭露同黨、御前裁決及追贓。每個貪腐集團最多3人；退休、離職、死亡後仍保留歷史案件。正式處罰且有確切罪證才降低貪腐率，每年上限3個百分點。從寬不降低；證據不足強行判刑有冤案風險。'},
           RECRUIT: { title: '吏部招賢・文武綜合招募', desc: '招募入口位於吏部的「人才招募」分頁。\n\n● 科舉單抽銀300，文武合併十連銀3,000；兩者都不消耗體力。\n● 單抽與十連使用同一招募池：傳奇1%、歷史9%、普通90%，並共用100抽保底。\n● 十連依序結算10次；若在中途觸發保底，剩餘抽數會從新一輪重新累積。十名候選人全部展示後，可自由選擇1至10人，也可一鍵全部收下。\n● 十連錄取多人後只顯示一個「本次錄取名單」，集中列出所有能力、資質及特殊技能；單抽仍顯示單人結果。\n● 尚有未招募傳奇時，保底目標為傳奇；傳奇皆不可招募後，改保底可招募的歷史人才。\n● 任職中的特殊人才不會重複出現；健在退休、辭官或遭逐出的特殊人才也不會回到招募池。只有退休後已故的特殊人才會重新加入。\n● 暫時沒有任何可招募特殊人才時，保底進度原值保留，普通抽取不會浪費進度。\n● 已在十連出現但未選擇的人才，之後仍可再次出現。\n● 普通人才會隨機成為文官或武將專精：主能力45～85、副能力30～70、忠誠60～89、資質35～80。丞相每20點文治提供1點招募加成，最多5點，因此主能力最高約90。\n● 特殊人才使用固定初始能力與專屬技能；技能不升級，但人物仍可進修及參加皇家書院訓練。'} ,

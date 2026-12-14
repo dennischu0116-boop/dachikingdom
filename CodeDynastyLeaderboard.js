@@ -11,6 +11,7 @@ const DYNASTY_RANK_METRICS=['UNITY','TREASURY','MINISTER','CHILD','REIGN','FOREI
 const DYNASTY_FOREIGN_STAGES={foreign_joseon:4,foreign_dai_viet:4,foreign_ayutthaya:5,
   foreign_tokugawa:6,foreign_dzungar:6,foreign_mughal:8,foreign_russia:9,
   foreign_ottoman:9,foreign_england:10,foreign_france:10};
+const DYNASTY_ABILITY_SAFE_MAX_=Math.floor(Number.MAX_SAFE_INTEGER/2);
 
 function dynastyRankInt_(value,max=Number.MAX_SAFE_INTEGER) {
   const number=Number(value);
@@ -30,8 +31,17 @@ function dynastyRankPeak_(raw,max) {
     estimated:item.estimated===true,name:dynastyRankText_(item.name,40),
     emperorName:dynastyRankText_(item.emperorName,40),gameId:dynastyRankText_(item.gameId,120),
     emperorGameId:dynastyRankText_(item.emperorGameId,120),year:dynastyRankInt_(item.year,1000000),
-    civil:item.civil==null?null:dynastyRankInt_(item.civil,10000),
-    military:item.military==null?null:dynastyRankInt_(item.military,10000)};
+    civil:item.civil==null?null:dynastyRankInt_(item.civil,DYNASTY_ABILITY_SAFE_MAX_),
+    military:item.military==null?null:dynastyRankInt_(item.military,DYNASTY_ABILITY_SAFE_MAX_)};
+}
+function dynastyRankItemStats_(raw) {
+  const item=raw&&typeof raw==='object'?raw:{};
+  const abilities=item.permanentAbility||{};
+  return {ruleVersion:dynastyRankInt_(item.ruleVersion,100),
+    acquired:dynastyRankInt_(item.acquired),used:dynastyRankInt_(item.used),
+    legendary:dynastyRankInt_(item.legendary),foreignTribute:dynastyRankInt_(item.foreignTribute),
+    permanentAbility:Object.fromEntries(['civil','military','aptitude','fertility']
+      .map(stat=>[stat,dynastyRankInt_(abilities[stat])]))};
 }
 function dynastyRankCountryIds_(raw) {
   return [...new Set((Array.isArray(raw)?raw:[]).filter(id=>Object.prototype.hasOwnProperty.call(DYNASTY_FOREIGN_STAGES,id)))].sort();
@@ -89,9 +99,11 @@ function dynastyRankNormalize_(raw) {
       .map(name=>dynastyRankText_(name,40)).filter(Boolean))].slice(-100),
     dynastyYears:dynastyRankInt_(raw.dynastyYears,1000000),challengeConfig:config,challengePoints,
     firstUnification:first,treasury:dynastyRankPeak_(raw.treasury,1e15),
-    minister:dynastyRankPeak_(raw.minister,20000),child:dynastyRankPeak_(raw.child,20000),
+    minister:dynastyRankPeak_(raw.minister,Number.MAX_SAFE_INTEGER-1),
+    child:dynastyRankPeak_(raw.child,Number.MAX_SAFE_INTEGER-1),
     reign:dynastyRankPeak_(raw.reign,1000000),foreign,
     endless:dynastyRankPeak_(raw.endless,Number.MAX_SAFE_INTEGER-2),merit,
+    itemStats:dynastyRankItemStats_(raw.itemStats),
     challenge:mode==='challenge'?{totalStages:raw.challenge?.totalStages===25?25:10,
       progress:dynastyRankInt_(raw.challenge?.progress,25),
       population:dynastyRankInt_(raw.challenge?.population,1e12),
@@ -133,6 +145,12 @@ function dynastyRankMerge_(old,incoming) {
     legacyUnsplit:Math.max(old.merit.legacyUnsplit||0,incoming.merit.legacyUnsplit||0)};
   merit.total=Math.max(merit.A+merit.B+merit.C,merit.legacyUnsplit);
   merit.at=merit.total>old.merit.total?incoming.merit.at:old.merit.at;
+  const itemStats={ruleVersion:Math.max(old.itemStats?.ruleVersion||0,incoming.itemStats?.ruleVersion||0)};
+  ['acquired','used','legendary','foreignTribute'].forEach(key=>{
+    itemStats[key]=Math.max(old.itemStats?.[key]||0,incoming.itemStats?.[key]||0);
+  });
+  itemStats.permanentAbility=Object.fromEntries(['civil','military','aptitude','fertility'].map(key=>
+    [key,Math.max(old.itemStats?.permanentAbility?.[key]||0,incoming.itemStats?.permanentAbility?.[key]||0)]));
   const merged={...latest,firstUnification:first,
     emperorNames:[...new Set([...(old.emperorNames||[]),...(incoming.emperorNames||[])])].slice(-100),
     dynastyYears:Math.max(old.dynastyYears,incoming.dynastyYears),
@@ -142,7 +160,7 @@ function dynastyRankMerge_(old,incoming) {
     reign:dynastyRankPeakMerge_(old.reign,incoming.reign),
     endless:dynastyRankPeakMerge_(old.endless,incoming.endless),
     foreign:{countries,stages,at:foreignChanged?incoming.foreign.at:old.foreign.at||incoming.foreign.at},
-    merit,challenge:old.mode==='challenge'?{
+    merit,itemStats,challenge:old.mode==='challenge'?{
       totalStages:latest.challenge.totalStages,
       progress:Math.max(old.challenge.progress,incoming.challenge.progress),
       population:Math.max(old.challenge.population,incoming.challenge.population),
@@ -230,13 +248,13 @@ function dynastyRankFromCloudGame_(game) {
   const dynastyId=game.dynastyId||'dynasty_'+game.gameId,mode=game.gameMode==='challenge'?'challenge':'standard';
   const year=dynastyRankInt_(game.dynastyYear||game.year,1000000);
   const ministers=[...(game.ministers||[]),...(game.retiredMinisters||[])].filter(person=>!person.royalChildId&&!person.royalId&&
-    !isRoyalChildMinisterName_(person.name)).map(person=>({value:dynastyRankInt_(person.civil,10000)+
-      dynastyRankInt_(person.military,10000),name:person.name,civil:person.civil,military:person.military}))
+    !isRoyalChildMinisterName_(person.name)).map(person=>({value:dynastyRankInt_(person.civil,DYNASTY_ABILITY_SAFE_MAX_)+
+      dynastyRankInt_(person.military,DYNASTY_ABILITY_SAFE_MAX_),name:person.name,civil:person.civil,military:person.military}))
     .sort((a,b)=>b.value-a.value);
   const emperorIds=new Set([game.currentEmperorId,...(game.emperorHistory||[]).map(item=>item.emperorId)].filter(Boolean).map(String));
   const family=(game.royalFamily||[]).filter(person=>person.fatherId&&emperorIds.has(String(person.fatherId)));
-  const children=[...(game.childrenList||[]),...family].map(person=>({value:dynastyRankInt_(person.civil,10000)+
-    dynastyRankInt_(person.military,10000),name:person.name,civil:person.civil,military:person.military}))
+  const children=[...(game.childrenList||[]),...family].map(person=>({value:dynastyRankInt_(person.civil,DYNASTY_ABILITY_SAFE_MAX_)+
+    dynastyRankInt_(person.military,DYNASTY_ABILITY_SAFE_MAX_),name:person.name,civil:person.civil,military:person.military}))
     .sort((a,b)=>b.value-a.value);
   const former=(game.emperorHistory||[]).slice().sort((a,b)=>Number(b.reignYears||0)-Number(a.reignYears||0))[0];
   const reign=Number(former?.reignYears||0)>Number(game.year||0)

@@ -287,7 +287,7 @@
         if(effect.corruption){const year=Number(next.dynastyYear||next.year)||1,used=Number(next.corruptionReductionYear)===year?(Number(next.corruptionReductionThisYear)||0):0;const requested=-effect.corruption;if(effect.weiZheng&&hasCentralSpecial(next,'wei_zheng'))next.stability=(Number(next.stability)||0)+2;const reduction=Math.min(requested,Math.max(0,.03-used),Math.max(0,normalizeCorruptionRate(next.corruptionRate,next)-Math.max(MIN_CORRUPTION_RATE,challengeValue(next,'corruptionFloor')/100)));next.corruptionRate=normalizeCorruptionRate(normalizeCorruptionRate(next.corruptionRate,next)-reduction,next);next.corruptionReductionYear=year;next.corruptionReductionThisYear=used+reduction;}
         let completedTechnologyId=null;
         if(effect.tech){const tech=courtTechnologyTarget(next,effect.techGroup,instance.techId);if(tech){const before=technologyProgressOf(next,tech.id),progress=Math.min(100,before+
-          Math.round(effect.tech*(1+scaledSpecialConsortPercent(next,'ban_zhao',30)/100))),gain=progress-before;next.techProgress={...(next.techProgress||{}),[tech.id]:progress};if(progress>=100){next.unlockedTechs=[...new Set([...(next.unlockedTechs||[]),tech.id])];completedTechnologyId=tech.id;}details.push(`${tech.name}進度+${gain}%`);}}
+          Math.round(effect.tech*(1+scaledSpecialConsortPercent(next,'ban_zhao',30)/100))),gain=progress-before;next.techProgress={...(next.techProgress||{}),[tech.id]:progress};if(progress>=100){next.unlockedTechs=[...new Set([...(next.unlockedTechs||[]),tech.id])];completedTechnologyId=tech.id;next=claimImperialTechnologyReward(next,tech.id);}details.push(`${tech.name}進度+${gain}%`);}}
         let recruits=[];
         if(effect.recruit){const minister=courtRecruit(next,effect.recruit);next.ministers=[...(next.ministers||[]),minister];recruits=[minister];details.push(`${minister.name}入朝候任`);}
         let itemId=null;
@@ -320,7 +320,12 @@
           ...(effect?.dynamicCost?{dynamicCost:null}:{})}:effect;
         const applied=courtApplyEffect(working,normalizedEffect||{},instance,event);
         const pools={...annual.pools,[pending.category]:annual.pools[pending.category].map(item=>item.instanceId===instance.instanceId?{...item,status:'resolved',resolution:{optionIndex,success,chance,resolvedAt:Date.now()}}:item)};
-        const next={...applied.state,courtAnnual:{...annual,pools,pendingEvent:null}};
+        const courtItemPools={F03:'MINISTER',F07:'MINISTER',P03:'HEALTH',P04:'HEALTH',
+          O04:'MINISTER',O06:'MINISTER',T01:'MINISTER',P10:'CULTIVATION',
+          T05:'CULTIVATION',T06:'CULTIVATION',M05:'MARTIAL',M09:'MARTIAL',T07:'MARTIAL'};
+        const itemPool=success&&optionIndex===0?courtItemPools[pending.eventId]:null;
+        const rewarded=itemPool?maybeGrantInventoryItem(applied.state,itemPool,`上朝・${event.title}`,.10):applied.state;
+        const next={...rewarded,courtAnnual:{...annual,pools,pendingEvent:null}};
         return {state:next,event,success,chance,detail:`${option.label}：${applied.detail}`,recruits:applied.recruits,completedTechnologyId:applied.completedTechnologyId};
       };
       const abandonPendingCourtEvent=state=>{

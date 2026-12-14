@@ -355,8 +355,8 @@
               <details className="rounded-lg border border-stone-300 bg-white p-3">
                   <summary className="cursor-pointer font-bold text-red-950">進階設定・皇家商店商品</summary>
                   <div className="mt-3 space-y-2">
-                      <p className="text-xs text-stone-600">固定商品每年都會上架；普通人參每年僅有 10% 機率。勾選調整從下次進貨起生效，每年最多合併提醒一次。</p>
-                      {IMPERIAL_SHOP_NOTICE_ITEMS.map(item=><label key={item.id} className="flex cursor-pointer items-center gap-3 rounded border border-stone-200 p-2"><input type="checkbox" checked={(preferences.shopNoticeItems||[]).includes(item.id)} onChange={event=>{const selected=new Set(preferences.shopNoticeItems||[]);if(event.target.checked)selected.add(item.id);else selected.delete(item.id);setPreferences({shopNoticeItems:[...selected]});}} className="h-4 w-4 accent-red-900"/><span><b>{item.name}</b><small className="ml-2 text-stone-600">{item.shopSpecial?'10% 機率':'每年固定上架'}</small></span></label>)}
+                      <p className="text-xs text-stone-600">商店每年進貨16件；六種普通品各至少一件，其餘隨機。普通人參每年有10%機率上架。勾選調整從下次進貨起生效，每年最多合併提醒一次。</p>
+                      {IMPERIAL_SHOP_NOTICE_ITEMS.map(item=><label key={item.id} className="flex cursor-pointer items-center gap-3 rounded border border-stone-200 p-2"><input type="checkbox" checked={(preferences.shopNoticeItems||[]).includes(item.id)} onChange={event=>{const selected=new Set(preferences.shopNoticeItems||[]);if(event.target.checked)selected.add(item.id);else selected.delete(item.id);setPreferences({shopNoticeItems:[...selected]});}} className="h-4 w-4 accent-red-900"/><span><b>{item.name}</b><small className="ml-2 text-stone-600">{item.id==='ginseng'?'每年10%機率':item.rarity==='common'?'每年至少一件':'隨機上架'}</small></span></label>)}
                       {preferences.shopNoticeEnabled&&!(preferences.shopNoticeItems||[]).length&&<p className="text-amber-800">尚未勾選商品，不會產生到貨提醒。</p>}
                   </div>
               </details>

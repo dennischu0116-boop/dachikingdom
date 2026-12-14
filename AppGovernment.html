@@ -240,7 +240,7 @@
                     const prior=Number(current.manualTrainingYear)===Number(next.dynastyYear)?Number(current.manualTrainingCount)||0:0;
                     const cost=manualAcademyCost(current,true,prior+1);
                     if(next.treasury<cost||next.energy<energyCost)break;
-                    const gain=rollMinisterStudyGain(current);
+                    const gain=rollMinisterStudyGain(current,next);
                     next={...next,treasury:next.treasury-cost,energy:next.energy-energyCost,
                         ministers:next.ministers.map(item=>String(item.id)===String(minister.id)?{...item,
                             civil:safeAcademyAbility((Number(item.civil)||0)+gain),military:safeAcademyAbility((Number(item.military)||0)+gain),
@@ -374,7 +374,7 @@
                     const prior=Number(current.manualTrainingYear)===Number(next.dynastyYear)?Number(current.manualTrainingCount)||0:0;
                     const cost=manualAcademyCost(current,true,prior+1),energyCost=val(5);
                     if(next.treasury<cost||next.energy<energyCost)break;
-                    const gain=rollMinisterStudyGain(current);
+                    const gain=rollMinisterStudyGain(current,next);
                     next={...next,treasury:next.treasury-cost,energy:next.energy-energyCost,
                         ministers:next.ministers.map(m=>String(m.id)===String(selected.id)?{...m,
                             civil:safeAcademyAbility((Number(m.civil)||0)+gain),military:safeAcademyAbility((Number(m.military)||0)+gain),
@@ -531,6 +531,7 @@
                             <div><p className="text-xs tracking-[.25em] text-amber-800 mb-2">能力評定</p><div className="minister-stat-grid"><div className="minister-stat civil">文治<b>{Math.round(Number(detailMinister.civil)||0)}</b></div><div className="minister-stat military">武力<b>{Math.round(Number(detailMinister.military)||0)}</b></div><div className="minister-stat loyalty">忠誠<b>{Math.round(Number(detailMinister.loyalty)||0)}</b></div><div className="minister-stat aptitude">資質<b>{Math.round(Number(detailMinister.aptitude)||0)}</b></div></div></div>
                             <div className="minister-profile-grid"><div className="minister-profile-item"><small>人才類型</small><b>{detailMinisterType.label}</b></div><div className="minister-profile-item"><small>年齡</small><b>{inferMinisterAge(detailMinister,gameState)}歲</b></div><div className="minister-profile-item"><small>官職／狀態</small><b>{detailMinisterJob.title}</b></div><div className="minister-profile-item"><small>進修預期</small><b>文武各+1～8・期望+{getMinisterStudyTier(detailMinister).expectedGain.toFixed(1)}</b></div></div>
 
+                            <div className="rounded border border-amber-300 bg-amber-50 p-3 text-xs"><b>皇家寶庫增益</b><p>{imperialItemBonusSummary(gameState,detailMinister)}</p><button onClick={()=>{setMinisterDetailId(null);setTreasuryTarget({kind:'minister',id:detailMinister.id,label:detailMinister.name});setCurrentView('TREASURY');}} className="mt-2 rounded bg-amber-700 px-3 py-2 text-white">使用物品</button></div>
                             {detailMinister.specialId?<div className="minister-skill-panel"><p className="text-xs tracking-[.2em] text-amber-800">專屬能力</p><p className="mt-2 leading-6">{getMinisterSkillText(detailMinister)}</p><p className="mt-2 text-xs text-emerald-800">目前職務：{getMinisterPostLabels(gameState,detailMinister.id).join('、')||'候任／未部署'}；技能只在所列官職、軍職或事件條件成立時生效。</p></div>:<div className="minister-skill-panel opacity-70"><p className="text-xs tracking-[.2em] text-amber-800">人才特性</p><p className="mt-2">一般官員・無專屬能力</p></div>}
                             <button onClick={()=>{toggleMinisterSelection(detailMinister.id,!selectedIdSet.has(String(detailMinister.id)));setMinisterDetailId(null);}} className="minister-detail-action">{selectedIdSet.has(String(detailMinister.id))?'取消批次選取':'加入批次選取'}</button>
                         </section>
@@ -911,69 +912,120 @@
         const RoyalTreasuryView = () => {
             const state=normalizeInventoryState(gameState),inventory=state.inventory||{};
             const pending=(state.pendingItemRewards||[])[0]||null;
+            const migrationIssues=Object.entries(state.inventoryMigrationBackup?.inventory||{})
+                .filter(([id,quantity])=>!IMPERIAL_ITEM_MAP[id]||!Number.isSafeInteger(Number(quantity))||Number(quantity)<0)
+                .map(([id])=>id);
             const selectedItem=IMPERIAL_ITEM_MAP[selectedUseItemId];
-            const visibleItems=IMPERIAL_ITEMS.filter(item=>Number(inventory[item.id])>0&&
-                (inventoryFilter==='全部'||item.category===inventoryFilter))
-                .sort((a,b)=>ITEM_RARITIES[a.rarity].order-ITEM_RARITIES[b.rarity].order||
-                    IMPERIAL_ITEMS.indexOf(a)-IMPERIAL_ITEMS.indexOf(b));
+            const visibleItems=IMPERIAL_ITEMS.filter(item=>
+                (!treasuryTarget||imperialItemTargetAllowed(item,treasuryTarget.kind)||
+                    treasuryTarget.kind==='minister'&&item.target==='all_ministers'||treasuryTarget.kind==='consort'&&item.target==='all_consorts')&&
+                (inventoryFilter==='全部'||item.category===inventoryFilter)&&
+                (inventoryRarity==='全部'||ITEM_RARITIES[item.rarity].label===inventoryRarity)&&
+                (inventoryCountry==='全部'||item.exclusiveNationId===inventoryCountry)&&
+                (inventorySource==='全部'||inventorySource==='商店'&&!!item.price||
+                    inventorySource==='外交進貢'&&!!item.exclusiveNationId||
+                    inventorySource==='隨機事件'&&(IMPERIAL_GENERAL_ITEMS.includes(item.id)||['revival_pill','civil_martial_heavenly_book'].includes(item.id))||
+                    inventorySource==='固定獎勵'&&(Object.values(IMPERIAL_TECH_REWARDS).includes(item.id)||Object.values(IMPERIAL_CONQUEST_REWARDS).includes(item.id)||item.id==='civil_martial_heavenly_book'))&&
+                (inventoryEffect==='全部'||item.effects.some(effect=>effect.stat===inventoryEffect))&&
+                (!inventorySearch||item.name.includes(inventorySearch.trim())||item.effect.includes(inventorySearch.trim())))
+                .sort((a,b)=>inventorySort==='名稱'?a.name.localeCompare(b.name,'zh-Hant'):
+                    inventorySort==='持有數'?Number(inventory[b.id]||0)-Number(inventory[a.id]||0):
+                    ITEM_RARITIES[a.rarity].order-ITEM_RARITIES[b.rarity].order||IMPERIAL_ITEMS.indexOf(a)-IMPERIAL_ITEMS.indexOf(b));
             const rarityClass=item=>item.rarity==='legendary'?'border-amber-500 bg-amber-50':
                 item.rarity==='rare'?'border-violet-300 bg-violet-50':'border-stone-200 bg-white';
-            const targetValue=(target,item)=>Number(target?.[item.stat])||0;
-            const targetCap=(item,kind,person)=>['health','loyalty','affection'].includes(item.stat)?100:null;
+            const itemSources=item=>{
+                if(item.exclusiveNationId)return `${FOREIGN_NATIONS.find(nation=>nation.id===item.exclusiveNationId)?.name||'指定國家'}成為藩屬後的珍寶進貢`;
+                const sources=[];
+                if(item.price)sources.push('皇家商店');
+                if(item.id==='revival_pill')return '微服・異人獻丹／年度・隱世高人入京';
+                if(item.id==='civil_martial_heavenly_book')return '微服・天書現世／年度・天降奇書／首次征服十國';
+                if(IMPERIAL_GENERAL_ITEMS.includes(item.id))sources.push('微服、年度或戰爭獎勵');
+                const technology=Object.entries(IMPERIAL_TECH_REWARDS).find(([,reward])=>reward===item.id);
+                if(technology)sources.push(`完成${TECHNOLOGY_MAP[technology[0]]?.name||'指定科技'}`);
+                const conquest=Object.entries(IMPERIAL_CONQUEST_REWARDS).find(([,reward])=>reward===item.id);
+                if(conquest)sources.push(`首次征服${FOREIGN_NATIONS.find(nation=>nation.id===conquest[0])?.name||'指定外國'}`);
+                return sources.join('／')||'指定事件';
+            };
             const applyItemToTarget=async (item,kind,id,label)=>{
-                const selectedPerson=kind==='minister'?(gameState.ministers||[]).find(person=>String(person.id)===String(id)):null;
-                const cap=targetCap(item,kind,selectedPerson);
-                if(!await requestGameConfirm(`確定對「${label}」使用${item.name}？\n效果：${item.effect}\n消耗：1件`,{title:'使用皇家寶物',danger:false}))return;
+                const owned=Number(inventory[item.id])||0;
+                const raw=owned>1?await requestGamePrompt(`要對「${label}」使用多少件「${item.name}」？（1～${owned}）`,'1',{title:'使用物品',maxLength:8}):'1';
+                if(raw===null)return;
+                const quantity=Number(raw);
+                if(!Number.isSafeInteger(quantity)||quantity<1||quantity>owned){showMessage('使用數量不正確','error');return;}
+                const action={itemId:item.id,kind,targetId:id,quantity};
+                const preview=applyImperialItemTransaction(gameState,[action]);
+                if(preview.error){showMessage(preview.error,'error');return;}
+                if(item.rarity==='legendary'&&!await requestGameConfirm(`對「${label}」使用${item.name}×${quantity}？\n效果：${item.effect}`,{title:'使用稀世物品',danger:false}))return;
                 setGameState(previous=>{
-                    let next=normalizeInventoryState(previous);
-                    if((Number(next.inventory?.[item.id])||0)<1)return next;
-                    const improve=person=>{
-                        const current=Number(person[item.stat])||0;
-                        const value=cap==null?current+item.amount:Math.min(cap,current+item.amount);
-                        return {...person,[item.stat]:value};
-                    };
-                    if(kind==='emperor')next=improve(next);
-                    if(kind==='consort')next={...next,consorts:(next.consorts||[]).map(person=>String(person.id)===String(id)?improve(person):person)};
-                    if(kind==='minister'){
-                        const minister=(next.ministers||[]).find(person=>String(person.id)===String(id));
-                        next={...next,ministers:(next.ministers||[]).map(person=>String(person.id)===String(id)?improve(person):person)};
-                        if(minister?.royalChildId!=null)next={...next,childrenList:(next.childrenList||[]).map(child=>String(child.id)===String(minister.royalChildId)?improve(child):child)};
-                    }
-                    if(kind==='royal'){
-                        const child=(next.childrenList||[]).find(person=>String(person.id)===String(id));
-                        next={...next,childrenList:(next.childrenList||[]).map(person=>String(person.id)===String(id)?improve(person):person),
-                            ministers:(next.ministers||[]).map(person=>String(person.royalChildId)===String(id)?improve(person):person)};
-                        if(child?.royalId)next={...next,royalFamily:(next.royalFamily||[]).map(person=>String(person.id)===String(child.royalId)?improve(person):person)};
-                    }
-                    const quantity=(Number(next.inventory[item.id])||0)-1,bag={...next.inventory};
-                    if(quantity>0)bag[item.id]=quantity;else delete bag[item.id];
-                    return appendStateLog({...next,inventory:bag},`【皇家寶庫】對${label}使用${item.name}，${item.effect}。`);
+                    const result=applyImperialItemTransaction(previous,[action]);
+                    return result.error?previous:appendStateLog(result.state,`【皇家寶庫】對${label}使用${item.name}×${quantity}，${item.effect}。`);
                 });
                 setSelectedUseItemId(null);
             };
+            const applyItemToTargets=async item=>{
+                const targets=targetRows.filter(target=>selectedUseTargets.includes(`${target.kind}:${target.id}`));
+                const quantity=Number(selectedUseQuantity);
+                if(!Number.isSafeInteger(quantity)||quantity<1){showMessage('每人使用數量不正確','error');return;}
+                const actions=targets.map(target=>({itemId:item.id,kind:target.kind,targetId:target.id,quantity}));
+                const preview=applyImperialItemTransaction(gameState,actions);
+                if(preview.error){showMessage(preview.error,'error');return;}
+                if(item.rarity==='legendary'&&!await requestGameConfirm(`對 ${targets.length} 名人物各使用 ${quantity} 件「${item.name}」？`,{title:'批次使用稀世物品'}))return;
+                setGameState(previous=>{const result=applyImperialItemTransaction(previous,actions);
+                    return result.error?previous:appendStateLog(result.state,`【皇家寶庫】批次使用${item.name}×${actions.length*quantity}。`);});
+                setSelectedUseTargets([]);setSelectedUseItemId(null);
+            };
+            const batchBuy=()=>{
+                const cards=(gameState.imperialShopStock||[]).filter(card=>selectedShopCards.includes(card.id)&&!card.sold);
+                const cost=cards.reduce((sum,card)=>sum+Number(IMPERIAL_ITEM_MAP[card.itemId]?.price||0),0);
+                if(!cards.length||Number(gameState.treasury)<cost){showMessage('請選擇商品並確認國庫足夠','error');return;}
+                setGameState(previous=>{
+                    const current=(previous.imperialShopStock||[]).filter(card=>selectedShopCards.includes(card.id));
+                    if(current.length!==cards.length||current.some(card=>card.sold)||Number(previous.treasury)<cost)return previous;
+                    let next={...previous,treasury:Number(previous.treasury)-cost,
+                        imperialShopStock:(previous.imperialShopStock||[]).map(card=>selectedShopCards.includes(card.id)?{...card,sold:true}:card)};
+                    cards.forEach(card=>{next=grantInventoryItem(next,card.itemId,'皇家商店批次購買');});
+                    return next;
+                });
+                setSelectedShopCards([]);
+            };
+            const batchSell=()=>{
+                const ids=selectedSellItems.filter(id=>IMPERIAL_ITEM_MAP[id]?.price);
+                const gain=ids.reduce((sum,id)=>sum+IMPERIAL_ITEM_MAP[id].price/2,0);
+                if(!ids.length)return;
+                setGameState(previous=>{
+                    if(ids.some(id=>Number(previous.inventory?.[id]||0)<1)||
+                        !Number.isSafeInteger(Number(previous.treasury||0)+gain))return previous;
+                    const bag={...previous.inventory};ids.forEach(id=>{bag[id]--;if(!bag[id])delete bag[id];});
+                    return appendStateLog({...previous,inventory:bag,treasury:Number(previous.treasury||0)+gain},
+                        `【皇家寶庫】批次出售${ids.length}件物品，國庫+${gain}兩。`);
+                });
+                setSelectedSellItems([]);
+            };
             const discardItem=async item=>{
+                if(!item.price)return;
                 const owned=Number(inventory[item.id])||0;
-                const raw=await requestGamePrompt(`要丟棄多少件「${item.name}」？（1～${owned}）`,'1',{title:'輸入丟棄數量',maxLength:6});
+                const raw=await requestGamePrompt(`要出售多少件「${item.name}」？（1～${owned}，每件回收${item.price/2}兩）`,'1',{title:'出售物品',maxLength:6});
                 if(raw===null)return;const quantity=Math.floor(Number(raw));
-                if(!Number.isFinite(quantity)||quantity<1||quantity>owned){showMessage('丟棄數量不正確','error');return;}
-                if(!await requestGameConfirm(`確定永久丟棄${item.name}×${quantity}？此操作不可復原。`,{title:'永久丟棄物品'}))return;
-                if(item.rarity==='legendary'&&!await requestGameConfirm(`「${item.name}」是稀世物品。再次確認仍要丟棄？`,{title:'再次確認稀世物品'}))return;
-                setGameState(previous=>{const bag={...(previous.inventory||{})},left=(Number(bag[item.id])||0)-quantity;if(left>0)bag[item.id]=left;else delete bag[item.id];
-                    return appendStateLog({...previous,inventory:bag},`【皇家寶庫】永久丟棄${item.name}×${quantity}。`);});
+                if(!Number.isSafeInteger(quantity)||quantity<1||quantity>owned){showMessage('出售數量不正確','error');return;}
+                setGameState(previous=>{const current=Number(previous.inventory?.[item.id]||0),gain=item.price*quantity/2;
+                    if(!item.price||current<quantity||!Number.isSafeInteger(Number(previous.treasury||0)+gain))return previous;
+                    const bag={...previous.inventory},left=current-quantity;if(left>0)bag[item.id]=left;else delete bag[item.id];
+                    return appendStateLog({...previous,inventory:bag,treasury:Number(previous.treasury||0)+gain},
+                        `【皇家寶庫】出售${item.name}×${quantity}，國庫+${gain}兩。`);});
                 if(selectedUseItemId===item.id)setSelectedUseItemId(null);
             };
             const buyCard=async card=>{
                 const item=IMPERIAL_ITEM_MAP[card.itemId];if(!item||card.sold)return;
                 if(gameState.treasury<item.price){showMessage(`國庫不足，需要${item.price}兩`,'error');return;}
-                if(!await requestGameConfirm(`購買${item.name}×1，支付${item.price.toLocaleString()}兩？`,{title:'皇家商店購買',danger:false}))return;
                 setGameState(previous=>{
+                    const current=(previous.imperialShopStock||[]).find(entry=>entry.id===card.id);
+                    if(!current||current.sold||Number(previous.treasury)<item.price)return previous;
                     let next={...previous,treasury:previous.treasury-item.price,imperialShopStock:(previous.imperialShopStock||[]).map(entry=>entry.id===card.id?{...entry,sold:true}:entry)};
                     return grantInventoryItem(next,item.id,'皇家商店購買',item.price);
                 });
             };
             const acceptPending=()=>setGameState(previous=>{
                 const reward=(previous.pendingItemRewards||[])[0];if(!reward)return previous;
-                if(!previous.inventory?.[reward.itemId]&&inventoryUsedSlots(previous.inventory)>=INVENTORY_CAPACITY)return previous;
                 const next={...previous,pendingItemRewards:(previous.pendingItemRewards||[]).slice(1)};
                 return grantInventoryItem(next,reward.itemId,reward.source,0);
             });
@@ -985,21 +1037,89 @@
             };
             const targetRows=[];
             if(selectedItem){
-                if(selectedItem.target==='emperor')targetRows.push({kind:'emperor',id:'emperor',label:`皇帝 ${gameState.playerName}`,person:gameState});
-                if(['minister','minister_or_royal'].includes(selectedItem.target))(gameState.ministers||[]).forEach(person=>targetRows.push({kind:'minister',id:person.id,label:`官員 ${person.name}`,person}));
-                if(['royal','minister_or_royal'].includes(selectedItem.target))(gameState.childrenList||[]).filter(person=>person.alive!==false&&!person.expelled).forEach(person=>targetRows.push({kind:'royal',id:person.id,label:`${person.gender==='female'?'公主':'皇子'} ${person.name}`,person}));
-                if(selectedItem.target==='consort')(gameState.consorts||[]).forEach(person=>targetRows.push({kind:'consort',id:person.id,label:`${person.rank||''} ${person.name}${person.inColdPalace?'（冷宮）':''}`,person}));
+                if(['emperor','training'].includes(selectedItem.target))targetRows.push({kind:'emperor',id:'emperor',label:`皇帝 ${gameState.playerName}`,person:gameState});
+                if(['minister','training'].includes(selectedItem.target))(gameState.ministers||[]).filter(person=>person.alive!==false).forEach(person=>targetRows.push({kind:'minister',id:person.id,label:`官員 ${person.name}`,person}));
+                if(selectedItem.target==='training')(gameState.childrenList||[]).filter(person=>person.alive!==false&&!person.expelled).forEach(person=>targetRows.push({kind:'royal',id:person.id,label:`${person.gender==='female'?'公主':'皇子'} ${person.name}`,person}));
+                if(selectedItem.target==='consort')(gameState.consorts||[]).filter(person=>person.alive!==false).forEach(person=>targetRows.push({kind:'consort',id:person.id,label:`${person.rank||''} ${person.name}${person.inColdPalace?'（冷宮）':''}`,person}));
+                if(selectedItem.target==='all_ministers')targetRows.push({kind:'all',id:'all_ministers',label:'全體在朝官員',person:gameState});
+                if(selectedItem.target==='all_consorts')targetRows.push({kind:'all',id:'all_consorts',label:'全體在世妃嬪',person:gameState});
             }
-            const targetIdentity=target=>target.kind==='emperor'?'現任皇帝':target.kind==='minister'?'在朝官員':target.kind==='consort'?(target.person.inColdPalace?'冷宮妃嬪':target.person.rank||'妃嬪'):(target.person.gender==='female'?'公主':'皇子');
+            if(treasuryTarget)targetRows.sort((a,b)=>Number(b.kind===treasuryTarget.kind&&String(b.id)===String(treasuryTarget.id))-
+                Number(a.kind===treasuryTarget.kind&&String(a.id)===String(treasuryTarget.id)));
+            const targetIdentity=target=>target.kind==='all'?'群體':target.kind==='emperor'?'現任皇帝':target.kind==='minister'?'在朝官員':target.kind==='consort'?(target.person.inColdPalace?'冷宮妃嬪':target.person.rank||'妃嬪'):(target.person.gender==='female'?'公主':'皇子');
             const targetAge=target=>target.kind==='emperor'?gameState.age:target.kind==='minister'?inferMinisterAge(target.person,gameState):target.person.age;
             const targetSecondaryValue=target=>target.kind==='emperor'?`健康 ${Math.round(Number(gameState.health)||0)}`:target.kind==='consort'?`好感 ${Math.round(Number(target.person.affection)||0)}`:target.kind==='minister'?`忠誠 ${Math.round(Number(target.person.loyalty)||0)}`:`資質 ${Math.round(Number(target.person.aptitude)||0)}`;
-            return <div className="h-full flex flex-col bg-stone-50 overflow-hidden"><div className="screen-modal-header shrink-0 bg-white border-b p-4 flex items-center gap-3"><button onClick={()=>setCurrentView('THRONE')} className="screen-page-return shrink-0 font-bold text-stone-700">← 返回朝堂</button><div><h2 className="text-2xl font-serif font-bold text-amber-950">🎒 皇家寶庫</h2><p className="text-xs text-stone-500">背包與皇家商店</p></div></div>
-                <div className="shrink-0 p-3 border-b bg-white flex gap-2"><button onClick={()=>setTreasuryTab('BAG')} className={`flex-1 rounded p-2 font-bold ${treasuryTab==='BAG'?'bg-amber-700 text-white':'bg-stone-100'}`}>背包（{inventoryUsedSlots(inventory)}/{INVENTORY_CAPACITY}格）</button><button onClick={()=>setTreasuryTab('SHOP')} className={`flex-1 rounded p-2 font-bold ${treasuryTab==='SHOP'?'bg-amber-700 text-white':'bg-stone-100'}`}>皇家商店・{state.imperialShopYear}年</button></div>
-                <div className="flex-1 overflow-y-auto p-3 space-y-3">{pending&&<div className="border-2 border-red-500 bg-red-50 rounded p-3"><b>背包已滿・待領獎勵</b><p>{IMPERIAL_ITEM_MAP[pending.itemId]?.name}×{pending.quantity}（{pending.source}）</p><div className="flex gap-2 mt-2"><button onClick={acceptPending} disabled={!inventory[pending.itemId]&&inventoryUsedSlots(inventory)>=INVENTORY_CAPACITY} className="bg-emerald-700 text-white rounded px-3 py-2 disabled:opacity-40">領取原物品</button><button onClick={abandonPending} className="bg-red-800 text-white rounded px-3 py-2">放棄{pending.refundSilver?`並退還${pending.refundSilver}兩`:''}</button></div></div>}
-                {treasuryTab==='BAG'?<><div className="flex flex-wrap gap-2">{['全部','健康藥品','賞賜物品','文武培養','特殊物品'].map(category=><button key={category} onClick={()=>setInventoryFilter(category)} className={`rounded px-3 py-1 text-sm ${inventoryFilter===category?'bg-amber-700 text-white':'bg-white border'}`}>{category}</button>)}</div>
-                    {visibleItems.length?<div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">{visibleItems.map(item=><div key={item.id} className={`border-2 rounded-lg p-3 ${rarityClass(item)}`}><div className="flex justify-between"><b>{item.name}</b><span>{ITEM_RARITIES[item.rarity].label}・×{inventory[item.id]}</span></div><p className="text-sm mt-1">{item.effect}</p><p className="text-xs text-stone-500">{item.category}</p><div className="flex gap-2 mt-3">{item.target!=='death'&&<button onClick={()=>setSelectedUseItemId(item.id)} className="flex-1 bg-emerald-700 text-white rounded px-2 py-1">使用</button>}<button onClick={()=>discardItem(item)} className="flex-1 bg-stone-700 text-white rounded px-2 py-1">丟棄</button></div></div>)}</div>:<div className="bg-white border rounded p-8 text-center text-stone-500">目前沒有符合篩選條件的物品。</div>}
-                    {selectedItem&&selectedItem.target!=='death'&&<div className="bg-white border-2 border-amber-400 rounded overflow-hidden"><div className="flex justify-between items-center gap-2 p-3 border-b bg-amber-50"><div><b>選擇「{selectedItem.name}」使用對象</b><p className="text-xs text-stone-600 mt-1">效果：{selectedItem.effect}；點擊最右側按鈕後仍會再次確認。</p></div><button onClick={()=>setSelectedUseItemId(null)} className="shrink-0 rounded bg-stone-200 px-3 py-1">關閉</button></div><div className="max-h-[52dvh] overflow-auto"><table className="w-full min-w-[850px] text-xs text-left"><thead className="sticky top-0 z-10 bg-slate-800 text-white"><tr><th className="p-2">人物</th><th className="p-2">身分／狀態</th><th className="p-2 text-center">年齡</th><th className="p-2 text-center">文治</th><th className="p-2 text-center">武力</th><th className="p-2 text-center">其他數值</th><th className="p-2 text-center">目前效果值</th><th className="p-2 text-center">使用後</th><th className="p-2 text-center">操作</th></tr></thead><tbody>{targetRows.map(target=>{const cap=targetCap(selectedItem,target.kind,target.person),value=targetValue(target.person,selectedItem),disabled=cap!=null&&value>=cap,after=cap==null?value+selectedItem.amount:Math.min(cap,value+selectedItem.amount);return <tr key={`${target.kind}_${target.id}`} className="border-b even:bg-stone-50"><td className="p-2 font-bold whitespace-nowrap">{target.label}</td><td className="p-2 whitespace-nowrap">{targetIdentity(target)}</td><td className="p-2 text-center">{targetAge(target)??'—'}</td><td className="p-2 text-center text-blue-700 font-bold">{Number.isFinite(Number(target.person.civil))?Math.round(Number(target.person.civil)):'—'}</td><td className="p-2 text-center text-red-700 font-bold">{Number.isFinite(Number(target.person.military))?Math.round(Number(target.person.military)):'—'}</td><td className="p-2 text-center">{targetSecondaryValue(target)}</td><td className="p-2 text-center font-bold">{value}</td><td className="p-2 text-center font-bold text-emerald-700">{disabled?'已達上限':after}</td><td className="p-2 text-center"><button disabled={disabled} onClick={()=>applyItemToTarget(selectedItem,target.kind,target.id,target.label)} className="rounded bg-emerald-700 text-white px-3 py-2 font-bold disabled:bg-stone-300 disabled:text-stone-500">{disabled?'不可使用':'使用1件'}</button></td></tr>})}</tbody></table>{!targetRows.length&&<p className="p-8 text-center text-stone-500">目前沒有符合條件的使用對象。</p>}</div></div>}</>:
-                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">{(state.imperialShopStock||[]).map(card=>{const item=IMPERIAL_ITEM_MAP[card.itemId];return <div key={card.id} className={`border rounded p-3 ${card.sold?'bg-stone-200 opacity-60':rarityClass(item)}`}><div className="flex justify-between"><b>{item.name}</b><span>{ITEM_RARITIES[item.rarity].label}</span></div><p className="text-sm">{item.effect}</p><button disabled={card.sold} onClick={()=>buyCard(card)} className="w-full mt-3 bg-amber-700 text-white rounded p-2 disabled:bg-stone-500">{card.sold?'已售出':`購買・${item.price.toLocaleString()}兩`}</button></div>})}</div>}
-                </div></div>;
+            const targetPreview=(item,target,result)=>{
+                if(result.error)return result.error;
+                if(target.kind==='all')return item.effect;
+                const after=imperialItemTarget(result.state,target.kind,target.id);
+                return item.effects.map(({stat})=>{
+                    const field={teacherTrainingYears:'itemTeacherUntilYear',motherTrainingYears:'itemMotherUntilYear'}[stat]||stat;
+                    const beforeValue=stat==='fertility'&&target.person.fertility==null?getFertility(target.person):Number(target.person[field])||0;
+                    const afterValue=Number(after?.[field])||0;
+                    const label={health:'健康',energy:'體力',loyalty:'忠誠',affection:'好感',civil:'文治',military:'武力',
+                        aptitude:'資質',fertility:'生育',stability:'民心',nextConceptionBonus:'受孕加成',
+                        nextBirthAptitude:'下胎資質',retirementDelayYears:'退休延後',horseBattleCharges:'戰鬥增益次數',
+                        teacherTrainingYears:'教學到期年',motherTrainingYears:'母親增益到期年'}[stat]||stat;
+                    const display=value=>stat==='nextConceptionBonus'?`${Math.round(value*100)}百分點`:stat==='health'?Number(value).toFixed(1).replace(/\.0$/,''):value;
+                    return `${label} ${display(beforeValue)} → ${display(afterValue)}`;
+                }).join('、');
+            };
+            const selectedBuyCards=(state.imperialShopStock||[]).filter(card=>selectedShopCards.includes(card.id)&&!card.sold);
+            const selectedBuyCost=selectedBuyCards.reduce((sum,card)=>sum+Number(IMPERIAL_ITEM_MAP[card.itemId]?.price||0),0);
+            const selectedSellGain=selectedSellItems.reduce((sum,id)=>sum+Number(IMPERIAL_ITEM_MAP[id]?.price||0)/2,0);
+            return <div className="h-full flex flex-col bg-stone-50 overflow-hidden">
+                <div className="screen-modal-header shrink-0 bg-white border-b p-4 flex items-center gap-3">
+                    <button onClick={()=>{setTreasuryTarget(null);setSelectedUseItemId(null);setCurrentView('THRONE');}} className="screen-page-return shrink-0 font-bold text-stone-700">← 返回朝堂</button>
+                    <div><h2 className="text-2xl font-serif font-bold text-amber-950">🎒 皇家寶庫</h2><p className="text-xs text-stone-500">物品、使用與皇家商店</p></div>
+                </div>
+                <div className="shrink-0 p-3 border-b bg-white flex gap-2">
+                    <button onClick={()=>setTreasuryTab('BAG')} className={`flex-1 rounded p-2 font-bold ${treasuryTab==='BAG'?'bg-amber-700 text-white':'bg-stone-100'}`}>寶庫（已收藏 {inventoryUsedSlots(inventory)} 種）</button>
+                    <button onClick={()=>setTreasuryTab('SHOP')} className={`flex-1 rounded p-2 font-bold ${treasuryTab==='SHOP'?'bg-amber-700 text-white':'bg-stone-100'}`}>皇家商店・{state.imperialShopYear}年</button>
+                </div>
+                <div className="flex-1 overflow-y-auto p-3 space-y-3">
+                    {pending&&<div className="border-2 border-amber-500 bg-amber-50 rounded p-3"><b>舊版待領獎勵</b><p>{IMPERIAL_ITEM_MAP[pending.itemId]?.name}×{pending.quantity}（{pending.source}）</p><button onClick={acceptPending} className="bg-emerald-700 text-white rounded px-3 py-2">領取原物品</button></div>}
+                    {!!state.imperialMigrationGranted?.length&&<details className="rounded border border-amber-300 bg-amber-50 p-3 text-xs"><summary className="cursor-pointer font-bold">舊紀錄補發 {state.imperialMigrationGranted.length} 件物品</summary><p className="mt-2">{state.imperialMigrationGranted.map(key=>`${key}：${IMPERIAL_ITEM_MAP[state.imperialItemRewardClaims?.[key]?.itemId]?.name||'未記錄'}`).join('、')}</p></details>}
+                    {state.inventoryMigrationBackup&&<details className="rounded border bg-white p-3 text-xs"><summary className="cursor-pointer font-bold">舊版物品資料備份{migrationIssues.length?`・${migrationIssues.length} 筆待查`:''}</summary><p className="mt-2">更新前的背包與待領資料已保留於存檔。若需要檢查原始內容，可下載備份。</p>{migrationIssues.length>0&&<p className="mt-1 text-red-700">未能辨識或數量異常的 ID：{migrationIssues.join('、')}。原資料已保留，未寫入可用背包。</p>}<button onClick={()=>downloadBackup(JSON.stringify(state.inventoryMigrationBackup,null,2),'大清帝國-皇家寶庫遷移前資料.json')} className="mt-2 rounded border px-3 py-2">下載原始物品資料</button></details>}
+                    {treasuryTab==='BAG'?<>
+                        {treasuryTarget&&<div className="flex flex-wrap items-center justify-between gap-2 rounded border border-emerald-300 bg-emerald-50 p-2 text-sm"><span>正在為 {treasuryTarget.label} 選擇適用物品</span><button onClick={()=>setTreasuryTarget(null)} className="rounded border border-emerald-600 px-3 py-1">查看全部物品</button></div>}
+                        <div className="flex flex-wrap gap-2 items-center">
+                            <input aria-label="搜尋寶庫物品" placeholder="搜尋名稱或效果" value={inventorySearch} onChange={event=>setInventorySearch(event.target.value)} className="min-w-40 flex-1 rounded border p-2"/>
+                            <select aria-label="稀有度" value={inventoryRarity} onChange={event=>setInventoryRarity(event.target.value)} className="rounded border p-2">{['全部','普通','珍貴','稀世'].map(value=><option key={value}>{value}</option>)}</select>
+                            <select aria-label="國家篩選" value={inventoryCountry} onChange={event=>setInventoryCountry(event.target.value)} className="rounded border p-2"><option value="全部">全部國家</option>{FOREIGN_NATIONS.map(nation=><option key={nation.id} value={nation.id}>{nation.name}</option>)}</select>
+                            <select aria-label="來源篩選" value={inventorySource} onChange={event=>setInventorySource(event.target.value)} className="rounded border p-2">{['全部','商店','隨機事件','外交進貢','固定獎勵'].map(value=><option key={value}>{value}</option>)}</select>
+                            <select aria-label="效果篩選" value={inventoryEffect} onChange={event=>setInventoryEffect(event.target.value)} className="rounded border p-2"><option value="全部">全部效果</option>{Object.entries({health:'健康',energy:'體力',civil:'文治',military:'武力',aptitude:'資質',fertility:'生育',loyalty:'忠誠',affection:'好感',stability:'民心'}).map(([stat,label])=><option key={stat} value={stat}>{label}</option>)}</select>
+                            <select aria-label="排序物品" value={inventorySort} onChange={event=>setInventorySort(event.target.value)} className="rounded border p-2">{['稀有度','名稱','持有數'].map(value=><option key={value}>{value}</option>)}</select>
+                            <button onClick={()=>setInventoryLayout(inventoryLayout==='清單'?'卡片':'清單')} className="rounded border px-3 py-2">{inventoryLayout==='清單'?'卡片顯示':'清單顯示'}</button>
+                        </div>
+                        <div className="flex flex-wrap gap-2">{['全部','健康體力','官員賞賜','妃嬪賞賜','文武培養','特殊救治','異國貢品'].map(category=><button key={category} onClick={()=>setInventoryFilter(category)} className={`rounded px-3 py-1 text-sm ${inventoryFilter===category?'bg-amber-700 text-white':'bg-white border'}`}>{category}</button>)}</div>
+                        {selectedSellItems.length>0&&<div className="sticky top-0 z-10 flex items-center justify-between rounded border bg-white p-2 shadow"><span>選取 {selectedSellItems.length} 件・可回收銀 {selectedSellGain}</span><button onClick={batchSell} className="rounded bg-stone-700 px-3 py-2 text-white">批次出售</button></div>}
+                        <div className={selectedItem?'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(360px,40%)] lg:items-start lg:gap-3':''}>
+                        {visibleItems.length?<div className={inventoryLayout==='卡片'?'grid gap-2 sm:grid-cols-2 xl:grid-cols-3':'space-y-1'}>{visibleItems.map(item=>{
+                            const owned=Number(inventory[item.id])||0;
+                            return <div key={item.id} className={`border-2 rounded-lg p-3 ${rarityClass(item)} ${inventoryLayout==='清單'?'flex flex-wrap items-center gap-2':''}`}>
+                                {owned>0&&item.price&&<input type="checkbox" aria-label={`選取出售${item.name}`} checked={selectedSellItems.includes(item.id)} onChange={event=>setSelectedSellItems(previous=>event.target.checked?[...previous,item.id]:previous.filter(id=>id!==item.id))}/>}
+                                <span aria-hidden="true" className="block h-14 w-14 shrink-0 rounded bg-amber-100" style={imperialItemIconStyle(item)}></span>
+                                <div className="min-w-36 flex-1"><b>{item.name}</b><span className="ml-2 text-xs">{ITEM_RARITIES[item.rarity].label}・持有 {owned}</span><p className="text-sm">{item.effect}</p><p className="text-xs text-stone-500">{item.category}{item.price?`・買價 ${item.price}／回收 ${item.price/2}`:''}</p><p className="text-xs text-stone-500">來源：{itemSources(item)}</p></div>
+                                <div className="flex gap-2">{item.target!=='death'&&<button disabled={!owned} onClick={()=>{setSelectedUseItemId(item.id);setSelectedUseTargets(treasuryTarget&&imperialItemTargetAllowed(item,treasuryTarget.kind)?[`${treasuryTarget.kind}:${treasuryTarget.id}`]:[]);setSelectedUseQuantity(1);}} className="rounded bg-emerald-700 px-3 py-2 text-white disabled:opacity-40">使用</button>}{item.price&&<button disabled={!owned} onClick={()=>discardItem(item)} className="rounded bg-stone-700 px-3 py-2 text-white disabled:opacity-40">出售</button>}</div>
+                            </div>;
+                        })}</div>:<div className="bg-white border rounded p-8 text-center text-stone-500">沒有符合條件的物品。</div>}
+                        {selectedItem&&selectedItem.target!=='death'&&<div className="fixed inset-x-2 bottom-2 z-[80] max-h-[75dvh] bg-white border-2 border-amber-400 rounded overflow-hidden shadow-2xl lg:sticky lg:top-2 lg:inset-auto lg:max-h-[75dvh]">
+                            <div className="flex flex-wrap justify-between items-center gap-2 p-3 border-b bg-amber-50"><div><b>對誰使用「{selectedItem.name}」？</b><p className="text-xs">{selectedItem.effect}・庫存 {Number(inventory[selectedItem.id])||0}</p></div><button onClick={()=>setSelectedUseItemId(null)} className="rounded bg-stone-200 px-3 py-1">關閉</button></div>
+                            {selectedUseTargets.length>0&&<div className="flex flex-wrap items-center justify-between gap-2 border-b p-2"><span>已選 {selectedUseTargets.length} 人・需 {selectedUseTargets.length*Number(selectedUseQuantity||0)} 件</span><label className="text-xs">每人件數 <input type="number" min="1" max={Number(inventory[selectedItem.id])||1} value={selectedUseQuantity} onChange={event=>setSelectedUseQuantity(event.target.value)} className="ml-1 w-20 rounded border p-2"/></label><button disabled={selectedUseTargets.length*Number(selectedUseQuantity||0)>Number(inventory[selectedItem.id]||0)} onClick={()=>applyItemToTargets(selectedItem)} className="rounded bg-emerald-700 px-3 py-2 text-white disabled:opacity-40">批次使用</button></div>}
+                            <div className="max-h-[52dvh] overflow-auto"><div className="space-y-2 p-2 md:hidden">{targetRows.map(target=>{const result=applyImperialItemTransaction(gameState,[{itemId:selectedItem.id,kind:target.kind,targetId:target.id,quantity:1}]);const disabled=!!result.error,selectionKey=`${target.kind}:${target.id}`;return <div key={selectionKey} className="rounded border p-2 text-xs"><div className="flex items-center justify-between gap-2"><label><input type="checkbox" disabled={disabled} checked={selectedUseTargets.includes(selectionKey)} onChange={event=>setSelectedUseTargets(previous=>event.target.checked?[...previous,selectionKey]:previous.filter(key=>key!==selectionKey))}/> <b>{target.label}</b></label><button disabled={disabled} onClick={()=>applyItemToTarget(selectedItem,target.kind,target.id,target.label)} className="rounded bg-emerald-700 px-3 py-2 text-white disabled:opacity-40">使用</button></div><p className="mt-1 text-stone-500">{targetIdentity(target)}・{targetAge(target)??'—'}歲・{targetSecondaryValue(target)}</p><p className="mt-1 text-emerald-700">{targetPreview(selectedItem,target,result)}</p></div>})}</div><table className="hidden w-full min-w-[680px] text-xs text-left md:table"><thead className="sticky top-0 z-10 bg-slate-800 text-white"><tr><th className="p-2">選</th><th className="p-2">人物</th><th className="p-2">身分／年齡</th><th className="p-2">目前</th><th className="p-2">使用後預覽</th><th className="p-2">操作</th></tr></thead><tbody>{targetRows.map(target=>{
+                                const result=applyImperialItemTransaction(gameState,[{itemId:selectedItem.id,kind:target.kind,targetId:target.id,quantity:1}]);
+                                const disabled=!!result.error,selectionKey=`${target.kind}:${target.id}`;
+                                return <tr key={selectionKey} className="border-b even:bg-stone-50"><td className="p-2"><input type="checkbox" disabled={disabled} checked={selectedUseTargets.includes(selectionKey)} onChange={event=>setSelectedUseTargets(previous=>event.target.checked?[...previous,selectionKey]:previous.filter(key=>key!==selectionKey))}/></td><td className="p-2 font-bold">{target.label}</td><td className="p-2">{targetIdentity(target)}・{targetAge(target)??'—'}歲</td><td className="p-2">{targetSecondaryValue(target)}</td><td className="p-2 text-emerald-700">{targetPreview(selectedItem,target,result)}</td><td className="p-2"><button disabled={disabled} onClick={()=>applyItemToTarget(selectedItem,target.kind,target.id,target.label)} className="rounded bg-emerald-700 px-3 py-2 text-white disabled:opacity-40">使用</button></td></tr>;
+                            })}</tbody></table>{!targetRows.length&&<p className="p-8 text-center">目前沒有符合資格的人物。</p>}</div>
+                        </div>}
+                        </div>
+                    </>:<>
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded border bg-white p-2"><span>每年固定 16 件；已選 {selectedBuyCards.length} 件，合計銀 {selectedBuyCost}</span><button disabled={!selectedBuyCards.length||Number(gameState.treasury)<selectedBuyCost} onClick={batchBuy} className="rounded bg-amber-700 px-3 py-2 text-white disabled:opacity-40">批次購買</button></div>
+                        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{(state.imperialShopStock||[]).map(card=>{const item=IMPERIAL_ITEM_MAP[card.itemId];return <div key={card.id} className={`border rounded p-3 ${card.sold?'bg-stone-200 opacity-60':rarityClass(item)}`}><div className="flex items-center gap-2"><span aria-hidden="true" className="block h-14 w-14 shrink-0 rounded bg-amber-100" style={imperialItemIconStyle(item)}></span><div><b>{item.name}</b><p className="text-xs">{ITEM_RARITIES[item.rarity].label}・{item.effect}</p></div></div><div className="mt-2 flex items-center gap-2"><input type="checkbox" disabled={card.sold} aria-label={`選取購買${item.name}`} checked={selectedShopCards.includes(card.id)} onChange={event=>setSelectedShopCards(previous=>event.target.checked?[...previous,card.id]:previous.filter(id=>id!==card.id))}/><button disabled={card.sold} onClick={()=>buyCard(card)} className="flex-1 rounded bg-amber-700 p-2 text-white disabled:bg-stone-500">{card.sold?'已售出':`購買・${item.price.toLocaleString()}兩`}</button></div></div>})}</div>
+                    </>}
+                </div>
+            </div>;
+
         };
 

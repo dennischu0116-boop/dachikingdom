@@ -63,7 +63,26 @@
         const palaceDecisionBusyRef=useRef(false);
         const [treasuryTab,setTreasuryTab]=useState('BAG');
         const [inventoryFilter,setInventoryFilter]=useState('全部');
+        const [inventorySearch,setInventorySearch]=useState('');
+        const [inventoryRarity,setInventoryRarity]=useState('全部');
+        const [inventoryCountry,setInventoryCountry]=useState('全部');
+        const [inventorySource,setInventorySource]=useState('全部');
+        const [inventoryEffect,setInventoryEffect]=useState('全部');
+        const [inventorySort,setInventorySort]=useState('稀有度');
+        const [inventoryLayout,setInventoryLayout]=useState('清單');
+        const [selectedShopCards,setSelectedShopCards]=useState([]);
+        const [selectedSellItems,setSelectedSellItems]=useState([]);
         const [selectedUseItemId,setSelectedUseItemId]=useState(null);
+        const [selectedUseTargets,setSelectedUseTargets]=useState([]);
+        const [selectedUseQuantity,setSelectedUseQuantity]=useState(1);
+        const [treasuryTarget,setTreasuryTarget]=useState(null);
+        useEffect(()=>{
+            const notice=gameState.pendingItemNotices?.[0];
+            if(!notice||IMPERIAL_ITEM_MAP[notice.itemId]?.rarity!=='legendary')return;
+            const timer=setTimeout(()=>setGameState(previous=>previous.pendingItemNotices?.[0]?.id===notice.id?
+                {...previous,pendingItemNotices:previous.pendingItemNotices.slice(1)}:previous),reduceMotion?100:1500);
+            return ()=>clearTimeout(timer);
+        },[gameState.pendingItemNotices?.[0]?.id,reduceMotion]);
         const [deathRescueSelection,setDeathRescueSelection]=useState([]);
         const [fullRescueBatch,setFullRescueBatch]=useState('');
         const deathDecisionRef=useRef(false);
@@ -532,16 +551,7 @@
                 setNotifications(prev => [...prev, {title: '⚡ 龍體疲憊', text: `目前體力僅剩 ${gameState.energy}！請注意休息，可結束本年恢復體力。`}]);
             }
         }, [gameState.energy, isGameStarted]);
-        // 健康可能在微服私訪、事件、年度結算中改變；上限縮減時立即修正剩餘體力。
-        useEffect(() => {
-            const cap = getMaxEnergy(gameState.health,gameState);
-            if (gameState.energy > cap) {
-                setGameState(prev => {
-                    const currentCap = getMaxEnergy(prev.health,prev);
-                    return prev.energy > currentCap ? {...prev, energy: currentCap} : prev;
-                });
-            }
-        }, [gameState.health, gameState.energy, gameState.consorts]);
+        // 物品可使體力暫時高於自然恢復額；年度交替仍按健康重設自然體力。
         const dangerousMinisters = gameState.ministers.filter(m => m.loyalty < 20);
         const dangerousConsorts = gameState.consorts.filter(c => c.affection < 20 && !c.inColdPalace);
 
@@ -1820,6 +1830,9 @@
                         aptitude:r.aptitude || 0, civil:r.civil || 0, military:r.military || 0,
                         educationTalent:r.educationTalent,academyCivilFraction:r.academyCivilFraction||0,
                         academyMilitaryFraction:r.academyMilitaryFraction||0,
+                        itemTeacherUntilYear:Number(r.itemTeacherUntilYear)||0,
+                        horseBattleCharges:Number(r.horseBattleCharges)||0,
+                        itemPermanentGains:r.itemPermanentGains||{},
                         fatherId:heirId, motherId:r.motherId ?? null, motherName:r.motherName || '未知',
                         generation:r.generation, isAdult:r.age >= 16, isAppointed:!!r.appointed,
                         injuredUntil:r.injuredUntil||0
@@ -1859,6 +1872,9 @@
                     age:Math.max(0,Math.round(Number(candidate.age)||16)),health:calculateSuccessionHealth(candidate),energy:getMaxEnergy(calculateSuccessionHealth(candidate)),
                     civil:Number(heirPerson.civil??candidate.civil??60),military:Number(heirPerson.military??candidate.military??60),
                     aptitude:Number(heirPerson.aptitude??candidate.aptitude??50),educationTalent:getChildEducationTalent(heirPerson),
+                    itemTeacherUntilYear:Number(heirPerson.itemTeacherUntilYear??candidate.itemTeacherUntilYear)||0,
+                    horseBattleCharges:Number(heirPerson.horseBattleCharges??candidate.horseBattleCharges)||0,
+                    itemPermanentGains:heirPerson.itemPermanentGains||candidate.itemPermanentGains||{},
                     academyCivilFraction:Number(heirPerson.academyCivilFraction)||0,
                     academyMilitaryFraction:Number(heirPerson.academyMilitaryFraction)||0,
                     imperialStudyYear:Number(prev.dynastyYear)||1,imperialStudyCount:0,
@@ -2263,7 +2279,8 @@
               const rolls=Object.fromEntries(ensureMinisterAges(gameState).ministers.map(m=>[String(m.id),Math.random()<.5?1:0]));
               const pendingOld=new Set((gameState.pendingRetirements||[]).map(String));
               const due=ensureMinisterAges(gameState).ministers.filter(m=>!m.retirementRetained &&
-                  (Number(m.age)+1>=70 || pendingOld.has(String(m.id))) &&
+                  (Number(m.age)+1>=MINISTER_RETIRE_AGE+Math.max(0,Number(m.retirementDelayYears)||0) ||
+                    pendingOld.has(String(m.id))&&Number(m.age)+1>=MINISTER_RETIRE_AGE+Math.max(0,Number(m.retirementDelayYears)||0)) &&
                   Number(m.loyalty)>Number(rolls[String(m.id)]));
               if(due.length){
                   setGameState(p=>({...p,pendingRetirementPlan:{targetDynastyYear,rolls,ids:due.map(m=>String(m.id)),decisions:{}}}));
@@ -2289,10 +2306,10 @@
               });
               // 70歲只上疏請旨，不立即撤職；忠誠歸零或慰留至73歲才自動退出。
               const retiring = ageingMinisters.filter(m => m.loyalty <= 0 ||
-                  (m.retirementRetained && m.age >= MINISTER_RETIRE_FINAL_AGE) ||
-                  (!m.retirementRetained && m.age > MINISTER_RETIRE_AGE));
+                  (m.retirementRetained && m.age >= MINISTER_RETIRE_FINAL_AGE+Math.max(0,Number(m.retirementDelayYears)||0)) ||
+                  (!m.retirementRetained && m.age > MINISTER_RETIRE_AGE+Math.max(0,Number(m.retirementDelayYears)||0)));
               const newlyPetitioned = ageingMinisters.filter(m => m.loyalty > 0 &&
-                  m.age >= MINISTER_RETIRE_AGE && !m.retirementRetained &&
+                  m.age >= MINISTER_RETIRE_AGE+Math.max(0,Number(m.retirementDelayYears)||0) && !m.retirementRetained &&
                   !retiring.some(r=>String(r.id)===String(m.id)));
               const retiredIds = new Set(retiring.map(m => String(m.id)));
               const retiredRoyalChildIds = new Set(retiring.filter(m => isRoyalChildMinister(m) && m.royalChildId != null)
@@ -2599,6 +2616,17 @@
               const annualAffair=annualWar.pendingBattleLines.length?null:prepareAnnualAffair(nextState,nextState.dynastyYear);
               if(annualAffair)nextState={...nextState,pendingAnnualAffairs:[...(nextState.pendingAnnualAffairs||[]),annualAffair]};
               const newYearAlertItems=[];
+              const expired=[];
+              const checkExpiry=(oldPerson,newPerson,label)=>{
+                  if(!newPerson)return;
+                  if(Number(oldPerson?.itemTeacherUntilYear)===Number(nextState.dynastyYear))expired.push(`${label}：名師親授已到期`);
+                  if(Number(oldPerson?.itemMotherUntilYear)===Number(nextState.dynastyYear))expired.push(`${label}：慈母金冊已到期`);
+              };
+              checkExpiry(gameState,nextState,`皇帝${gameState.playerName||''}`);
+              for(const oldPerson of gameState.ministers||[])checkExpiry(oldPerson,(nextState.ministers||[]).find(person=>String(person.id)===String(oldPerson.id)),oldPerson.name);
+              for(const oldPerson of gameState.consorts||[])checkExpiry(oldPerson,(nextState.consorts||[]).find(person=>String(person.id)===String(oldPerson.id)),oldPerson.name);
+              for(const oldPerson of gameState.childrenList||[])checkExpiry(oldPerson,(nextState.childrenList||[]).find(person=>String(person.id)===String(oldPerson.id)),oldPerson.name);
+              if(expired.length)newYearAlertItems.push({id:`item_expiry_${nextState.dynastyYear}`,kind:'item',title:'皇家寶庫增益到期',detail:expired.join('；')});
               const continuingDisasters=normalizeActiveDisasters(nextState.activeDisasters);
               continuingDisasters.forEach(disaster=>{
                   const def=COURT_DISASTER_MAP[disaster.type];
@@ -2876,14 +2904,14 @@
               result=createBeautyEncounterEvent(beautyCandidate);
           } else if (roll < .24*ordinaryScale) {
               const loot=positive(400+Math.floor(Math.random()*800));
-              const favor=positive(5);result={title:'查辦貪官',desc:`地方貪官欺壓百姓，查獲贓銀 ${loot} 兩。`,impact:`銀兩+${loot}、民心+${favor}；20%額外珍寶`,effect:s=>maybeGrantInventoryItem({...s,treasury:s.treasury+loot,stability:s.stability+favor,logsAdd:`抄沒贓銀 ${loot} 兩，民心+${favor}。`},['imperial_gold','jade_ruyi'],'微服・查辦貪官')};
+              const favor=positive(5);result={title:'查辦貪官',desc:`地方貪官欺壓百姓，查獲贓銀 ${loot} 兩。`,impact:`銀兩+${loot}、民心+${favor}；20%額外珍寶`,effect:s=>maybeGrantInventoryItem({...s,treasury:s.treasury+loot,stability:s.stability+favor,logsAdd:`抄沒贓銀 ${loot} 兩，民心+${favor}。`},'MINISTER','微服・查辦貪官')};
           } else if (roll < .36*ordinaryScale) {
               const gain=positive(10);result={title:'體察民情',desc:'下田與農夫交談，百姓感念聖恩。',impact:`民心+${gain}`,effect:s=>({...s,stability:s.stability+gain,logsAdd:`體察民情，民心+${gain}。`})};
           } else if (roll < .48*ordinaryScale) {
               result={title:'市井遊玩',desc:'品嚐民間小食，身心愉悅。',impact:'健康最多+5',effect:s=>({...s,health:Math.min(100,s.health+5),logsAdd:'遊歷市井，健康+5。'})};
           } else if (roll < .59*ordinaryScale) {
               const income=positive(150+Math.floor(Math.random()*450));
-              result={title:'商賈獻策',desc:`商人獻上海貿之策，進獻白銀 ${income} 兩。`,impact:`銀兩+${income}；20%額外珍寶`,effect:s=>maybeGrantInventoryItem({...s,treasury:s.treasury+income,logsAdd:`商賈獻銀 ${income} 兩。`},['imperial_silk','imperial_gold','jade_ruyi'],'微服・商賈獻策')};
+              result={title:'商賈獻策',desc:`商人獻上海貿之策，進獻白銀 ${income} 兩。`,impact:`銀兩+${income}；20%額外珍寶`,effect:s=>maybeGrantInventoryItem({...s,treasury:s.treasury+income,logsAdd:`商賈獻銀 ${income} 兩。`},'MINISTER','微服・商賈獻策')};
           } else if (roll < .70*ordinaryScale) {
               const talent=withMinisterEducationTalent({id:royalNewId('minister'),name:generateName(true,gameState.ministers.map(m=>m.name)),
                   age:rollMinisterAge(20,40),civil:65+Math.floor(Math.random()*31),military:35+Math.floor(Math.random()*46),
@@ -2891,10 +2919,10 @@
               const recruitFavor=positive(4),encourageFavor=positive(2);
               result={title:'私訪書院・獲得賢才',desc:`在書院遇見士子「${talent.name}」，文治 ${talent.civil}、武力 ${talent.military}、忠誠 ${talent.loyalty}。是否將其收入中央百官名冊？`,
                   options:[{text:`延攬入朝（新增官員1人、民心+${recruitFavor}；20%贈書）`,recruits:[talent],recruitTitle:'微服訪賢・新官入朝',effect:s=>maybeGrantInventoryItem({...s,ministers:[...s.ministers,talent],
-                      stability:s.stability+recruitFavor,logsAdd:`微服私訪延攬${talent.name}入朝（文${talent.civil}／武${talent.military}／忠${talent.loyalty}），可至吏部任命官職。`},['primer','art_of_war'],'微服書院・延攬士子')},
-                      {text:`勉勵士子，暫不任官（民心+${encourageFavor}；20%贈書）`,effect:s=>maybeGrantInventoryItem({...s,stability:s.stability+encourageFavor,logsAdd:`賞識士子${talent.name}，但未將其任官。`},['primer'],'微服書院・勉勵士子')},
-                      {text:'接受山長贈書（20%獲得啟蒙書冊）',effect:s=>maybeGrantInventoryItem(appendStateLog(s,'接受山長贈書。'),['primer'],'微服書院・山長贈書')},
-                      {text:'與兵學先生切磋（20%獲得孫子兵法）',effect:s=>maybeGrantInventoryItem(appendStateLog(s,'與兵學先生切磋兵法。'),['art_of_war'],'微服書院・切磋兵法')} ]};
+                      stability:s.stability+recruitFavor,logsAdd:`微服私訪延攬${talent.name}入朝（文${talent.civil}／武${talent.military}／忠${talent.loyalty}），可至吏部任命官職。`},'CULTIVATION','微服書院・延攬士子')},
+                      {text:`勉勵士子，暫不任官（民心+${encourageFavor}；20%贈書）`,effect:s=>maybeGrantInventoryItem({...s,stability:s.stability+encourageFavor,logsAdd:`賞識士子${talent.name}，但未將其任官。`},'CULTIVATION','微服書院・勉勵士子')},
+                      {text:'接受山長贈書（20%獲得啟蒙書冊）',effect:s=>maybeGrantInventoryItem(appendStateLog(s,'接受山長贈書。'),'CULTIVATION','微服書院・山長贈書')},
+                      {text:'與兵學先生切磋（20%獲得孫子兵法）',effect:s=>maybeGrantInventoryItem(appendStateLog(s,'與兵學先生切磋兵法。'),'MARTIAL','微服書院・切磋兵法')} ]};
           } else if (roll < .79*ordinaryScale) {
               const relief=positive(8),comfort=positive(1);
               result={title:'賑濟孤老',desc:'在鄉間遇見飢寒孤老，可開倉賑助或在國庫不足時親自安撫。',options:[
@@ -2904,9 +2932,9 @@
           } else if (roll < .87*ordinaryScale) {
               const gain=positive(6);result={title:'訪察河道',desc:'巡視河堤，提出治水辦法，各地百姓稱頌。',impact:`民心+${gain}`,effect:s=>({...s,stability:s.stability+gain,logsAdd:`訪察河道，民心+${gain}。`})};
           } else if (roll < .94*ordinaryScale) {
-              result={title:'良醫獻方',desc:'鄉間名醫獻上養生良方。',impact:'健康最多+8；20%獲得人參',effect:s=>maybeGrantInventoryItem({...s,health:Math.min(100,s.health+8),logsAdd:'獲良醫獻方，健康+8。'},['ginseng','century_ginseng'],'微服・良醫獻方')};
+              result={title:'良醫獻方',desc:'鄉間名醫獻上養生良方。',impact:'健康最多+8；20%獲得人參',effect:s=>maybeGrantInventoryItem({...s,health:Math.min(100,s.health+8),logsAdd:'獲良醫獻方，健康+8。'},'HEALTH','微服・良醫獻方')};
           } else if (roll < .97*ordinaryScale) {
-              const gain=positive(5);result={title:'民間節慶',desc:'巧遇燈會，與民同樂，百姓歡欣。',impact:`民心+${gain}；20%獲得節慶贈禮`,effect:s=>maybeGrantInventoryItem({...s,stability:s.stability+gain,logsAdd:`與民同樂，民心+${gain}。`},['gold_hairpin','imperial_silk'],'微服・民間節慶')};
+              const gain=positive(5);result={title:'民間節慶',desc:'巧遇燈會，與民同樂，百姓歡欣。',impact:`民心+${gain}；20%獲得節慶贈禮`,effect:s=>maybeGrantInventoryItem({...s,stability:s.stability+gain,logsAdd:`與民同樂，民心+${gain}。`},'CONSORT','微服・民間節慶')};
           } else {
               result={title:'遭遇刺客',desc:'刺客趁夜襲擊，幸有護衛力保聖駕。',impact:'健康-10',effect:s=>({...s,health:Math.max(0,s.health-10),logsAdd:'出訪遇刺，健康-10。'})};
           }
@@ -2953,12 +2981,6 @@
                     avatar:getGenericAvatar(true,civil>=military)});
             };
             const courtEvents = [];
-
-            if(Math.random()<.10){
-                const event=createSpecialCourtEvent(gameState);
-                setCurrentEvent({id:Date.now(),eventType:'COURT',title:event.title,description:event.description,options:event.options,result:null});
-                setCurrentView('MEMORIAL');return;
-            }
 
             // 1. 吏部舉薦人才：文治越高，識人與考核越準確。
             courtEvents.push({title:'吏部舉薦賢才',description:'吏部侍郎舉薦一名在野士子，聲稱此人熟讀經史、亦通軍務。皇上可破格延攬，或令其按例應試。',options:[

@@ -15,7 +15,13 @@ const context={hasConqueredAllEnemies:state=>state.originalRegionsComplete===tru
     battleEnemyPowerReduction:(mode,commander,vice,strategist,troops,enemy)=>
         strategist?.specialId==='zhou_yu'&&troops<enemy?15:0,battleLossMultiplier:()=>1,
     battleOutcome:(rate,random)=>random()<rate/100?{key:'win',label:'勝利',kind:'win',casualty:.1}:{key:'defeat',label:'戰敗',kind:'loss',casualty:.4},
-    nationalWarMorale:(state,value)=>value};
+    nationalWarMorale:(state,value)=>value,
+    imperialBattleHorseHolder:(commander,vice,strategist)=>[commander,vice,strategist].find(person=>Number(person?.horseBattleCharges)>0)||null,
+    consumeImperialBattleHorse:state=>state,claimImperialItemReward:state=>state,
+    rollImperialWarItem:()=>null,drawInventoryItem:()=>null,
+    IMPERIAL_CONQUEST_REWARDS:Object.fromEntries(['foreign_joseon','foreign_dai_viet','foreign_ayutthaya',
+        'foreign_tokugawa','foreign_dzungar','foreign_mughal','foreign_russia','foreign_ottoman',
+        'foreign_england','foreign_france'].map(id=>[id,'test_item']))};
 vm.createContext(context);
 vm.runInContext(`${read('ClientForeignNations.html')}\n${read('ClientExpedition.html')}\n${read('ClientExpeditionC.html')}\nglobalThis.expeditionTest={createExpeditionState,normalizeExpeditionState,expeditionHasUnsupportedVersion,expeditionPrepareDeployment,expeditionRememberSuccessfulDeployment,expeditionAStage,expeditionAQuote,expeditionASettle,expeditionSubjectTribute,expeditionBStageType,expeditionBBasePower,expeditionBEnsureEnemy,expeditionBQuote,expeditionRecommendedTroops,warRecommendedTroops,warBattlePreview,warBattleCost,expeditionBSettle,expeditionLeaderboardPayload,expeditionCGenerateMap,expeditionCStart,expeditionCAvailableNodes,expeditionCQuote,expeditionCBattle,expeditionCResolveNode,expeditionCFinish,expeditionCCanMarch,expeditionCAnnualUsed,EXPEDITION_C_EVENTS,EXPEDITION_MODE_READY,EXPEDITION_COUNTRIES,FOREIGN_NATIONS,foreignNationArtStyle};`,context);
 const x=context.expeditionTest;

@@ -51,7 +51,8 @@
               const province=gameState.provinces.find(p=>String(p.id)===String(line.provinceId)),defenseBonus=Math.min(.3,(Number(province?.development)||0)/400);
               const quote=warBattlePreview(gameState,{kind:'DEFEND',troops:ourTroops,enemyBasePower:line.coalitionStrength,
                   enemyTroops,commander:cmd,vice,strategist:strat,development:province?.development});
-              return {cmd,vice,strat,ourTroops,enemyTroops,playerBonus:quote.skillBonus,enemyReduction:quote.enemyReduction,
+              return {cmd,vice,strat,ourTroops,enemyTroops,horseHolderId:quote.horseHolderId,
+                  playerBonus:quote.skillBonus,enemyReduction:quote.enemyReduction,
                   preliminaryWinRate:quote.preliminary,finalPower:quote.ourPower,enemyPower:quote.enemyPower,defenseBonus,winRate:quote.winRate};
           };
           const attemptPeace=async line=>{
@@ -133,9 +134,13 @@
                   const defenseSetup=rememberedLine?{commanderId:rememberedLine.commanderId||null,viceId:rememberedLine.viceId||null,
                       strategistId:rememberedLine.strategistId||null,strategy:rememberedLine.strategy||'maximum',
                       troops:battleTroops(rememberedLine)}:(prev.defenseSetup||{commanderId:null,viceId:null,strategistId:null});
-                  return normalizeCampaignState(normalizeTerritoryState({...campaignState,provinces,lostProvinces:lost,conqueredEnemies:conquered,campaignProgress,campaignStats,
+                  let next=normalizeCampaignState(normalizeTerritoryState({...campaignState,provinces,lostProvinces:lost,conqueredEnemies:conquered,campaignProgress,campaignStats,
                       army:Math.max(0,(Number(prev.army)||0)-results.reduce((sum,result)=>sum+result.damage,0)),treasury:(Number(prev.treasury)||0)-cost,
                       stability:(Number(prev.stability)||0)+results.reduce((sum,result)=>sum+result.morale,0),enemyDiplomacy:diplomacy,defenseSetup,pendingBattleLines:[],incomingInvasion:null}));
+                  results.filter(result=>!result.line.peaceSucceeded&&!result.line.abandon).forEach(result=>{
+                      next=consumeImperialBattleHorse(next,result.info.horseHolderId,`defense:${result.line.id}`);
+                  });
+                  return next;
               });
               const totalDamage=results.reduce((sum,result)=>sum+result.damage,0),totalMorale=results.reduce((sum,result)=>sum+result.morale,0);
               const paid=Math.min(Math.max(0,Number(gameState.treasury)||0),results.reduce((sum,result)=>sum+result.cost,0));
@@ -245,6 +250,7 @@
           if(battleSettlementRef.current)return;
           battleSettlementRef.current=true;setTimeout(()=>{battleSettlementRef.current=false;},500);
           const outcome=battleOutcome(winRate),isWin=outcome.kind==='win',isDraw=outcome.kind==='draw';
+          const battleId=royalNewId('domestic_battle');
           const damage=Math.floor(ourTroops*outcome.casualty*stage.casualtyRate*battleLossMultiplier('ATTACK',outcome.kind,vice));
           const lootAmount=isWin&&!isRecovery?Math.floor(target.loot*outcome.loot*(cmd.specialId==='huo_qubing'?1.25:1)):0;
           const finalRecovery=isWin&&isRecovery&&recoveryCount+1>=recoveryStages.length;
@@ -278,6 +284,9 @@
                   army:Math.max(0,Number(state.army)-damage),stability:Number(state.stability)+morale});
               if(isWin&&(captured.length||recovered.length))next=nationalTerritoryEffect(next,{captured,recovered}).state;
               next=normalizeCampaignState(next);
+              if(captured.length)next=claimImperialItemReward(next,`conquest:domestic:${region.id}`,
+                  rollImperialWarItem(),`首次征服・${regionName}`);
+              next=consumeImperialBattleHorse(next,battlePreview?.horseHolderId,battleId);
               const firstUnification=isWin&&hasConqueredAllEnemies(next)&&!state.unificationGameId&&!state.unificationAttributionUnknown&&!state.gameWon;
               return {...next,unificationGameId:firstUnification?state.gameId:state.unificationGameId,
                   unificationYear:firstUnification?state.year:state.unificationYear,
@@ -320,9 +329,10 @@
         const latestTechnology=TECHNOLOGY_MAP[selectedTechnology.id],latestQuote=getTechnologyResearchQuote(previous,latestTechnology);
         if(!technologyEligible(previous,latestTechnology)||latestQuote.gain<=0||Number(previous.treasury)<latestQuote.silver||Number(previous.energy)<latestQuote.energy)return previous;
         const progress=Math.min(100,latestQuote.progress+latestQuote.gain),completed=progress>=100;
-        return {...previous,treasury:Number(previous.treasury)-latestQuote.silver,energy:Number(previous.energy)-latestQuote.energy,
+        const updated={...previous,treasury:Number(previous.treasury)-latestQuote.silver,energy:Number(previous.energy)-latestQuote.energy,
           techProgress:{...(previous.techProgress||{}),[latestTechnology.id]:progress},
           unlockedTechs:completed?[...new Set([...(previous.unlockedTechs||[]),latestTechnology.id])]:(previous.unlockedTechs||[])};
+        return completed?claimImperialTechnologyReward(updated,latestTechnology.id):updated;
       });
       addLog(`【科技研發】${selectedTechnology.name}進度+${selectedQuote.gain}%，銀-${selectedQuote.silver.toLocaleString()}、體力-${selectedQuote.energy}${willComplete?'；研發完成。':'。'}`);
       if(willComplete)announceTechnologyCompletion(selectedTechnology.id);
@@ -413,15 +423,18 @@
                                 const current=prev.consorts.find(con=>String(con.id)===String(c.id));
                                 if (!current||current.inColdPalace||Number(current.injuredUntil||0)>prev.dynastyYear) return prev;
                                 const fertility=getFertility(current);
-                                const conception=!current.pregnancy && Math.random()<Math.min(.70,(.04+Math.max(0,current.affection)/600+fertility/200)*
-                                    (current.specialConsortId==='zhen_mi'?1+scaledSpecialConsortPercent(prev,'zhen_mi',20)/100:1));
+                                const eligible=!current.pregnancy;
+                                const conception=eligible && Math.random()<Math.min(.95,(.04+Math.max(0,current.affection)/600+fertility/200)*
+                                    (current.specialConsortId==='zhen_mi'?1+scaledSpecialConsortPercent(prev,'zhen_mi',20)/100:1)+
+                                    Math.max(0,Number(current.nextConceptionBonus)||0));
                                 const monarchId=rulerIdOf(prev);
                                 const pregnancy=conception?{id:royalNewId('pregnancy'),conceivedDynastyYear:prev.dynastyYear,
                                     dueDynastyYear:prev.dynastyYear+1,fatherId:monarchId,fatherName:prev.playerName,
                                     motherId:royalConsortIdOf(current,monarchId),motherName:palacePersonLabel(current),care:false}:current.pregnancy;
                                 const affectionGain=10+scaledSpecialConsortValue(prev,'zhao_feiyan',5);
                                 let next={...prev,energy:prev.energy-cost,consorts:prev.consorts.map(con=>String(con.id)===String(c.id)?
-                                    {...con,affection:Math.min(100,con.affection+affectionGain),pregnancy}:con)};
+                                    {...con,affection:Math.min(100,con.affection+affectionGain),pregnancy,
+                                        nextConceptionBonus:eligible?0:con.nextConceptionBonus}:con)};
                                 if(!conception)return next; // 未受孕及探望孕妃均靜默，不彈通知。
                                 return palaceNote({...next,pendingHaremNews:[...(next.pendingHaremNews||[]),
                                     {id:royalNewId('haremNews'),title:'太醫報喜・傳出喜脈',
@@ -896,8 +909,8 @@
       
       {showVictoryModal && <VictoryModal />}
       {isGameStarted&&rescueCandidates.length>0&&(showFullRescue||popupRescues.length>0)&&<DeathRescueModal /> }
-      {!(gameState.pendingDeathCandidates||[]).length&&(gameState.pendingItemRewards||[]).length>0&&currentView!=='TREASURY'&&<div className="fixed inset-0 z-[185] bg-black/75 flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label="背包已滿"><div className="bg-white border-4 border-red-600 rounded-xl max-w-md w-full p-5"><h2 className="text-xl font-bold text-red-900">🎒 背包已滿・獎勵待領</h2><p className="my-3">抽中{IMPERIAL_ITEM_MAP[gameState.pendingItemRewards[0].itemId]?.name}，原物品已固定保存，不會重新抽取。請前往皇家寶庫整理或放棄。</p><button onClick={()=>setCurrentView('TREASURY')} className="w-full bg-red-900 text-white rounded p-3 font-bold">前往皇家寶庫整理</button></div></div>}
-      {!(gameState.pendingDeathCandidates||[]).length&&!(gameState.pendingItemRewards||[]).length&&(gameState.pendingItemNotices||[]).length>0&&<div className="fixed inset-0 z-[180] bg-black/70 flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label="獲得物品"><div className="bg-amber-50 border-4 border-amber-500 rounded-xl max-w-sm w-full p-5 text-center"><h2 className="text-2xl font-bold text-red-900">🎁 獲得物品</h2><p className="text-xl font-bold my-3">{IMPERIAL_ITEM_MAP[gameState.pendingItemNotices[0].itemId]?.name} ×{gameState.pendingItemNotices[0].quantity}</p><p className="text-sm text-stone-600 mb-4">{gameState.pendingItemNotices[0].source}</p><button onClick={()=>setGameState(previous=>({...previous,pendingItemNotices:(previous.pendingItemNotices||[]).slice(1)}))} className="w-full bg-amber-700 text-white rounded p-3 font-bold">收入皇家寶庫</button></div></div>}
+      {!(gameState.pendingDeathCandidates||[]).length&&(gameState.pendingItemRewards||[]).length>0&&currentView!=='TREASURY'&&<div className="fixed inset-0 z-[185] bg-black/75 flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label="舊版待領物品"><div className="bg-white border-4 border-red-600 rounded-xl max-w-md w-full p-5"><h2 className="text-xl font-bold text-red-900">🎒 舊版待領物品</h2><p className="my-3">抽中{IMPERIAL_ITEM_MAP[gameState.pendingItemRewards[0].itemId]?.name}，原物品已固定保存，不會重新抽取。請前往皇家寶庫領取。</p><button onClick={()=>setCurrentView('TREASURY')} className="w-full bg-red-900 text-white rounded p-3 font-bold">前往皇家寶庫整理</button></div></div>}
+      {!(gameState.pendingDeathCandidates||[]).length&&!(gameState.pendingItemRewards||[]).length&&(gameState.pendingItemNotices||[]).length>0&&<div className="fixed inset-0 z-[180] bg-black/70 flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label="獲得物品"><div className={`bg-amber-50 border-4 border-amber-500 rounded-xl max-w-sm w-full p-5 text-center ${IMPERIAL_ITEM_MAP[gameState.pendingItemNotices[0].itemId]?.rarity==='legendary'&&!reduceMotion?'imperial-legendary-reveal':''}`} ><h2 className="text-2xl font-bold text-red-900">🎁 獲得物品</h2><div aria-hidden="true" className="mx-auto my-2 h-24 w-24 rounded bg-amber-100" style={imperialItemIconStyle(IMPERIAL_ITEM_MAP[gameState.pendingItemNotices[0].itemId])}></div><p className="text-xl font-bold my-3">{IMPERIAL_ITEM_MAP[gameState.pendingItemNotices[0].itemId]?.name} ×{gameState.pendingItemNotices[0].quantity}</p><p className="text-sm text-stone-600 mb-4">{gameState.pendingItemNotices[0].source}</p><button onClick={()=>setGameState(previous=>({...previous,pendingItemNotices:(previous.pendingItemNotices||[]).slice(1)}))} className="w-full bg-amber-700 text-white rounded p-3 font-bold">{IMPERIAL_ITEM_MAP[gameState.pendingItemNotices[0].itemId]?.rarity==='legendary'?'跳過動畫':'收入皇家寶庫'}</button></div></div>}
       {showHeirSelection && !(gameState.pendingDeathCandidates||[]).length && <HeirSelectionModal />}
       {gameState.gameOver && !showHeirSelection && <GameOverScreen />}
       {showLeaderboard && <LeaderboardModal />}
@@ -947,11 +960,12 @@
                       </div>
                       <div className="consort-profile-grid">
                         <div className="consort-profile-item"><small>宮中狀態</small><b>{currentStatus}</b></div>
-                        <div className="consort-profile-item"><small>生育能力</small><b>{person.fertilityKnown?`${getFertility(person)} / 100`:person.fertilityCheckExpired?'診脈結果已過期':'尚未診脈（隱藏）'}</b></div>
+                        <div className="consort-profile-item"><small>生育能力</small><b>{person.fertilityKnown?getFertility(person):person.fertilityCheckExpired?'診脈結果已過期':'尚未診脈（隱藏）'}</b></div>
                         <div className="consort-profile-item"><small>性格</small><b>{person.personalityKnown?person.personality:'尚未揭露（隱藏）'}</b></div>
                         <div className="consort-profile-item"><small>生育紀錄</small><b>{childbirths.length?childbirths.slice(0,4).map(child=>child.name||'皇嗣').join('、'):'尚無皇嗣紀錄'}</b></div>
                       </div>
                       <div className="consort-story-panel"><b>人物背景</b><p>{person.bio||'宮中生平尚待記錄。'}</p></div>
+                      <div className="consort-story-panel"><b>皇家寶庫增益</b><p>{imperialItemBonusSummary(gameState,person)}</p><button className="mt-2 rounded bg-rose-800 px-3 py-2 text-white" onClick={()=>{setBetaConsortDetailId(null);setTreasuryTarget({kind:'consort',id:person.id,label:person.name});setCurrentView('TREASURY');}}>使用物品</button></div>
                       {special&&<div className={`consort-skill-panel ${specialActive?'is-active':'is-inactive'}`}><b>{special.skillName}</b><p>{special.skillEffect}</p><small>狀態：{specialActive?`生效中・倍率${Math.round(specialMultiplier*100)}%・${specialConsortEffectNow(gameState,special.id)}`:'未生效（需在世、非冷宮、好感60以上）'}</small></div>}
                       <button className="consort-detail-action" onClick={()=>setBetaConsortDetailId(null)}>返回御花園</button>
                     </section>
@@ -1104,7 +1118,7 @@
                        <button onClick={()=>fetchLeaderboard(gameState.gameMode==='challenge'?'challenge':'standard',campaignRulesVersionOf(gameState))} className="flex-1 py-2 bg-blue-800 text-white rounded font-bold flex items-center justify-center gap-1 hover:bg-blue-700 text-sm shadow"><BarChart2/> 排行榜</button>
                        <button onClick={() => setShowAchievements(true)} className="flex-1 py-2 bg-yellow-600 text-white rounded font-bold text-sm flex items-center justify-center gap-1 hover:bg-yellow-500 shadow"><Medal/> 成就 ({gameState.unlockedAchievements?.length || 0})</button>
                    </div>
-                   <button onClick={()=>setCurrentView('TREASURY')} className="w-full py-2 bg-amber-800 text-white rounded font-bold text-sm shadow">🎒 皇家寶庫（{inventoryUsedSlots(gameState.inventory)}/{INVENTORY_CAPACITY}）</button>
+                   <button onClick={()=>setCurrentView('TREASURY')} className="w-full py-2 bg-amber-800 text-white rounded font-bold text-sm shadow">🎒 皇家寶庫（{inventoryUsedSlots(gameState.inventory)} 種）</button>
                    {gameState.annualSummary?.report&&<button onClick={openAnnualSummary} className="throne-annual-summary-button w-full rounded bg-stone-700 px-3 py-2 text-sm font-bold text-white shadow hover:bg-stone-600">📜 查看本年摘要</button>}
                    
                     <div className="throne-log-panel bg-white/80 border rounded p-2 flex flex-col transition-all duration-300">
@@ -1168,7 +1182,7 @@
                                     const { logsAdd: _ignore, ...cleanState } = gameState;
                                     const result = opt.effect(cleanState,currentEvent?.technologyTargetId);
                                      const { logsAdd, _courtOutcome, _newRecruits, _recruitTitle, _completedTechnologyId, ...newState } = result;
-                                    setGameState(newState);
+                                    setGameState(_completedTechnologyId?claimImperialTechnologyReward(newState,_completedTechnologyId):newState);
                                     const detail = logsAdd || `批閱：${opt.text.split('(')[0]}`;
                                     if(logsAdd) addLog(logsAdd); else addLog(detail);
                                      if(Array.isArray(opt.recruits)&&opt.recruits.length)setExamResult({source:'event',title:opt.recruitTitle||'新官入朝',results:opt.recruits});
