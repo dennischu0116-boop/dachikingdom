@@ -1257,6 +1257,8 @@ vm.runInContext(`${citySource.slice(0,citySource.indexOf('      const CityDevelo
 for(const [development,level] of [[0,1],[49,1],[50,2],[99,2],[100,3],[149,3],[150,4],[300,4]])
   assert(cityContext.__cityTier(development).level===level,`development ${development} should use city image tier ${level}`);
 assert(read('.github/workflows/deploy-character-pages.yml').includes('assets/cities/*.webp'),'Pages must publish city images');
+assert(read('.github/workflows/deploy-character-pages.yml').includes('cp assets/items/imperial-items-v1.png _site/assets/items/'),
+  'Pages must publish imperial item icons');
 assert(Object.keys(cityManifest.cities||{}).length===12,'twelve distinct cities must have artwork');
 for(const [city,files] of Object.entries(cityManifest.cities)){
   assert(files.length===4,`${city} must have four image tiers`);

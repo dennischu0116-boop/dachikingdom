@@ -160,9 +160,11 @@
           makeImperialItem('france_versailles_collection','凡爾賽珍藏','異國貢品','legendary','training','文武各+25、資質+10',[['civil',25],['military',25],['aptitude',10]],null,{exclusiveNationId:'foreign_france'})
       ];
       const IMPERIAL_ITEM_MAP = Object.fromEntries(IMPERIAL_ITEMS.map(item=>[item.id,item]));
+      const IMPERIAL_ITEM_ASSET_BASE=String(globalThis.QING_ITEM_ASSET_BASE||
+          'https://dennischu0116-boop.github.io/dachikingdom/assets/items/').replace(/\/?$/, '/');
       const imperialItemIconStyle=item=>{
           const index=IMPERIAL_ITEMS.findIndex(entry=>entry.id===item?.id);
-          return {backgroundImage:'url(https://dennischu0116-boop.github.io/dachikingdom/assets/items/imperial-items-v1.png)',
+          return {backgroundImage:`url("${IMPERIAL_ITEM_ASSET_BASE}imperial-items-v1.png?v=1.7.3-icons")`,
               backgroundSize:'700% 800%',backgroundPosition:`${index%7/6*100}% ${Math.floor(index/7)/7*100}%`,
               backgroundRepeat:'no-repeat'};
       };
@@ -284,6 +286,7 @@
           try{
               for(const action of list){
                   const item=IMPERIAL_ITEM_MAP[action.itemId],count=Number(action.quantity);
+                  const beforeAction={...next};
                   const beneficiaries=item.target==='all_ministers'?(next.ministers||[]).filter(person=>imperialPersonAvailable(person,'minister')).length:
                       item.target==='all_consorts'?(next.consorts||[]).filter(person=>imperialPersonAvailable(person,'consort')).length:1;
                   item.effects.filter(effect=>['civil','military','aptitude','fertility'].includes(effect.stat)).forEach(effect=>{
@@ -312,6 +315,16 @@
                               itemPermanentGains:child.itemPermanentGains,itemTeacherUntilYear:child.itemTeacherUntilYear,
                               horseBattleCharges:child.horseBattleCharges}:person);
                   }
+                  const field=stat=>({teacherTrainingYears:'itemTeacherUntilYear',motherTrainingYears:'itemMotherUntilYear'}[stat]||stat);
+                  const beforePeople=item.target==='all_ministers'?(beforeAction.ministers||[]).filter(person=>imperialPersonAvailable(person,'minister')):
+                      item.target==='all_consorts'?(beforeAction.consorts||[]).filter(person=>imperialPersonAvailable(person,'consort')):
+                      [imperialItemTarget(beforeAction,action.kind,action.targetId)];
+                  const effectChanged=beforePeople.some(person=>{
+                      const kind=item.target==='all_ministers'?'minister':item.target==='all_consorts'?'consort':action.kind;
+                      const after=imperialItemTarget(next,kind,person?.id);
+                      return item.effects.some(effect=>Number(after?.[field(effect.stat)]||0)>Number(person?.[field(effect.stat)]||0));
+                  });
+                  if(!effectChanged)throw new Error('所有效果都已達上限，物品沒有消耗');
               }
           }catch(error){return {state,error:error.message||'物品效果無法安全結算'};}
           const inventory={...next.inventory};

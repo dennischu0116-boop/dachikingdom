@@ -54,6 +54,13 @@ const base={dynastyYear:10,age:61,health:80,energy:100,treasury:2000,inventory:{
 const used=api.applyImperialItemTransaction(base,[{itemId:'ginseng',kind:'emperor',targetId:'emperor',quantity:2}]);
 assert.equal(used.error,null);assert.equal(used.state.health,83.2);assert.equal(used.state.energy,120);
 assert.equal(used.state.inventory.ginseng,undefined);
+const fullHealth=api.applyImperialItemTransaction({...base,health:100,energy:20,inventory:{ginseng:1}},
+  [{itemId:'ginseng',kind:'emperor',targetId:'emperor',quantity:1}]);
+assert.equal(fullHealth.state.health,100);assert.equal(fullHealth.state.energy,30);
+assert.equal(fullHealth.state.inventory.ginseng,undefined);
+const cappedLoyalty=api.applyImperialItemTransaction({...base,inventory:{imperial_silk:1},ministers:[{id:'m',loyalty:100}]},
+  [{itemId:'imperial_silk',kind:'minister',targetId:'m',quantity:1}]);
+assert(cappedLoyalty.error);assert.equal(cappedLoyalty.state.inventory.imperial_silk,1);
 const invalid=api.applyImperialItemTransaction(base,[{itemId:'ginseng',kind:'emperor',targetId:'emperor',quantity:1},
   {itemId:'dragon_seal',kind:'minister',targetId:'m',quantity:1}]);
 assert(invalid.error);assert.equal(invalid.state.health,80);assert.equal(invalid.state.inventory.ginseng,2);

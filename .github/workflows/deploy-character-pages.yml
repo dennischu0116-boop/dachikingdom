@@ -9,6 +9,7 @@ on:
       - 'assets/cinematics/**'
       - 'assets/cities/**'
       - 'assets/foreign/**'
+      - 'assets/items/**'
       - 'scripts/verify-production.mjs'
       - 'package.json'
       - 'package-lock.json'
@@ -56,6 +57,8 @@ jobs:
           cp assets/cities/*.webp assets/cities/manifest.json _site/assets/cities/
           mkdir -p _site/assets/foreign
           cp assets/foreign/*.webp _site/assets/foreign/
+          mkdir -p _site/assets/items
+          cp assets/items/imperial-items-v1.png _site/assets/items/
 
       - uses: actions/configure-pages@v5
         with:

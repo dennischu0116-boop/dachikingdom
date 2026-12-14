@@ -75,6 +75,9 @@
         const [selectedUseItemId,setSelectedUseItemId]=useState(null);
         const [selectedUseTargets,setSelectedUseTargets]=useState([]);
         const [selectedUseQuantity,setSelectedUseQuantity]=useState(1);
+        const [itemActionQuantities,setItemActionQuantities]=useState({});
+        const [itemTargetSearch,setItemTargetSearch]=useState('');
+        const [itemTargetSort,setItemTargetSort]=useState('name');
         const [treasuryTarget,setTreasuryTarget]=useState(null);
         useEffect(()=>{
             const notice=gameState.pendingItemNotices?.[0];
