@@ -195,8 +195,9 @@ function dynastyRankRow_(record) {
 function dynastyRankRead_(sheet) {
   const last=sheet.getLastRow();
   if(last<2)return [];
-  return sheet.getRange(2,1,last-1,DYNASTY_RANK_HEADERS.length).getValues().map((row,index)=>{
-    try{return {index:index+2,record:dynastyRankNormalize_(JSON.parse(row[19]))};}
+  // Ranking calculations use the JSON record and its update time only.
+  return sheet.getRange(2,20,last-1,2).getValues().map((row,index)=>{
+    try{return {index:index+2,record:dynastyRankNormalize_(JSON.parse(row[0])),updatedAt:Number(row[1])||0};}
     catch(error){throw new Error('王朝排行榜第 '+(index+2)+' 列資料不完整：'+error.message);}
   });
 }
@@ -461,13 +462,22 @@ function dynastyRankAchievedAt_(record,metric) {
     MERIT:record.merit,CHALLENGE:record.challengeResult}[metric];
   return source?.at||Number.MAX_SAFE_INTEGER;
 }
-function getDynastyLeaderboard(mode,metric,search,dynastyId) {
+function dynastyRankReadyForRead_() {
+  if(PropertiesService.getScriptProperties().getProperty(DYNASTY_RANK_MIGRATION_KEY)==='done')
+    return dynastyRankSheet_();
+  // Only the first read may migrate old sheets; normal reads do not wait behind score submissions.
   const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    const sheet=dynastyRankSheet_();dynastyRankEnsureMigrated_(sheet);
+    return sheet;
+  }finally{lock.releaseLock();}
+}
+function getDynastyLeaderboard(mode,metric,search,dynastyId) {
   try{
     const selectedMode=mode==='challenge'?'challenge':'standard';
     const selectedMetric=DYNASTY_RANK_METRICS.includes(metric)?metric:'UNITY';
     if(selectedMetric==='CHALLENGE'&&selectedMode!=='challenge')throw new Error('此榜僅限挑戰模式');
-    const sheet=dynastyRankSheet_();dynastyRankEnsureMigrated_(sheet);
+    const sheet=dynastyRankReadyForRead_();
     const stored=dynastyRankRead_(sheet);
     const all=stored.map(item=>item.record).filter(item=>item.mode===selectedMode&&
       (dynastyRankValue_(item,selectedMetric)>0||selectedMetric==='FOREIGN'&&item.foreign.stages.length>0));
@@ -488,11 +498,9 @@ function getDynastyLeaderboard(mode,metric,search,dynastyId) {
       item.record.minister?.emperorName,item.record.child?.emperorName,item.record.reign?.emperorName]
       .some(value=>String(value||'').toLocaleLowerCase().includes(query))):ranked.slice(0,20);
     const mine=ranked.find(item=>item.record.dynastyId===String(dynastyId||''))||null;
-    const updatedAt=sheet.getLastRow()>1?Math.max(...sheet.getRange(2,21,sheet.getLastRow()-1,1).getValues()
-      .map(row=>Number(row[0])||0)):0;
+    const updatedAt=stored.reduce((latest,item)=>Math.max(latest,item.updatedAt),0);
     return {ok:true,data:matches,mine,total:ranked.length,updatedAt};
   }catch(error){console.error('getDynastyLeaderboard: '+error);return {ok:false,error:String(error.message||error),data:[],mine:null};}
-  finally{lock.releaseLock();}
 }
 function getDynastyLeaderboardAvatar(dynastyId) {
   try{

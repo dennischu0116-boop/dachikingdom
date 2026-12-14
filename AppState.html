@@ -351,6 +351,8 @@
         const [dynastyRankError,setDynastyRankError]=useState('');
         const [dynastyRankLoading,setDynastyRankLoading]=useState(false);
         const [dynastyRankUpdatedAt,setDynastyRankUpdatedAt]=useState(null);
+        const [dynastyRankVisibleKey,setDynastyRankVisibleKey]=useState('');
+        const dynastyRankViewCacheRef=useRef(new Map());
         const [dynastyRankExpanded,setDynastyRankExpanded]=useState(null);
         const [dynastyRankRefresh,setDynastyRankRefresh]=useState(0);
         const dynastyRankRequestRef=useRef(0);
@@ -1419,16 +1421,32 @@
             }).getLeaderboardAvatar(id,leaderboardMode,leaderboardRulesVersion,leaderboardConsortRulesVersion);
         };
 
+        const dynastyRankViewKey=(mode,metric,search,dynastyId)=>JSON.stringify([
+            mode,metric,String(search||'').trim().toLocaleLowerCase(),dynastyId||''
+        ]);
         const fetchDynastyLeaderboard=(mode=dynastyRankMode,metric=dynastyRankMetric,search=dynastyRankSearch)=>{
             const requestId=++dynastyRankRequestRef.current;
+            const key=dynastyRankViewKey(mode,metric,search,gameState.dynastyId);
+            const cached=dynastyRankViewCacheRef.current.get(key);
+            if(cached){
+                setDynastyRankRows(cached.data);setDynastyRankMine(cached.mine);
+                setDynastyRankUpdatedAt(cached.updatedAt);setDynastyRankVisibleKey(key);
+            }else setDynastyRankVisibleKey('');
             setDynastyRankLoading(true);setDynastyRankError('');
             if(typeof google==='undefined'||!google.script?.run){
                 setDynastyRankError('請由 Google Apps Script 網頁開啟排行榜。');setDynastyRankLoading(false);return;
             }
             google.script.run.withSuccessHandler(result=>{
                 if(requestId!==dynastyRankRequestRef.current)return;
-                if(!result?.ok){setDynastyRankError(result?.error||'排行榜資料無法讀取');setDynastyRankRows([]);setDynastyRankMine(null);}
-                else{setDynastyRankRows(result.data||[]);setDynastyRankMine(result.mine||null);setDynastyRankUpdatedAt(result.updatedAt||Date.now());}
+                if(!result?.ok){setDynastyRankError(result?.error||'排行榜資料無法讀取');}
+                else{
+                    const view={data:result.data||[],mine:result.mine||null,updatedAt:result.updatedAt||Date.now()};
+                    const cache=dynastyRankViewCacheRef.current;
+                    cache.delete(key);cache.set(key,view);
+                    if(cache.size>16)cache.delete(cache.keys().next().value);
+                    setDynastyRankRows(view.data);setDynastyRankMine(view.mine);
+                    setDynastyRankUpdatedAt(view.updatedAt);setDynastyRankVisibleKey(key);
+                }
                 setDynastyRankLoading(false);
             }).withFailureHandler(error=>{
                 if(requestId!==dynastyRankRequestRef.current)return;

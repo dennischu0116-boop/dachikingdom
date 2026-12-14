@@ -37,9 +37,12 @@ assert(nextRuler.firstUnification.value===11&&nextRuler.minister.value===200&&
   nextRuler.child.value===180&&nextRuler.treasury.value===5000&&nextRuler.merit.total===350,
   'client save snapshot must keep dynasty peaks through succession');
 let sheetRows=[];
+const rankingReads=[];
+let rankingReadLockWaits=0;
 const sheet={
   getLastRow:()=>sheetRows.length,
-  getRange:(row,col,count,width)=>({getValues:()=>sheetRows.slice(row-1,row-1+count).map(items=>items.slice(col-1,col-1+width))}),
+  getRange:(row,col,count,width)=>{rankingReads.push({row,col,count,width});return {
+    getValues:()=>sheetRows.slice(row-1,row-1+count).map(items=>items.slice(col-1,col-1+width))};},
   getParent:()=>book
 };
 const book={getSheetByName:name=>name==='王朝排行榜'?sheet:null};
@@ -48,7 +51,7 @@ const context={console,Date,Math,JSON,Object,Array,String,Number,Boolean,RegExp,
   normalizeLeaderboardAvatar_:(kind,value)=>({avatarKind:kind||'',avatarValue:value||''}),
   SpreadsheetApp:{openById:()=>book},
   PropertiesService:{getScriptProperties:()=>({getProperty:()=>'done'})},
-  LockService:{getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})}};
+  LockService:{getScriptLock:()=>({waitLock:()=>{rankingReadLockWaits++;},releaseLock:()=>{}})}};
 vm.createContext(context);
 vm.runInContext(source+'\nglobalThis.api={normalize:dynastyRankNormalize_,merge:dynastyRankMerge_,row:dynastyRankRow_,get:getDynastyLeaderboard,headers:DYNASTY_RANK_HEADERS,legacy:dynastyRankLegacy_};',context);
 const {normalize,merge,row,get,headers,legacy}=context.api;
@@ -105,6 +108,9 @@ sheetRows=[Array.from(headers),...Array.from({length:25},(_,index)=>{
 })];
 const top=get('standard','TREASURY','',null);
 const found=get('standard','TREASURY','搜尋目標',null);
+assert(rankingReads.some(read=>read.row===2&&read.col===20&&read.width===2)&&
+  !rankingReads.some(read=>read.row===2&&read.width===headers.length)&&rankingReadLockWaits===0,
+  'normal leaderboard reads must fetch only JSON and update time without taking the write lock');
 assert(top.ok&&top.data.length===20&&found.ok&&found.data.length===1&&found.data[0].rank===25,
   'search must scan all dynasties and preserve original rank');
 assert(get('challenge','TREASURY','',null).data.length===0,'general and challenge modes must stay separate');
