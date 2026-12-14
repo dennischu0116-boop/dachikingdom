@@ -1240,7 +1240,8 @@
            {currentView === 'DIPLOMACY' && <DiplomacyView />}
            {currentView === 'HAREM' && HaremView()}
            {currentView === 'WORKS' && <WorksView />}
-           {currentView === 'TREASURY' && <RoyalTreasuryView />}
+           {/* Keep the search input mounted while typing Zhuyin or other composed text. */}
+           {currentView === 'TREASURY' && RoyalTreasuryView()}
         </main>
       </div>
     </div>

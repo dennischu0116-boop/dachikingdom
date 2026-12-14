@@ -1073,8 +1073,6 @@
                 if(selectedItem.target==='all_ministers')targetRows.push({kind:'all',id:'all_ministers',label:'全體在朝官員',person:gameState});
                 if(selectedItem.target==='all_consorts')targetRows.push({kind:'all',id:'all_consorts',label:'全體在世妃嬪',person:gameState});
             }
-            if(treasuryTarget)targetRows.sort((a,b)=>Number(b.kind===treasuryTarget.kind&&String(b.id)===String(treasuryTarget.id))-
-                Number(a.kind===treasuryTarget.kind&&String(a.id)===String(treasuryTarget.id)));
             const targetIdentity=target=>target.kind==='all'?'群體':target.kind==='emperor'?'現任皇帝':target.kind==='minister'?'在朝官員':target.kind==='consort'?(target.person.inColdPalace?'冷宮妃嬪':target.person.rank||'妃嬪'):(target.person.gender==='female'?'公主':'皇子');
             const targetAge=target=>target.kind==='emperor'?gameState.age:target.kind==='minister'?inferMinisterAge(target.person,gameState):target.person.age;
             const targetSecondaryValue=target=>target.kind==='emperor'?`健康 ${Math.round(Number(gameState.health)||0)}`:target.kind==='consort'?`好感 ${Math.round(Number(target.person.affection)||0)}`:target.kind==='minister'?`忠誠 ${Math.round(Number(target.person.loyalty)||0)}`:`資質 ${Math.round(Number(target.person.aptitude)||0)}`;
@@ -1083,7 +1081,11 @@
                 .sort((a,b)=>{
                     if(treasuryTarget){const selected=target=>target.kind===treasuryTarget.kind&&String(target.id)===String(treasuryTarget.id);
                         if(selected(a)!==selected(b))return selected(a)?-1:1;}
-                    if(itemTargetSort==='name')return a.label.localeCompare(b.label,'zh-Hant');
+                    if(a.kind==='emperor'||b.kind==='emperor')return a.kind==='emperor'?-1:1;
+                    if(itemTargetSort==='identity'){
+                        const order={all:0,royal:1,minister:2,consort:3};
+                        return (order[a.kind]??4)-(order[b.kind]??4);
+                    }
                     const value=target=>itemTargetSort==='age'?targetAge(target):Number(target.person?.[itemTargetSort]);
                     return (Number(value(b))||0)-(Number(value(a))||0)||a.label.localeCompare(b.label,'zh-Hant');
                 });
@@ -1161,9 +1163,13 @@
                                 {selectedUseTargets.length>0&&<button disabled={selectedUseTargets.length*Number(selectedUseQuantity||0)>Number(inventory[selectedItem.id]||0)} onClick={()=>applyItemToTargets(selectedItem)} className="rounded bg-emerald-700 px-3 py-2 text-white disabled:opacity-40">批次使用 {selectedUseTargets.length*Number(selectedUseQuantity||0)} 件</button>}
                             </div>
                             <div className="grid grid-cols-2 gap-2 border-b bg-stone-50 p-2">
-                                <input aria-label="搜尋使用對象" placeholder="搜尋人物或身分" value={itemTargetSearch} onChange={event=>setItemTargetSearch(event.target.value)} className="min-w-0 rounded border p-2"/>
+                                <input aria-label="搜尋使用對象" placeholder="搜尋人物或身分" value={itemTargetSearch}
+                                    onCompositionStart={()=>{itemTargetCompositionRef.current=true;}}
+                                    onCompositionEnd={event=>{itemTargetCompositionRef.current=false;setItemTargetSearch(event.currentTarget.value);}}
+                                    onChange={event=>{if(!itemTargetCompositionRef.current)setItemTargetSearch(event.target.value);}}
+                                    className="min-w-0 rounded border p-2"/>
                                 <select aria-label="排序使用對象" value={itemTargetSort} onChange={event=>setItemTargetSort(event.target.value)} className="min-w-0 rounded border p-2">
-                                    <option value="name">姓名排序</option><option value="age">年齡高到低</option><option value="civil">文治高到低</option><option value="military">武力高到低</option><option value="aptitude">資質高到低</option><option value="loyalty">忠誠高到低</option><option value="affection">好感高到低</option>
+                                    <option value="identity">身分排序・皇帝優先</option><option value="age">年齡高到低</option><option value="civil">文治高到低</option><option value="military">武力高到低</option><option value="aptitude">資質高到低</option><option value="loyalty">忠誠高到低</option><option value="affection">好感高到低</option>
                                 </select>
                             </div>
                             <div className="max-h-[48dvh] overflow-auto"><table className="w-full min-w-[670px] table-fixed text-xs text-left"><thead className="sticky top-0 z-10 bg-slate-800 text-white"><tr><th className="w-10 p-2">選</th><th className="w-28 p-2">人物</th><th className="w-24 p-2">身分／年齡</th><th className="w-12 p-2">文</th><th className="w-12 p-2">武</th><th className="w-16 p-2">其他</th><th className="p-2">使用後</th><th className="w-16 p-2">操作</th></tr></thead><tbody>{displayedTargets.map(target=>{
