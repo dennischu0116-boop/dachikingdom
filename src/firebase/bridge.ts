@@ -844,6 +844,11 @@ export function installFirebaseBridge() {
     environment: firebaseEnvironment,
     usingEmulators: useEmulators,
     disabledReason: configurationReason,
+    invoke: (method: string, ...args: unknown[]) => {
+      const target = api[method];
+      if (!target) return Promise.reject(new Error(`不支援的 Firebase 方法：${method}`));
+      return Promise.resolve(target(...args));
+    },
     loginWithGoogle,
     loginWithEmulatorGoogle: useEmulators ? loginWithEmulatorGoogle : undefined,
     getEmulatorAuthState: useEmulators ? async () => {

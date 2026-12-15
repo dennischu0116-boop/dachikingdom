@@ -7,6 +7,19 @@
         const [gameState, setGameState] = useState(initialSave ? initialSave.gameState : INITIAL_STATE);
         const [betaPortraitAssignments,setBetaPortraitAssignments]=useState(initialSave?.betaPortraitAssignments||{});
         useEffect(()=>{
+            const lifecycle=globalThis.qingPlatform?.lifecycle;if(!lifecycle||!isGameStarted)return;
+            const snapshot=lifecycle.snapshot();
+            if(gameState.gameOver){if(snapshot.state!=='ended')lifecycle.end({gameId:gameState.gameId,reason:gameState.endReason||''});}
+            else if(snapshot.state==='idle'||snapshot.state==='ended')lifecycle.start({gameId:gameState.gameId});
+        },[isGameStarted,gameState.gameId,gameState.gameOver,gameState.endReason]);
+        useEffect(()=>{
+            if(!isGameStarted||gameState.gameOver)return;
+            const lifecycle=globalThis.qingPlatform?.lifecycle;if(!lifecycle)return;
+            const visibilityChanged=()=>document.hidden?lifecycle.pause({source:'visibility'}):lifecycle.resume({source:'visibility'});
+            document.addEventListener('visibilitychange',visibilityChanged);
+            return()=>document.removeEventListener('visibilitychange',visibilityChanged);
+        },[isGameStarted,gameState.gameOver,gameState.gameId]);
+        useEffect(()=>{
             if(!gameState.gameId)return;
             setBetaPortraitAssignments(previous=>{
                 const next=betaAllocatePortraits(betaStateWithPortraitCandidates(gameState),previous);
@@ -162,16 +175,16 @@
             setAnnouncementAccess(cloudToken?'checking':'signed_out');
             const publicRequest=(async()=>{
                 try{
-                    const result=await qingCloudGas('getAnnouncements');
+                    const result=await globalThis.qingPlatform.announcement.getPublic();
                     setAnnouncementItems(Array.isArray(result?.announcements)?result.announcements:[]);
                 }catch(error){setAnnouncementError(error.message||'公告載入失敗');}
             })();
             const adminRequest=(async()=>{
                 if(!cloudToken)return;
                 try{
-                    const permission=await qingCloudGas('canManageAnnouncements',cloudToken);
+                    const permission=await globalThis.qingPlatform.announcement.canManage(cloudToken);
                     if(!permission?.allowed){setAnnouncementAccess('denied');return;}
-                    const admin=await qingCloudGas('listAnnouncementAdmin',cloudToken);
+                    const admin=await globalThis.qingPlatform.announcement.listAdmin(cloudToken);
                     setAnnouncementCanAdmin(true);setAnnouncementAdminItems(admin.announcements||[]);setAnnouncementAccess('allowed');
                 }catch(error){setAnnouncementAccess('error');setAnnouncementAdminError(error.message||'公告管理權限檢查失敗');}
             })();
@@ -189,10 +202,10 @@
             if(!cloudToken){setAnnouncementError('請先登入具備公告管理權限的 Google 帳號。');return;}
             setAnnouncementBusy(true);setAnnouncementError('');
             try{
-                await qingCloudGas('saveAnnouncement',cloudToken,item);
+                await globalThis.qingPlatform.announcement.save(cloudToken,item);
                 setAnnouncementDraft(null);
                 showMessage('公告已儲存','success');
-                const [publicResult,adminResult]=await Promise.allSettled([qingCloudGas('getAnnouncements'),qingCloudGas('listAnnouncementAdmin',cloudToken)]);
+                const [publicResult,adminResult]=await Promise.allSettled([globalThis.qingPlatform.announcement.getPublic(),globalThis.qingPlatform.announcement.listAdmin(cloudToken)]);
                 if(publicResult.status==='fulfilled')setAnnouncementItems(publicResult.value.announcements||[]);
                 if(adminResult.status==='fulfilled')setAnnouncementAdminItems(adminResult.value.announcements||[]);
                 if(publicResult.status==='rejected'||adminResult.status==='rejected')setAnnouncementError('公告已儲存，但列表更新失敗；請重新開啟公告中心確認。');
@@ -204,10 +217,10 @@
             if(!await requestGameConfirm('確定永久刪除此公告？', {title:'刪除公告',confirmLabel:'刪除公告',danger:true}))return;
             setAnnouncementBusy(true);setAnnouncementError('');
             try{
-                await qingCloudGas('deleteAnnouncement',cloudToken,id);
+                await globalThis.qingPlatform.announcement.delete(cloudToken,id);
                 setAnnouncementDraft(null);
                 showMessage('公告已刪除','success');
-                const [publicResult,adminResult]=await Promise.allSettled([qingCloudGas('getAnnouncements'),qingCloudGas('listAnnouncementAdmin',cloudToken)]);
+                const [publicResult,adminResult]=await Promise.allSettled([globalThis.qingPlatform.announcement.getPublic(),globalThis.qingPlatform.announcement.listAdmin(cloudToken)]);
                 if(publicResult.status==='fulfilled')setAnnouncementItems(publicResult.value.announcements||[]);
                 if(adminResult.status==='fulfilled')setAnnouncementAdminItems(adminResult.value.announcements||[]);
                 if(publicResult.status==='rejected'||adminResult.status==='rejected')setAnnouncementError('公告已刪除，但列表更新失敗；請重新開啟公告中心確認。');
@@ -258,7 +271,7 @@
         const [announcementDraft,setAnnouncementDraft]=useState(null);
         useEffect(()=>{
             let active=true;
-            const refresh=()=>qingCloudGas('getAnnouncements').then(result=>{if(active)setAnnouncementItems(Array.isArray(result?.announcements)?result.announcements:[]);}).catch(error=>console.warn('公告讀取失敗：',error));
+            const refresh=()=>globalThis.qingPlatform.announcement.getPublic().then(result=>{if(active)setAnnouncementItems(Array.isArray(result?.announcements)?result.announcements:[]);}).catch(error=>console.warn('公告讀取失敗：',error));
             const onFocus=()=>{if(document.visibilityState==='visible')refresh();};
             refresh();
             window.addEventListener('focus',onFocus);
@@ -500,7 +513,7 @@
             (async()=>{
                 try{
                     if(bootRequiresCloudCheck)setAppBootStatus('正在讀取雲端設定…');
-                    const config=await qingCloudGas('getCloudPublicConfig');
+                    const config=await globalThis.qingPlatform.auth.getConfig();
                     if(!active)return;
                     setCloudConfig({...config,enabled:!!config?.oauthReady,loading:false});
                     let session='';
@@ -627,8 +640,8 @@
                     if(isGameStarted)await preserveLocalBeforeSwitch();
                     const id=draft.payload.gameState.gameId;
                     const saved=replacing
-                        ? await qingCloudGas('saveCloudGame',cloudToken,targetSlot,draft.name,draft.payload,replacing.revision,replacing.gameId,replacing.slotIdentity,id,true)
-                        : await qingCloudGas('saveCloudGame',cloudToken,targetSlot,draft.name,draft.payload,0,'','',id);
+                        ? await globalThis.qingPlatform.save.writeCloud(cloudToken,targetSlot,draft.name,draft.payload,replacing.revision,replacing.gameId,replacing.slotIdentity,id,true)
+                        : await globalThis.qingPlatform.save.writeCloud(cloudToken,targetSlot,draft.name,draft.payload,0,'','',id);
                     if(saved.slot!==targetSlot||saved.dynastyId!==cloudDynastyId(draft.payload.gameState))throw new Error('雲端回覆與開局草稿不符。');
                     applyLoadedCloudSave({...saved,payload:saved.payload||draft.payload});
                     setPendingCloudReplace(null);
@@ -795,7 +808,7 @@
             if(!token)throw new Error('請先登入 Google 帳號。');
             const generation=++cloudListGenerationRef.current;
             try{
-                const result=await qingCloudGas('listCloudSaves',token);
+                const result=await globalThis.qingPlatform.save.listCloud(token);
                 if(generation!==cloudListGenerationRef.current)return null;
                 const serverNow=Number(result.serverNow);
                 if(Number.isFinite(serverNow))cloudClockOffsetRef.current=Date.now()-serverNow;
@@ -845,15 +858,16 @@
 
         const beginCloudLogin = async (mode='popup') => {
             const sameTab=mode==='same_tab';
-            const firebaseBridge=globalThis.qingFirebase;
-            const popup=firebaseBridge||sameTab?null:window.open('about:blank','qing_google_login','popup,width=520,height=720');
+            const platformAuth=globalThis.qingPlatform?.auth;
+            const directLogin=platformAuth?.flow==='direct';
+            const popup=directLogin||sameTab||platformAuth?.flow!=='handoff'?null:window.open('about:blank','qing_google_login','popup,width=520,height=720');
             setCloudBusy(true);
             setCloudStatus('正在建立 Google 授權…');
             try{
-                if(firebaseBridge?.loginWithGoogle){
-                    setCloudStatus('正在開啟 Firebase Google 登入…');
-                    const handoff=await firebaseBridge.loginWithGoogle();
-                    if(!handoff?.sessionToken)throw new Error('Firebase 未回傳有效登入狀態。');
+                if(directLogin){
+                    setCloudStatus(`正在開啟${globalThis.qingPlatform.label}登入…`);
+                    const handoff=await platformAuth.login();
+                    if(!handoff?.sessionToken)throw new Error(`${globalThis.qingPlatform.label}未回傳有效登入狀態。`);
                     setBlockingLoadMessage('Google 帳號已授權，正在載入雲端槽位…');
                     const slotsResult=await refreshCloudSlots(handoff.sessionToken);
                     if(!slotsResult)throw new Error('雲端登入狀態已變更，請重新登入。');
@@ -866,7 +880,7 @@
                     showMessage('Google 帳號登入成功','success');
                     return;
                 }
-                const result=await qingCloudGas('getGoogleAuthUrl',sameTab?'same_tab':'popup');
+                const result=await platformAuth.login(sameTab?'same_tab':'popup');
                 setCloudLoginState(result.state);
                 setCloudAuthUrl(result.url);
                 try{sessionStorage.setItem('qing_cloud_oauth_state',result.state);}catch(error){}
@@ -889,7 +903,7 @@
             cloudLoginPollBusyRef.current=true;
             if(cloudBindingRef.current)setCloudSyncPhase('checking');
             try{
-                const handoff=await qingCloudGas('consumeCloudLoginHandoff',state);
+                const handoff=await globalThis.qingPlatform.auth.completeLogin(state);
                 if(handoff?.pending)return 'pending';
                 setBlockingLoadMessage('Google 帳號已授權，正在載入雲端槽位…');
                 const result=await refreshCloudSlots(handoff.sessionToken);
@@ -957,7 +971,7 @@
                 const synced=await cloudSync(true);
                 if(!synced){endCloudAction();showMessage('雲端同步未完成，已取消登出。請先排除同步問題。','error');return;}
             }
-            if(token){try{await qingCloudGas('logoutCloudSession',token);}catch(error){endCloudAction();showMessage('登出連線失敗，帳號與遊戲仍保持登入。','error');return;}}
+            if(token){try{await globalThis.qingPlatform.auth.logout(token);}catch(error){endCloudAction();showMessage('登出連線失敗，帳號與遊戲仍保持登入。','error');return;}}
             cloudListGenerationRef.current+=1;
             setCloudToken('');setCloudUser(null);setCloudSlot(null);setCloudRevision(0);setCloudName('');setCloudSavedAt('');
             setCloudSlots(Array.from({length:5},(_,index)=>({slot:index+1,empty:true})));
@@ -1121,7 +1135,7 @@
                 const revision=!recoverLocal&&current?.slotIdentity===slotRecord.slotIdentity&&current.slot===slotRecord.slot
                     ? Math.max(slotRecord.revision,current.revision):slotRecord.revision;
                 setBlockingLoadMessage(recoverLocal?'正在恢復雲端存檔到本機…':`正在讀取雲端槽位 ${slotRecord.slot}…`);
-                const loaded=await qingCloudGas('loadCloudSave',cloudToken,slotRecord.slot,revision,slotRecord.slotIdentity,recoverLocal);
+                const loaded=await globalThis.qingPlatform.save.loadCloud(cloudToken,slotRecord.slot,revision,slotRecord.slotIdentity,recoverLocal);
                 if(loaded.slot!==slotRecord.slot||loaded.slotIdentity!==slotRecord.slotIdentity||loaded.revision!==revision){
                     throw new Error('雲端槽位已變更，未切換目前進度。');
                 }
@@ -1153,7 +1167,7 @@
             try{
                 const payload=makeSavePayload();
                 const saveName=`${gameState.eraName||'本朝'}・${gameState.playerName||'皇帝'}`.slice(0,40);
-                const saved=await qingCloudGas('saveCloudGame',cloudToken,slotRecord.slot,saveName,payload,slotRecord.revision,slotRecord.gameId,slotRecord.slotIdentity,gameState.gameId,true);
+                const saved=await globalThis.qingPlatform.save.writeCloud(cloudToken,slotRecord.slot,saveName,payload,slotRecord.revision,slotRecord.gameId,slotRecord.slotIdentity,gameState.gameId,true);
                 if(String(saved.userId)!==String(cloudUser.id)||saved.slot!==slotRecord.slot||saved.dynastyId!==cloudDynastyId(gameState))throw new Error('雲端回覆與目前本機進度不符。');
                 const nextBinding=cloudBindingFor(saved);
                 writeLocalGameSave(JSON.stringify({...payload,cloudBinding:nextBinding}));
@@ -1189,7 +1203,7 @@
             try{
                 const payload=makeSavePayload();
                 const saveName=`${gameState.eraName||'本朝'}・${gameState.playerName||'皇帝'}`.slice(0,40);
-                const saved=await qingCloudGas('saveCloudGame',cloudToken,slotRecord.slot,saveName,payload,0,'','',gameState.gameId);
+                const saved=await globalThis.qingPlatform.save.writeCloud(cloudToken,slotRecord.slot,saveName,payload,0,'','',gameState.gameId);
                 const binding={...cloudBindingFor(saved),dirty:!!saved.payload};
                 if(saved.userId!==cloudUser.id||saved.slot!==slotRecord.slot||!saved.slotIdentity||
                     binding.dynastyId!==cloudDynastyId(gameState))throw new Error('雲端回覆與目前王朝不符。');
@@ -1218,7 +1232,7 @@
             setCloudStatus(`同步槽位 ${context.slot}…`);
             const payload={version:2,savedAt:Date.now(),gameState:cleanGameStateForSave(normalizeRoyalState(latest.gameState)),logs:latest.logs,betaPortraitAssignments:latest.betaPortraitAssignments||{}};
             try{
-                const saved=await qingCloudGas('saveCloudGame',context.token,context.slot,context.name,payload,context.revision,binding.gameId,binding.slotIdentity||'');
+                const saved=await globalThis.qingPlatform.save.writeCloud(context.token,context.slot,context.name,payload,context.revision,binding.gameId,binding.slotIdentity||'');
                 cloudContextRef.current={...context,revision:saved.revision,name:saved.name};
                 setCloudRevision(saved.revision);setCloudName(saved.name);setCloudSavedAt(saved.updatedAt||'');
                 updateCloudSlot(saved.summary);
@@ -1289,7 +1303,7 @@
             if(name===null||cloudActionRef.current||cloudWritingRef.current)return;
             beginCloudAction(`正在更新槽位 ${slotRecord.slot}…`);
             try{
-                const result=await qingCloudGas('renameCloudSave',cloudToken,slotRecord.slot,name,slotRecord.revision,slotRecord.slotIdentity);
+                const result=await globalThis.qingPlatform.save.renameCloud(cloudToken,slotRecord.slot,name,slotRecord.revision,slotRecord.slotIdentity);
                 if(cloudBindingRef.current?.slotIdentity===result.slotIdentity&&Number(cloudSlot)===Number(slotRecord.slot)){
                     cloudContextRef.current={...cloudContextRef.current,revision:result.revision,name:result.name};
                     setCloudRevision(result.revision);setCloudName(result.name);setCloudSavedAt(result.updatedAt||'');
@@ -1313,7 +1327,7 @@
             if(cloudActionRef.current||cloudWritingRef.current)return;
             beginCloudAction(`正在刪除槽位 ${slotRecord.slot}…`);
             try{
-                await qingCloudGas('deleteCloudSave',cloudToken,slotRecord.slot,slotRecord.revision,slotRecord.slotIdentity);
+                await globalThis.qingPlatform.save.deleteCloud(cloudToken,slotRecord.slot,slotRecord.revision,slotRecord.slotIdentity);
                 if(cloudBindingRef.current?.slotIdentity===slotRecord.slotIdentity){
                     clearCloudSyncTimer();
                     cloudContextRef.current={token:cloudToken,slot:null,revision:0,name:''};
@@ -1349,7 +1363,7 @@
         };
         const readCloudSlotForReview=async slot=>{
             if(!cloudToken||!cloudUser||slot.empty||slot.status==='review')throw new Error('此槽位無法讀取。');
-            const loaded=await qingCloudGas('loadCloudSave',cloudToken,slot.slot,slot.revision,slot.slotIdentity,slot.status==='recoverable');
+            const loaded=await globalThis.qingPlatform.save.loadCloud(cloudToken,slot.slot,slot.revision,slot.slotIdentity,slot.status==='recoverable');
             const normalized=normalizeLoadedGame(loaded.payload);
             if(!normalized||loaded.dynastyId!==cloudDynastyId(normalized.gameState)||loaded.slotIdentity!==slot.slotIdentity)throw new Error('雲端內容與槽位不符，已停止操作。');
             return {loaded,normalized};
@@ -1380,7 +1394,7 @@
                 if(!await requestGameConfirm(`已提供槽位 ${slot.slot} 的下載檔。請先確認裝置已收到備份；繼續後將以目前網頁進度取代該槽位。`,
                     {title:'確認雲端備份',cancelLabel:'取消',confirmLabel:'已確認備份，繼續'}))return;
                 const payload=makeSavePayload(),name=`${gameState.eraName||'本朝'}・${gameState.playerName||'皇帝'}`.slice(0,40);
-                const saved=await qingCloudGas('saveCloudGame',cloudToken,slot.slot,name,payload,slot.revision,slot.gameId,slot.slotIdentity,gameState.gameId,true);
+                const saved=await globalThis.qingPlatform.save.writeCloud(cloudToken,slot.slot,name,payload,slot.revision,slot.gameId,slot.slotIdentity,gameState.gameId,true);
                 const binding=cloudBindingFor(saved);
                 writeLocalGameSave(JSON.stringify({...payload,cloudBinding:binding}));
                 bindCloudRecord(saved,binding);
@@ -1450,7 +1464,7 @@
             }
         };
 
-        // 世界排行榜：透過 Apps Script 伺服器存取 Google Sheets。
+        // 世界排行榜：透過目前平台的 Leaderboard Adapter 存取。
         const loadLeaderboard = (requestedMode = leaderboardMode, requestedRulesVersion = leaderboardRulesVersion,
             requestedConsortVersion=leaderboardConsortRulesVersion, existingRequestId = null) => {
             const mode=requestedMode==='challenge'?'challenge':'standard';
@@ -1464,13 +1478,8 @@
             setShowLeaderboard(true);
             setIsLeaderboardLoading(true);
             setLeaderboardError('');
-            if (typeof google === 'undefined' || !google.script || !google.script.run) {
-                setIsLeaderboardLoading(false);
-                setLeaderboardError('請由部署後的 Google Apps Script 網頁開啟遊戲。');
-                return;
-            }
-            google.script.run
-                .withSuccessHandler(result => {
+            globalThis.qingPlatform.leaderboard.get(gameState.gameId || '',mode,rulesVersion,consortVersion)
+                .then(result => {
                     if(requestId!==leaderboardRequestRef.current)return;
                     if (!result || !result.ok || !Array.isArray(result.data)) {
                         setLeaderboardError(result?.error || '排行榜回傳格式不正確');
@@ -1485,12 +1494,11 @@
                     }
                     setIsLeaderboardLoading(false);
                 })
-                .withFailureHandler(error => {
+                .catch(error => {
                     if(requestId!==leaderboardRequestRef.current)return;
                     setLeaderboardError(error?.message || String(error));
                     setIsLeaderboardLoading(false);
-                })
-                .getLeaderboard(gameState.gameId || '',mode,rulesVersion,consortVersion);
+                });
         };
         const fetchLeaderboard=(requestedMode=gameState.gameMode)=>{
             setDynastyRankMode(requestedMode==='challenge'?'challenge':'standard');
@@ -1511,18 +1519,15 @@
             setShowLeaderboard(true);setLeaderboardExpandedId(null);
             setLeaderboardExpeditionLoading(true);setLeaderboardExpeditionError('');
             setLeaderboardExpeditionData([]);setLeaderboardExpeditionMine(null);
-            if(typeof google==='undefined'||!google.script?.run){
-                setLeaderboardExpeditionLoading(false);setLeaderboardExpeditionError('請由部署後的 Google Apps Script 網頁開啟遊戲。');return;
-            }
-            google.script.run.withSuccessHandler(result=>{
+            globalThis.qingPlatform.leaderboard.getExpedition(mode,version,gameState.gameId||'',difficulty,metric).then(result=>{
                 if(requestId!==leaderboardExpeditionRequestRef.current)return;
                 if(!result?.ok||!Array.isArray(result.data))setLeaderboardExpeditionError(result?.error||'遠征排行榜回傳格式不正確');
                 else {setLeaderboardExpeditionData(result.data);setLeaderboardExpeditionMine(result.mine||null);}
                 setLeaderboardExpeditionLoading(false);
-            }).withFailureHandler(error=>{
+            }).catch(error=>{
                 if(requestId!==leaderboardExpeditionRequestRef.current)return;
                 setLeaderboardExpeditionError(error?.message||String(error));setLeaderboardExpeditionLoading(false);
-            }).getExpeditionLeaderboard(mode,version,gameState.gameId||'',difficulty,metric);
+            });
         };
         const toggleLeaderboardDetails=entry=>{
             const id=String(entry?.gameId||'');
@@ -1531,19 +1536,16 @@
             const opening=String(leaderboardExpandedId)!==id;
             setLeaderboardExpandedId(opening?id:null);
             if(!opening||entry.avatarKind!=='custom'||Object.prototype.hasOwnProperty.call(leaderboardAvatarCache,cacheKey)||leaderboardAvatarLoading[cacheKey])return;
-            if(typeof google==='undefined'||!google.script?.run){
-                setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:'只能由正式 GAS 網頁讀取玩家頭像'}));return;
-            }
             setLeaderboardAvatarLoading(previous=>({...previous,[cacheKey]:true}));
             setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:''}));
-            google.script.run.withSuccessHandler(result=>{
+            globalThis.qingPlatform.leaderboard.getAvatar(id,leaderboardMode,leaderboardRulesVersion,leaderboardConsortRulesVersion).then(result=>{
                 if(result?.ok&&validEmperorCustomImage(result.value,18000))setLeaderboardAvatarCache(previous=>({...previous,[cacheKey]:result.value}));
                 else setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:result?.error||'玩家頭像無法讀取'}));
                 setLeaderboardAvatarLoading(previous=>({...previous,[cacheKey]:false}));
-            }).withFailureHandler(error=>{
+            }).catch(error=>{
                 setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:error?.message||'玩家頭像讀取失敗'}));
                 setLeaderboardAvatarLoading(previous=>({...previous,[cacheKey]:false}));
-            }).getLeaderboardAvatar(id,leaderboardMode,leaderboardRulesVersion,leaderboardConsortRulesVersion);
+            });
         };
 
         const dynastyRankViewKey=(mode,metric,search,dynastyId)=>JSON.stringify([
@@ -1558,10 +1560,7 @@
                 setDynastyRankUpdatedAt(cached.updatedAt);setDynastyRankVisibleKey(key);
             }else setDynastyRankVisibleKey('');
             setDynastyRankLoading(true);setDynastyRankError('');
-            if(typeof google==='undefined'||!google.script?.run){
-                setDynastyRankError('請由 Google Apps Script 網頁開啟排行榜。');setDynastyRankLoading(false);return;
-            }
-            google.script.run.withSuccessHandler(result=>{
+            globalThis.qingPlatform.leaderboard.getDynasty(mode,metric,search,gameState.dynastyId||'').then(result=>{
                 if(requestId!==dynastyRankRequestRef.current)return;
                 if(!result?.ok){setDynastyRankError(result?.error||'排行榜資料無法讀取');}
                 else{
@@ -1573,14 +1572,14 @@
                     setDynastyRankUpdatedAt(view.updatedAt);setDynastyRankVisibleKey(key);
                 }
                 setDynastyRankLoading(false);
-            }).withFailureHandler(error=>{
+            }).catch(error=>{
                 if(requestId!==dynastyRankRequestRef.current)return;
                 setDynastyRankError(error?.message||String(error));setDynastyRankLoading(false);
-            }).getDynastyLeaderboard(mode,metric,search,gameState.dynastyId||'');
+            });
         };
         const submitDynastyScore=(silent=true,onDone=null)=>{
             const saveEnvelope=readAutoSave(),saved=saveEnvelope?.gameState;
-            if(!saved||saved.gameId!==gameState.gameId||typeof google==='undefined'||!google.script?.run){if(onDone)onDone();return;}
+            if(!saved||saved.gameId!==gameState.gameId){if(onDone)onDone();return;}
             if(!gameState.dynastyRanking||JSON.stringify(saved.dynastyRanking)!==JSON.stringify(gameState.dynastyRanking)){
                 if(onDone)onDone();return;
             }
@@ -1593,18 +1592,18 @@
             if(signature===dynastyRankSubmittedRef.current){if(onDone)onDone();return;}
             dynastyRankSubmittedRef.current=signature;
             dynastyRankInFlightRef.current=true;
-            google.script.run.withSuccessHandler(result=>{
+            globalThis.qingPlatform.leaderboard.submitDynasty(record).then(result=>{
                 dynastyRankInFlightRef.current=false;
                 if(!result?.ok){dynastyRankSubmittedRef.current='';console.warn('王朝排行未更新：',result?.error);
                     if(!silent)showMessage(result?.error||'排行榜同步失敗，稍後會重試','error');}
                 else setDynastyRankRefresh(previous=>previous+1);
                 if(onDone)onDone();
-            }).withFailureHandler(error=>{
+            }).catch(error=>{
                 dynastyRankInFlightRef.current=false;
                 dynastyRankSubmittedRef.current='';console.warn('王朝排行連線失敗：',error);
                 if(!silent)showMessage('排行榜同步失敗，稍後會重試','error');
                 if(onDone)onDone();
-            }).submitDynastyLeaderboardScore(record);
+            });
         };
         const submitScore=(stateToSave=gameState,silent=false,onDone=null)=>submitDynastyScore(silent,onDone);
         useEffect(()=>{
@@ -2969,7 +2968,7 @@
                 try{localStorage.setItem(storageKey,secret);}catch(error){}
             }
             try{
-                const result=await qingCloudGas('beginRankedAttempt',dynastyId,secret,Number(previous.sequence)||0,
+                const result=await globalThis.qingPlatform.rankVerification.beginAttempt(dynastyId,secret,Number(previous.sequence)||0,
                     actionKey,JSON.stringify(deployment),rollCount);
                 return {rolls:result.rolls,proof:{secret,sequence:result.sequence,eligible:true}};
             }catch(error){

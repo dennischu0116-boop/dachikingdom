@@ -29,6 +29,7 @@ declare global {
     environment: string;
     usingEmulators: boolean;
     disabledReason: string;
+    invoke: (method: string, ...args: unknown[]) => Promise<unknown>;
     loginWithGoogle: () => Promise<unknown>;
     loginWithEmulatorGoogle?: (profile?: { id?: string; email?: string; name?: string }) => Promise<unknown>;
     getEmulatorAuthState?: () => Promise<unknown>;
@@ -39,6 +40,10 @@ declare global {
       run: unknown;
     };
   };
+  var QING_PLATFORM_KIND: 'gas' | 'web' | 'offline' | 'crazygames-mock';
+  var QING_PLATFORM_CONTRACT: unknown;
+  var qingPlatform: Record<string, unknown>;
+  var qingPlatformCall: (service: string, method: string, ...args: unknown[]) => Promise<unknown>;
 }
 
 export {};

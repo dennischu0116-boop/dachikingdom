@@ -1,38 +1,9 @@
       const qingCloudGasOnce = (method, ...args) => new Promise((resolve, reject) => {
-          if (typeof google === 'undefined' || !google.script?.run) {
-              reject(new Error('雲端功能只能在正式的 Google Apps Script 網頁中使用。'));
+          if (!globalThis.qingPlatform?.requestLegacy) {
+              reject(new Error('目前平台服務尚未初始化。'));
               return;
           }
-          const runner = google.script.run
-              .withSuccessHandler(result => {
-                  if(result && result.ok === false) {
-                      const error=new Error(result.error || '雲端操作失敗');
-                      error.conflict=!!result.conflict;
-                      error.busy=!!result.busy;
-                      reject(error);
-                  } else resolve(result);
-              })
-              .withFailureHandler(error => reject(new Error(error?.message || String(error || '雲端服務連線失敗'))));
-          try {
-              if (method === 'getCloudPublicConfig') runner.getCloudPublicConfig();
-              else if (method === 'getGoogleAuthUrl') runner.getGoogleAuthUrl(...args);
-              else if (method === 'consumeCloudLoginHandoff') runner.consumeCloudLoginHandoff(...args);
-              else if (method === 'logoutCloudSession') runner.logoutCloudSession(...args);
-              else if (method === 'listCloudSaves') runner.listCloudSaves(...args);
-              else if (method === 'loadCloudSave') runner.loadCloudSave(...args);
-              else if (method === 'saveCloudGame') runner.saveCloudGame(...args);
-              else if (method === 'renameCloudSave') runner.renameCloudSave(...args);
-              else if (method === 'deleteCloudSave') runner.deleteCloudSave(...args);
-              else if (method === 'beginRankedAttempt') runner.beginRankedAttempt(...args);
-              else if (method === 'getAnnouncements') runner.getAnnouncements(...args);
-              else if (method === 'listAnnouncementAdmin') runner.listAnnouncementAdmin(...args);
-              else if (method === 'canManageAnnouncements') runner.canManageAnnouncements(...args);
-              else if (method === 'saveAnnouncement') runner.saveAnnouncement(...args);
-              else if (method === 'deleteAnnouncement') runner.deleteAnnouncement(...args);
-              else reject(new Error('不支援的雲端操作。'));
-          } catch (error) {
-              reject(error);
-          }
+          globalThis.qingPlatform.requestLegacy(method,...args).then(resolve,reject);
       });
       const qingCloudGas = async (method, ...args) => {
           const retryable=['listCloudSaves','loadCloudSave','saveCloudGame','renameCloudSave','deleteCloudSave'].includes(method);

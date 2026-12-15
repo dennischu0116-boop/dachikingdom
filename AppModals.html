@@ -20,7 +20,7 @@
                     {recoverySummary.length>0&&<div className="mt-2 space-y-1"><b className="text-xs">切換前保留的網頁進度</b>{recoverySummary.map(record=><div key={record.id} className="flex flex-wrap items-center justify-between gap-2 rounded bg-white p-2 text-xs"><span>{record.eraName}{record.year}年・{record.emperor}・{formatTime(record.savedAt)}</span><button onClick={()=>restoreRecoverySnapshot(record.id)} className="rounded border border-amber-500 px-2 py-1 font-bold">復原這份</button></div>)}</div>}
                   </section>
                   {cloudConfig.loading&&<div className="rounded border bg-white p-5 text-center">正在讀取雲端設定…</div>}
-                  {!cloudConfig.loading&&!cloudConfig.enabled&&<div className="rounded border border-amber-400 bg-amber-50 p-4 text-amber-950"><b>雲端登入尚未啟用</b><p className="text-sm mt-2">請確認 GAS 指令碼屬性已設定 <code>QING_CLOUD_CLIENT_ID</code> 與 <code>QING_OAUTH_CLIENT_SECRET</code>，再執行一次 <code>setupCloudSaves()</code>。</p>{cloudConfig.error&&<p className="text-xs mt-2">{cloudConfig.error}</p>}</div>}
+                  {!cloudConfig.loading&&!cloudConfig.enabled&&<div className="rounded border border-amber-400 bg-amber-50 p-4 text-amber-950"><b>雲端登入尚未啟用</b><p className="text-sm mt-2">{globalThis.qingPlatform?.id==='gas'?<>請確認 GAS 指令碼屬性已設定 <code>QING_CLOUD_CLIENT_ID</code> 與 <code>QING_OAUTH_CLIENT_SECRET</code>，再執行一次 <code>setupCloudSaves()</code>。</>:(cloudConfig.disabledReason||`${globalThis.qingPlatform?.label||'目前平台'}未提供雲端登入；仍可離線遊玩及使用本機存檔。`)}</p>{cloudConfig.error&&<p className="text-xs mt-2">{cloudConfig.error}</p>}</div>}
                   {cloudConfig.enabled&&!cloudUser&&<div className="rounded-xl border bg-white p-6 flex flex-col items-center gap-4"><p className="text-sm text-stone-700">登入後可查看自己的五個槽位。未連結雲端的本機遊戲可以遊客模式遊玩；已連結槽位的遊戲必須登入原帳號並核對版本。Google 授權成功後，登入視窗會自動關閉，遊戲也會自動完成登入。</p><button disabled={cloudBusy} onClick={()=>beginCloudLogin('popup')} className="rounded bg-sky-700 text-white px-5 py-3 font-bold disabled:opacity-40">使用 Google 帳號登入</button>{cloudAuthUrl&&<a href={cloudAuthUrl} target="qing_google_login" rel="noopener" className="rounded border border-sky-400 bg-sky-50 text-sky-900 px-4 py-2 text-sm font-bold">重新開啟 Google 授權</a>}{cloudLoginState&&<button disabled={cloudBusy} onClick={()=>beginCloudLogin('same_tab')} className="rounded bg-emerald-700 text-white px-5 py-3 font-bold disabled:opacity-40">改在目前頁面登入</button>}{cloudLoginState&&<p className="text-sm text-sky-800">{cloudStatus}</p>}{cloudBusy&&!cloudLoginState&&<p className="text-sm text-sky-800">{cloudStatus}</p>}</div>}
                   {cloudUser&&<>
                     <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 flex flex-wrap items-center gap-3">
@@ -250,16 +250,16 @@
             const toggle=record=>{
                 const id=record.dynastyId;
                 setDynastyRankExpanded(previous=>previous===id?null:id);
-                if(record.avatarKind!=='custom'||leaderboardAvatarCache[id]||leaderboardAvatarLoading[id]||typeof google==='undefined'||!google.script?.run)return;
+                if(record.avatarKind!=='custom'||leaderboardAvatarCache[id]||leaderboardAvatarLoading[id])return;
                 setLeaderboardAvatarLoading(previous=>({...previous,[id]:true}));
-                google.script.run.withSuccessHandler(result=>{
+                globalThis.qingPlatform.leaderboard.getDynastyAvatar(id).then(result=>{
                     if(result?.ok&&validEmperorCustomImage(result.value,18000))setLeaderboardAvatarCache(previous=>({...previous,[id]:result.value}));
                     else setLeaderboardAvatarErrors(previous=>({...previous,[id]:result?.error||'頭像無法讀取'}));
                     setLeaderboardAvatarLoading(previous=>({...previous,[id]:false}));
-                }).withFailureHandler(error=>{
+                }).catch(error=>{
                     setLeaderboardAvatarErrors(previous=>({...previous,[id]:error?.message||'頭像無法讀取'}));
                     setLeaderboardAvatarLoading(previous=>({...previous,[id]:false}));
-                }).getDynastyLeaderboardAvatar(id);
+                });
             };
             const avatar=record=>{
                 if(record.dynastyId===gameState.dynastyId)return <EmperorAvatar avatar={gameState.emperorAvatar} assets={gameState.emperorAvatarAssets} label="皇帝頭像" className="w-20 h-20 rounded-lg"/>;

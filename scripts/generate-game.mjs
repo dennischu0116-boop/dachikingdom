@@ -13,6 +13,7 @@ const fragments = [
   'ClientContent',
   'ClientExpeditionC',
   'ClientDynastyLeaderboard',
+  'ClientPlatform',
   'ClientShell',
   'ClientRules',
   'ClientCourt',
@@ -42,6 +43,7 @@ globalThis.QING_CINEMATIC_ASSET_BASE = '/assets/cinematics/';
 globalThis.QING_CITY_ASSET_BASE = '/assets/cities/';
 globalThis.QING_FOREIGN_ASSET_BASE = '/assets/foreign/';
 globalThis.QING_ITEM_ASSET_BASE = '/assets/items/';
+globalThis.QING_PLATFORM_KIND = 'web';
 installFirebaseBridge();
 `;
 

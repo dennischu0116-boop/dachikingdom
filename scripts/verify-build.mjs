@@ -35,7 +35,7 @@ if (generated.includes('cdn.tailwindcss.com') || generated.includes('unpkg.com/r
   throw new Error('Runtime CDN dependency leaked into generated React source');
 }
 for (const fragment of ['ClientPolicies.html', 'ClientForeignNations.html', 'ClientExpedition.html',
-  'ClientExpeditionC.html', 'ClientDynastyLeaderboard.html', 'ClientCityImages.html', 'AppExpedition.html']) {
+  'ClientExpeditionC.html', 'ClientDynastyLeaderboard.html', 'ClientPlatform.html', 'ClientCityImages.html', 'AppExpedition.html']) {
   if (!generated.includes(`===== ${fragment} =====`)) throw new Error(`Generated React source missing ${fragment}`);
 }
 const generatedVersion = generated.match(/const APP_VERSION\s*=\s*["']([^"']+)["']/)?.[1];

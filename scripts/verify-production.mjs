@@ -352,7 +352,9 @@ assert(modalSource.includes("beginCloudLogin('same_tab')")&&modalSource.includes
 const cloudServer=read('CodeSave.js');
 assert(cloudServer.includes("mode === 'same_tab'")&&cloudServer.includes('window.location.replace('), 'same-tab OAuth return is missing');
 assert(cloudServer.includes('setTimeout(function(){window.close();},700)')&&cloudServer.includes('pending: true'), 'automatic popup close or pending handoff response is missing');
-assert(read('AppState.html').includes("setTimeout(poll,attempts<20?1500:5000)")&&read('AppState.html').includes("consumeCloudLoginHandoff")&&read('AppState.html').includes('visibilitychange'), 'automatic OAuth handoff polling is missing');
+assert(read('AppState.html').includes("setTimeout(poll,attempts<20?1500:5000)")&&
+  read('AppState.html').includes('qingPlatform.auth.completeLogin')&&read('AppState.html').includes('visibilitychange'),
+  'automatic OAuth handoff polling is missing');
 const styleSource=read('Styles.html');
 const recruitStyle=styleSource.slice(styleSource.indexOf('.recruit-reveal-shell {'),styleSource.indexOf('/* v1.4.1：'));
 assert(recruitStyle.includes('transform:scaleX(0)')&&!/rotateY|translateZ|perspective|preserve-3d|backface-visibility/.test(recruitStyle), 'recruit animation must use only flat transforms');
@@ -911,7 +913,7 @@ const scriptRunner={
 };
 const clientGasContext={google:{script:{run:scriptRunner}},setTimeout:(callback,ms)=>{clientCloudWaits.push(ms);callback();}};
 vm.createContext(clientGasContext);
-vm.runInContext(cloudRunnerSource+'\nglobalThis.callCloud=qingCloudGas;',clientGasContext);
+vm.runInContext(read('ClientPlatform.html')+'\n'+cloudRunnerSource+'\nglobalThis.callCloud=qingCloudGas;',clientGasContext);
 const recoveredSync=await clientGasContext.callCloud('saveCloudGame');
 assert(recoveredSync.ok&&clientCloudCalls===3&&clientCloudWaits.join(',')==='800,1600',
   'cloud writes must retry only structured lock-busy responses with bounded delay');
@@ -1382,7 +1384,7 @@ assert(state.includes('...emperorLeaderboardAvatarPayload(saved)'), 'dynasty lea
 assert(state.includes('dynastyRankRequestRef=useRef(0)')&&state.includes('requestId!==dynastyRankRequestRef.current')&&
   state.includes('dynastyRankSubmittedRef.current=signature')&&state.includes('dynastyRankSubmittedRef.current=\'\''),
   'dynasty leaderboard refresh must ignore stale responses and retry failed submissions');
-assert(state.includes('.getDynastyLeaderboard(mode,metric,search,gameState.dynastyId||\'\')')&&
+assert(state.includes('.leaderboard.getDynasty(mode,metric,search,gameState.dynastyId||\'\')')&&
   !read('AppModals.html').includes('現行區域版')&&!read('AppModals.html').includes('查看舊版紀錄'),
   'dynasty scores must use one ranking interface without version controls');
 assert(!state.includes("qing_leaderboard_migrated_v1")&&!read('程式碼.js').includes('function importExistingLeaderboardScores('),

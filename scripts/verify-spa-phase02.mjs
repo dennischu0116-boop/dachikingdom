@@ -12,6 +12,7 @@ const gameVersion = `v${packageJson.version}`;
 const clientVersion = read('ClientCore.html').match(/const APP_VERSION\s*=\s*["']([^"']+)["']/)?.[1];
 const appState = read('AppState.html');
 const clientShell = read('ClientShell.html');
+const clientPlatform = read('ClientPlatform.html');
 const bridge = read('src/firebase/bridge.ts');
 const envDefault = read('.env.example');
 const envTest = read('.env.test.example');
@@ -30,13 +31,22 @@ assert(!Object.keys(packageJson.scripts).some(name => name.startsWith('deploy:')
 
 for (const method of ['getGoogleAuthUrl', 'consumeCloudLoginHandoff', 'listCloudSaves', 'saveCloudGame',
   'getAnnouncements', 'saveAnnouncement']) {
-  assert(clientShell.includes(method), `GAS cloud interface was not preserved: ${method}`);
+  assert(clientPlatform.includes(method), `GAS cloud interface was not preserved: ${method}`);
 }
-assert(appState.includes('const firebaseBridge=globalThis.qingFirebase'),
-  'Google login UI is not connected to the Firebase bridge');
-assert(appState.includes('await firebaseBridge.loginWithGoogle()'),
-  'Google login UI does not call Firebase loginWithGoogle');
-assert(appState.includes("qingCloudGas('getGoogleAuthUrl'"), 'GAS Google OAuth fallback was removed');
+assert(appState.includes('globalThis.qingPlatform?.auth'),
+  'Google login UI is not connected to the platform Auth interface');
+assert(clientPlatform.includes('login:(...args)=>directLogin?directLogin(...args):adapter.requestLegacy(\'getGoogleAuthUrl\''),
+  'GAS Google OAuth fallback was removed from the platform adapter');
+assert(clientPlatform.includes("directLogin:(...args)=>globalThis.qingFirebase?.loginWithGoogle?.(...args)"),
+  'Web Auth adapter is not connected to Firebase loginWithGoogle');
+assert(clientShell.includes('globalThis.qingPlatform?.requestLegacy'),
+  'qingCloudGas compatibility layer no longer delegates to the shared platform contract');
+for (const gameFile of ['ClientShell.html', 'AppState.html', 'AppModals.html']) {
+  assert(!read(gameFile).includes('google.script.run'),
+    `game core still calls google.script.run directly: ${gameFile}`);
+}
+assert(!/qingCloudGas\s*\(/.test(appState),
+  'AppState still bypasses the shared platform services through qingCloudGas');
 
 assert(bridge.includes("VITE_FIREBASE_ENVIRONMENT || 'disabled'"), 'Firebase must default to disabled');
 assert(bridge.includes('firebaseConfig.projectId === expectedTestProjectId'),
