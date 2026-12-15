@@ -216,6 +216,7 @@
         };
         const processingTurnRef = useRef(false);
         const battleSettlementRef = useRef(false);
+        const rankedAttemptPendingRef = useRef(false);
 
         const [examResult, setExamResult] = useState(null);
         const [recruitReveal, setRecruitReveal] = useState(null);
@@ -362,6 +363,16 @@
 
         // Google OAuth2 授權碼登入與五槽雲端存檔；Session Token 僅保存在目前分頁。
         const [showCloudPanel, setShowCloudPanel] = useState(false);
+        const [saveComparison,setSaveComparison]=useState(null);
+        const [recoverySummary,setRecoverySummary]=useState([]);
+        useEffect(()=>{if(showCloudPanel){setSaveComparison(null);listRecoverySaves().then(records=>{
+            setRecoverySummary(records.flatMap(record=>{
+                try{const restored=normalizeLoadedGame(JSON.parse(record.payload));
+                    return restored?[{id:record.id,savedAt:record.savedAt,eraName:restored.gameState.eraName,
+                        year:restored.gameState.year,emperor:restored.gameState.playerName,dynastyId:cloudDynastyId(restored.gameState)}]:[];
+                }catch(error){return [];}
+            }));
+        }).catch(()=>setRecoverySummary([]));}},[showCloudPanel]);
         const [betaConsortDetailId,setBetaConsortDetailId]=useState(null);
         const [haremSearch,setHaremSearch]=useState('');
         const [haremFilter,setHaremFilter]=useState('all');
@@ -549,14 +560,16 @@
             setRoyalNamingError('');
         },[birthNaming?.id,editingRoyalChildId]); 
 
-        const lastEnergyRef = useRef(gameState.energy);
+        const lastEnergyRef = useRef({gameId:gameState.gameId,energy:gameState.energy});
         useEffect(() => {
-            const oldValue = lastEnergyRef.current;
-            lastEnergyRef.current = gameState.energy;
-            if (isGameStarted && oldValue > 20 && gameState.energy <= 20 && gameState.energy >= 0) {
-                setNotifications(prev => [...prev, {title: '⚡ 龍體疲憊', text: `目前體力僅剩 ${gameState.energy}！請注意休息，可結束本年恢復體力。`}]);
-            }
-        }, [gameState.energy, isGameStarted]);
+            const previous = lastEnergyRef.current;
+            lastEnergyRef.current = {gameId:gameState.gameId,energy:gameState.energy};
+            if (!isGameStarted || previous.gameId!==gameState.gameId || gameState.energy<0) return;
+            const level=previous.energy>10&&gameState.energy<=10?10:previous.energy>20&&gameState.energy<=20?20:0;
+            if(level)setNotifications(items=>[...items,level===10
+                ?{title:'⚡ 龍體過勞',text:`目前體力僅剩 ${gameState.energy} 點。若年結時低於 10 點，健康會額外下降。`}
+                :{title:'⚡ 龍體疲憊',text:`目前體力僅剩 ${gameState.energy} 點。請留意剩餘體力。`}]);
+        }, [gameState.gameId,gameState.energy, isGameStarted]);
         // 物品可使體力暫時高於自然恢復額；年度交替仍按健康重設自然體力。
         const dangerousMinisters = gameState.ministers.filter(m => m.loyalty < 20);
         const dangerousConsorts = gameState.consorts.filter(c => c.affection < 20 && !c.inColdPalace);
@@ -610,6 +623,7 @@
                 beginCloudAction(replacing?`正在以新遊戲覆蓋雲端槽位 ${targetSlot}…`:`正在建立雲端槽位 ${targetSlot}…`);
                 setBlockingLoadMessage(replacing?'正在安全覆蓋原槽位，舊結局會保留到寫入成功…':'正在建立雲端存檔…');
                 try{
+                    if(isGameStarted)await preserveLocalBeforeSwitch();
                     const id=draft.payload.gameState.gameId;
                     const saved=replacing
                         ? await qingCloudGas('saveCloudGame',cloudToken,targetSlot,draft.name,draft.payload,replacing.revision,replacing.gameId,replacing.slotIdentity,id,true)
@@ -627,6 +641,8 @@
                 }finally{setBlockingLoadMessage('');endCloudAction();}
                 return;
             }
+            try{if(isGameStarted)await preserveLocalBeforeSwitch();}
+            catch(error){showMessage(error.message,'error');return;}
             const fresh=createFreshGame(eraName,playerName,avatarSelection);
             clearCloudSyncTimer();cloudPauseRef.current=true;
             cloudSyncBlockedRef.current=false;setCloudGuard(null);clearCloudBinding();
@@ -1089,6 +1105,7 @@
                 if(loaded.slot!==slotRecord.slot||loaded.slotIdentity!==slotRecord.slotIdentity||loaded.revision!==revision){
                     throw new Error('雲端槽位已變更，未切換目前進度。');
                 }
+                if(isGameStarted)await preserveLocalBeforeSwitch();
                 applyLoadedCloudSave(loaded,recoverLocal);
                 showMessage(recoverLocal?'已恢復到本機，原雲端存檔已保留。':`已讀取雲端槽位 ${slotRecord.slot}`,'success');
             }catch(error){
@@ -1101,6 +1118,9 @@
         const overwriteCloudSlotFromLocal = async (slotRecord,skipSummaryConfirm=false) => {
             const binding=cloudBindingRef.current;
             if(!cloudToken||!cloudUser||!isGameStarted||!binding||cloudActionRef.current)return;
+            if(slotRecord.dynastyId!==cloudDynastyId(gameState)){
+                showMessage('此槽位是另一個王朝，不能用目前進度覆蓋。請尋找對應槽位或使用空白槽。','error');return;
+            }
             if(String(binding.userId)!==String(cloudUser.id)||Number(binding.slot)!==Number(slotRecord.slot)){
                 showMessage('只能用原本綁定此槽位的帳號與本機進度進行覆蓋。','error');return;
             }
@@ -1144,7 +1164,7 @@
 
         const saveCurrentToCloudSlot = async slotRecord => {
             if(!cloudToken||!cloudUser||!slotRecord.empty||!isGameStarted||!gameState.gameId||cloudActionRef.current)return;
-            if(cloudBindingMatches(cloudBindingRef.current,gameState)){showMessage('目前王朝已有雲端槽位。','error');return;}
+            if(cloudSlots.some(item=>!item.empty&&item.status!=='review'&&item.dynastyId===cloudDynastyId(gameState))){showMessage('目前王朝已在另一個槽位，請先比較並連結該槽位。','error');return;}
             beginCloudAction(`正在存入雲端槽位 ${slotRecord.slot}…`);
             try{
                 const payload=makeSavePayload();
@@ -1252,7 +1272,13 @@
 
         const deleteCloudSlot = async slotRecord => {
             if(cloudActionRef.current||cloudWritingRef.current||slotRecord.status==='review')return;
-            if(!await requestGameConfirm(`確定刪除槽位 ${slotRecord.slot}「${slotRecord.name}」？此操作無法由遊戲畫面復原。`,{title:'刪除雲端存檔'}))return;
+            try{
+                const {normalized}=await readCloudSlotForReview(slotRecord);
+                downloadBackup(encodeSaveText({version:2,savedAt:Date.now(),gameState:normalized.gameState,
+                    logs:normalized.logs,betaPortraitAssignments:normalized.betaPortraitAssignments}),`大清帝國-雲端槽位${slotRecord.slot}-刪除前備份.txt`);
+            }catch(error){showMessage('無法先下載槽位備份，已停止刪除：'+(error.message||''),'error');return;}
+            if(!await requestGameConfirm(`已提供槽位 ${slotRecord.slot}「${slotRecord.name}」的下載檔。請先確認裝置已收到備份；刪除槽位後，檔案只能靠下載備份恢復。`,
+                {title:'確認刪除雲端存檔',cancelLabel:'取消',confirmLabel:'已確認備份，刪除槽位'}))return;
             if(cloudActionRef.current||cloudWritingRef.current)return;
             beginCloudAction(`正在刪除槽位 ${slotRecord.slot}…`);
             try{
@@ -1290,7 +1316,66 @@
                 showMessage('備份檔已下載，可在「代碼讀檔」選取匯入。', 'success');
             } catch (error) { console.error(error); showMessage('備份下載失敗：' + error.message, 'error'); }
         };
-        const processImport = (code) => {
+        const readCloudSlotForReview=async slot=>{
+            if(!cloudToken||!cloudUser||slot.empty||slot.status==='review')throw new Error('此槽位無法讀取。');
+            const loaded=await qingCloudGas('loadCloudSave',cloudToken,slot.slot,slot.revision,slot.slotIdentity,slot.status==='recoverable');
+            const normalized=normalizeLoadedGame(loaded.payload);
+            if(!normalized||loaded.dynastyId!==cloudDynastyId(normalized.gameState)||loaded.slotIdentity!==slot.slotIdentity)throw new Error('雲端內容與槽位不符，已停止操作。');
+            return {loaded,normalized};
+        };
+        const downloadCloudSlotBackup=async slot=>{
+            try{
+                const {normalized}=await readCloudSlotForReview(slot);
+                downloadBackup(encodeSaveText({version:2,savedAt:Date.now(),gameState:normalized.gameState,
+                    logs:normalized.logs,betaPortraitAssignments:normalized.betaPortraitAssignments}),`大清帝國-雲端槽位${slot.slot}-備份.txt`);
+                showMessage(`已提供槽位 ${slot.slot} 的下載檔，請在裝置下載清單核對。`,'success');
+            }catch(error){showMessage(error.message||'雲端備份下載失敗','error');}
+        };
+        const reconnectMatchingCloudSlot=async slot=>{
+            if(!isGameStarted||slot.dynastyId!==cloudDynastyId(gameState)||cloudActionRef.current||cloudWritingRef.current)return;
+            beginCloudAction(`正在核對槽位 ${slot.slot}…`);
+            try{
+                const {loaded}=await readCloudSlotForReview(slot);
+                const choice=await requestGameConfirm(`找到同一王朝的雲端槽位 ${slot.slot}。\n網頁：${gameState.eraName}${gameState.year}年・${gameState.playerName}\n雲端：${slot.eraName}${slot.year}年・${slot.emperorName}\n\n兩份都可能有獨立變更。請選擇保留完整網頁進度，或讀取完整雲端進度。`,
+                    {title:'核對王朝進度',cancelLabel:'先不切換',alternateLabel:'保留網頁並同步',confirmLabel:'讀取雲端進度'});
+                if(!choice)return;
+                if(choice===true){
+                    await preserveLocalBeforeSwitch();
+                    applyLoadedCloudSave(loaded,false);
+                    showMessage(`已讀取並連結槽位 ${slot.slot}`,'success');return;
+                }
+                const backup=encodeSaveText(loaded.payload);
+                downloadBackup(backup,`大清帝國-雲端槽位${slot.slot}-覆蓋前備份.txt`);
+                if(!await requestGameConfirm(`已提供槽位 ${slot.slot} 的下載檔。請先確認裝置已收到備份；繼續後將以目前網頁進度取代該槽位。`,
+                    {title:'確認雲端備份',cancelLabel:'取消',confirmLabel:'已確認備份，繼續'}))return;
+                const payload=makeSavePayload(),name=`${gameState.eraName||'本朝'}・${gameState.playerName||'皇帝'}`.slice(0,40);
+                const saved=await qingCloudGas('saveCloudGame',cloudToken,slot.slot,name,payload,slot.revision,slot.gameId,slot.slotIdentity,gameState.gameId,true);
+                const binding=cloudBindingFor(saved);
+                writeLocalGameSave(JSON.stringify({...payload,cloudBinding:binding}));
+                bindCloudRecord(saved,binding);
+                showMessage(`網頁進度已連結並同步至槽位 ${slot.slot}`,'success');
+            }catch(error){if(error.conflict)await refreshCloudSlots(cloudToken).catch(()=>{});showMessage(error.message||'連結槽位失敗','error');}
+            finally{endCloudAction();}
+        };
+        const compareCloudSlot=async slot=>{
+            try{
+                const {normalized}=await readCloudSlotForReview(slot);
+                const remote=normalized.gameState,local=gameState,same=isGameStarted&&cloudDynastyId(local)===cloudDynastyId(remote);
+                setSaveComparison({slot:slot.slot,same,
+                    local:isGameStarted?`${local.eraName||'本朝'}${local.year||1}年・${local.playerName||'皇帝'}・國庫 ${Math.round(Number(local.treasury)||0).toLocaleString()}兩`:'目前沒有網頁進度',
+                    cloud:`${remote.eraName||'本朝'}${remote.year||1}年・${remote.playerName||'皇帝'}・國庫 ${Math.round(Number(remote.treasury)||0).toLocaleString()}兩`,
+                    note:same?'同一王朝；若兩邊都曾遊玩，請自行選擇保留的完整進度。時間與槽位修訂號不足以判定遊戲先後。':'不同王朝；兩份可分別保留，請勿互相覆蓋。'});
+            }catch(error){showMessage(error.message||'比較進度失敗','error');}
+        };
+        const restoreRecoverySnapshot=async id=>{
+            try{
+                const record=(await listRecoverySaves()).find(item=>item.id===id);
+                if(!record?.payload)throw new Error('找不到復原資料。');
+                // 先讀入記憶體，再由匯入流程另存目前進度。
+                await processImport(record.payload);
+            }catch(error){showMessage(error.message||'復原失敗','error');}
+        };
+        const processImport = async (code) => {
             try {
                 if(expeditionUnknownLocalSave())return {ok:false,error:'本機存檔含較新版本的遠征資料，原檔已保留，不能由此版本覆寫。'};
                 const parsed = decodeSaveText(code);
@@ -1298,6 +1383,14 @@
                 if (!imported) return {ok: false, error: '找不到有效的 gameState。請使用本遊戲導出的完整存檔，不是排行榜或單一人物資料。'};
                 if (!Array.isArray(imported.gameState.ministers) || !Array.isArray(imported.gameState.provinces)) {
                     return {ok: false, error: '存檔缺少官員或省份資料，無法安全恢復。'};
+                }
+                if(cloudWritingRef.current||cloudActionRef.current)return {ok:false,error:'請等候雲端操作完成後再匯入。'};
+                if(isGameStarted){
+                    const incoming=cloudDynastyId(imported.gameState),current=cloudDynastyId(gameState);
+                    const label=incoming===current?'同一王朝的另一份進度':'另一個王朝';
+                    if(!await requestGameConfirm(`即將切換到${label}：${imported.gameState.eraName||'本朝'}${imported.gameState.year||1}年・${imported.gameState.playerName||'皇帝'}。目前網頁進度會先留存復原資料，雲端槽位不會改動。`,
+                        {title:'核對匯入存檔',cancelLabel:'保留目前進度',confirmLabel:'保留後切換'}))return {ok:false,error:'已取消匯入，目前進度未變更。'};
+                    await preserveLocalBeforeSwitch();
                 }
                 // 原本的存檔在成功驗證前絕不覆蓋；React 更新後才由即時存檔保存新資料。
                 cloudPauseRef.current=true;
@@ -1464,7 +1557,7 @@
                 (cloudSyncPhase!=='synced'||cloudDirtyRef.current||cloudWritingRef.current)){if(onDone)onDone();return;}
             if(dynastyRankInFlightRef.current){if(onDone)onDone();return;}
             const record={...dynastyLeaderboardOf(saved),snapshotAt:saveEnvelope.savedAt,
-                ...emperorLeaderboardAvatarPayload(saved)};
+                rankProof:saved.rankProof||null,...emperorLeaderboardAvatarPayload(saved)};
             const signature=JSON.stringify({...record,snapshotAt:null});
             if(signature===dynastyRankSubmittedRef.current){if(onDone)onDone();return;}
             dynastyRankSubmittedRef.current=signature;
@@ -1932,7 +2025,9 @@
         const restartBinding=cloudBindingMatches(cloudBinding,gameState)?cloudBinding:null;
         const restartCloudRecord=restartBinding&&cloudUser&&String(restartBinding.userId)===String(cloudUser.id)
             ?cloudSlots.find(slot=>!slot.empty&&slot.status!=='review'&&Number(slot.slot)===Number(restartBinding.slot)&&slot.slotIdentity===restartBinding.slotIdentity):null;
-        const confirmRestartGame = (reuseCloud=true) => {
+        const confirmRestartGame = async (reuseCloud=true) => {
+            try{if(isGameStarted)await preserveLocalBeforeSwitch();}
+            catch(error){showMessage(error.message,'error');return;}
             // 重新開始前先提交目前這一局的最新峰值；新局會在登基時建立另一個gameId。
             if (isGameStarted && gameState.gameId) submitScore(gameState, true);
             if(reuseCloud&&restartBinding){
@@ -2825,6 +2920,35 @@
           if(cost<=0||remaining>=10)return true;
           return await requestGameConfirm(`目前體力 ${gameState.energy}，${actionName}將消耗 ${cost} 點，完成後只剩 ${remaining} 點。\n\n體力低於10時結束本年會因操勞使健康額外下降，仍要繼續嗎？`,{title:'體力即將低於10',danger:false,confirmLabel:'仍要繼續'});
         };
+        const prepareRankedAttempt=async (state,actionKey,deployment,rollCount=8)=>{
+            if(rankedAttemptPendingRef.current)return null;
+            rankedAttemptPendingRef.current=true;
+            try{
+            const dynastyId=cloudDynastyId(state),previous=state.rankProof||{};
+            if(previous.eligible===false)return {rolls:Array.from({length:rollCount},()=>Math.random()),
+                proof:{...previous,eligible:false}};
+            let secret=previous.secret;
+            const storageKey=`qing_rank_secret_${dynastyId}`;
+            try{secret=secret||localStorage.getItem(storageKey);}catch(error){}
+            if(!secret){
+                const bytes=new Uint8Array(32);
+                if(!globalThis.crypto?.getRandomValues)throw new Error('此裝置無法建立挑戰識別，請更新瀏覽器。');
+                globalThis.crypto.getRandomValues(bytes);
+                secret=Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
+                try{localStorage.setItem(storageKey,secret);}catch(error){}
+            }
+            try{
+                const result=await qingCloudGas('beginRankedAttempt',dynastyId,secret,Number(previous.sequence)||0,
+                    actionKey,JSON.stringify(deployment),rollCount);
+                return {rolls:result.rolls,proof:{secret,sequence:result.sequence,eligible:true}};
+            }catch(error){
+                const confirmed=await requestGameConfirm(`${error.message||'挑戰紀錄無法連線'}\n\n仍可繼續遊玩，但此王朝從這次操作起的新成績不會提交公開排行榜。若要維持排行資格，請取消並稍後重試。`,
+                    {title:'排行榜挑戰無法核實',cancelLabel:'取消挑戰',confirmLabel:'繼續遊玩，不提交新成績'});
+                return confirmed?{rolls:Array.from({length:rollCount},()=>Math.random()),proof:{secret,sequence:Number(previous.sequence)||0,eligible:false}}:null;
+            }
+            }finally{rankedAttemptPendingRef.current=false;}
+        };
+        const applyAttemptProof=(state,attempt)=>attempt?{...state,rankProof:attempt.proof}:state;
 
         const handleAction = async (baseEnergyCost, moneyCost, actionName, effectFn) => {
           const energyCost = val(baseEnergyCost);
@@ -3165,9 +3289,11 @@
             setGameState(previous=>ensureCurrentCourtAnnual(previous));
             setCurrentView('COURT');
         };
-        const handleCourtCategory = category => {
+        const handleCourtCategory = async category => {
             const prepared=ensureCurrentCourtAnnual(gameState),cost=val(specialConsortReducedCost(gameState,10,
                 [['diao_chan',30],['zhangsun',20]]));
+            if(Number(gameState.energy)<cost){showMessage(`體力不足，需要${cost}點體力`,'error');return;}
+            if(!await confirmLowEnergySpend(cost,'呈上政務奏摺'))return;
             const opened=courtOpenNext(prepared,category,cost);
             if(opened.error){showMessage(opened.error,'error');return;}
             setCourtResolution(null);
@@ -3228,15 +3354,21 @@
             setGameState(previous=>abandonPendingCourtEvent(previous));
             addLog(`【上朝】${event?.title||'奏摺'}未予施行，本年結案。`);
         };
-        const handleDisasterGovernance = (disasterId,mode) => {
-            const result=resolveDisasterAttempt(gameState,disasterId,mode,val(10));
+        const handleDisasterGovernance = async (disasterId,mode) => {
+            const cost=val(specialConsortReducedCost(gameState,10,[['diao_chan',30],['zhangsun',20]]));
+            if(mode!=='pause'&&Number(gameState.energy)>=cost&&!await confirmLowEnergySpend(cost,'天災治理'))return;
+            const result=resolveDisasterAttempt(gameState,disasterId,mode,cost);
             if(result.error){showMessage(result.error,'error');return;}
             if(mode!=='pause')setGameState(result.state);
             addLog(`【緊急政務】${result.detail}`);
             showMessage(result.detail,result.completed?'success':'info');
         };
-        const handleBorderGovernance = (crisisId,mode) => {
-            const result=resolveBorderCrisisAttempt(gameState,crisisId,mode,val(10));
+        const handleBorderGovernance = async (crisisId,mode) => {
+            const cost=val(specialConsortReducedCost(gameState,10,[['diao_chan',30],['zhangsun',20]]));
+            if(mode==='check'||mode==='direct'){
+                if(Number(gameState.energy)>=cost&&!await confirmLowEnergySpend(cost,'邊境危機治理'))return;
+            }
+            const result=resolveBorderCrisisAttempt(gameState,crisisId,mode,cost);
             if(result.error){showMessage(result.error,'error');return;}
             if(mode!=='pause')setGameState(result.state);
             addLog(`【邊境危機】${result.detail}`);

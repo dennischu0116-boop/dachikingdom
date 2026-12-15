@@ -484,6 +484,8 @@ function migrateDynastyLeaderboard_() {
 function submitDynastyLeaderboardScore(input) {
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    if(!qingAttemptCheckRank_(input?.dynastyId,input?.rankProof))
+      throw new Error('此存檔與王朝挑戰紀錄不符；歷史分支仍可遊玩，但不能提交新的公開排行成績。');
     const incoming=dynastyRankNormalize_(input),sheet=dynastyRankSheet_();
     dynastyRankEnsureMigrated_(sheet);
     dynastyRankBackfillCampaignRules_(sheet);

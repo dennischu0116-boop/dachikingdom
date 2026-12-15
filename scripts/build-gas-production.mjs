@@ -52,7 +52,7 @@ html=html
   .replace('<script src="https://cdn.tailwindcss.com"></script>',`<style id="qing-production-tailwind">${css}</style>`)
   .replace(babelScript[0],`<script data-qing-production-app>${compiled}</script>`);
 
-for(const filename of ['程式碼.js','CodeSave.js','CodeDynastyLeaderboard.js','appsscript.json']){
+for(const filename of ['程式碼.js','CodeSave.js','CodeDynastyLeaderboard.js','CodeBattleLedger.js','appsscript.json']){
   fs.copyFileSync(path.join(root,filename),path.join(outputDir,filename));
 }
 fs.writeFileSync(path.join(outputDir,'Index.html'),html);
