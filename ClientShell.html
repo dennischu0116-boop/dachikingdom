@@ -1,4 +1,4 @@
-      const qingCloudGas = (method, ...args) => new Promise((resolve, reject) => {
+      const qingCloudGasOnce = (method, ...args) => new Promise((resolve, reject) => {
           if (typeof google === 'undefined' || !google.script?.run) {
               reject(new Error('雲端功能只能在正式的 Google Apps Script 網頁中使用。'));
               return;
@@ -8,6 +8,7 @@
                   if(result && result.ok === false) {
                       const error=new Error(result.error || '雲端操作失敗');
                       error.conflict=!!result.conflict;
+                      error.busy=!!result.busy;
                       reject(error);
                   } else resolve(result);
               })
@@ -33,6 +34,17 @@
               reject(error);
           }
       });
+      const qingCloudGas = async (method, ...args) => {
+          const retryable=['listCloudSaves','loadCloudSave','saveCloudGame','renameCloudSave','deleteCloudSave'].includes(method);
+          const attempts=retryable?4:1;
+          for(let index=0;index<attempts;index++){
+              try{return await qingCloudGasOnce(method,...args);}
+              catch(error){
+                  if(!error.busy||index===attempts-1)throw error;
+                  await new Promise(resolve=>setTimeout(resolve,800*2**index));
+              }
+          }
+      };
 
       const emperorAvatarDataBytes=value=>{
           const encoded=String(value||'').split(',')[1]||'';

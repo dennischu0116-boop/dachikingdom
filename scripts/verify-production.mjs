@@ -98,8 +98,8 @@ assert(read('AppModals.html').includes('原連結槽位・待核對')&&read('App
   read('AppModals.html').includes("cloudGuard.type==='sync'&&cloudToken?")&&read('AppModals.html').includes("cloudGuard.type==='conflict'&&overwriteTarget?"),
   'cloud slot status must distinguish verified and original bindings and explain available actions');
 assert(read('AppState.html').includes('if(feedbackTimerRef.current)clearTimeout(feedbackTimerRef.current)')&&
-  read('AppState.html').includes("if(type==='success')feedbackTimerRef.current=setTimeout")&&
-  read('AppModals.html').includes('onClick={dismissFeedback}'), 'error feedback must persist and stale timers must be cleared');
+  read('AppState.html').includes("type==='success'?3000:type==='error'?8000:5000")&&
+  read('AppModals.html').includes('onClick={dismissFeedback}'), 'feedback must auto-close by type and clear stale timers');
 assert(read('AppWarAndMain.html').includes('const attackBlockReason=')&&read('AppWarAndMain.html').includes('銀兩還差')&&
   read('AppWarAndMain.html').includes('體力還差')&&read('AppWarAndMain.html').includes('disabled={!!attackBlockReason}')&&
   read('AppState.html').includes('const yearEndPendingItems=')&&read('AppModals.html').includes('年結前待辦'),
@@ -808,7 +808,7 @@ assert(!campaign.hasConqueredAllEnemies({...classicUnified,lostProvinces:[{id:'h
 const cloudRows=[];
 const cloudFiles=new Map();
 const cloudSummaryCache=new Map();
-let failIndexWrite=false,failFlush=false,cloudUuid=0;
+let failIndexWrite=false,failFlush=false,cloudLockBusy=false,cloudUuid=0;
 const cloudSheet={
   getLastRow:()=>cloudRows.length+1,
   getRange:(start,column,count,width)=>({
@@ -843,7 +843,7 @@ const cloudDriveFolder={
 };
 const cloudApiContext={
   console:{error(){},warn(){}},
-  LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
+  LockService:{getScriptLock:()=>({waitLock(){},tryLock:()=>!cloudLockBusy,releaseLock(){}})},
   SpreadsheetApp:{flush:()=>{if(failFlush)throw new Error('flush reply lost');}},
   CacheService:{getScriptCache:()=>({get:key=>cloudSummaryCache.get(key),put:(key,value)=>cloudSummaryCache.set(key,value)})},
   DriveApp:{
@@ -880,6 +880,42 @@ cloudRows.push(['player',1,'舊檔',legacyFile.getId(),1,1,'',2,'run_old']);
 const legacySlot=listCloudSaves('player').slots[0];
 assert(legacySlot.year===8&&legacySlot.dynastyId==='dynasty_old','legacy summary must come from the validated Drive payload');
 assert(loadCloudSave('player',1,1,legacySlot.slotIdentity).payload.gameState.gameId==='run_old','legacy raw save must remain readable');
+cloudLockBusy=true;
+assert(listCloudSaves('player').slots[0].year===8&&loadCloudSave('player',1,1,legacySlot.slotIdentity).ok,
+  'cloud list and load should remain available while another write holds the script lock');
+const lockBusyResult=saveCloudGame('player',1,'舊檔',cloudPayload('run_old','dynasty_old',9),1,'run_old',legacySlot.slotIdentity);
+assert(lockBusyResult.busy&&!lockBusyResult.conflict&&cloudRows[0][4]===1,
+  'a busy write must report a retryable error without changing the slot revision');
+cloudLockBusy=false;
+const originalCloudRead=cloudApiContext.qcsReadFile_;
+cloudApiContext.qcsReadFile_=(row,includePayload)=>{
+  const result=originalCloudRead(row,includePayload);
+  if(includePayload&&row.slot===1)cloudRows[0][4]+=1;
+  return result;
+};
+assert(loadCloudSave('player',1,1,legacySlot.slotIdentity).conflict,
+  'a slot changed during lock-free reading must not return a stale payload');
+cloudApiContext.qcsReadFile_=originalCloudRead;
+cloudRows[0][4]-=1;
+const cloudRunnerSource=read('ClientShell.html').split('      const emperorAvatarDataBytes=')[0];
+let clientCloudCalls=0;
+const clientCloudWaits=[];
+const scriptRunner={
+  withSuccessHandler(handler){this.success=handler;return this;},
+  withFailureHandler(handler){this.failure=handler;return this;},
+  saveCloudGame(){clientCloudCalls++;this.success(clientCloudCalls<3?
+    {ok:false,busy:true,error:'雲端忙碌'}:{ok:true,revision:2});}
+};
+const clientGasContext={google:{script:{run:scriptRunner}},setTimeout:(callback,ms)=>{clientCloudWaits.push(ms);callback();}};
+vm.createContext(clientGasContext);
+vm.runInContext(cloudRunnerSource+'\nglobalThis.callCloud=qingCloudGas;',clientGasContext);
+const recoveredSync=await clientGasContext.callCloud('saveCloudGame');
+assert(recoveredSync.ok&&clientCloudCalls===3&&clientCloudWaits.join(',')==='800,1600',
+  'cloud writes must retry only structured lock-busy responses with bounded delay');
+scriptRunner.saveCloudGame=function(){clientCloudCalls++;this.success({ok:false,conflict:true,error:'版本衝突'});};
+let conflictStopped=false;
+try{await clientGasContext.callCloud('saveCloudGame');}catch(error){conflictStopped=error.conflict===true;}
+assert(conflictStopped&&clientCloudCalls===4,'real slot conflicts must not be retried as lock contention');
 const successor=cloudPayload('run_heir','dynasty_old',1);
 failIndexWrite=true;
 assert(!saveCloudGame('player',1,'舊檔',successor,1,'run_old',legacySlot.slotIdentity).ok&&!legacyFile.isTrashed()&&

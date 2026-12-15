@@ -636,7 +636,7 @@
             if (!feedbackMessage) return null;
             return (
                 <div role={feedbackMessage.type==='error'?'alert':'status'} className={`fixed left-3 right-3 top-3 z-[310] mx-auto flex max-w-xl items-start gap-3 rounded-lg px-4 py-3 shadow-lg text-white font-bold ${feedbackMessage.type === 'error' ? 'bg-red-800' : 'bg-green-800'}`}>
-                    <span className="min-w-0 flex-1">{feedbackMessage.text}{feedbackMessage.type==='error'&&<small className="mt-1 block font-normal">請依提示修正後重試。</small>}</span>
+                    <span className="min-w-0 flex-1">{feedbackMessage.text}{feedbackMessage.type==='error'&&<small className="mt-1 block font-normal">此提示會在 8 秒後關閉，也可手動關閉。</small>}</span>
                     <button type="button" onClick={dismissFeedback} aria-label="關閉提示" className="shrink-0 rounded border border-white/60 px-2 py-1 text-sm">關閉</button>
                 </div>
             );

@@ -423,6 +423,7 @@
         const cloudContextRef = useRef({token:'',slot:null,revision:0,name:''});
         const cloudClockOffsetRef=useRef(Number.isFinite(Number(initialCloudBinding?.clockOffsetMs))?Number(initialCloudBinding.clockOffsetMs):null);
         const cloudDirtyRef = useRef(false);
+        const cloudBusyPausedRef = useRef(false);
         const cloudTimerRef = useRef(null);
         const cloudWritingRef = useRef(false);
         const cloudPauseRef = useRef(false);
@@ -438,7 +439,7 @@
         const cloudLoginPollBusyRef=useRef(false);
         const cloudLoginPopupRef=useRef(null);
         const saveCloudBinding=binding=>{cloudBindingRef.current=binding;setCloudBinding(binding);};
-        const clearCloudBinding=()=>{saveCloudBinding(null);setCloudSyncPhase('unlinked');};
+        const clearCloudBinding=()=>{cloudBusyPausedRef.current=false;saveCloudBinding(null);setCloudSyncPhase('unlinked');};
         const pauseForCloudError=error=>{
             const message=error?.message||'雲端操作失敗';
             const binding=cloudBindingRef.current;
@@ -535,7 +536,7 @@
             cloudDirtyRef.current=true;
             setCloudSyncPhase('unsynced');
             if(!cloudBindingRef.current.dirty)saveCloudBinding({...cloudBindingRef.current,dirty:true});
-            if(!context.token||!context.slot||cloudSyncBlockedRef.current)return;
+            if(!context.token||!context.slot||cloudSyncBlockedRef.current||cloudBusyPausedRef.current)return;
             if(cloudTimerRef.current)clearTimeout(cloudTimerRef.current);
             cloudTimerRef.current=setTimeout(()=>{cloudTimerRef.current=null;cloudSyncRef.current?.(false);},4000);
             return clearCloudSyncTimer;
@@ -658,7 +659,8 @@
             if(feedbackTimerRef.current)clearTimeout(feedbackTimerRef.current);
             feedbackTimerRef.current=null;
             setFeedbackMessage({text:msg,type});
-            if(type==='success')feedbackTimerRef.current=setTimeout(()=>{setFeedbackMessage(null);feedbackTimerRef.current=null;},3000);
+            feedbackTimerRef.current=setTimeout(()=>{setFeedbackMessage(null);feedbackTimerRef.current=null;},
+                type==='success'?3000:type==='error'?8000:5000);
         };
         const handleEmperorAvatarChange=(avatar,newAssets={})=>{
             const next=normalizeEmperorAvatarState({...gameState,emperorAvatar:avatar,
@@ -959,7 +961,7 @@
         const endCloudAction=()=>{
             cloudActionRef.current=false;
             setCloudOperation('');setCloudBusy(false);
-            if(cloudDirtyRef.current&&!cloudSyncBlockedRef.current&&!cloudTimerRef.current){
+            if(cloudDirtyRef.current&&!cloudSyncBlockedRef.current&&!cloudBusyPausedRef.current&&!cloudTimerRef.current){
                 cloudTimerRef.current=setTimeout(()=>{cloudTimerRef.current=null;cloudSyncRef.current?.(false);},4000);
             }
         };
@@ -975,6 +977,7 @@
                 ...(Number.isFinite(cloudClockOffsetRef.current)?{clockOffsetMs:cloudClockOffsetRef.current}: {})};
         };
         const bindCloudRecord=(record,binding)=>{
+            cloudBusyPausedRef.current=false;
             saveCloudBinding(binding);
             cloudContextRef.current={token:cloudToken,slot:record.slot,revision:record.revision,name:record.name};
             setCloudSlot(record.slot);setCloudRevision(record.revision);setCloudName(record.name);setCloudSavedAt(record.updatedAt||'');
@@ -1188,7 +1191,7 @@
             const binding=cloudBindingRef.current;
             if(!context.token||!context.slot||!latest.isGameStarted||!cloudBindingMatches(binding,latest.gameState)||
                 String(binding.userId)!==String(cloudUser?.id)||binding.slot!==context.slot||
-                cloudGuard?.type==='conflict'||(!force&&(cloudActionRef.current||cloudPauseRef.current||cloudSyncBlockedRef.current)))return false;
+                cloudGuard?.type==='conflict'||(!force&&(cloudActionRef.current||cloudPauseRef.current||cloudSyncBlockedRef.current||cloudBusyPausedRef.current)))return false;
             if(!force&&!cloudDirtyRef.current)return true;
             if(cloudWritingRef.current){cloudDirtyRef.current=true;return false;}
             const generation=cloudGenerationRef.current;
@@ -1205,6 +1208,7 @@
                 const stillDirty=generation!==cloudGenerationRef.current;
                 cloudDirtyRef.current=stillDirty;
                 saveCloudBinding({...cloudBindingFor(saved),dirty:stillDirty});
+                cloudBusyPausedRef.current=false;
                 cloudSyncBlockedRef.current=false;
                 if(!stillDirty)setCloudGuard(null);
                 setCloudSyncPhase(stillDirty?'unsynced':'synced');
@@ -1215,6 +1219,14 @@
                 const message=error.message||'雲端同步失敗';
                 const previousBinding=cloudBindingRef.current;
                 if(previousBinding)saveCloudBinding({...previousBinding,dirty:true});
+                if(error.busy){
+                    cloudBusyPausedRef.current=true;
+                    cloudSyncBlockedRef.current=false;
+                    setCloudGuard(null);setCloudSyncPhase('unsynced');
+                    setCloudStatus('雲端繁忙・本機進度待同步');
+                    showMessage('雲端繁忙，已保留本機進度。請稍後按「立即同步」重試。','error');
+                    return false;
+                }
                 const authError=/登入.*(?:逾期|無效|登出)|重新登入/.test(message);
                 const conflict=!!error.conflict||message.includes('CONFLICT');
                 setCloudSyncPhase(authError?'awaiting_login':conflict?'review':'unsynced');
@@ -1225,13 +1237,14 @@
                 showMessage(message,'error');
             }finally{
                 cloudWritingRef.current=false;
-                if(cloudDirtyRef.current&&!cloudSyncBlockedRef.current&&!cloudTimerRef.current)cloudTimerRef.current=setTimeout(()=>{cloudTimerRef.current=null;cloudSyncRef.current?.(false);},4000);
+                if(cloudDirtyRef.current&&!cloudSyncBlockedRef.current&&!cloudBusyPausedRef.current&&!cloudTimerRef.current)cloudTimerRef.current=setTimeout(()=>{cloudTimerRef.current=null;cloudSyncRef.current?.(false);},4000);
             }
             return succeeded;
         };
         cloudSyncRef.current=cloudSync;
         const syncCloudNow = async () => {
             if(cloudActionRef.current||cloudWritingRef.current||manualCloudSyncing)return;
+            cloudBusyPausedRef.current=false;
             setManualCloudSyncing(true);
             beginCloudAction(`正在同步雲端槽位 ${cloudSlot}…`);
             setBlockingLoadMessage(`正在同步雲端槽位 ${cloudSlot}…`);
@@ -1247,6 +1260,7 @@
         const retryCloudGuard = async () => {
             if(!cloudToken){setShowCloudPanel(true);return;}
             if(cloudActionRef.current||cloudWritingRef.current)return;
+            cloudBusyPausedRef.current=false;
             setCloudBusy(true);setBlockingLoadMessage('正在重新同步本機進度…');
             const ok=await cloudSync(true);
             setCloudBusy(false);setBlockingLoadMessage('');
