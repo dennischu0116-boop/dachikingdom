@@ -273,7 +273,7 @@
                             <label className="flex-1 min-w-[180px] text-xs text-stone-600">搜尋王朝或皇帝<input value={dynastyRankSearch} onChange={event=>setDynastyRankSearch(event.target.value)} placeholder="輸入名稱，搜尋全榜" className="block mt-1 w-full rounded border border-stone-300 bg-white p-2 text-sm text-stone-900"/></label>
                             <button onClick={()=>fetchDynastyLeaderboard(dynastyRankMode,dynastyRankMetric,dynastyRankSearch)} className="rounded bg-stone-700 text-white px-3 py-2 text-sm">重新整理</button>
                         </div>
-                        <p className="mt-2 text-xs text-stone-500">{dynastyRankSearch?'顯示全榜搜尋結果與原始名次':'顯示前 20 名'}・更新時間 {dynastyRankHasView&&dynastyRankUpdatedAt?new Date(dynastyRankUpdatedAt).toLocaleString('zh-TW'):'尚未讀取'}{dynastyRankLoading&&dynastyRankHasView?'・正在更新…':''}{dynastyRankError&&dynastyRankHasView?`・更新失敗，顯示上次資料：${dynastyRankError}`:''}</p>
+                        <p className="mt-2 text-xs text-stone-500">只顯示可確認的25關王朝紀錄；經典10關歷史成績仍保留。{dynastyRankSearch?'顯示全榜搜尋結果與原始名次':'顯示前 20 名'}・更新時間 {dynastyRankHasView&&dynastyRankUpdatedAt?new Date(dynastyRankUpdatedAt).toLocaleString('zh-TW'):'尚未讀取'}{dynastyRankLoading&&dynastyRankHasView?'・正在更新…':''}{dynastyRankError&&dynastyRankHasView?`・更新失敗，顯示上次資料：${dynastyRankError}`:''}</p>
                     </header>
                     <div className="min-h-0 flex-1 overflow-y-auto p-2 sm:p-4">
                         {!dynastyRankHasView?<div className={`py-10 text-center ${dynastyRankError?'text-red-700':'text-stone-500'}`}>{dynastyRankError||'讀取中…'}</div>:dynastyRankRows.length===0?<div className="py-10 text-center text-stone-500">{dynastyRankSearch?'找不到符合的王朝':'此榜尚無成績'}</div>:<div className="space-y-1">
@@ -286,7 +286,7 @@
                             </div>)}
                         </div>}
                     </div>
-                    <footer className="shrink-0 border-t border-yellow-300 bg-[#fffdf5] p-3 text-sm flex flex-wrap justify-between gap-2"><span>本局王朝：{!dynastyRankHasView?'讀取中':dynastyRankMine?`第 ${dynastyRankMine.rank} 名`:'尚無此項成績'}</span><strong>{dynastyRankHasView&&dynastyRankMine?valueOf(dynastyRankMine.record,dynastyRankMetric):'—'}</strong></footer>
+                    <footer className="shrink-0 border-t border-yellow-300 bg-[#fffdf5] p-3 text-sm flex flex-wrap justify-between gap-2"><span>本局王朝：{!usesCampaignRules(gameState)?'經典10關歷史紀錄不列入遊戲榜':!dynastyRankHasView?'讀取中':dynastyRankMine?`第 ${dynastyRankMine.rank} 名`:'尚無此項成績'}</span><strong>{dynastyRankHasView&&dynastyRankMine?valueOf(dynastyRankMine.record,dynastyRankMetric):'—'}</strong></footer>
                 </section>
             </div>;
         };

@@ -568,7 +568,8 @@
             const base = JSON.parse(JSON.stringify(INITIAL_STATE));
             const challengeConfig=normalizeChallengeConfig(avatarSelection.challengeConfig);
             const gameMode=avatarSelection.gameMode==='challenge'&&calculateChallengePoints(challengeConfig)>0?'challenge':'standard';
-            const campaignVersion=Number(avatarSelection.campaignVersion)===0?0:CAMPAIGN_RULES_VERSION;
+            // Only new dynasties use the current rules; loaded classic saves keep their locked version.
+            const campaignVersion=CAMPAIGN_RULES_VERSION;
             const challengeSeed={gameMode,challengeConfig};
             const state = normalizeChallengeState(normalizeCampaignState(normalizeEmperorAvatarState(normalizeRoyalState({
                 ...base, gameId, currentEmperorId: `emperor_${gameId}`,

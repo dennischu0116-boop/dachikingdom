@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.7.3', 'package.json must be v1.7.3');
+assert(packageJson.version === '1.7.4', 'package.json must be v1.7.4');
 assert(manifest.version === 'v1.7.3' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.7.3');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.3"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.4"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -48,7 +48,10 @@ assert(startStyles.includes('.start-screen-fieldset { min-height:0; flex:1 1 aut
 assert(startStyles.includes('scroll-padding-bottom:24px')&&startStyles.includes('background:#7f1d1d')&&
   startStyles.includes('@media(min-width:1024px) and (max-height:900px)')&&startStyles.includes('max-width:140px'),
   'start screen avatar upload must remain visible above the fixed action area');
-assert(shellSource.includes('新版25關戰役制')&&shellSource.includes('經典10區單戰制')&&shellSource.includes('campaignVersion})'), 'new-game war rules selector is missing');
+assert(shellSource.includes('25關戰役制')&&!shellSource.includes('onClick={()=>setCampaignVersion(0)}')&&
+  shellSource.includes('campaignVersion:CAMPAIGN_RULES_VERSION')&&
+  read('AppState.html').includes('const campaignVersion=CAMPAIGN_RULES_VERSION;'),
+  'new games must use 25 stages while loaded classic saves keep their rules');
 assert(read('AppWarAndMain.html').includes("currentView === 'WAR' && CampaignWarView()")&&read('AppWarAndMain.html').includes('const campaignMode=usesCampaignRules(gameState);'), 'regional war screen does not honor the locked rules version');
 assert(read('AppState.html').includes("const syncCloudNow = async () =>")&&
   read('AppState.html').includes("showMessage(`雲端槽位 ${cloudSlot} 同步完成`,'success')")&&
@@ -705,7 +708,7 @@ const postCampaignLaunch=campaign.normalizeCampaignState({
 });
 assert(campaign.usesCampaignRules(postCampaignLaunch),'a dynasty created after v1.5.1 must retain campaign rules');
 assert(read('ClientRules.html').includes('campaignVersion:campaignRulesVersionOf(saved)')&&
-  read('ClientShell.html').includes('cloudDraft?campaignRulesVersionOf(cloudDraft.payload?.gameState)'),
+  read('AppState.html').includes('const draft=!replacing&&cloudDraftRef.current||(()=>{'),
   'local saves or pending cloud drafts do not use the legacy dynasty migration');
 assert(contentSource.includes('【舊王朝相容】')&&contentSource.includes('依永久王朝建立時間判定'),
   'war manual does not explain legacy dynasty classification');
@@ -1604,4 +1607,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.7.3 expedition, city scenes, historical rankings, cloud save integrity, character and audio assets.');
+console.log('Production verification passed: v1.7.4 expedition, city scenes, historical rankings, cloud save integrity, character and audio assets.');
