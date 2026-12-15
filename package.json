@@ -20,6 +20,7 @@
     "emulators:start": "firebase emulators:start --project demo-dachikingdom-spa --only auth,firestore",
     "test:firebase:rules": "node scripts/test-firebase-emulator.mjs",
     "test:spa:browser": "node scripts/test-spa-browser.mjs",
+    "test:firebase:spark": "node scripts/test-firebase-spark.mjs",
     "test:emulator:inside": "npm run test:firebase:rules && npm run test:spa:browser",
     "verify:emulator": "firebase emulators:exec --project demo-dachikingdom-spa --only auth,firestore \"npm run test:emulator:inside\""
   },

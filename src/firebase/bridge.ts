@@ -64,10 +64,10 @@ const app = configured ? initializeApp(firebaseConfig) : null;
 const auth = app ? getAuth(app) : null;
 const db = app ? getFirestore(app) : null;
 if (auth && db && useEmulators) {
-  connectAuthEmulator(auth, import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_URL || 'http://127.0.0.1:9099',
+  connectAuthEmulator(auth, import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_URL || 'http://127.0.0.1:19099',
     { disableWarnings: true });
   connectFirestoreEmulator(db, import.meta.env.VITE_FIRESTORE_EMULATOR_HOST || '127.0.0.1',
-    Number(import.meta.env.VITE_FIRESTORE_EMULATOR_PORT || 8080));
+    Number(import.meta.env.VITE_FIRESTORE_EMULATOR_PORT || 18080));
 }
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });

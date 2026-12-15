@@ -16,6 +16,7 @@ const bridge = read('src/firebase/bridge.ts');
 const envDefault = read('.env.example');
 const envTest = read('.env.test.example');
 const firebaseJson = JSON.parse(read('firebase.json'));
+const browserTest = read('scripts/test-spa-browser.mjs');
 
 assert(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(packageJson.version),
   'package.json version must be valid semver');
@@ -49,8 +50,12 @@ assert(bridge.includes('connectAuthEmulator') && bridge.includes('connectFiresto
 assert(envDefault.includes('VITE_FIREBASE_ENVIRONMENT=disabled'), 'default environment must be offline');
 assert(envTest.includes('VITE_FIREBASE_EXPECTED_TEST_PROJECT_ID=demo-dachikingdom-spa'),
   'isolated test project confirmation example is missing');
-assert(firebaseJson.emulators?.auth?.port === 9099 && firebaseJson.emulators?.firestore?.port === 8080,
+assert(firebaseJson.emulators?.auth?.port === 19099 && firebaseJson.emulators?.firestore?.port === 18080,
   'Firebase Auth or Firestore emulator is not isolated');
+assert(browserTest.includes("VITE_FIREBASE_PROJECT_ID: projectId") &&
+  browserTest.includes("VITE_FIREBASE_USE_EMULATORS: 'true'") &&
+  browserTest.includes('env: emulatorViteEnv'),
+  'Emulator browser test must override .env.test.local and stay on the demo project');
 assert(!firebaseJson.hosting, 'phase 02 must not configure a Firebase Hosting deployment target');
 
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(clientShell), 'local save key changed');

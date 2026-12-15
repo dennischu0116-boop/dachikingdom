@@ -18,7 +18,7 @@ const projectId = 'demo-dachikingdom-spa';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rules = fs.readFileSync(path.join(root, 'firestore.rules'), 'utf8');
 const host = process.env.FIRESTORE_EMULATOR_HOST?.split(':')[0] || '127.0.0.1';
-const port = Number(process.env.FIRESTORE_EMULATOR_HOST?.split(':')[1] || 8080);
+const port = Number(process.env.FIRESTORE_EMULATOR_HOST?.split(':')[1] || 18080);
 const testEnvironment = await initializeTestEnvironment({
   projectId,
   firestore: { host, port, rules }

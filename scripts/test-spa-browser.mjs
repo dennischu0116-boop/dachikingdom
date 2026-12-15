@@ -8,6 +8,28 @@ import { doc, setDoc } from 'firebase/firestore';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const projectId = 'demo-dachikingdom-spa';
+const firestoreEmulator = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:18080';
+const authEmulator = process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:19099';
+const [firestoreHost, firestorePortText] = firestoreEmulator.split(':');
+const [authHost, authPortText] = authEmulator.split(':');
+const firestorePort = Number(firestorePortText);
+const authPort = Number(authPortText);
+const emulatorViteEnv = {
+  ...process.env,
+  VITE_FIREBASE_ENVIRONMENT: 'test',
+  VITE_FIREBASE_EXPECTED_TEST_PROJECT_ID: projectId,
+  VITE_FIREBASE_PRODUCTION_PROJECT_ID: '',
+  VITE_FIREBASE_USE_EMULATORS: 'true',
+  VITE_FIREBASE_AUTH_EMULATOR_URL: `http://${authHost}:${authPort}`,
+  VITE_FIRESTORE_EMULATOR_HOST: firestoreHost,
+  VITE_FIRESTORE_EMULATOR_PORT: String(firestorePort),
+  VITE_FIREBASE_API_KEY: 'demo-api-key',
+  VITE_FIREBASE_AUTH_DOMAIN: `${projectId}.firebaseapp.com`,
+  VITE_FIREBASE_PROJECT_ID: projectId,
+  VITE_FIREBASE_STORAGE_BUCKET: `${projectId}.firebasestorage.app`,
+  VITE_FIREBASE_MESSAGING_SENDER_ID: '000000000000',
+  VITE_FIREBASE_APP_ID: '1:000000000000:web:0000000000000000000000'
+};
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 const runNodeScript = relative => {
   const result = spawnSync(process.execPath, [path.join(root, relative)], { cwd: root, stdio: 'inherit' });
@@ -22,7 +44,9 @@ if (!process.env.SPA_TEST_BASE_URL) {
   runNodeScript('scripts/generate-game.mjs');
   runNodeScript('scripts/prepare-spa-assets.mjs');
   viteProcess = spawn(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), '--mode', 'test',
-    '--host', '127.0.0.1', '--port', String(testPort), '--strictPort'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+    '--host', '127.0.0.1', '--port', String(testPort), '--strictPort'], {
+    cwd: root, env: emulatorViteEnv, stdio: ['ignore', 'pipe', 'pipe']
+  });
   viteProcess.stdout.on('data', chunk => process.stdout.write(`[vite] ${chunk}`));
   viteProcess.stderr.on('data', chunk => process.stderr.write(`[vite] ${chunk}`));
   viteProcess.on('exit', code => { viteExitCode = code ?? 0; });
@@ -43,8 +67,8 @@ async function waitForServer() {
 
 async function resetEmulatorData() {
   const responses = await Promise.all([
-    fetch(`http://127.0.0.1:8080/emulator/v1/projects/${projectId}/databases/(default)/documents`, { method: 'DELETE' }),
-    fetch(`http://127.0.0.1:9099/emulator/v1/projects/${projectId}/accounts`, { method: 'DELETE' })
+    fetch(`http://${firestoreHost}:${firestorePort}/emulator/v1/projects/${projectId}/databases/(default)/documents`, { method: 'DELETE' }),
+    fetch(`http://${authHost}:${authPort}/emulator/v1/projects/${projectId}/accounts`, { method: 'DELETE' })
   ]);
   assert(responses.every(response => response.ok), 'Unable to reset Firebase Emulator test data');
 }
@@ -53,7 +77,7 @@ async function grantAdmin(uid) {
   const rules = fs.readFileSync(path.join(root, 'firestore.rules'), 'utf8');
   const environment = await initializeTestEnvironment({
     projectId,
-    firestore: { host: '127.0.0.1', port: 8080, rules }
+    firestore: { host: firestoreHost, port: firestorePort, rules }
   });
   try {
     await environment.withSecurityRulesDisabled(async context => {

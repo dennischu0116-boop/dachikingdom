@@ -28,6 +28,8 @@ npm run verify:emulator
 4. 以 Playwright 執行桌面及手機瀏覽器流程。
 5. 清除虛構測試帳號及資料並關閉 Emulator。
 
+瀏覽器測試子程序會明確注入 `demo-dachikingdom-spa` 與 Emulator 連線參數，優先於 `.env.test.local`。因此即使本機同時保存真實 Spark 測試專案設定，`npm run verify:emulator` 也不會連到該專案。
+
 首次執行 Firebase CLI 會下載免費的 Firestore Emulator JAR；之後會使用本機快取。
 
 ## 手動開發
@@ -47,8 +49,8 @@ npm run dev:spa:test
 預設服務：
 
 - SPA：Vite 顯示的本機網址
-- Auth Emulator：`127.0.0.1:9099`
-- Firestore Emulator：`127.0.0.1:8080`
+- Auth Emulator：`127.0.0.1:19099`
+- Firestore Emulator：`127.0.0.1:18080`
 - Emulator UI：`127.0.0.1:4000`
 
 若上述連接埠被其他程式占用，請先關閉既有測試程序；不要把 `.env.test` 改成正式 Firebase 連線資料。
