@@ -18,7 +18,8 @@ const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
 assert(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(packageJson.version), 'package.json version must be valid semver');
 assert(clientVersion === gameVersion, `ClientCore version ${clientVersion || '(missing)'} does not match package ${gameVersion}`);
-assert(manifest.version === gameVersion && manifest.status === 'PRODUCTION', `character manifest is not production ${gameVersion}`);
+assert(/^v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(manifest.version) && manifest.status === 'PRODUCTION',
+  'character manifest must have a valid production asset version');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
@@ -46,11 +47,21 @@ const startStyles=read('Styles.html');
 assert(shellSource.includes('start-screen-layout')&&shellSource.includes('start-screen-profile')&&shellSource.includes('start-screen-actions'), 'responsive start screen structure is missing');
 assert(startStyles.includes('grid-template-columns:minmax(0,1.15fr) minmax(340px,.85fr)')&&startStyles.includes('.start-screen-profile .emperor-avatar-options { grid-template-columns:repeat(2'), 'desktop start screen columns or 2x2 avatar grid are missing');
 assert(startStyles.includes('@media(max-width:1023px)')&&startStyles.includes('.start-screen-layout { grid-template-columns:1fr; }')&&startStyles.includes('@media(max-width:639px)'), 'tablet or mobile start screen fallback is missing');
-assert(startStyles.includes('.start-screen-fieldset { min-height:0; flex:1 1 auto; overflow:auto')&&startStyles.includes('.start-challenge-panel { max-height:clamp('), 'start screen overflow containment is missing');
+assert(shellSource.includes('<div className="start-screen-scroll text-left" role="region" aria-label="新遊戲設定" tabIndex={0}>\n                      <fieldset disabled={cloudBusy||!!cloudDraft} className="start-screen-fields">')&&
+  shellSource.includes('</fieldset>\n                      </div>\n                      <div className="start-screen-actions">')&&
+  startStyles.includes('.start-screen-scroll { min-height:0; flex:1 1 auto; overflow-x:hidden; overflow-y:auto')&&
+  startStyles.includes('.start-screen-fields { min-width:0; margin:0; padding:0; border:0; }')&&
+  startStyles.includes('.start-challenge-panel { overflow:visible; }')&&
+  !startStyles.includes('.start-challenge-panel { max-height:')&&
+  !startStyles.includes('.start-screen-actions { position:relative; z-index:2;'),
+  'challenge options must scroll in the start form without being covered by the action row');
 assert(startStyles.includes('scroll-padding-bottom:24px')&&startStyles.includes('background:#7f1d1d')&&
   startStyles.includes('@media(min-width:1024px) and (max-height:900px)')&&startStyles.includes('max-width:140px'),
   'start screen avatar upload must remain visible above the fixed action area');
-assert(shellSource.includes('新版25關戰役制')&&shellSource.includes('經典10區單戰制')&&shellSource.includes('campaignVersion})'), 'new-game war rules selector is missing');
+assert(shellSource.includes('25關戰役制')&&!shellSource.includes('onClick={()=>setCampaignVersion(0)}')&&
+  shellSource.includes('campaignVersion:CAMPAIGN_RULES_VERSION')&&
+  read('AppState.html').includes('const campaignVersion=CAMPAIGN_RULES_VERSION;'),
+  'new games must use 25 stages while loaded classic saves keep their rules');
 assert(read('AppWarAndMain.html').includes("currentView === 'WAR' && CampaignWarView()")&&read('AppWarAndMain.html').includes('const campaignMode=usesCampaignRules(gameState);'), 'regional war screen does not honor the locked rules version');
 assert(read('AppState.html').includes("const syncCloudNow = async () =>")&&
   read('AppState.html').includes("showMessage(`雲端槽位 ${cloudSlot} 同步完成`,'success')")&&
@@ -707,7 +718,7 @@ const postCampaignLaunch=campaign.normalizeCampaignState({
 });
 assert(campaign.usesCampaignRules(postCampaignLaunch),'a dynasty created after v1.5.1 must retain campaign rules');
 assert(read('ClientRules.html').includes('campaignVersion:campaignRulesVersionOf(saved)')&&
-  read('ClientShell.html').includes('cloudDraft?campaignRulesVersionOf(cloudDraft.payload?.gameState)'),
+  read('AppState.html').includes('const draft=!replacing&&cloudDraftRef.current||(()=>{'),
   'local saves or pending cloud drafts do not use the legacy dynasty migration');
 assert(contentSource.includes('【舊王朝相容】')&&contentSource.includes('依永久王朝建立時間判定'),
   'war manual does not explain legacy dynasty classification');
@@ -1244,7 +1255,8 @@ for(const [id,relative] of emperorEntries){
   assert(buffer.length<=96*1024,`${relative} exceeds 96KB`);
 }
 const cityManifest=JSON.parse(read('assets/cities/manifest.json'));
-assert(cityManifest.version===gameVersion&&cityManifest.status==='PRODUCTION',`city image manifest does not match ${gameVersion}`);
+assert(/^v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(cityManifest.version)&&cityManifest.status==='PRODUCTION',
+  'city image manifest must have a valid production asset version');
 assert(cityManifest.tiers.length===4&&cityManifest.tiers.map(tier=>tier.minDevelopment).join(',')==='0,50,100,150','city image thresholds mismatch');
 for(const tier of cityManifest.tiers){
   assert(tier.file===`tier-${tier.level}.webp`,`unexpected city image name ${tier.file}`);

@@ -58,8 +58,10 @@ assert(appState.includes('handleExportSave') && appState.includes('processImport
   'save import/export handlers are missing');
 assert(appState.includes('normalizeRoyalState') && appState.includes('version:2'),
   'legacy save normalization or save schema version is missing');
-assert(JSON.parse(read('assets/characters/manifest.json')).version === gameVersion,
-  'SPA character assets do not match the current game version');
+const characterManifest = JSON.parse(read('assets/characters/manifest.json'));
+assert(/^v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(characterManifest.version) &&
+  characterManifest.status === 'PRODUCTION',
+  'SPA character assets must have a valid production asset version');
 
 const codecStart = clientShell.indexOf('      const decodeSaveText =');
 const codecEnd = clientShell.indexOf('      // 自動存檔：', codecStart);

@@ -2,6 +2,8 @@
 const DYNASTY_RANK_SHEET='王朝排行榜';
 const DYNASTY_RANK_ARCHIVE='王朝榜未辨識紀錄';
 const DYNASTY_RANK_MIGRATION_KEY='QING_DYNASTY_RANK_MIGRATION_V1';
+const DYNASTY_RANK_RULES_BACKFILL_KEY='QING_DYNASTY_RANK_RULES_V2';
+const DYNASTY_RANK_CAMPAIGN_INTRODUCED_AT=1795936543000;
 const DYNASTY_RANK_REPORT_KEY='QING_DYNASTY_RANK_REPORT_V1';
 const DYNASTY_RANK_HEADERS=['schemaVersion','dynastyId','mode','dynastyName','emperorName','eraName','gameId',
   'dynastyYears','firstUnityYears','maxTreasury','maxMinisterScore','maxChildScore','longestReign',
@@ -54,6 +56,16 @@ function dynastyRankStageIds_(raw) {
   }))].sort();
 }
 function dynastyRankRound_(value){return Math.round((Number(value)||0)*10)/10;}
+function dynastyRankCampaignRules_(raw) {
+  const id=String(raw?.dynastyId||'');
+  const match=id.match(/(?:^|_)run_(\d{13})(?:_|$)/);
+  if(match&&Number(match[1])<DYNASTY_RANK_CAMPAIGN_INTRODUCED_AT)return 0;
+  const value=raw?.campaignRulesVersion;
+  if(value!==null&&value!==undefined&&value!==''&&(Number(value)===0||Number(value)===1))return Number(value);
+  if(raw?.mode==='challenge'&&(raw?.challenge?.totalStages===10||raw?.challenge?.totalStages===25))
+    return raw.challenge.totalStages===25?1:0;
+  return null;
+}
 function dynastyRankChallenge_(record) {
   if(record.mode!=='challenge')return {score:0,base:0,multiplier:1};
   const raw=record.challenge||{},totalStages=raw.totalStages===25?25:10;
@@ -92,7 +104,8 @@ function dynastyRankNormalize_(raw) {
   const first=raw.firstUnification&&dynastyRankInt_(raw.firstUnification.value,1000000)
     ?dynastyRankPeak_(raw.firstUnification,1000000):null;
   const avatar=normalizeLeaderboardAvatar_(raw.avatarKind,raw.avatarValue);
-  const record={version:1,dynastyId,mode,dynastyName:dynastyRankText_(raw.dynastyName,40)||'大清帝國',
+  const record={version:1,dynastyId,mode,campaignRulesVersion:dynastyRankCampaignRules_({...raw,dynastyId,mode}),
+    dynastyName:dynastyRankText_(raw.dynastyName,40)||'大清帝國',
     emperorName:dynastyRankText_(raw.emperorName,40)||'無名氏',eraName:dynastyRankText_(raw.eraName,30),
     gameId,snapshotAt:dynastyRankTime_(raw.snapshotAt),
     emperorNames:[...new Set((Array.isArray(raw.emperorNames)?raw.emperorNames:[])
@@ -127,6 +140,9 @@ function dynastyRankPeakMerge_(a,b) {
 }
 function dynastyRankMerge_(old,incoming) {
   if(old.mode!==incoming.mode)throw new Error('同一王朝的遊戲模式不一致，已停止合併');
+  if(old.campaignRulesVersion!==null&&incoming.campaignRulesVersion!==null&&
+    old.campaignRulesVersion!==incoming.campaignRulesVersion)
+    throw new Error('同一王朝的戰爭規則不一致，已停止合併');
   if(old.mode==='challenge'&&JSON.stringify(old.challengeConfig)!==JSON.stringify(incoming.challengeConfig))
     throw new Error('同一王朝的挑戰設定不一致，已停止合併');
   const latest=incoming.dynastyYears>old.dynastyYears||
@@ -151,7 +167,8 @@ function dynastyRankMerge_(old,incoming) {
   });
   itemStats.permanentAbility=Object.fromEntries(['civil','military','aptitude','fertility'].map(key=>
     [key,Math.max(old.itemStats?.permanentAbility?.[key]||0,incoming.itemStats?.permanentAbility?.[key]||0)]));
-  const merged={...latest,firstUnification:first,
+  const merged={...latest,campaignRulesVersion:old.campaignRulesVersion??incoming.campaignRulesVersion,
+    firstUnification:first,
     emperorNames:[...new Set([...(old.emperorNames||[]),...(incoming.emperorNames||[])])].slice(-100),
     dynastyYears:Math.max(old.dynastyYears,incoming.dynastyYears),
     treasury:dynastyRankPeakMerge_(old.treasury,incoming.treasury),
@@ -213,7 +230,8 @@ function dynastyRankLegacy_(row,headers,mode) {
   const peak=(value,extra={})=>({value:dynastyRankInt_(value),at:timestamp,estimated,...extra});
   const firstYears=dynastyRankInt_(item.dynastyWinYears||(
     gameId===dynastyId.replace(/^dynasty_/,'')?item.winYears:0),1000000);
-  const raw={version:1,dynastyId,mode,dynastyName:(item.eraName||'大清')+'王朝',
+  const raw={version:1,dynastyId,mode,campaignRulesVersion:item.campaignRulesVersion,
+    dynastyName:(item.eraName||'大清')+'王朝',
     emperorName:item.name||'無名氏',emperorNames:[item.name||'無名氏'],eraName:item.eraName||'',gameId,
     snapshotAt:timestamp,
     dynastyYears:dynastyRankInt_(item.dynastyWinYears||item.years,1000000),
@@ -245,7 +263,9 @@ function dynastyRankBackup_(book,name) {
 }
 function dynastyRankFromCloudGame_(game) {
   if(!game||!game.gameId)return null;
-  if(game.dynastyRanking?.version===1)return dynastyRankNormalize_(game.dynastyRanking);
+  if(game.dynastyRanking?.version===1)return dynastyRankNormalize_({...game.dynastyRanking,
+    campaignRulesVersion:dynastyRankCampaignRules_({dynastyId:game.dynastyId||game.dynastyRanking.dynastyId,
+      campaignRulesVersion:game.campaignVersion})??game.dynastyRanking.campaignRulesVersion});
   const dynastyId=game.dynastyId||'dynasty_'+game.gameId,mode=game.gameMode==='challenge'?'challenge':'standard';
   const year=dynastyRankInt_(game.dynastyYear||game.year,1000000);
   const ministers=[...(game.ministers||[]),...(game.retiredMinisters||[])].filter(person=>!person.royalChildId&&!person.royalId&&
@@ -272,7 +292,8 @@ function dynastyRankFromCloudGame_(game) {
   const first=game.unificationDynastyYear&&!game.unificationAttributionUnknown
     ?{value:game.unificationDynastyYear,emperorGameId:game.unificationGameId,
       emperorName:game.unificationGameId===game.gameId?game.playerName:owner?.name||''}:null;
-  const raw={version:1,dynastyId,mode,dynastyName:game.dynastyName||
+  const raw={version:1,dynastyId,mode,campaignRulesVersion:game.campaignVersion,
+    dynastyName:game.dynastyName||
     ((game.emperorHistory||[])[0]?.eraName||game.eraName||'大清')+'王朝',
     emperorName:game.playerName,emperorNames:[...(game.emperorHistory||[]).map(item=>item.name),game.playerName],
     eraName:game.eraName,gameId:game.gameId,dynastyYears:year,
@@ -414,11 +435,44 @@ function dynastyRankEnsureMigrated_(sheet) {
   props.setProperty(DYNASTY_RANK_MIGRATION_KEY,'done');
   console.log('王朝榜遷移報告：'+JSON.stringify(report));
 }
+function dynastyRankBackfillCampaignRules_(sheet) {
+  const props=PropertiesService.getScriptProperties();
+  if(props.getProperty(DYNASTY_RANK_RULES_BACKFILL_KEY)==='done')return;
+  const book=sheet.getParent(),verified=new Map();
+  [[QING_SHEET_NAME,QING_HEADERS,'standard'],[QING_CHALLENGE_SHEET_NAME,QING_CHALLENGE_HEADERS,'challenge']]
+    .forEach(([name,headers,mode])=>{
+      const source=book.getSheetByName(name);
+      if(!source||source.getLastRow()<2)return;
+      const idColumn=headers.indexOf('dynastyId'),ruleColumn=headers.indexOf('campaignRulesVersion');
+      if(idColumn<0||ruleColumn<0)return;
+      source.getRange(2,1,source.getLastRow()-1,headers.length).getValues().forEach(row=>{
+        const id=String(row[idColumn]||'');
+        if(!id)return;
+        const rule=dynastyRankCampaignRules_({dynastyId:id,mode,campaignRulesVersion:row[ruleColumn]});
+        if(rule===null)return;
+        const key=mode+':'+id;
+        if(!verified.has(key))verified.set(key,rule);
+        else if(verified.get(key)!==rule)verified.set(key,null);
+      });
+    });
+  const changes=dynastyRankRead_(sheet).filter(entry=>entry.record.campaignRulesVersion===null&&
+    verified.get(entry.record.mode+':'+entry.record.dynastyId)!=null);
+  if(changes.length)dynastyRankBackup_(book,DYNASTY_RANK_SHEET);
+  changes.forEach(entry=>{
+    const row=dynastyRankRow_({...entry.record,
+      campaignRulesVersion:verified.get(entry.record.mode+':'+entry.record.dynastyId)});
+    row[row.length-1]=entry.updatedAt;
+    sheet.getRange(entry.index,1,1,row.length).setValues([row]);
+  });
+  if(changes.length)SpreadsheetApp.flush();
+  props.setProperty(DYNASTY_RANK_RULES_BACKFILL_KEY,'done');
+}
 function migrateDynastyLeaderboard_() {
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     const sheet=dynastyRankSheet_();
     dynastyRankEnsureMigrated_(sheet);
+    dynastyRankBackfillCampaignRules_(sheet);
     const cloud=dynastyRankReconcileCloud_(sheet);
     const report=JSON.parse(PropertiesService.getScriptProperties().getProperty(DYNASTY_RANK_REPORT_KEY)||'{}');
     return {ok:true,dynasties:Math.max(0,sheet.getLastRow()-1),archiveRows:
@@ -432,6 +486,7 @@ function submitDynastyLeaderboardScore(input) {
   try{
     const incoming=dynastyRankNormalize_(input),sheet=dynastyRankSheet_();
     dynastyRankEnsureMigrated_(sheet);
+    dynastyRankBackfillCampaignRules_(sheet);
     const rows=dynastyRankRead_(sheet),old=rows.find(entry=>entry.record.dynastyId===incoming.dynastyId);
     if(incoming.mode==='challenge'&&!incoming.challengeResult.at&&incoming.source!=='recovered-save')
       incoming.challengeResult.at=Date.now();
@@ -463,12 +518,15 @@ function dynastyRankAchievedAt_(record,metric) {
   return source?.at||Number.MAX_SAFE_INTEGER;
 }
 function dynastyRankReadyForRead_() {
-  if(PropertiesService.getScriptProperties().getProperty(DYNASTY_RANK_MIGRATION_KEY)==='done')
+  const props=PropertiesService.getScriptProperties();
+  if(props.getProperty(DYNASTY_RANK_MIGRATION_KEY)==='done'&&
+    props.getProperty(DYNASTY_RANK_RULES_BACKFILL_KEY)==='done')
     return dynastyRankSheet_();
   // Only the first read may migrate old sheets; normal reads do not wait behind score submissions.
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     const sheet=dynastyRankSheet_();dynastyRankEnsureMigrated_(sheet);
+    dynastyRankBackfillCampaignRules_(sheet);
     return sheet;
   }finally{lock.releaseLock();}
 }
@@ -480,6 +538,7 @@ function getDynastyLeaderboard(mode,metric,search,dynastyId) {
     const sheet=dynastyRankReadyForRead_();
     const stored=dynastyRankRead_(sheet);
     const all=stored.map(item=>item.record).filter(item=>item.mode===selectedMode&&
+      item.campaignRulesVersion===1&&
       (dynastyRankValue_(item,selectedMetric)>0||selectedMetric==='FOREIGN'&&item.foreign.stages.length>0));
     all.sort((a,b)=>{
       const primary=dynastyRankValue_(a,selectedMetric)-dynastyRankValue_(b,selectedMetric);
@@ -506,7 +565,8 @@ function getDynastyLeaderboardAvatar(dynastyId) {
   try{
     const id=dynastyRankText_(dynastyId,120);
     if(!/^dynasty_[A-Za-z0-9_-]{3,112}$/.test(id))throw new Error('王朝編號格式錯誤');
-    const entry=dynastyRankRead_(dynastyRankSheet_()).find(item=>item.record.dynastyId===id);
+    const entry=dynastyRankRead_(dynastyRankReadyForRead_()).find(item=>
+      item.record.dynastyId===id&&item.record.campaignRulesVersion===1);
     if(!entry)return {ok:false,error:'找不到王朝紀錄'};
     const avatar=normalizeLeaderboardAvatar_(entry.record.avatarKind,entry.record.avatarValue);
     return {ok:true,kind:avatar.avatarKind,value:avatar.avatarValue};
