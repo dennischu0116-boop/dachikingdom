@@ -61,6 +61,8 @@ Rules 編譯、發布及 Indexes 部署成功。未部署 Hosting、Functions、
 
 `scripts/verify-spa-phase02.mjs` 新增靜態回歸檢查，確保測試啟動器持續覆蓋 `.env.test.local`。這是本階段最重要的持續開發安全修正。
 
+推送前同步 v1.7.5 後，存檔管理對話框改名並新增「檢查備份 → 切換備份 → 保留後切換」安全流程；`scripts/test-spa-browser.mjs` 已同步驗證新流程，同時保留對舊對話框名稱的相容選擇器。
+
 ### 4.3 Emulator 連接埠相容性
 
 執行環境的 `8080` 已被平台服務占用，故將只供本機測試的連接埠移至：
@@ -118,10 +120,10 @@ Firebase Console 的日配額圖表可能延遲，Bridge 目前也沒有生產�
 
 | 指令 | 結果 |
 | --- | --- |
-| `npm run verify:production` | 通過；GAS production bundle 1,565,025 bytes |
+| `npm run verify:production` | 通過；GAS production bundle 1,588,808 bytes |
 | `npm run verify:spa` | 通過；TypeScript、Vite build、Firebase 檔案與靜態素材通過 |
 | `npm run verify:all` | 通過 |
-| `npm run verify:case` | 通過；最終數量以 v1.7.5 重跑結果為準，且無大小寫衝突 |
+| `npm run verify:case` | 通過；728 條專案路徑無大小寫衝突 |
 | `npm run verify:emulator` | 通過；Rules、五槽、衝突、兩玩家隔離、九榜、遠征、公告、離線、一般／挑戰、年度結算、桌面／手機 |
 | `npm run test:firebase:spark` | 通過；設定護欄、Anonymous、雲端存檔拒絕、排行榜及公告公開讀取 |
 

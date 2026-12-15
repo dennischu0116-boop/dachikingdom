@@ -168,7 +168,7 @@ try {
     `SPA did not connect to isolated emulators: ${JSON.stringify(bridge)}`);
 
   await page.getByRole('button', { name: /Google 登入／雲端存檔/ }).click();
-  await page.getByRole('dialog', { name: 'Google 帳號與五槽雲端存檔' }).waitFor();
+  await page.getByRole('dialog', { name: /存檔管理|Google 帳號與五槽雲端存檔/ }).waitFor();
   await page.getByRole('button', { name: '使用 Google 帳號登入' }).click();
   await page.getByText('Emulator 測試玩家', { exact: true }).waitFor();
   assert(await page.getByText('空白槽位', { exact: true }).count() === 5, 'Cloud save panel did not show five slots');
@@ -179,7 +179,7 @@ try {
   await page.getByText('Emulator 測試玩家', { exact: true }).waitFor();
   const restoredAuth = await page.evaluate(() => globalThis.qingFirebase.getEmulatorAuthState());
   assert(restoredAuth && !restoredAuth.anonymous, 'Firebase login persistence was not restored after reload');
-  await page.getByRole('dialog', { name: 'Google 帳號與五槽雲端存檔' })
+  await page.getByRole('dialog', { name: /存檔管理|Google 帳號與五槽雲端存檔/ })
     .getByRole('button', { name: '關閉', exact: true }).click();
 
   await page.locator('input[placeholder="例如：康熙"]').fill('測試');
@@ -219,7 +219,9 @@ try {
   await page.getByRole('tab', { name: '存檔與遊戲' }).click();
   await page.getByRole('button', { name: /導入存檔/ }).click();
   await page.getByPlaceholder('貼上完整的存檔代碼...').fill(JSON.stringify(legacySave));
-  await page.getByRole('button', { name: '確認導入', exact: true }).click();
+  await page.getByRole('button', { name: '檢查備份', exact: true }).click();
+  await page.getByRole('button', { name: '切換至這份備份', exact: true }).click();
+  await page.getByRole('button', { name: '保留後切換', exact: true }).click();
   await page.getByText('代碼讀取成功！已恢復遊戲並啟用即時存檔。', { exact: true }).waitFor();
   await page.getByRole('button', { name: /結束本年/ }).waitFor();
 
@@ -303,7 +305,7 @@ try {
   await page.evaluate(() => globalThis.qingFirebase.setEmulatorNetworkEnabled(true));
 
   await page.locator('button').filter({ hasText: '☁' }).last().click();
-  const cloudDialog = page.getByRole('dialog', { name: 'Google 帳號與五槽雲端存檔' });
+  const cloudDialog = page.getByRole('dialog', { name: /存檔管理|Google 帳號與五槽雲端存檔/ });
   await cloudDialog.getByRole('button', { name: '登出', exact: true }).click();
   await page.getByRole('button', { name: '確定', exact: true }).click();
   await page.waitForFunction(async () => (await globalThis.qingFirebase.getEmulatorAuthState())?.anonymous === true);
