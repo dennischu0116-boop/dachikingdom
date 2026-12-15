@@ -6,7 +6,7 @@
 
 ## 1. 結論
 
-第四階段已在獨立 Spark 測試專案 `daqingkingdom-spa-test` 完成真實 Google OAuth、Firebase Auth、Firestore Rules／Indexes、五槽雲端存檔及公開排行榜／公告讀取驗證。GAS 與 SPA 仍共存，遊戲內容以 `main` v1.7.4 為準；未部署遊戲、未使用付費服務、未連線正式 Firebase，也未修改遊戲玩法或平衡。
+第四階段已在獨立 Spark 測試專案 `daqingkingdom-spa-test` 完成真實 Google OAuth、Firebase Auth、Firestore Rules／Indexes、五槽雲端存檔及公開排行榜／公告讀取驗證。GAS 與 SPA 仍共存，遊戲內容以 `main` v1.7.5 為準；未部署遊戲、未使用付費服務、未連線正式 Firebase，也未修改遊戲玩法或平衡。
 
 `.env.test.local` 僅存在本機且受 `.gitignore` 的 `.env.*.local` 規則排除。報告、測試輸出與 Git 紀錄均不含 Web API Key、OAuth 權杖、電子郵件或其他實際設定值。
 
@@ -14,14 +14,15 @@
 
 | 項目 | 結果 |
 | --- | --- |
-| 同步前 `origin/main` | `be5ea0c80e220a80a7ef79b58a558f5ef20d9ec5` |
+| 第一次同步的 `origin/main` | `be5ea0c80e220a80a7ef79b58a558f5ef20d9ec5` |
+| 推送前再次同步的 `origin/main` | `3f81d5b` |
 | 同步前 `origin/migration/spa` | `177e3da` |
 | 同步方式 | 由 `migration/spa` 合併最新 `origin/main`，保留雙方修改 |
-| 本地同步提交 | `a1b309175ab8f50d0e60dce166503ae1076c2d4b` |
-| 遊戲／工具版本 | v1.7.4；`ClientCore.html` 與 `package.json` 一致 |
+| 第一次本地同步提交 | `a1b309175ab8f50d0e60dce166503ae1076c2d4b` |
+| 遊戲／工具版本 | v1.7.5；`ClientCore.html` 與 `package.json` 一致 |
 | `main` | 未修改、未推送、未合併回 |
 
-同步時保留 v1.7.4 的正式遊戲修正，並保留 Vite、TypeScript、Firebase Bridge、GAS 建置及驗證能力。素材 manifest 可維持自己的正式素材版本，不再被錯誤要求與遊戲版本完全相同。
+兩次同步保留 v1.7.4 及 v1.7.5 的正式遊戲修正，並保留 Vite、TypeScript、Firebase Bridge、GAS 建置及驗證能力。素材 manifest 可維持自己的正式素材版本，不再被錯誤要求與遊戲版本完全相同。
 
 ## 3. Firebase 本機設定與部署
 
@@ -120,7 +121,7 @@ Firebase Console 的日配額圖表可能延遲，Bridge 目前也沒有生產�
 | `npm run verify:production` | 通過；GAS production bundle 1,565,025 bytes |
 | `npm run verify:spa` | 通過；TypeScript、Vite build、Firebase 檔案與靜態素材通過 |
 | `npm run verify:all` | 通過 |
-| `npm run verify:case` | 通過；725 條專案路徑無大小寫衝突 |
+| `npm run verify:case` | 通過；最終數量以 v1.7.5 重跑結果為準，且無大小寫衝突 |
 | `npm run verify:emulator` | 通過；Rules、五槽、衝突、兩玩家隔離、九榜、遠征、公告、離線、一般／挑戰、年度結算、桌面／手機 |
 | `npm run test:firebase:spark` | 通過；設定護欄、Anonymous、雲端存檔拒絕、排行榜及公告公開讀取 |
 

@@ -68,8 +68,11 @@
               const detail=defensePeaceBreakdown(gameState,line,minister,offer.silver);
               const confirmed=await requestGameConfirm(`派${minister.name}攜${offer.label}，支付${offerCost}兩，向${line.attackers.map(item=>item.name).join('、')}談和？\n\n成功率 ${detail.chance}%：基礎10＋文治${detail.civilBonus}＋忠誠${detail.loyaltyBonus}＋禮金${detail.offer.bonus}${detail.relationBonus>=0?'＋':''}${detail.relationBonus}邦交－${detail.coalitionPenalty}聯軍－${detail.challengePenalty}挑戰。\n無論成敗都會支付禮金，且本戰線不能再次談和。`,{title:'確認遣使談和',confirmLabel:'遣使談和'});
               if(!confirmed||battleSettlementRef.current)return;
+              const attempt=await prepareRankedAttempt(gameState,`defense:peace:${line.id}`,
+                  {envoyId:minister.id,offer:offer.silver,chance:detail.chance},1);
+              if(!attempt)return;
               battleSettlementRef.current=true;
-              const success=Math.random()*100<detail.chance;
+              const success=attempt.rolls[0]*100<detail.chance;
               const peaceRelationGain=positiveDiplomacyGain(gameState,5);
               setGameState(prev=>{
                   const diplomacy=normalizeEnemyDiplomacy(prev.enemyDiplomacy);
@@ -79,7 +82,7 @@
                       peaceSilver:offerCost,peaceOfferSilver:offer.silver,peaceChance:detail.chance,abandon:success?false:item.abandon,
                       assignedTroops:success?0:item.assignedTroops,commanderId:success?null:item.commanderId,
                       viceId:success?null:item.viceId,strategistId:success?null:item.strategistId}:item);
-                  return {...prev,treasury:Number(prev.treasury)-offerCost,enemyDiplomacy:diplomacy,pendingBattleLines};
+                  return applyAttemptProof({...prev,treasury:Number(prev.treasury)-offerCost,enemyDiplomacy:diplomacy,pendingBattleLines},attempt);
               });
               addLog(`【遣使談和】${minister.name}攜${offer.label}出使${line.attackers.map(item=>item.name).join('、')}，支付${offerCost}兩，${success?`談和成功，敵軍撤退，邦交+${peaceRelationGain}`:'談和失敗，敵軍拒絕退兵'}（成功率${detail.chance}%）。`);
               playEventOutcome(success);showMessage(success?'談和成功，敵軍已撤退':'談和失敗，請迎戰或棄守',success?'success':'error');
@@ -105,18 +108,24 @@
               const confirmation=resolvedByPeace===lines.length?`確定完成${lines.length}條談和戰線的統一結算？`:
                   singleFront?`確定以${totalAssigned}千迎戰並結算？確認後不可更改。`:`確定鎖定${lines.length}條戰線並一次結算？${resolvedByPeace}條已談和，已分配${totalAssigned}千兵力。`;
               if(!await requestGameConfirm(confirmation,{title:'確認戰事部署'}))return;
-              if(battleSettlementRef.current)return;battleSettlementRef.current=true;
+              if(battleSettlementRef.current)return;
+              const attempt=await prepareRankedAttempt(gameState,`defense:settle:${lines.map(line=>line.id).join('|')}`,
+                  lines.map(line=>({id:line.id,abandon:!!line.abandon,peace:!!line.peaceSucceeded,troops:battleTroops(line),
+                      commanderId:line.commanderId,viceId:line.viceId,strategistId:line.strategistId,winRate:preview(line).winRate})),64);
+              if(!attempt)return;
+              battleSettlementRef.current=true;
+              let drawIndex=0;const draw=()=>attempt.rolls[drawIndex++]??.5;
               const defenseCosts=new Map(lines.filter(line=>!line.peaceSucceeded&&!line.abandon).map(line=>
                   [line.id,warBattleCost(gameState,200,battleTroops(line)).finalCost]));
               const reliefFunded=Number(gameState.treasury)>=[...defenseCosts.values()].reduce((sum,cost)=>sum+cost,0);
               const results=lines.map(line=>{
                   const info=preview(line);
                   if(line.peaceSucceeded)return {line,info,outcome:{key:'peace',label:'談和息兵',kind:'peace',casualty:0,morale:0},damage:0,morale:0,cost:0};
-                  if(line.abandon){const morale=line.kind==='campaign'?-5:defenseMoraleWithSkills(gameState,-25,info.vice,{abandon:true});return {line,info,outcome:{key:'abandon',label:'主動棄守',kind:'loss',casualty:0,morale:-25},damage:0,morale,cost:0,massacre:line.kind==='campaign'?false:Math.random()<.15};}
-                  const outcome=battleOutcome(info.winRate),lossMultiplier=battleLossMultiplier('DEFEND',outcome.kind,info.vice);
+                  if(line.abandon){const morale=line.kind==='campaign'?-5:defenseMoraleWithSkills(gameState,-25,info.vice,{abandon:true});return {line,info,outcome:{key:'abandon',label:'主動棄守',kind:'loss',casualty:0,morale:-25},damage:0,morale,cost:0,massacre:line.kind==='campaign'?false:draw()<.15};}
+                  const outcome=battleOutcome(info.winRate,draw),lossMultiplier=battleLossMultiplier('DEFEND',outcome.kind,info.vice);
                   const damage=Math.floor(battleTroops(line)*outcome.casualty*lossMultiplier),ordinaryMorale=defenseMoraleWithSkills(gameState,outcome.morale,info.vice);
                   const morale=line.kind==='campaign'?(outcome.kind==='win'?2:outcome.kind==='draw'?0:-3):(reliefFunded?nationalWarMorale(gameState,ordinaryMorale,outcome.kind):ordinaryMorale);
-                  return {line,info,outcome,damage,morale,cost:defenseCosts.get(line.id)||0,massacre:line.kind!=='campaign'&&outcome.kind==='loss'&&Math.random()<.05};
+                  return {line,info,outcome,damage,morale,cost:defenseCosts.get(line.id)||0,massacre:line.kind!=='campaign'&&outcome.kind==='loss'&&draw()<.05};
               });
               setGameState(prev=>{
                   const campaignState=normalizeCampaignState(prev);let provinces=[...(campaignState.provinces||[])],lost=[...(campaignState.lostProvinces||[])],conquered=[...(campaignState.conqueredEnemies||[])],diplomacy=normalizeEnemyDiplomacy(prev.enemyDiplomacy);
@@ -140,7 +149,7 @@
                   results.filter(result=>!result.line.peaceSucceeded&&!result.line.abandon).forEach(result=>{
                       next=consumeImperialBattleHorse(next,result.info.horseHolderId,`defense:${result.line.id}`);
                   });
-                  return next;
+                  return applyAttemptProof(next,attempt);
               });
               const totalDamage=results.reduce((sum,result)=>sum+result.damage,0),totalMorale=results.reduce((sum,result)=>sum+result.morale,0);
               const paid=Math.min(Math.max(0,Number(gameState.treasury)||0),results.reduce((sum,result)=>sum+result.cost,0));
@@ -248,13 +257,19 @@
           if(Number(gameState.energy)<energyCost){showMessage(`體力不足！此關需要${energyCost}體力。`,'error');return;}
           if(!await confirmLowEnergySpend(energyCost,`攻打${stage.name}`))return;
           if(battleSettlementRef.current)return;
+          const attempt=await prepareRankedAttempt(gameState,`${isRecovery?'recovery':'domestic'}:${region.id}:${stage.id}`,
+              {troops:ourTroops,commanderId:gameState.warSetup?.commanderId,viceId:gameState.warSetup?.viceId,
+                  strategistId:gameState.warSetup?.strategistId,winRate,cost:battleSilverCost,year:gameState.dynastyYear},8);
+          if(!attempt)return;
           battleSettlementRef.current=true;setTimeout(()=>{battleSettlementRef.current=false;},500);
-          const outcome=battleOutcome(winRate),isWin=outcome.kind==='win',isDraw=outcome.kind==='draw';
+          let drawIndex=0;const draw=()=>attempt.rolls[drawIndex++]??.5;
+          const outcome=battleOutcome(winRate,draw),isWin=outcome.kind==='win',isDraw=outcome.kind==='draw';
           const battleId=royalNewId('domestic_battle');
           const damage=Math.floor(ourTroops*outcome.casualty*stage.casualtyRate*battleLossMultiplier('ATTACK',outcome.kind,vice));
           const lootAmount=isWin&&!isRecovery?Math.floor(target.loot*outcome.loot*(cmd.specialId==='huo_qubing'?1.25:1)):0;
           const finalRecovery=isWin&&isRecovery&&recoveryCount+1>=recoveryStages.length;
           const finalCapture=isWin&&!isRecovery&&stage.isFinal;
+          const conquestItem=finalCapture?rollImperialWarItem({common:70,rare:30},draw):null;
           const recoveredPreview=finalRecovery?[selectedLost]:[];
           const capturedPreview=finalCapture?[{id:'policy-preview',name:regionName,regionId:region.id,development:20}]:[];
           const policyPreview=nationalTerritoryEffect({...gameState,treasury:gameState.treasury-battleSilverCost+lootAmount,provinces:[...gameState.provinces,...recoveredPreview,...capturedPreview]},{captured:capturedPreview,recovered:recoveredPreview}).changes.join('；');
@@ -285,10 +300,10 @@
               if(isWin&&(captured.length||recovered.length))next=nationalTerritoryEffect(next,{captured,recovered}).state;
               next=normalizeCampaignState(next);
               if(captured.length)next=claimImperialItemReward(next,`conquest:domestic:${region.id}`,
-                  rollImperialWarItem(),`首次征服・${regionName}`);
+                  conquestItem,`首次征服・${regionName}`);
               next=consumeImperialBattleHorse(next,battlePreview?.horseHolderId,battleId);
               const firstUnification=isWin&&hasConqueredAllEnemies(next)&&!state.unificationGameId&&!state.unificationAttributionUnknown&&!state.gameWon;
-              return {...next,unificationGameId:firstUnification?state.gameId:state.unificationGameId,
+              return {...applyAttemptProof(next,attempt),unificationGameId:firstUnification?state.gameId:state.unificationGameId,
                   unificationYear:firstUnification?state.year:state.unificationYear,
                   unificationDynastyYear:firstUnification?state.dynastyYear:state.unificationDynastyYear};
           });

@@ -1,7 +1,7 @@
       const { useState, useEffect, useLayoutEffect, useRef } = React;
 
       // 遊戲對外顯示版本，未來更新只需要修改這一處。
-      const APP_VERSION = "v1.7.4";
+      const APP_VERSION = "v1.7.5";
       const QING_CLOUD_BINDING_KEY = 'qing_cloud_active_binding_v1';
       const QING_CLOUD_DRAFT_KEY = 'qing_cloud_new_game_draft';
       const readCloudNewGameDraft = () => {
@@ -361,11 +361,11 @@
                   (item.exclusiveNationId&&source.includes('進貢')?1:0),pendingItemNotices:notice},
               `【皇家寶庫】${source}獲得${item.name}×1。`);
       };
-      const claimImperialItemReward = (rawState,rewardId,itemId,source,chance=1) => {
+      const claimImperialItemReward = (rawState,rewardId,itemId,source,chance=1,random=Math.random) => {
           if(!rewardId)return rawState;
           const state=normalizeInventoryState(rawState),claimed={...(state.imperialItemRewardClaims||{})};
           if(Object.prototype.hasOwnProperty.call(claimed,rewardId))return state;
-          const awarded=!!itemId&&Math.random()<chance;
+          const awarded=!!itemId&&random()<chance;
           claimed[rewardId]={awarded,itemId:awarded?itemId:null};
           return awarded?grantInventoryItem({...state,imperialItemRewardClaims:claimed},itemId,source):
               {...state,imperialItemRewardClaims:claimed};
@@ -410,8 +410,8 @@
               imperialLegacyEndlessItemMilestoneFloor:Math.floor(Math.max(0,Number(state.expedition?.B?.highestCleared)||0)/10)*10,
               imperialMigrationGranted:granted};
       };
-      const rollImperialWarItem = (rarityWeights={common:70,rare:30}) =>
-          drawInventoryItem('GENERAL',rarityWeights);
+      const rollImperialWarItem = (rarityWeights={common:70,rare:30},random=Math.random) =>
+          drawInventoryItem('GENERAL',rarityWeights,random);
       const imperialBattleHorseHolder=(commander,vice,strategist)=>
           [commander,vice,strategist].find(person=>person?.id!=null&&Number(person.horseBattleCharges)>0)||null;
       const consumeImperialBattleHorse=(state,holderId,battleId)=>{
@@ -443,20 +443,20 @@
           if(gains.length)parts.push('物品永久提升：'+gains.join('、'));
           return parts.join('；')||'目前沒有持續物品增益';
       };
-      const weightedChoice = entries => {
-          const total=entries.reduce((sum,entry)=>sum+entry.weight,0);let roll=Math.random()*total;
+      const weightedChoice = (entries,random=Math.random) => {
+          const total=entries.reduce((sum,entry)=>sum+entry.weight,0);let roll=random()*total;
           return entries.find(entry=>(roll-=entry.weight)<=0)?.value||entries[entries.length-1]?.value;
       };
-      const drawInventoryItem = (pool,rarityWeights={common:65,rare:30,legendary:5}) => {
+      const drawInventoryItem = (pool,rarityWeights={common:65,rare:30,legendary:5},random=Math.random) => {
           const items=(typeof pool==='string'?IMPERIAL_ITEM_POOLS[pool]||[]:pool||[])
               .map(id=>IMPERIAL_ITEM_MAP[id]).filter(item=>item&&!item.exclusiveNationId&&
                   item.id!=='revival_pill'&&item.id!=='civil_martial_heavenly_book');
           if(!items.length)throw new Error('皇家寶庫掉落池為空或包含非法物品');
           const rarityEntries=Object.entries(rarityWeights)
               .filter(([rarity])=>items.some(item=>item.rarity===rarity)).map(([value,weight])=>({value,weight}));
-          const rarity=weightedChoice(rarityEntries),sameRarity=items.filter(item=>item.rarity===rarity);
+          const rarity=weightedChoice(rarityEntries,random),sameRarity=items.filter(item=>item.rarity===rarity);
           return weightedChoice(sameRarity.map(item=>({value:item.id,
-              weight:item.id==='dragon_essence_pill'?.5:1})));
+              weight:item.id==='dragon_essence_pill'?.5:1})),random);
       };
       const maybeGrantInventoryItem = (state,pool,source,chance=.20,refundSilver=0) =>
           Math.random()<chance?grantInventoryItem(state,drawInventoryItem(pool),source,refundSilver):state;

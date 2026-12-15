@@ -311,11 +311,15 @@ function qcsRows_(sheet, userId) {
 }
 function qcsResult_(fn) {
   try { return fn(); }
-  catch (e) { console.error('CloudSave: ' + e); return { ok: false, error: String(e.message || e) }; }
+  catch (e) { console.error('CloudSave: ' + e); return { ok: false, error: String(e.message || e), busy:e.busy===true }; }
 }
 function qcsLocked_(operation) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  if (!lock.tryLock(2000)) {
+    const error=new Error('雲端目前繁忙，存檔尚未寫入，請稍後重試。');
+    error.busy=true;
+    throw error;
+  }
   try { return operation(); }
   finally { lock.releaseLock(); }
 }
@@ -454,8 +458,9 @@ function qcsReadFile_(row, includePayload) {
 function listCloudSaves(sessionToken) {
   return qcsResult_(() => {
     const user = qcsUser_(sessionToken);
-    return qcsLocked_(() => {
-      const rows = qcsRows_(qcsSheet_(), user.id);
+    const sheet=qcsSheet_();
+    for(let attempt=0;attempt<2;attempt++){
+      const rows = qcsRows_(sheet, user.id);
       const slots = [];
       for (let slot = 1; slot <= QCS_SLOTS; slot++) {
         const matches = qcsSlotRows_(rows, slot);
@@ -467,15 +472,20 @@ function listCloudSaves(sessionToken) {
         try { slots.push(qcsReadFile_(matches[0], false).record); }
         catch (error) { slots.push(qcsNeedsReview_(slot, error.reviewCode ? error.message : undefined)); }
       }
-      return { ok:true, user:{id:user.id, name:user.name, email:user.email}, slots, serverNow:Date.now() };
-    });
+      const after=qcsRows_(sheet,user.id);
+      const signature=items=>items.map(row=>`${row.slot}:${row.revision}:${row.fileId}:${row.fileReferences}`).sort().join('|');
+      if(signature(rows)===signature(after))
+        return { ok:true, user:{id:user.id, name:user.name, email:user.email}, slots, serverNow:Date.now() };
+    }
+    const error=new Error('雲端槽位正在更新，請稍後重試。');error.busy=true;throw error;
   });
 }
 function loadCloudSave(sessionToken, slot, expectedRevision, expectedIdentity, recoverLocal) {
   return qcsResult_(() => {
     const user = qcsUser_(sessionToken), n = qcsSlot_(slot);
-    return qcsLocked_(() => {
-      const matches = qcsSlotRows_(qcsRows_(qcsSheet_(), user.id), n);
+    const sheet=qcsSheet_();
+    const read = () => {
+      const matches = qcsSlotRows_(qcsRows_(sheet, user.id), n);
       if (matches.length !== 1) return qcsConflict_('雲端槽位已變更或需要核對，請重新整理。');
       if (expectedRevision != null && matches[0].revision !== Number(expectedRevision)) return qcsConflict_('存檔已變更，請核對清單後再讀取。');
       let current;
@@ -486,8 +496,14 @@ function loadCloudSave(sessionToken, slot, expectedRevision, expectedIdentity, r
           (recoverLocal === true && (!expectedIdentity || expectedRevision == null))) {
         return qcsConflict_('槽位的復原狀態已變更，請重新整理後再操作。');
       }
+      // 讀取期間寫入者可能已換檔；僅交付讀取前後索引一致的完整版本。
+      const after=qcsSlotRows_(qcsRows_(sheet,user.id),n);
+      if(after.length!==1||after[0].revision!==matches[0].revision||after[0].fileId!==matches[0].fileId||
+          after[0].fileReferences!==matches[0].fileReferences)
+        return qcsConflict_('讀取期間雲端存檔已更新，請重新整理後再讀取。');
       return { ok:true, userId:user.id, ...current.record, payload:current.payload, serverNow:Date.now() };
-    });
+    };
+    return read();
   });
 }
 function qcsSaveReply_(record, userId) {
