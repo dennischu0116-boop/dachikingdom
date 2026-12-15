@@ -1409,7 +1409,7 @@
                 setSaveComparison({slot:slot.slot,same,
                     local:isGameStarted?`${local.eraName||'本朝'}${local.year||1}年・${local.playerName||'皇帝'}・國庫 ${Math.round(Number(local.treasury)||0).toLocaleString()}兩`:'目前沒有網頁進度',
                     cloud:`${remote.eraName||'本朝'}${remote.year||1}年・${remote.playerName||'皇帝'}・國庫 ${Math.round(Number(remote.treasury)||0).toLocaleString()}兩`,
-                    note:same?'同一王朝；若兩邊都曾遊玩，請自行選擇保留的完整進度。時間與槽位修訂號不足以判定遊戲先後。':'不同王朝；兩份可分別保留，請勿互相覆蓋。'});
+                    note:same?'請選擇要保留哪一份完整進度。':'這是不同王朝，請勿互相覆蓋。'});
             }catch(error){showMessage(error.message||'比較進度失敗','error');}
         };
         const restoreRecoverySnapshot=async id=>{
@@ -1431,14 +1431,16 @@
                 }
                 if(cloudWritingRef.current||cloudActionRef.current)return {ok:false,error:'請等候雲端操作完成後再匯入。'};
                 if(isGameStarted){
-                    const incoming=cloudDynastyId(imported.gameState),current=cloudDynastyId(gameState);
-                    const label=incoming===current?'同一王朝的另一份進度':'另一個王朝';
-                    if(!await requestGameConfirm(`即將切換到${label}：${imported.gameState.eraName||'本朝'}${imported.gameState.year||1}年・${imported.gameState.playerName||'皇帝'}。目前網頁進度會先留存復原資料，雲端槽位不會改動。`,
-                        {title:'核對匯入存檔',cancelLabel:'保留目前進度',confirmLabel:'保留後切換'}))return {ok:false,error:'已取消匯入，目前進度未變更。'};
+                    if(!await requestGameConfirm(`目前：${gameState.eraName||'本朝'}${gameState.year||1}年・${gameState.playerName||'皇帝'}\n備份：${imported.gameState.eraName||'本朝'}${imported.gameState.year||1}年・${imported.gameState.playerName||'皇帝'}\n\n切換前會保留目前網頁進度，雲端存檔不變。`,
+                        {title:'載入哪份進度？',cancelLabel:'留在目前遊戲',confirmLabel:'載入備份並進入遊戲'}))return {ok:false,cancelled:true};
                     await preserveLocalBeforeSwitch();
                 }
-                // 原本的存檔在成功驗證前絕不覆蓋；React 更新後才由即時存檔保存新資料。
-                cloudPauseRef.current=true;
+                // 完整寫入成功後才切換 React 畫面；寫入失敗保留原進度與雲端連結。
+                writeLocalGameSave(JSON.stringify({version:2,savedAt:Date.now(),
+                    gameState:cleanGameStateForSave(normalizeRoyalState(imported.gameState)),logs:imported.logs,
+                    betaPortraitAssignments:imported.betaPortraitAssignments||{},cloudBinding:null}));
+                clearCloudSyncTimer();cloudPauseRef.current=true;
+                cloudContextRef.current={token:cloudToken,slot:null,revision:0,name:''};
                 setGameState(imported.gameState);
                 setBetaPortraitAssignments(imported.betaPortraitAssignments||{});
                 setLogs(imported.logs);
@@ -1449,14 +1451,18 @@
                 setShowVictoryModal(false);
                 setShowHeirSelection(false);
                 setShowImportModal(false);
+                setShowCloudPanel(false);
                 setShowSystemSettings(false);
+                setRecruitReveal(null);setExamResult(null);setDeathEvent(null);setRetireEvent(null);
                 clearCloudBinding();setCloudGuard(null);cloudSyncBlockedRef.current=false;
                 setCloudSlot(null);setCloudRevision(0);setCloudName('');setCloudSavedAt('');cloudDirtyRef.current=false;
                 setCloudStatus(cloudUser?`已登入：${cloudUser.name||cloudUser.email||'Google 玩家'}`:'遊客模式');
+                saveCloudDraft(null);setPendingCloudNewGameSlot(null);setPendingCloudReplace(null);
+                setReplayOpeningCinematic(false);setSaveComparison(null);
                 setIsGameStarted(true);
                 setAutoSaveStatus('已導入存檔');
                 setTimeout(()=>{cloudPauseRef.current=false;},150);
-                showMessage('代碼讀取成功！已恢復遊戲並啟用即時存檔。', 'success');
+                showMessage(`已載入${imported.gameState.eraName||'本朝'}${imported.gameState.year||1}年・${imported.gameState.playerName||'皇帝'}。${isGameStarted?'原網頁進度可在存檔管理復原。':''}`, 'success');
                 return {ok: true};
             } catch (error) {
                 console.error('代碼讀檔失敗：', error);

@@ -235,7 +235,7 @@
               setError('');
               if(!preview){inspect(inputVal);return;}
               setReading(true);
-              try{const result=await onImport(inputVal);if(result&&!result.ok)setError(result.error||'讀檔失敗');}
+              try{const result=await onImport(inputVal);if(result&&!result.ok&&!result.cancelled)setError(result.error||'讀檔失敗');}
               catch(err){setError(err.message||'讀檔失敗');}
               finally{setReading(false);}
           };
@@ -263,15 +263,15 @@
                   {reading&&<div className="fixed inset-0 z-[300] flex flex-col items-center justify-center gap-4 bg-amber-50 text-amber-950" role="status" aria-live="polite"><div className="h-12 w-12 animate-spin rounded-full border-4 border-amber-200 border-t-red-900"></div><h2 className="font-serif text-2xl font-bold">大清帝國載入中</h2><p>正在讀取並驗證備份檔…</p></div>}
                   <div className="bg-stone-100 p-6 rounded-lg max-w-lg w-full border-4 border-yellow-600 shadow-2xl">
                       <h3 className="text-2xl font-bold mb-4 text-yellow-900 font-serif text-center">導入存檔</h3>
-                      <p className="text-sm text-gray-600 mb-2">貼上完整的存檔代碼，或選擇先前下載的備份檔（支援舊版 Base64、新版代碼與 JSON）。</p>
+                      <p className="text-sm text-gray-600 mb-2">貼上存檔代碼，或選擇下載的備份檔。</p>
                       <textarea className="w-full h-36 p-2 border rounded bg-white text-xs font-mono mb-2 focus:border-yellow-500 focus:outline-none" value={inputVal} onChange={(e) => { setInputVal(e.target.value);setPreview(null);setError(''); }} placeholder="貼上完整的存檔代碼..." />
                       <input ref={fileRef} type="file" accept=".txt,.json,text/plain,application/json" onChange={loadFile} className="hidden" />
                       <button type="button" onClick={() => fileRef.current?.click()} className="w-full mb-3 bg-indigo-100 text-indigo-900 border border-indigo-300 py-2 rounded font-bold hover:bg-indigo-200">📁 選擇備份檔（TXT / JSON）</button>
                       {error && <div role="alert" className="mb-3 p-2 text-sm rounded bg-red-50 border border-red-300 text-red-800 break-words">{error}</div>}
-                      {preview&&<div className="mb-3 rounded border border-sky-300 bg-sky-50 p-3 text-sm text-sky-950"><b>備份預覽</b><p>{preview.eraName}{preview.year}年・{preview.emperor}・國庫 {preview.treasury.toLocaleString()}兩</p><p className="text-xs">王朝編號 {preview.dynastyId.slice(0,24)}{preview.dynastyId.length>24?'…':''}</p><p className="mt-1 text-xs">匯入後切換目前網頁進度；雲端槽位不會自動覆蓋。</p></div>}
+                      {preview&&<div className="mb-3 rounded border border-sky-300 bg-sky-50 p-3 text-sm text-sky-950"><b>備份預覽</b><p>{preview.eraName}{preview.year}年・{preview.emperor}・國庫 {preview.treasury.toLocaleString()}兩</p><p className="mt-1 text-xs">載入後會進入這份進度，雲端存檔不變。</p></div>}
                       <div className="flex gap-3">
                           <button onClick={onClose} className="flex-1 bg-gray-300 text-gray-700 py-2 rounded font-bold hover:bg-gray-400">取消</button>
-                          <button disabled={reading || !inputVal.trim()} onClick={submitImport} className="flex-1 bg-yellow-600 disabled:opacity-50 text-white py-2 rounded font-bold hover:bg-yellow-500">{reading?'處理中…':preview?'切換至這份備份':'檢查備份'}</button>
+                          <button disabled={reading || !inputVal.trim()} onClick={submitImport} className="flex-1 bg-yellow-600 disabled:opacity-50 text-white py-2 rounded font-bold hover:bg-yellow-500">{reading?'處理中…':preview?'載入備份並進入遊戲':'檢查備份'}</button>
                       </div>
                   </div>
               </div>
