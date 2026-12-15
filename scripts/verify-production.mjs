@@ -44,7 +44,11 @@ const startStyles=read('Styles.html');
 assert(shellSource.includes('start-screen-layout')&&shellSource.includes('start-screen-profile')&&shellSource.includes('start-screen-actions'), 'responsive start screen structure is missing');
 assert(startStyles.includes('grid-template-columns:minmax(0,1.15fr) minmax(340px,.85fr)')&&startStyles.includes('.start-screen-profile .emperor-avatar-options { grid-template-columns:repeat(2'), 'desktop start screen columns or 2x2 avatar grid are missing');
 assert(startStyles.includes('@media(max-width:1023px)')&&startStyles.includes('.start-screen-layout { grid-template-columns:1fr; }')&&startStyles.includes('@media(max-width:639px)'), 'tablet or mobile start screen fallback is missing');
-assert(startStyles.includes('.start-screen-fieldset { min-height:0; flex:1 1 auto; overflow:auto')&&startStyles.includes('.start-challenge-panel { max-height:clamp('), 'start screen overflow containment is missing');
+assert(startStyles.includes('.start-screen-fieldset { min-height:0; flex:1 1 auto; overflow-x:hidden; overflow-y:auto')&&
+  startStyles.includes('.start-challenge-panel { overflow:visible; }')&&
+  !startStyles.includes('.start-challenge-panel { max-height:')&&
+  !startStyles.includes('.start-screen-actions { position:relative; z-index:2;'),
+  'challenge options must scroll in the start form without being covered by the action row');
 assert(startStyles.includes('scroll-padding-bottom:24px')&&startStyles.includes('background:#7f1d1d')&&
   startStyles.includes('@media(min-width:1024px) and (max-height:900px)')&&startStyles.includes('max-width:140px'),
   'start screen avatar upload must remain visible above the fixed action area');
