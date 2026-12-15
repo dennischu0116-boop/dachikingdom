@@ -130,7 +130,8 @@
                       </div>
                       </header>
                       {pendingCloudSlot&&<div className="start-screen-cloud-note rounded border border-sky-400 bg-sky-950/60 p-3 text-sm text-sky-100">☁️ {replacingCloudSlot?`新遊戲將沿用並覆蓋雲端槽位 ${pendingCloudSlot}`:`新遊戲目標為雲端槽位 ${pendingCloudSlot}`}。雲端寫入成功後才會取代目前進度。</div>}
-                      <fieldset disabled={cloudBusy||!!cloudDraft} className="start-screen-fieldset text-left">
+                      <div className="start-screen-scroll text-left" role="region" aria-label="新遊戲設定" tabIndex={0}>
+                      <fieldset disabled={cloudBusy||!!cloudDraft} className="start-screen-fields">
                         <div className="start-screen-layout">
                           <div className="start-screen-primary">
                           <div className="start-screen-mode">
@@ -174,6 +175,7 @@
                           </aside>
                         </div>
                       </fieldset>
+                      </div>
                       <div className="start-screen-actions"><button disabled={cloudBusy||(gameMode==='challenge'&&challengePoints<=0)} onClick={() => onStart(era,name,{avatar,assets:avatarAssets,gameMode,challengeConfig,campaignVersion:CAMPAIGN_RULES_VERSION})} className="w-full bg-yellow-600 text-white py-3 rounded font-bold text-lg shadow-lg hover:bg-yellow-500 transition-transform hover:scale-[1.01] disabled:opacity-40 disabled:cursor-not-allowed">{cloudBusy?cloudOperation:pendingCloudSlot?(replacingCloudSlot?'登基並覆蓋原槽位':cloudDraft?'重試建立雲端存檔':gameMode==='challenge'?`開始${challengeTier.label}挑戰（建立雲端新遊戲）`:'登基大典（建立雲端新遊戲）'):gameMode==='challenge'?(challengePoints?`開始${challengeTier.label}挑戰（${challengePoints}分）`:'請先選擇至少一項挑戰條件'):'登基大典（開始新遊戲）'}</button>
                       {pendingCloudSlot&&<button type="button" disabled={cloudBusy} onClick={onCancelCloud} className="mt-2 w-full rounded border border-amber-500 px-3 py-2 text-sm disabled:opacity-50">{replacingCloudSlot?'保留原結局並取消':'取消建立'}</button>}</div>
                   </div>
