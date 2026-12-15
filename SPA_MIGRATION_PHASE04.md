@@ -127,7 +127,11 @@ Firebase Console 的日配額圖表可能延遲，Bridge 目前也沒有生產�
 | `npm run verify:emulator` | 通過；Rules、五槽、衝突、兩玩家隔離、九榜、遠征、公告、離線、一般／挑戰、年度結算、桌面／手機 |
 | `npm run test:firebase:spark` | 通過；設定護欄、Anonymous、雲端存檔拒絕、排行榜及公告公開讀取 |
 
-GitHub Actions 在推送 `migration/spa` 後執行；最終 run 與結果將在提交／推送完成後補記。
+GitHub Actions run [49604713111](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/49604713111) 全部通過：
+
+- Linux `verify:all`：通過（1 分 04 秒）。
+- Firebase Emulator：通過（1 分 17 秒）。
+- Windows 大小寫檢查、GAS build、SPA build：通過（1 分 48 秒）。
 
 ## 9. 已知問題與風險
 
