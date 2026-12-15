@@ -160,7 +160,11 @@ Web capability 會以 Firebase 是否完成安全設定為準；未設定 Fireba
 
 Emulator 的 Google 使用者是模擬身分，不代表本階段重新做過真實 Google OAuth。第四階段已完成的真實 Google 登入證據仍保留於 `SPA_MIGRATION_PHASE04.md`。
 
-GitHub Actions 的 Linux、Firebase Emulator 與 Windows job 會在推送後執行；最終 run 與結果在確認後補入本報告。
+GitHub Actions run [49611775916](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/49611775916) 全部通過：
+
+- Linux `verify:all`：通過（41 秒）。
+- Firebase Emulator：通過（2 分 01 秒）。
+- Windows 大小寫檢查、GAS build、SPA 驗證：通過（1 分 02 秒）。
 
 ## 10. 第四階段剩餘待辦
 
