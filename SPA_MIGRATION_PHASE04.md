@@ -15,7 +15,7 @@
 | 項目 | 結果 |
 | --- | --- |
 | 第一次同步的 `origin/main` | `be5ea0c80e220a80a7ef79b58a558f5ef20d9ec5` |
-| 推送前再次同步的 `origin/main` | `3f81d5b` |
+| 推送前再次同步的 `origin/main` | `3f81d5bf550d271b031e48726034afa3692020b2` |
 | 同步前 `origin/migration/spa` | `177e3da` |
 | 同步方式 | 由 `migration/spa` 合併最新 `origin/main`，保留雙方修改 |
 | 第一次本地同步提交 | `a1b309175ab8f50d0e60dce166503ae1076c2d4b` |
