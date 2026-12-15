@@ -220,9 +220,9 @@ try {
   await page.getByRole('button', { name: /導入存檔/ }).click();
   await page.getByPlaceholder('貼上完整的存檔代碼...').fill(JSON.stringify(legacySave));
   await page.getByRole('button', { name: '檢查備份', exact: true }).click();
-  await page.getByRole('button', { name: '切換至這份備份', exact: true }).click();
-  await page.getByRole('button', { name: '保留後切換', exact: true }).click();
-  await page.getByText('代碼讀取成功！已恢復遊戲並啟用即時存檔。', { exact: true }).waitFor();
+  await page.getByRole('button', { name: '載入備份並進入遊戲', exact: true }).click();
+  await page.getByRole('button', { name: '載入備份並進入遊戲', exact: true }).click();
+  await page.getByText(/已載入.+原網頁進度可在存檔管理復原。/).waitFor();
   await page.getByRole('button', { name: /結束本年/ }).waitFor();
 
   const payload = await page.evaluate(() => JSON.parse(localStorage.getItem('qing_saveData')));
