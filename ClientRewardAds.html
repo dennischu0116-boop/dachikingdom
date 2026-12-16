@@ -1,0 +1,331 @@
+      let qingRewardGpt;
+      const QING_REWARD_TEST_UNIT = '/22639388115/rewarded_web_example';
+      const QING_REWARD_TEST_KEY = 'qing_reward_test_throne_frame';
+      const qingDisplayAdPreviewMode = qingPagesGame && globalThis.QING_DISPLAY_AD_PREVIEW_MODE === true;
+      const qingRewardAdsEnabled = false;
+      const qingRewardTestMode = qingRewardAdsEnabled && qingPagesGame && globalThis.QING_REWARD_AD_TEST_MODE === true;
+      const qingAdsenseLive = qingPagesGame && globalThis.QING_ADSENSE_LIVE === true;
+      const qingAdsensePublisherId = qingAdsenseLive ? String(globalThis.QING_ADSENSE_PUBLISHER_ID || '') : '';
+      const qingAdsenseSlots = globalThis.QING_ADSENSE_SLOTS || {};
+
+      const useQingWideAdViewport = () => {
+          // 90rem 遊戲主體 + 左右各 160px 廣告 + 16px 安全間距；不足時改用底部版位。
+          const query = '(min-width: 1824px)';
+          const [wide, setWide] = useState(() => typeof matchMedia === 'function' && matchMedia(query).matches);
+          useEffect(() => {
+              if (typeof matchMedia !== 'function') return undefined;
+              const media = matchMedia(query);
+              const update = () => setWide(media.matches);
+              update();
+              media.addEventListener?.('change', update);
+              return () => media.removeEventListener?.('change', update);
+          }, []);
+          return wide;
+      };
+
+      const QingDisplayAdPreview = ({ placement, dark = false }) => {
+          if (!qingDisplayAdPreviewMode) return null;
+          const rail = placement === 'throne-left' || placement === 'throne-right';
+          const placementLabel = placement === 'start' ? '開始畫面' :
+              placement === 'throne-left' ? '朝堂左側' :
+              placement === 'throne-right' ? '朝堂右側' : '朝堂底部';
+          return <aside aria-label={`${placementLabel}廣告版位預覽`}
+              className={`qing-ad-preview ${rail?'qing-ad-preview-rail':'qing-ad-preview-bottom col-span-full mt-4 w-full'} rounded-lg border border-dashed p-3 text-left ${dark
+                  ? 'border-amber-300/60 bg-stone-950/55 text-amber-50'
+                  : 'border-amber-500 bg-amber-50 text-stone-800'}`}>
+              <div className={`flex gap-3 ${rail?'flex-col items-start':'items-center justify-between'}`}>
+                  <span className={`rounded px-2 py-1 text-sm font-bold ${dark?'bg-amber-100 text-red-950':'bg-amber-800 text-white'}`}>廣告</span>
+                  <span className="text-sm opacity-75">{placementLabel}・響應式版位</span>
+              </div>
+              <div className={`mt-3 flex items-center justify-center rounded border ${rail?'min-h-[500px]':'min-h-[88px]'} ${dark
+                  ? 'border-stone-600 bg-stone-800/80'
+                  : 'border-amber-200 bg-white'}`}>
+                  <div className="text-center">
+                      <b className="block text-base">一般展示廣告預覽</b>
+                      <span className="mt-1 block text-sm opacity-70">正式版有廣告時才顯示；無廣告時整個區域會收起</span>
+                  </div>
+              </div>
+          </aside>;
+      };
+      const QingAdsenseUnit = ({ placement }) => {
+          const elementRef = useRef(null);
+          const [status, setStatus] = useState('pending');
+          const slot = String(qingAdsenseSlots[placement] || '');
+          useEffect(() => {
+              const element = elementRef.current;
+              if (!qingAdsenseLive || !element || !slot) return undefined;
+              setStatus('pending');
+              const readStatus = () => {
+                  const next = element.getAttribute('data-ad-status');
+                  if (next === 'filled' || next === 'unfilled') setStatus(next);
+              };
+              const observer = new MutationObserver(readStatus);
+              observer.observe(element, { attributes: true, attributeFilter: ['data-ad-status'] });
+              const timeout = setTimeout(() => {
+                  if (!['filled','unfilled'].includes(element.getAttribute('data-ad-status'))) setStatus('unfilled');
+              }, 12000);
+              try { (globalThis.adsbygoogle ||= []).push({}); }
+              catch (error) { setStatus('unfilled'); }
+              readStatus();
+              return () => { clearTimeout(timeout); observer.disconnect(); };
+          }, [placement, slot]);
+          if (!qingAdsenseLive || !qingAdsensePublisherId || !/^\d{10}$/.test(slot) || status === 'unfilled') return null;
+          const rail = placement === 'throne-left' || placement === 'throne-right';
+          return <aside aria-label="廣告" className={`qing-adsense-unit ${rail?'qing-adsense-rail':'qing-adsense-bottom'}`}
+              data-ad-placement={placement} data-ad-state={status}>
+              <span className="qing-ad-disclosure">廣告</span>
+              <ins ref={elementRef} className="adsbygoogle" style={{display:'block'}}
+                  data-ad-client={qingAdsensePublisherId} data-ad-slot={slot}
+                  data-ad-format="auto" data-full-width-responsive="true"></ins>
+          </aside>;
+      };
+      const QingDisplayAd = ({ placement, dark = false }) => {
+          const wide = useQingWideAdViewport();
+          const rail = placement === 'throne-left' || placement === 'throne-right';
+          if ((rail && !wide) || (!rail && wide)) return null;
+          if (qingDisplayAdPreviewMode) return <QingDisplayAdPreview placement={placement} dark={dark}/>;
+          return <QingAdsenseUnit placement={placement}/>;
+      };
+      const qingLoadRewardGpt = () => {
+          if (!qingRewardGpt) {
+              qingRewardGpt = new Promise((resolve, reject) => {
+                  const gpt = globalThis.googletag ||= { cmd: [] };
+                  const script = document.createElement('script');
+                  const failure = () => {
+                      clearTimeout(timeout);
+                      script.remove();
+                      reject(new Error('目前無法載入廣告。'));
+                  };
+                  const timeout = setTimeout(failure, 8000);
+                  script.async = true;
+                  script.src = 'https://securepubads.g.doubleclick.net/tag/js/gpt.js';
+                  script.onerror = failure;
+                  gpt.cmd.push(() => {
+                      clearTimeout(timeout);
+                      resolve(gpt);
+                  });
+                  document.head.append(script);
+              }).catch(error => {
+                  qingRewardGpt = undefined;
+                  throw error;
+              });
+          }
+          return qingRewardGpt;
+      };
+
+      const qingShowRewardAd = async (adUnit, claimId) => {
+          const gpt = await qingLoadRewardGpt();
+          return new Promise(resolve => {
+              const slot = gpt.defineOutOfPageSlot(adUnit, gpt.enums.OutOfPageFormat.REWARDED);
+              if (!slot) {
+                  resolve('unavailable');
+                  return;
+              }
+              const service = gpt.pubads();
+              let granted = false;
+              let settled = false;
+              const finish = outcome => {
+                  if (settled) return;
+                  settled = true;
+                  clearTimeout(timeout);
+                  for (const [type, handler] of listeners) service.removeEventListener(type, handler);
+                  gpt.destroySlots([slot]);
+                  resolve(outcome);
+              };
+              const timeout = setTimeout(() => finish('unavailable'), 10000);
+              const listeners = [
+                  ['rewardedSlotReady', event => {
+                      if (event.slot !== slot) return;
+                      if (event.makeRewardedVisible()) clearTimeout(timeout);
+                      else finish('unavailable');
+                  }],
+                  // 只用於等候畫面，實際是否發獎一律向後端查詢。
+                  ['rewardedSlotGranted', event => { if (event.slot === slot) granted = true; }],
+                  ['rewardedSlotClosed', event => {
+                      if (event.slot === slot) finish(granted ? 'verifying' : 'closed');
+                  }],
+                  ['slotRenderEnded', event => {
+                      if (event.slot === slot && event.isEmpty) finish('unavailable');
+                  }]
+              ];
+              try {
+                  for (const [type, handler] of listeners) service.addEventListener(type, handler);
+                  slot.setConfig({ targeting: { qing_reward_claim: claimId } });
+                  slot.addService(service);
+                  gpt.enableServices();
+                  gpt.display(slot);
+              } catch (error) {
+                  finish('unavailable');
+              }
+          });
+      };
+
+      const useQingReward = (cloudToken, ads, showCloudLogin, setAudioPause) => {
+          const [status, setStatus] = useState({});
+          const [notice, setNotice] = useState('');
+          const [busy, setBusy] = useState(false);
+          const [confirming, setConfirming] = useState(false);
+          const running = useRef(false);
+          const tokenRef = useRef(cloudToken);
+          tokenRef.current = cloudToken;
+          const unlocked = !!cloudToken && status.token === cloudToken && status.unlocked === true;
+
+          useEffect(() => {
+              let active = true;
+              setNotice('');
+              setConfirming(false);
+              if (qingPagesGame && cloudToken) {
+                  qingCloudGas('getRewardStatus', cloudToken).then(result => {
+                      if (active) setStatus(previous => ({
+                          token: cloudToken, unlocked: !!result.unlocked ||
+                              (previous.token === cloudToken && previous.unlocked)
+                      }));
+                  }).catch(() => {});
+              }
+              return () => { active = false; };
+          }, [cloudToken]);
+
+          const start = async () => {
+              setConfirming(false);
+              if (!ads?.enabled || !cloudToken || running.current) return;
+              running.current = true;
+              setBusy(true);
+              setNotice('正在尋找可播放的獎勵廣告…');
+              try {
+                  const claim = await qingCloudGas('beginRewardAd', cloudToken);
+                  if (tokenRef.current !== cloudToken) return;
+                  if (!claim.unlocked) {
+                      setAudioPause(true);
+                      let outcome;
+                      try {
+                          outcome = await qingShowRewardAd(ads.adUnit, claim.claimId);
+                      } finally {
+                          setAudioPause(false);
+                      }
+                      if (tokenRef.current !== cloudToken) return;
+                      if (outcome !== 'verifying') {
+                          setNotice(outcome === 'closed' ? '廣告已關閉。若已完成觀看，可重新登入查詢。' : '目前沒有可播放的廣告，稍後可再試。');
+                          return;
+                      }
+                      setNotice('正在向伺服器確認獎勵…');
+                  }
+                  for (let i = 0; i < 5; i++) {
+                      if (tokenRef.current !== cloudToken) return;
+                      if (i) await new Promise(resolve => setTimeout(resolve, 1500 * i));
+                      if (tokenRef.current !== cloudToken) return;
+                      const result = claim.unlocked ? claim : await qingCloudGas('getRewardStatus', cloudToken);
+                      if (tokenRef.current !== cloudToken) return;
+                      if (result.unlocked) {
+                          setStatus({ token: cloudToken, unlocked: true });
+                          setNotice('已永久解鎖朝堂外框。');
+                          return;
+                      }
+                  }
+                  setNotice('正在等待平台確認，稍後重新登入即可查詢。');
+              } catch (error) {
+                  if (tokenRef.current === cloudToken) setNotice(error.message || '目前無法播放廣告，請稍後再試。');
+              } finally {
+                  running.current = false;
+                  setBusy(false);
+              }
+          };
+
+          return {
+              unlocked, busy, notice, confirming, start,
+              open: () => cloudToken ? setConfirming(true) : showCloudLogin(),
+              cancel: () => setConfirming(false)
+          };
+      };
+
+      const useQingRewardTest = setAudioPause => {
+          const [unlocked, setUnlocked] = useState(() => {
+              if (!qingRewardTestMode) return false;
+              try { return sessionStorage.getItem(QING_REWARD_TEST_KEY) === 'true'; }
+              catch (error) { return false; }
+          });
+          const [notice, setNotice] = useState('');
+          const [busy, setBusy] = useState(false);
+          const [confirming, setConfirming] = useState(false);
+          const running = useRef(false);
+
+          const start = async () => {
+              setConfirming(false);
+              if (!qingRewardTestMode || running.current) return;
+              running.current = true;
+              setBusy(true);
+              setNotice('正在載入 Google 官方測試廣告…');
+              try {
+                  setAudioPause(true);
+                  let outcome;
+                  try {
+                      outcome = await qingShowRewardAd(QING_REWARD_TEST_UNIT, 'browser-session-test');
+                  } finally {
+                      setAudioPause(false);
+                  }
+                  if (outcome === 'verifying') {
+                      try { sessionStorage.setItem(QING_REWARD_TEST_KEY, 'true'); } catch (error) {}
+                      setUnlocked(true);
+                      setNotice('測試完成：本次瀏覽器工作階段已解鎖朝堂外框。');
+                  } else {
+                      setNotice(outcome === 'closed'
+                          ? '測試廣告已關閉，未發放測試外框。'
+                          : '目前無法顯示測試廣告，遊戲進度不受影響，稍後可再試。');
+                  }
+              } catch (error) {
+                  setNotice('目前無法載入測試廣告，遊戲進度不受影響，稍後可再試。');
+              } finally {
+                  running.current = false;
+                  setBusy(false);
+              }
+          };
+
+          const reset = () => {
+              try { sessionStorage.removeItem(QING_REWARD_TEST_KEY); } catch (error) {}
+              setUnlocked(false);
+              setNotice('已重設本次瀏覽器工作階段的測試獎勵。');
+          };
+
+          return {
+              testMode: qingRewardTestMode, unlocked, busy, notice, confirming, start, reset,
+              open: () => setConfirming(true),
+              cancel: () => setConfirming(false)
+          };
+      };
+
+      const QingRewardPanel = ({ reward, loggedIn }) => (
+          <section className="col-span-full rounded border border-amber-300 bg-amber-50 p-3 text-stone-900">
+              <h3 className="font-bold">御前賞賜・朝堂外框 {reward.testMode && <span className="ml-1 rounded bg-red-800 px-2 py-1 text-sm text-white">廣告測試模式</span>}</h3>
+              {reward.testMode ? <>
+                  <p className="mt-2">使用 Google 官方測試廣告，不會產生廣告收益，也不需要 Google 登入。測試外框只保留在本次瀏覽器工作階段。</p>
+                  {reward.unlocked ? <button type="button" onClick={reward.reset}
+                      className="mt-2 rounded bg-stone-600 px-3 py-2 font-bold text-white">重設測試獎勵</button> :
+                      <button type="button" disabled={reward.busy} onClick={reward.open}
+                          className="mt-2 rounded bg-amber-800 px-3 py-2 font-bold text-white disabled:opacity-50">
+                          觀看 Google 測試廣告
+                      </button>}
+              </> : reward.unlocked ? <p>此帳號已永久解鎖朝堂外框。</p> : <>
+                  <p>自願觀看一則獎勵廣告，可為此 Google 帳號永久解鎖朝堂外框。</p>
+                  <button type="button" disabled={reward.busy} onClick={reward.open}
+                      className="mt-2 rounded bg-amber-800 px-3 py-2 font-bold text-white disabled:opacity-50">
+                      {loggedIn ? '觀看廣告領取外框' : '登入以領取外框'}
+                  </button>
+              </>}
+              {reward.notice && <p role="status" className="mt-2">{reward.notice}</p>}
+          </section>
+      );
+
+      const QingRewardConsent = ({ reward }) => (
+          <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/70 p-4">
+              <section role="dialog" aria-modal="true" aria-labelledby="reward-consent-title"
+                  className="w-full max-w-sm rounded-lg bg-amber-50 p-5 text-stone-900">
+                  <h2 id="reward-consent-title" className="text-xl font-bold">{reward.testMode ? '觀看測試廣告' : '觀看廣告解鎖朝堂外框'}</h2>
+                  <p className="my-3">{reward.testMode
+                      ? 'Google 官方測試廣告將以全螢幕顯示，不會產生收益。完整觀看後只在本次瀏覽器工作階段解鎖測試外框。'
+                      : '廣告將以全螢幕顯示。完成一則廣告後，經平台驗證即可永久解鎖外框。'}</p>
+                  <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={reward.cancel} className="rounded bg-stone-200 px-3 py-2">繼續遊玩</button>
+                      <button type="button" onClick={reward.start} className="rounded bg-amber-800 px-3 py-2 font-bold text-white">同意觀看</button>
+                  </div>
+              </section>
+          </div>
+      );

@@ -38,7 +38,8 @@
         const [rankReceiptRetry,setRankReceiptRetry]=useState(0);
         const [replayOpeningCinematic,setReplayOpeningCinematic]=useState(false);
         const scene=!isGameStarted||pendingCloudNewGameSlot||gameState.openingCinematicPending||replayOpeningCinematic?'title':['WAR','DEFEND','EXPEDITION'].includes(currentView)?'war':'court';
-        const {preferences,change:changePreferences,reduceMotion,play:playPalaceCue}=usePlayerPreferences(scene);
+        const [rewardAudioPaused, setRewardAudioPaused] = useState(false);
+        const {preferences,change:changePreferences,reduceMotion,play:playPalaceCue}=usePlayerPreferences(scene,rewardAudioPaused);
         const completeOpeningCinematic=()=>{
             setReplayOpeningCinematic(false);
             setGameState(previous=>previous.openingCinematicPending?{...previous,openingCinematicPending:false}:previous);
@@ -383,6 +384,9 @@
         const [cloudConfig, setCloudConfig] = useState({enabled:false, oauthReady:false, maxSlots:5, loading:true});
         const [cloudToken, setCloudToken] = useState('');
         const [cloudUser, setCloudUser] = useState(null);
+        const liveReward = useQingReward(cloudToken, cloudConfig.rewardAds, () => setShowCloudPanel(true), setRewardAudioPaused);
+        const testReward = useQingRewardTest(setRewardAudioPaused);
+        const reward = qingRewardTestMode ? testReward : liveReward;
         const [cloudLoginState, setCloudLoginState] = useState(()=>{try{return sessionStorage.getItem('qing_cloud_oauth_state')||'';}catch(error){return '';}});
         const [cloudAuthUrl, setCloudAuthUrl] = useState('');
         const [cloudSlots, setCloudSlots] = useState(Array.from({length:5},(_,index)=>({slot:index+1,empty:true})));
@@ -1486,13 +1490,13 @@
             setShowLeaderboard(true);
             setIsLeaderboardLoading(true);
             setLeaderboardError('');
-            if (typeof google === 'undefined' || !google.script || !google.script.run) {
+            if (!qingServerAvailable()) {
                 setIsLeaderboardLoading(false);
-                setLeaderboardError('請由部署後的 Google Apps Script 網頁開啟遊戲。');
+                setLeaderboardError('請由正式發佈的網頁開啟遊戲。');
                 return;
             }
-            google.script.run
-                .withSuccessHandler(result => {
+            qingGameApi('getLeaderboard',gameState.gameId||'',mode,rulesVersion,consortVersion)
+                .then(result => {
                     if(requestId!==leaderboardRequestRef.current)return;
                     if (!result || !result.ok || !Array.isArray(result.data)) {
                         setLeaderboardError(result?.error || '排行榜回傳格式不正確');
@@ -1507,12 +1511,11 @@
                     }
                     setIsLeaderboardLoading(false);
                 })
-                .withFailureHandler(error => {
+                .catch(error => {
                     if(requestId!==leaderboardRequestRef.current)return;
                     setLeaderboardError(error?.message || String(error));
                     setIsLeaderboardLoading(false);
-                })
-                .getLeaderboard(gameState.gameId || '',mode,rulesVersion,consortVersion);
+                });
         };
         const fetchLeaderboard=(requestedMode=gameState.gameMode)=>{
             setDynastyRankMode(requestedMode==='challenge'?'challenge':'standard');
@@ -1533,18 +1536,18 @@
             setShowLeaderboard(true);setLeaderboardExpandedId(null);
             setLeaderboardExpeditionLoading(true);setLeaderboardExpeditionError('');
             setLeaderboardExpeditionData([]);setLeaderboardExpeditionMine(null);
-            if(typeof google==='undefined'||!google.script?.run){
-                setLeaderboardExpeditionLoading(false);setLeaderboardExpeditionError('請由部署後的 Google Apps Script 網頁開啟遊戲。');return;
+            if(!qingServerAvailable()){
+                setLeaderboardExpeditionLoading(false);setLeaderboardExpeditionError('請由正式發佈的網頁開啟遊戲。');return;
             }
-            google.script.run.withSuccessHandler(result=>{
+            qingGameApi('getExpeditionLeaderboard',mode,version,gameState.gameId||'',difficulty,metric).then(result=>{
                 if(requestId!==leaderboardExpeditionRequestRef.current)return;
                 if(!result?.ok||!Array.isArray(result.data))setLeaderboardExpeditionError(result?.error||'遠征排行榜回傳格式不正確');
                 else {setLeaderboardExpeditionData(result.data);setLeaderboardExpeditionMine(result.mine||null);}
                 setLeaderboardExpeditionLoading(false);
-            }).withFailureHandler(error=>{
+            }).catch(error=>{
                 if(requestId!==leaderboardExpeditionRequestRef.current)return;
                 setLeaderboardExpeditionError(error?.message||String(error));setLeaderboardExpeditionLoading(false);
-            }).getExpeditionLeaderboard(mode,version,gameState.gameId||'',difficulty,metric);
+            });
         };
         const toggleLeaderboardDetails=entry=>{
             const id=String(entry?.gameId||'');
@@ -1553,19 +1556,19 @@
             const opening=String(leaderboardExpandedId)!==id;
             setLeaderboardExpandedId(opening?id:null);
             if(!opening||entry.avatarKind!=='custom'||Object.prototype.hasOwnProperty.call(leaderboardAvatarCache,cacheKey)||leaderboardAvatarLoading[cacheKey])return;
-            if(typeof google==='undefined'||!google.script?.run){
-                setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:'只能由正式 GAS 網頁讀取玩家頭像'}));return;
+            if(!qingServerAvailable()){
+                setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:'請由正式遊戲網頁讀取玩家頭像'}));return;
             }
             setLeaderboardAvatarLoading(previous=>({...previous,[cacheKey]:true}));
             setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:''}));
-            google.script.run.withSuccessHandler(result=>{
+            qingGameApi('getLeaderboardAvatar',id,leaderboardMode,leaderboardRulesVersion,leaderboardConsortRulesVersion).then(result=>{
                 if(result?.ok&&validEmperorCustomImage(result.value,18000))setLeaderboardAvatarCache(previous=>({...previous,[cacheKey]:result.value}));
                 else setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:result?.error||'玩家頭像無法讀取'}));
                 setLeaderboardAvatarLoading(previous=>({...previous,[cacheKey]:false}));
-            }).withFailureHandler(error=>{
+            }).catch(error=>{
                 setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:error?.message||'玩家頭像讀取失敗'}));
                 setLeaderboardAvatarLoading(previous=>({...previous,[cacheKey]:false}));
-            }).getLeaderboardAvatar(id,leaderboardMode,leaderboardRulesVersion,leaderboardConsortRulesVersion);
+            });
         };
 
         const dynastyRankViewKey=(mode,metric,search,dynastyId)=>JSON.stringify([
@@ -1580,10 +1583,10 @@
                 setDynastyRankUpdatedAt(cached.updatedAt);setDynastyRankVisibleKey(key);
             }else setDynastyRankVisibleKey('');
             setDynastyRankLoading(true);setDynastyRankError('');
-            if(typeof google==='undefined'||!google.script?.run){
-                setDynastyRankError('請由 Google Apps Script 網頁開啟排行榜。');setDynastyRankLoading(false);return;
+            if(!qingServerAvailable()){
+                setDynastyRankError('請由正式遊戲網頁開啟排行榜。');setDynastyRankLoading(false);return;
             }
-            google.script.run.withSuccessHandler(result=>{
+            qingGameApi('getDynastyLeaderboard',mode,metric,search,gameState.dynastyId||'').then(result=>{
                 if(requestId!==dynastyRankRequestRef.current)return;
                 if(!result?.ok){setDynastyRankError(result?.error||'排行榜資料無法讀取');}
                 else{
@@ -1595,14 +1598,14 @@
                     setDynastyRankUpdatedAt(view.updatedAt);setDynastyRankVisibleKey(key);
                 }
                 setDynastyRankLoading(false);
-            }).withFailureHandler(error=>{
+            }).catch(error=>{
                 if(requestId!==dynastyRankRequestRef.current)return;
                 setDynastyRankError(error?.message||String(error));setDynastyRankLoading(false);
-            }).getDynastyLeaderboard(mode,metric,search,gameState.dynastyId||'');
+            });
         };
         const submitDynastyScore=(silent=true,onDone=null)=>{
             const saveEnvelope=readAutoSave(),saved=saveEnvelope?.gameState;
-            if(!saved||saved.gameId!==gameState.gameId||typeof google==='undefined'||!google.script?.run){if(onDone)onDone();return;}
+            if(!saved||saved.gameId!==gameState.gameId||!qingServerAvailable()){if(onDone)onDone();return;}
             const proof=rankedNormalizeProof(saved);
             if(proof?.eligible===false){if(onDone)onDone();return;}
             if(proof?.version===2&&(proof.pending.length||Number(proof.verifiedSequence||0)<Number(proof.sequence||0))){
@@ -1622,18 +1625,18 @@
             if(signature===dynastyRankSubmittedRef.current){if(onDone)onDone();return;}
             dynastyRankSubmittedRef.current=signature;
             dynastyRankInFlightRef.current=true;
-            google.script.run.withSuccessHandler(result=>{
+            qingGameApi('submitDynastyLeaderboardScore',record).then(result=>{
                 dynastyRankInFlightRef.current=false;
                 if(!result?.ok){dynastyRankSubmittedRef.current='';console.warn('王朝排行未更新：',result?.error);
                     if(!silent)showMessage(result?.error||'排行榜同步失敗，稍後會重試','error');}
                 else setDynastyRankRefresh(previous=>previous+1);
                 if(onDone)onDone();
-            }).withFailureHandler(error=>{
+            }).catch(error=>{
                 dynastyRankInFlightRef.current=false;
                 dynastyRankSubmittedRef.current='';console.warn('王朝排行連線失敗：',error);
                 if(!silent)showMessage('排行榜同步失敗，稍後會重試','error');
                 if(onDone)onDone();
-            }).submitDynastyLeaderboardScore(record);
+            });
         };
         const submitScore=(stateToSave=gameState,silent=false,onDone=null)=>submitDynastyScore(silent,onDone);
         useEffect(()=>{
@@ -1643,7 +1646,7 @@
         useEffect(()=>{
             if(!isGameStarted||!gameState.gameId||rankReceiptInFlightRef.current)return;
             const proof=rankedNormalizeProof(gameState);
-            if(!proof?.eligible||!proof.pending.length||typeof google==='undefined'||!google.script?.run)return;
+            if(!proof?.eligible||!proof.pending.length||!qingServerAvailable())return;
             const saved=readAutoSave();
             if(saved?.gameState?.gameId!==gameState.gameId||
                 Number(saved.gameState.rankProof?.sequence)!==proof.sequence)return;

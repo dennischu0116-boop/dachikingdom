@@ -899,6 +899,7 @@
               </div>
           </div>}
       {appBooting&&<AppLoadingScreen message={appBootStatus}/>}
+      {qingRewardAdsEnabled && reward.confirming && currentView === 'THRONE' && !isTransitioning && <QingRewardConsent reward={reward} />}
       {blockingLoadMessage&&<AppLoadingScreen message={blockingLoadMessage}/>}
       {(!isGameStarted||pendingCloudNewGameSlot) && <StartScreen onStart={handleStartGame} onSettings={()=>setShowSystemSettings(true)} onHelp={()=>{setManualTab('PALACE');setShowGameManual(true);}} onUpdates={()=>setShowReleaseNotes(true)} onAnnouncements={openAnnouncementCenter} announcementCount={announcementUnreadCount} onCloud={()=>setShowCloudPanel(true)} cloudStatus={cloudUser?'管理雲端存檔':'Google 登入／雲端存檔'} pendingCloudSlot={pendingCloudNewGameSlot} replacingCloudSlot={!!pendingCloudReplace} onCancelCloud={cancelCloudNewGame} cloudBusy={!!cloudOperation} cloudDraft={pendingCloudReplace?null:cloudDraftRef.current} cloudOperation={cloudOperation} audioMuted={preferences.muted} onToggleAudio={togglePalaceAudio} />}
       {isGameStarted&&!appBooting&&!blockingLoadMessage&&!pendingCloudNewGameSlot&&!cloudSessionChecking&&(gameState.openingCinematicPending||replayOpeningCinematic)&&<OpeningCinematic onComplete={completeOpeningCinematic} reduceMotion={reduceMotion} replay={replayOpeningCinematic}/>}
@@ -1022,6 +1023,12 @@
          </div>
       </div>
 
+      {qingPagesGame && (qingDisplayAdPreviewMode || qingAdsenseLive) && currentView === 'THRONE' && !isTransitioning && !recruitReveal && !consortVisitTransition &&
+          <div className="qing-throne-side-ads" aria-label="朝堂雙側廣告版位">
+              <div className="qing-throne-side-ad qing-throne-side-ad-left"><QingDisplayAd placement="throne-left" /></div>
+              <div className="qing-throne-side-ad qing-throne-side-ad-right"><QingDisplayAd placement="throne-right" /></div>
+          </div>}
+
       <div className="game-content-shell flex-1 mx-auto w-full p-2 md:p-4 flex flex-col">
         {['THRONE','COURT','MEMORIAL'].includes(currentView) && (
           <div className="throne-resource-grid grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2 mb-4 text-xs md:text-sm">
@@ -1033,7 +1040,7 @@
           </div>
         )}
 
-        <main className="game-main-surface flex-1 relative bg-amber-50 border-4 border-double border-stone-300 rounded-xl shadow-xl overflow-hidden">
+        <main className="game-main-surface flex-1 relative bg-amber-50 border-4 border-double border-stone-300 rounded-xl shadow-xl overflow-hidden" data-reward-frame={currentView === 'THRONE' && reward.unlocked ? true : undefined}>
            {currentView === 'THRONE' && (
              <div className="throne-columns grid gap-4 p-3 md:p-4">
                 <ThroneNotificationsPanel />
@@ -1146,6 +1153,10 @@
                       <div ref={logScrollRef} data-scroll-key="throne-log" onScroll={event=>{const element=event.currentTarget;logWasAtBottomRef.current=element.scrollHeight-element.scrollTop-element.clientHeight<12;}} className="flex-1 text-sm space-y-1 font-serif overflow-y-auto">{(logExpanded ? logs : logs.slice(-100)).map((log, i) => <div key={`${logExpanded?'all':'recent'}-${i}`} className="border-b border-dashed border-gray-100 pb-1">{log}</div>)}<div /></div>
                    </div>
                 </div>
+                {qingPagesGame && (qingDisplayAdPreviewMode || qingAdsenseLive) && !isTransitioning && !recruitReveal && !consortVisitTransition &&
+                    <QingDisplayAd placement="throne-bottom" />}
+                {qingRewardAdsEnabled && qingPagesGame && (reward.testMode || cloudConfig.rewardAds?.enabled || reward.unlocked) && !isTransitioning &&
+                    !recruitReveal && !consortVisitTransition && <QingRewardPanel reward={reward} loggedIn={!!cloudUser} />}
              </div>
            )}
 

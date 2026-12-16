@@ -1,16 +1,19 @@
 {
   "name": "dachikingdom-tools",
   "private": true,
-  "version": "1.7.7",
+  "version": "1.7.8",
   "scripts": {
+    "build:pages": "node scripts/build-pages.mjs",
     "build:beta-preview": "node scripts/build-beta-preview.mjs && tailwindcss -i scripts/beta-preview-tailwind.css -o .beta-preview/tailwind.css --content .beta-preview/index.html --minify",
     "build:gas-production": "node scripts/build-gas-production.mjs",
+    "verify:pages": "node scripts/verify-pages.mjs",
     "verify:production": "node scripts/verify-imperial-items.mjs && node scripts/verify-dynasty-leaderboard.mjs && node scripts/verify-battle-ledger.mjs && node scripts/verify-expedition.mjs && node scripts/verify-expedition-ranking.mjs && node scripts/verify-opening-cinematic.mjs && node scripts/verify-national-policies.mjs && node scripts/verify-production.mjs && npm run build:gas-production && node scripts/verify-gas-build.mjs"
   },
   "devDependencies": {
     "@babel/core": "7.28.5",
     "@babel/preset-react": "7.28.5",
     "@babel/standalone": "7.28.5",
+    "postcss": "8.5.33",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "tailwindcss": "3.4.18"
