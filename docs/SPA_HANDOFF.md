@@ -1,6 +1,6 @@
 # SPA 交接：legacy-gas-v1.7.3 → GAS／Pages 整合
 
-本文件以 `git diff legacy-gas-v1.7.3..integration/sponsor-pages-gas-v1.7.8` 與該範圍的提交紀錄為準。整合分支合入 `feature/sponsor-ads` 的合併提交為 `e7884f3`；交接時請以整合分支最新提交重新執行 diff，避免漏掉後續修正。不要用本文件覆蓋 Firebase SPA 的現有實作。
+本文件以 `git diff legacy-gas-v1.7.3..7b536fd` 與該範圍的提交紀錄為準。`feature/sponsor-ads` 已整合至 `main`；Pages GAS 重新導向修正為 `7b536fd`，涉及 `functions/api/game.js` 及 `scripts/verify-pages.mjs`。交接時請以 `main` 的最新提交重新執行 diff，避免漏掉後續修正。不要用本文件覆蓋 Firebase SPA 的現有實作。
 
 ## 共用遊戲功能與修正
 
@@ -35,5 +35,5 @@
 ## 尚未完成
 
 - 獎勵式廣告目前明確停用（`ClientRewardAds.html` 中 `qingRewardAdsEnabled = false`）。`fb6de4d`, `f093a61` 留下的試驗流程及後端驗證設計不代表正式功能；不可移植後直接啟用。
-- Pages 正式 `/api/game` 現回傳 `503 遊戲雲端連線尚未啟用。`，需由正式環境管理者核對 Cloudflare Production 的 `QING_GAS_EXEC_URL`／`QING_PAGES_API_SECRET`，以及現有 GAS `/exec` 部署。這是部署工作，與 SPA 程式碼無關。
-- 正式 GAS `/exec`、Cloudflare Production branch 切換、玩家真實存檔及 OAuth 流程驗收尚未執行；本整合分支不處理 SPA repository。
+- 正式 GAS `/exec` 已更新至第 68 版，Pages Production 已切換 `main` 並部署 `7b536fd`。2026-12-17 唯讀驗證：Pages `/api/game` 的連線設定、公告及排行榜均回傳 HTTP 200；Google OAuth 授權網址可產生，正式頁面可開啟 Google 登入。GAS 與 Pages 入口均顯示 v1.7.8；Pages 已發出 AdSense 展示廣告請求，獎勵式廣告維持停用。
+- Google 帳號授權完成後的登入、五個雲端槽位的讀取及安全寫入，仍需使用者在正式入口完成授權才能驗收；不得用測試資料覆蓋玩家既有槽位。本文件不處理 SPA repository。
