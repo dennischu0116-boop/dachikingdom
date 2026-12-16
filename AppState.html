@@ -363,9 +363,8 @@
 
         // Google OAuth2 授權碼登入與五槽雲端存檔；Session Token 僅保存在目前分頁。
         const [showCloudPanel, setShowCloudPanel] = useState(false);
-        const [saveComparison,setSaveComparison]=useState(null);
         const [recoverySummary,setRecoverySummary]=useState([]);
-        useEffect(()=>{if(showCloudPanel){setSaveComparison(null);listRecoverySaves().then(records=>{
+        useEffect(()=>{if(showCloudPanel){listRecoverySaves().then(records=>{
             setRecoverySummary(records.flatMap(record=>{
                 try{const restored=normalizeLoadedGame(JSON.parse(record.payload));
                     return restored?[{id:record.id,savedAt:record.savedAt,eraName:restored.gameState.eraName,
@@ -1059,9 +1058,12 @@
                 if(cloudWritingRef.current)throw new Error('同步進行中，請等候完成後再讀取。');
                 let confirmed=false;
                 if(isGameStarted&&cloudBindingMatches(cloudBindingRef.current,gameState)&&
-                    (cloudDirtyRef.current||cloudBindingRef.current.dirty)){
+                    (cloudDirtyRef.current||cloudBindingRef.current.dirty||
+                        (cloudGuard?.type==='conflict'&&Number(cloudBindingRef.current.slot)===Number(slotRecord.slot)&&
+                            slotRecord.dynastyId===cloudDynastyId(gameState)))){
                     const binding=cloudBindingRef.current;
-                    const canOverwrite=!recoverLocal&&String(binding.userId)===String(cloudUser.id)&&Number(binding.slot)===Number(slotRecord.slot)&&binding.slotIdentity===slotRecord.slotIdentity;
+                    const canOverwrite=!recoverLocal&&String(binding.userId)===String(cloudUser.id)&&Number(binding.slot)===Number(slotRecord.slot)&&
+                        (!binding.slotIdentity||binding.slotIdentity===slotRecord.slotIdentity);
                     if(canOverwrite){
                         const comparison=compareLocalAndCloudProgress(slotRecord);
                         const recommendedLabel=comparison.recommended==='local'?'本機':comparison.recommended==='cloud'?'雲端':'無法自動判定';
@@ -1371,16 +1373,6 @@
             }catch(error){if(error.conflict)await refreshCloudSlots(cloudToken).catch(()=>{});showMessage(error.message||'連結槽位失敗','error');}
             finally{endCloudAction();}
         };
-        const compareCloudSlot=async slot=>{
-            try{
-                const {normalized}=await readCloudSlotForReview(slot);
-                const remote=normalized.gameState,local=gameState,same=isGameStarted&&cloudDynastyId(local)===cloudDynastyId(remote);
-                setSaveComparison({slot:slot.slot,same,
-                    local:isGameStarted?`${local.eraName||'本朝'}${local.year||1}年・${local.playerName||'皇帝'}・國庫 ${Math.round(Number(local.treasury)||0).toLocaleString()}兩`:'目前沒有網頁進度',
-                    cloud:`${remote.eraName||'本朝'}${remote.year||1}年・${remote.playerName||'皇帝'}・國庫 ${Math.round(Number(remote.treasury)||0).toLocaleString()}兩`,
-                    note:same?'請選擇要保留哪一份完整進度。':'這是不同王朝，請勿互相覆蓋。'});
-            }catch(error){showMessage(error.message||'比較進度失敗','error');}
-        };
         const restoreRecoverySnapshot=async id=>{
             try{
                 const record=(await listRecoverySaves()).find(item=>item.id===id);
@@ -1427,7 +1419,7 @@
                 setCloudSlot(null);setCloudRevision(0);setCloudName('');setCloudSavedAt('');cloudDirtyRef.current=false;
                 setCloudStatus(cloudUser?`已登入：${cloudUser.name||cloudUser.email||'Google 玩家'}`:'遊客模式');
                 saveCloudDraft(null);setPendingCloudNewGameSlot(null);setPendingCloudReplace(null);
-                setReplayOpeningCinematic(false);setSaveComparison(null);
+                setReplayOpeningCinematic(false);
                 setIsGameStarted(true);
                 setAutoSaveStatus('已導入存檔');
                 setTimeout(()=>{cloudPauseRef.current=false;},150);
