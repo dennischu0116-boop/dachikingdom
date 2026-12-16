@@ -44,6 +44,10 @@ assert.ok(read('AppWarAndMain.html').includes('qingRewardAdsEnabled && reward.co
 assert.ok(gameJs.includes('qing-ad-preview'));
 assert.ok(gameJs.includes('qing-throne-side-ads'));
 assert.ok(gameJs.includes('throne-bottom'));
+assert.ok(gameJs.includes('(min-width: 1824px)'));
+assert.ok(read('Styles.html').includes('@media(min-width:1824px)'));
+assert.ok(read('Styles.html').includes('left:calc(50% - 896px)'));
+assert.ok(read('Styles.html').includes('right:calc(50% - 896px)'));
 const contentPageSlugs = ['about', 'guide', 'campaign', 'cloud-save', 'faq', 'contact', 'terms', 'privacy'];
 for (const slug of contentPageSlugs) {
   const content = read(`dist/pages/${slug}.html`);

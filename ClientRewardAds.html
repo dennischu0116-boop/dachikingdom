@@ -9,7 +9,8 @@
       const qingAdsenseSlots = globalThis.QING_ADSENSE_SLOTS || {};
 
       const useQingWideAdViewport = () => {
-          const query = '(min-width: 1536px)';
+          // 90rem 遊戲主體 + 左右各 160px 廣告 + 16px 安全間距；不足時改用底部版位。
+          const query = '(min-width: 1824px)';
           const [wide, setWide] = useState(() => typeof matchMedia === 'function' && matchMedia(query).matches);
           useEffect(() => {
               if (typeof matchMedia !== 'function') return undefined;

@@ -14,7 +14,7 @@
 ## v1.7.8 Pages 廣告版位
 
 - `preview/v1.7.8-adsense-layout` 分支會由 `CF_PAGES_BRANCH` 自動開啟展示廣告版位預覽，不需要加入正式廣告變數。
-- 預覽卡不載入 AdSense、不產生曝光或收益。1536px 以上的朝堂使用左右各一個 160px 直式版位；較窄畫面改用底部單一橫幅，只用於核對行動／桌面版面。
+- 預覽卡不載入 AdSense、不產生曝光或收益。1824px 以上且能完整容納90rem遊戲主體、左右各160px直式版位及安全間距時才使用雙側廣告；較窄畫面改用底部單一全寬版位，只用於核對行動／桌面版面，廣告不得覆蓋遊戲內容。
 - 正式 Production 分支不會因這個預覽開關顯示模擬版位。
 - 正式 AdSense 只會在 Production branch 為 `feature/sponsor-ads`、`QING_ADSENSE_LIVE=true`，且 `QING_ADSENSE_PUBLISHER_ID` 格式有效時載入。三個版位固定為左側 `8246994281`、右側 `8352779377`、底部 `1787371029`。
 - Google AdSense 控制台的自動廣告須維持關閉；本專案不啟用錨定、插頁或全螢幕廣告。獎勵式廣告也維持停用。
