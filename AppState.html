@@ -35,6 +35,7 @@
         const [pendingCloudNewGameSlot, setPendingCloudNewGameSlot] = useState(initialCloudDraft?.slot||null);
         const [pendingCloudReplace,setPendingCloudReplace]=useState(null);
         const [blockingLoadMessage,setBlockingLoadMessage]=useState('');
+        const [rankedAttemptMessage,setRankedAttemptMessage]=useState('');
         const [replayOpeningCinematic,setReplayOpeningCinematic]=useState(false);
         const scene=!isGameStarted||pendingCloudNewGameSlot||gameState.openingCinematicPending||replayOpeningCinematic?'title':['WAR','DEFEND','EXPEDITION'].includes(currentView)?'war':'court';
         const {preferences,change:changePreferences,reduceMotion,play:playPalaceCue}=usePlayerPreferences(scene);
@@ -1040,7 +1041,7 @@
         const cloudSwitchWarning=()=>isGameStarted&&(
             cloudDirtyRef.current||cloudBindingRef.current?.dirty||cloudSyncPhase!=='synced'||
             !cloudBindingMatches(cloudBindingRef.current,gameState))
-            ?'目前網頁進度尚未同步到雲端。若不核對並保留，清除瀏覽器資料後可能遺失。':'';
+            ?'目前網頁進度尚未同步到雲端。若只留在本機，清除瀏覽器資料後可能遺失；可先同步原槽位或下載備份。':'';
         const compareLocalAndCloudProgress = slotRecord => {
             const binding=cloudBindingRef.current;
             const localSave=readAutoSave();
@@ -1072,10 +1073,11 @@
             const recoverLocal=slotRecord.status==='recoverable';
             const actionLabel=recoverLocal?'恢復到本機':'讀取雲端存檔';
             const switchWarning=cloudSwitchWarning();
+            const sameDynasty=isGameStarted&&slotRecord.dynastyId===cloudDynastyId(gameState);
             try{
                 if(cloudWritingRef.current)throw new Error('同步進行中，請等候完成後再讀取。');
                 let confirmed=false;
-                if(isGameStarted&&cloudBindingMatches(cloudBindingRef.current,gameState)&&
+                if(sameDynasty&&cloudBindingMatches(cloudBindingRef.current,gameState)&&
                     (cloudDirtyRef.current||cloudBindingRef.current.dirty||
                         (cloudGuard?.type==='conflict'&&Number(cloudBindingRef.current.slot)===Number(slotRecord.slot)&&
                             slotRecord.dynastyId===cloudDynastyId(gameState)))){
@@ -1085,41 +1087,35 @@
                     if(canOverwrite){
                         const comparison=compareLocalAndCloudProgress(slotRecord);
                         const recommendedLabel=comparison.recommended==='local'?'本機':comparison.recommended==='cloud'?'雲端':'無法自動判定';
-                        const primarySide=comparison.recommended==='local'?'local':'cloud';
                         let choice;
                         do{
                             choice=await requestGameConfirm(
                                 `請核對最後存檔時間及遊戲進度。建議保留：${recommendedLabel}。${comparison.reason}\n選擇後會使用整份進度，不會合併。`,
                                 {title:'選擇要保留的進度',cancelLabel:'取消',thirdLabel:'下載備份（選用）',
-                                    alternateLabel:primarySide==='local'?'改用雲端進度':'改用本機進度',
-                                    confirmLabel:comparison.recommended==='local'?'使用較新的本機進度':comparison.recommended==='cloud'?'使用較新的雲端進度':'使用雲端進度',
+                                    progressActions:[{label:'保留網頁進度並同步',value:'local'},
+                                        {label:'讀取雲端進度',value:'cloud'}],
                                     progressCards:comparison.cards,warning:switchWarning});
                             if(choice==='third')handleDownloadBackup();
                         }while(choice==='third');
                         if(!choice)return;
-                        const selectedSide=choice===true?primarySide:primarySide==='local'?'cloud':'local';
-                        if(selectedSide==='local'){
+                        if(choice==='local'){
                             await overwriteCloudSlotFromLocal(slotRecord,true);
                             return;
                         }
+                        if(choice!=='cloud')return;
                         confirmed=true;
-                    }else{
-                        let choice;
-                        do{
-                            choice=await requestGameConfirm(
-                                '請核對兩份進度。系統會先保留目前網頁進度，成功後才切換。',
-                                {title:'選擇要保留的進度',cancelLabel:'保留本機',thirdLabel:'下載備份（選用）',
-                                    confirmLabel:recoverLocal?'保留網頁後恢復':'保留網頁後讀取',progressCards:cloudSwitchCards(slotRecord),warning:switchWarning});
-                            if(choice==='third')handleDownloadBackup();
-                        }while(choice==='third');
-                        confirmed=choice===true;
-                        if(!confirmed)return;
                     }
                 }
-                if((isGameStarted||recoverLocal)&&!confirmed&&!await requestGameConfirm(
-                    isGameStarted?'請核對最後存檔時間與遊戲進度。切換前會先保留目前網頁進度。':'請核對要載入的雲端進度。',
-                    {title:actionLabel,cancelLabel:'先不切換',confirmLabel:isGameStarted?(recoverLocal?'保留網頁後恢復':'保留網頁後讀取'):(recoverLocal?'恢復到網頁':'載入這份進度'),
-                        progressCards:isGameStarted?cloudSwitchCards(slotRecord):cloudSwitchCards(slotRecord).slice(1),warning:switchWarning}))return;
+                if(isGameStarted&&!confirmed&&switchWarning){
+                    let choice;
+                    do{
+                        choice=await requestGameConfirm(`即將切換到雲端槽位 ${slotRecord.slot}。切換前會先保留目前網頁進度；原雲端槽位不會被載入操作覆蓋。`,
+                            {title:'保留目前進度後切換',cancelLabel:'先不切換',thirdLabel:'下載目前進度',
+                                confirmLabel:'保留後切換',warning:switchWarning});
+                        if(choice==='third')handleDownloadBackup();
+                    }while(choice==='third');
+                    if(!choice)return;
+                }
                 if(cloudActionRef.current)return;
                 beginCloudAction(`正在${actionLabel}（槽位 ${slotRecord.slot}）…`);
                 // 如果目前槽位在讀取前剛同步，清單上的版本可使用該次已確認的新版本。
@@ -1381,14 +1377,16 @@
             try{
                 const {loaded}=await readCloudSlotForReview(slot);
                 const choice=await requestGameConfirm('找到同一王朝的雲端槽位。請核對最後存檔時間與遊戲進度，再選擇保留完整網頁進度或讀取完整雲端進度。',
-                    {title:'核對王朝進度',cancelLabel:'先不切換',alternateLabel:'保留網頁並同步',confirmLabel:'讀取雲端進度',
+                    {title:'核對王朝進度',cancelLabel:'先不切換',progressActions:[
+                        {label:'保留網頁進度並同步',value:'local'},{label:'讀取雲端進度',value:'cloud'}],
                         progressCards:cloudSwitchCards(loaded),warning:cloudSwitchWarning()});
                 if(!choice)return;
-                if(choice===true){
+                if(choice==='cloud'){
                     await preserveCurrentProgress();
                     applyLoadedCloudSave(loaded,false);
                     showMessage(`已讀取並連結槽位 ${slot.slot}`,'success');return;
                 }
+                if(choice!=='local')return;
                 const backup=encodeSaveText(loaded.payload);
                 downloadBackup(backup,`大清帝國-雲端槽位${slot.slot}-覆蓋前備份.txt`);
                 if(!await requestGameConfirm(`已提供槽位 ${slot.slot} 的下載檔。請先確認裝置已收到備份；繼續後將以目前網頁進度取代該槽位。`,
@@ -2964,15 +2962,20 @@
           if(cost<=0||remaining>=10)return true;
           return await requestGameConfirm(`目前體力 ${gameState.energy}，${actionName}將消耗 ${cost} 點，完成後只剩 ${remaining} 點。\n\n體力低於10時結束本年會因操勞使健康額外下降，仍要繼續嗎？`,{title:'體力即將低於10',danger:false,confirmLabel:'仍要繼續'});
         };
+        const blockRankedInput=event=>{
+            if(!rankedAttemptPendingRef.current)return;
+            event.preventDefault();event.stopPropagation();
+        };
         const prepareRankedAttempt=async (state,actionKey,deployment,rollCount=8)=>{
             if(rankedAttemptPendingRef.current)return null;
             rankedAttemptPendingRef.current=true;
             let waitTimer=null,timeoutTimer=null;
+            const previous=state.rankProof||{};
+            let secret=previous.secret;
             try{
-            const dynastyId=cloudDynastyId(state),previous=state.rankProof||{};
+            const dynastyId=cloudDynastyId(state);
             if(previous.eligible===false)return {rolls:Array.from({length:rollCount},()=>Math.random()),
                 proof:{...previous,eligible:false}};
-            let secret=previous.secret;
             const storageKey=`qing_rank_secret_${dynastyId}`;
             try{secret=secret||localStorage.getItem(storageKey);}catch(error){}
             if(!secret){
@@ -2982,14 +2985,13 @@
                 secret=Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
                 try{localStorage.setItem(storageKey,secret);}catch(error){}
             }
-            try{
-                setBlockingLoadMessage(actionKey.startsWith('B:enemy:')?'正在確認無盡遠征敵軍…':
+                setRankedAttemptMessage(actionKey.startsWith('B:enemy:')?'正在確認無盡遠征敵軍…':
                     actionKey.startsWith('C:map:')?'正在建立遠征地圖…':'正在核對戰事，請稍候…');
-                waitTimer=setTimeout(()=>setBlockingLoadMessage('仍在等待戰事核對，請勿重複出征或關閉頁面…'),8000);
+                waitTimer=setTimeout(()=>setRankedAttemptMessage('戰事核對仍在進行；這次尚未扣除資源，請勿重複出征。'),3000);
                 const result=await Promise.race([
                     qingCloudGas('beginRankedAttempt',dynastyId,secret,Number(previous.sequence)||0,
                         actionKey,JSON.stringify(deployment),rollCount),
-                    new Promise((_,reject)=>{timeoutTimer=setTimeout(()=>reject(new Error('戰事核對等待過久，這次尚未結算。請保持相同部署重試，或選擇繼續遊玩但不提交新成績。')),45000);})
+                    new Promise((_,reject)=>{timeoutTimer=setTimeout(()=>reject(new Error('戰事核對等待過久，這次尚未結算。請保持相同部署重試，或選擇繼續遊玩但不提交新成績。')),20000);})
                 ]);
                 if(!Array.isArray(result?.rolls)||result.rolls.length!==rollCount||
                     result.rolls.some(roll=>!Number.isFinite(roll)||roll<0||roll>=1))
@@ -2997,12 +2999,11 @@
                 return {rolls:result.rolls,proof:{secret,sequence:result.sequence,eligible:true}};
             }catch(error){
                 clearTimeout(waitTimer);clearTimeout(timeoutTimer);
-                setBlockingLoadMessage('');
+                setRankedAttemptMessage('');
                 const confirmed=await requestGameConfirm(`${error.message||'挑戰紀錄無法連線'}\n\n仍可繼續遊玩，但此王朝從這次操作起的新成績不會提交公開排行榜。若要維持排行資格，請取消並稍後重試。`,
                     {title:'排行榜挑戰無法核實',cancelLabel:'取消挑戰',confirmLabel:'繼續遊玩，不提交新成績'});
                 return confirmed?{rolls:Array.from({length:rollCount},()=>Math.random()),proof:{secret,sequence:Number(previous.sequence)||0,eligible:false}}:null;
-            }
-            }finally{clearTimeout(waitTimer);clearTimeout(timeoutTimer);setBlockingLoadMessage('');rankedAttemptPendingRef.current=false;}
+            }finally{clearTimeout(waitTimer);clearTimeout(timeoutTimer);setRankedAttemptMessage('');rankedAttemptPendingRef.current=false;}
         };
         const applyAttemptProof=(state,attempt)=>attempt?{...state,rankProof:attempt.proof}:state;
 

@@ -35,13 +35,14 @@
           }
       });
       const qingCloudGas = async (method, ...args) => {
-          const retryable=['listCloudSaves','loadCloudSave','saveCloudGame','renameCloudSave','deleteCloudSave'].includes(method);
-          const attempts=retryable?4:1;
+          const rankedAttempt=method==='beginRankedAttempt';
+          const retryable=rankedAttempt||['listCloudSaves','loadCloudSave','saveCloudGame','renameCloudSave','deleteCloudSave'].includes(method);
+          const attempts=rankedAttempt?3:retryable?4:1;
           for(let index=0;index<attempts;index++){
               try{return await qingCloudGasOnce(method,...args);}
               catch(error){
                   if(!error.busy||index===attempts-1)throw error;
-                  await new Promise(resolve=>setTimeout(resolve,800*2**index));
+                  await new Promise(resolve=>setTimeout(resolve,(rankedAttempt?400:800)*2**index));
               }
           }
       };
@@ -437,6 +438,7 @@
           const isPrompt=dialog.type==='prompt';
           const danger=dialog.danger!==false;
           const progressCards=Array.isArray(dialog.progressCards)?dialog.progressCards:[];
+          const progressActions=Array.isArray(dialog.progressActions)&&dialog.progressActions.length===progressCards.length?dialog.progressActions:[];
           const progressNumber=value=>value==null||!Number.isFinite(Number(value))?'未記錄':Number(value).toLocaleString('zh-TW');
           const progressTime=value=>{
               const date=new Date(Number(value));
@@ -459,7 +461,7 @@
                   <div className={`p-4 text-center ${danger?'bg-red-950 text-amber-50':'bg-amber-100 text-amber-950'}`}><h2 id="game-dialog-title" className="font-serif text-2xl font-bold">{dialog.title||(isPrompt?'✍️ 御前輸入':'📜 御前確認')}</h2></div>
                   <div className="min-h-0 overflow-y-auto p-5"><p id="game-dialog-message" className="whitespace-pre-wrap text-sm leading-7 text-stone-800">{dialog.message}</p>
                       {dialog.warning&&<p role="alert" className="mt-3 rounded border border-red-400 bg-red-50 p-3 text-sm font-bold text-red-950">{dialog.warning}</p>}
-                      {!!progressCards.length&&<div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">{progressCards.map((card,index)=><section key={`${card.label}-${index}`} className="rounded-lg border-2 border-amber-300 bg-white p-3 text-sm text-stone-800">
+                      {!!progressCards.length&&<div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">{progressCards.map((card,index)=><section key={`${card.label}-${index}`} className="flex flex-col rounded-lg border-2 border-amber-300 bg-white p-3 text-sm text-stone-800">
                           <h3 className="font-bold text-red-950">{card.label}</h3>
                           <p className="mt-2 rounded bg-amber-50 px-2 py-1 font-bold">最後存檔：{progressTime(card.savedAt)}</p>
                           <p className="mt-2">{card.eraName||'年號未記錄'}{card.year||'？'}年・{card.emperorName||'皇帝未記錄'}</p>
@@ -467,17 +469,18 @@
                           <p className="mt-2">國庫 {progressNumber(card.treasury)} 兩・兵力 {progressNumber(card.army)} 千</p>
                           <p>持有城市 {progressNumber(card.provinceCount)}・國內關卡 {progressNumber(card.domesticCleared)}/{progressNumber(card.domesticTotal)}</p>
                           <p>域外征服 {progressNumber(card.expeditionCountries)}/{progressNumber(card.expeditionCountryTotal)} 國・無盡最高第 {progressNumber(card.endlessHighest)} 關</p>
+                          {progressActions[index]&&<button type="button" onClick={()=>onResolve(progressActions[index].value)} className={`mt-4 min-h-[44px] w-full rounded px-3 py-2 font-bold text-white ${index===0?'bg-emerald-800':'bg-red-900'}`}>{progressActions[index].label}</button>}
                       </section>)}</div>}
                       {isPrompt&&<input ref={input} autoFocus lang="zh-Hant" aria-labelledby="game-dialog-message" defaultValue={dialog.value} maxLength={dialog.maxLength||100}
                           onCompositionStart={()=>{composing.current=true;}}
                           onCompositionEnd={event=>{composing.current=false;lastCompositionEnd.current=event.timeStamp;}}
                           onKeyDown={onPromptKey} className="mt-4 w-full rounded border-2 border-amber-300 bg-white p-3 text-stone-900 outline-none focus:border-amber-600" />}
                   </div>
-                  <div className={`grid shrink-0 ${dialog.alternateLabel?'grid-cols-2':dialog.thirdLabel?'grid-cols-1 sm:grid-cols-3':'grid-cols-2'} gap-3 border-t bg-white p-4`}>
+                  <div className={`grid shrink-0 ${progressActions.length?(dialog.thirdLabel?'grid-cols-1 sm:grid-cols-2':'grid-cols-1'):dialog.alternateLabel?'grid-cols-2':dialog.thirdLabel?'grid-cols-1 sm:grid-cols-3':'grid-cols-2'} gap-3 border-t bg-white p-4`}>
                       <button onClick={()=>onResolve(isPrompt?null:false)} className="rounded bg-stone-200 px-4 py-3 font-bold text-stone-800">{dialog.cancelLabel||'取消'}</button>
                       {dialog.thirdLabel&&<button onClick={()=>onResolve('third')} className="rounded bg-indigo-700 px-4 py-3 font-bold text-white">{dialog.thirdLabel}</button>}
-                      {dialog.alternateLabel&&<button onClick={()=>onResolve('alternate')} className="rounded bg-stone-700 px-4 py-3 font-bold text-white">{dialog.alternateLabel}</button>}
-                      <button onPointerDown={event=>{if(composing.current)event.preventDefault();}} onClick={submit} className={`rounded px-4 py-3 font-bold text-white ${danger?'bg-red-900':'bg-amber-700'}`}>{dialog.confirmLabel||'確定'}</button>
+                      {!progressActions.length&&dialog.alternateLabel&&<button onClick={()=>onResolve('alternate')} className="rounded bg-stone-700 px-4 py-3 font-bold text-white">{dialog.alternateLabel}</button>}
+                      {!progressActions.length&&<button onPointerDown={event=>{if(composing.current)event.preventDefault();}} onClick={submit} className={`rounded px-4 py-3 font-bold text-white ${danger?'bg-red-900':'bg-amber-700'}`}>{dialog.confirmLabel||'確定'}</button>}
                   </div>
               </div>
           </div>;

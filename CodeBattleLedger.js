@@ -12,10 +12,18 @@ function qingAttemptSheet_(){
 }
 function qingAttemptRow_(sheet,dynastyId){
   const last=sheet.getLastRow();if(last<2)return null;
+  const cache=CacheService.getScriptCache(),cacheKey='qing_attempt_row_'+dynastyId;
+  const cachedRow=Number(cache.get(cacheKey));
+  if(Number.isInteger(cachedRow)&&cachedRow>=2&&cachedRow<=last){
+    const value=sheet.getRange(cachedRow,1,1,QING_ATTEMPT_HEADERS.length).getValues()[0];
+    if(String(value[0])===dynastyId)return {row:cachedRow,secretHash:String(value[1]),sequence:Number(value[2])||0,
+      pendingKey:String(value[3]||''),pendingInput:String(value[4]||''),pendingRolls:String(value[5]||'')};
+  }
   const ids=sheet.getRange(2,1,last-1,1).getValues();
   const index=ids.findIndex(row=>String(row[0])===dynastyId);
   if(index<0)return null;
   const row=index+2,value=sheet.getRange(row,1,1,QING_ATTEMPT_HEADERS.length).getValues()[0];
+  cache.put(cacheKey,String(row),21600);
   return {row,secretHash:String(value[1]),sequence:Number(value[2])||0,
     pendingKey:String(value[3]||''),pendingInput:String(value[4]||''),
     pendingRolls:String(value[5]||'')};
@@ -28,7 +36,8 @@ function qingAttemptValidId_(value){
   return /^dynasty_[A-Za-z0-9_-]{3,112}$/.test(String(value||''));
 }
 function beginRankedAttempt(dynastyId,secret,sequence,key,input,rollCount){
-  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(500))return {ok:false,busy:true,error:'戰事核對暫時繁忙，請稍候重試。'};
   try{
     dynastyId=String(dynastyId||'');secret=String(secret||'');key=String(key||'');input=String(input||'');
     const seq=Number(sequence),count=Number(rollCount);
@@ -48,7 +57,7 @@ function beginRankedAttempt(dynastyId,secret,sequence,key,input,rollCount){
     const rolls=Array.from({length:count},()=>Math.random());
     const values=[dynastyId,secretHash,nextSequence,key,inputHash,JSON.stringify(rolls),Date.now()];
     if(stored)sheet.getRange(stored.row,1,1,values.length).setValues([values]);
-    else sheet.appendRow(values);
+    else {sheet.appendRow(values);CacheService.getScriptCache().put('qing_attempt_row_'+dynastyId,String(sheet.getLastRow()),21600);}
     SpreadsheetApp.flush();
     return {ok:true,sequence:nextSequence+1,rolls,reused:false};
   }catch(error){console.error('beginRankedAttempt: '+error);return {ok:false,error:String(error.message||error)};}

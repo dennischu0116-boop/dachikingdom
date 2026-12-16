@@ -184,7 +184,7 @@
                 {expeditionDeployment.strategy==='custom'&&activeDeployment.troops>expeditionRecommendedTroops(gameState,mode,expeditionCountryId,expeditionDeployment).troops&&
                     <p className="rounded border border-amber-300 bg-amber-50 p-2 text-xs">目前投入超過最高勝率所需兵力，可能增加軍費與傷亡。</p>}
             </div>;
-            return <div className="h-full overflow-y-auto bg-stone-100"><ResourceBar/><div className="mx-auto max-w-5xl p-3 sm:p-6">
+            return <div onClickCapture={blockRankedInput} onChangeCapture={blockRankedInput} className="h-full overflow-y-auto bg-stone-100"><ResourceBar/><div className="mx-auto max-w-5xl p-3 sm:p-6">
                 <button onClick={()=>expeditionViewMode==='home'?setCurrentView('THRONE'):setExpeditionViewMode('home')} className="screen-page-return mb-4 font-bold">← {expeditionViewMode==='home'?'返回朝堂':'返回遠征司'}</button>
                 <h2 className="text-center font-serif text-2xl font-bold text-red-950">兵部・遠征司{expeditionViewMode==='A'?'・域外征服':''}</h2>
                 {expeditionViewMode==='home'?<>
