@@ -40,11 +40,14 @@ export async function onRequest({ request, env }) {
   let stage = 'timeout_setup';
   let upstreamStatus = null;
   try {
-    const signal = AbortSignal.timeout(28000);
-    stage = 'upstream_post';
+    const diagnostic = origin === 'https://fix-pages-gas-502.dachikingdom.pages.dev'
+      ? request.headers.get('X-Qing-Diagnostic') : null;
+    const signal = diagnostic === 'no-timeout' ? undefined : AbortSignal.timeout(28000);
+    stage = diagnostic === 'no-timeout' ? 'upstream_post_no_timeout'
+      : diagnostic === 'follow' ? 'upstream_post_follow' : 'upstream_post';
     let response = await fetch(upstream, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload,
-      redirect: 'manual', signal
+      redirect: diagnostic === 'follow' ? 'follow' : 'manual', signal
     });
     upstreamStatus = response.status;
     // ContentService 用 302／303 交付結果，改用 GET，且不轉送含機密的請求本文。
