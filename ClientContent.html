@@ -1,10 +1,13 @@
       const PALACE_RELEASE_NOTES = [
           {version:'v1.7.5',title:'存檔管理與政務體力提醒',details:[
-              '存檔管理在目前網頁進度旁顯示對應的雲端槽位按鈕；只有原連結槽位發生版本衝突時才顯示「比較進度」。不同王朝不會因槽位號碼相同而自動覆蓋。',
+              '存檔管理在目前網頁進度旁顯示對應的雲端槽位按鈕；每個雲端槽位直接顯示主要操作、下載備份、重新命名及刪除槽位。發生版本衝突時，主要操作改為「比較並選擇進度」。不同王朝不會因槽位號碼相同而自動覆蓋。',
               '下載檔先預覽，再明確選擇留在目前遊戲或載入備份。切換前保留可復原的網頁進度，新備份寫入成功後直接進入遊戲；失敗時原進度不變。刪除雲端槽位前仍先提供下載備份。舊檔格式與原有五槽資料保留。',
               '公開排行的戰爭挑戰加入獨立王朝挑戰紀錄：同一備份重試相同部署沿用已記錄的抽選結果；較早或無法核實的分支仍可遊玩，但新成績不提交公開排行榜。挑戰紀錄不佔雲端存檔槽位。',
               '修正雲端鎖定逾時：槽位清單與讀檔不再等待寫入鎖，讀取後再次核對版本；寫入鎖忙時短暫重試，仍繁忙則保留本機進度並顯示待同步，玩家可稍後手動同步。一般錯誤提示會在8秒後自行關閉。',
-              '上朝呈奏與緊急治理消耗體力後，跨越20點或10點門檻時顯示提醒；將低於10點的操作先提示年結健康影響。'
+              '上朝呈奏與緊急治理消耗體力後，跨越20點或10點門檻時顯示提醒；將低於10點的操作先提示年結健康影響。',
+              '存檔管理的網頁進度、雲端槽位、匯入預覽與復原資料顯示一般／挑戰模式；可確認挑戰積分時一併顯示等級與分數，不更動舊存檔。',
+              '戰爭與遠征等待挑戰核對時顯示全頁載入畫面，避免連點；逾時或失敗時明確提示，可取消重試或繼續遊玩但停止提交新排行成績。補強挑戰模式收復失土的錯誤提示與結算保護。排行榜、公告及存檔槽位的較長讀取顯示進行中狀態。',
+              '比較進度改以兩張卡片顯示最後存檔時間、王朝年數、國庫兵力、持有城市及戰爭進度；雲端重新命名不再誤改「最後存檔」顯示。切換前先核對並保留目前網頁進度，失敗則停止切換，未同步進度會提示風險。'
           ]},
           {version:'v1.7.4',title:'25關王朝排行榜與經典紀錄保留',details:[
               '新王朝統一使用25關戰役制；經典10關不再提供新開局。既有10關本機、備份及雲端存檔可繼續遊玩、存檔與繼位，原有戰爭進度及資源不變。',
@@ -971,6 +974,18 @@
           return progress.cleared.length?campaignStageById(progress.cleared[progress.cleared.length-1]):null;
       };
       const campaignCompletedStageCount=state=>ENEMIES.reduce((sum,enemy)=>sum+campaignEnemyProgress(state,enemy).cleared.length,0);
+      const saveProgressSummary=state=>{
+          const campaign=usesCampaignRules(state);
+          const cleared=campaign?campaignCompletedStageCount(state):new Set((state?.conqueredEnemies||[]).map(Number).filter(Number.isInteger)).size;
+          return {dynastyYear:Math.max(1,Math.floor(Number(state?.dynastyYear||state?.year)||1)),
+              army:Math.max(0,Math.floor(Number(state?.army)||0)),
+              provinceCount:Array.isArray(state?.provinces)?state.provinces.length:null,
+              domesticCleared:Math.min(campaign?CAMPAIGN_TOTAL_STAGES:ENEMIES.length,cleared),
+              domesticTotal:campaign?CAMPAIGN_TOTAL_STAGES:ENEMIES.length,
+              expeditionCountries:Math.min(EXPEDITION_COUNTRIES.length,Object.values(state?.expedition?.A?.countries||{}).filter(entry=>entry?.completionClaimed).length),
+              expeditionCountryTotal:EXPEDITION_COUNTRIES.length,
+              endlessHighest:Math.max(0,Math.floor(Number(state?.expedition?.B?.highestCleared)||0))};
+      };
       const campaignStageStrength=(enemy,stage,state,year=state?.dynastyYear)=>Math.max(1,Math.round(enemyActualStrength(enemy,state,year)*Number(stage?.strengthRate||1)));
       const campaignStageIntelBonus=(state,stage)=>Math.max(0,Math.min(15,(campaignEnemyProgress(state,stage?.enemyId).intel?.[stage?.id]||0)*5));
       const campaignRulesLabel=state=>usesCampaignRules(state)?'區域25關戰役制':'經典10區單戰制';
@@ -1901,7 +1916,10 @@
       TUTORIAL_CONTENT.WAR.desc += '\n● 一統後朝堂改以遠征司為軍事入口；若有失土仍可進入收復。遠征軍職不可由同一官員兼任。A／B 建議兵力按完整技能公式尋找目前最高勝率所需的最低兵力；達到勝率上限後繼續增兵可能增加傷亡。可選投入全部或自行輸入。';
       TUTORIAL_CONTENT.WAR.desc += '\n● 國內攻城、收復、防守及 A／B 遠征可選精兵70%、穩健85%、全力95%或自訂兵力；若達不到目標勝率，採最高可達勝率的最低兵力。軍費先合計固定費及每千兵費，再計國家特色與國策。傷亡只由實際參戰兵力承擔；C 戰役仍手動投入與預撥軍費。';
       TUTORIAL_CONTENT.WAR.desc += '\n● 無盡遠征及遠征戰功已整合至天下王朝排行榜；既有經典10關遠征進度與戰功留在存檔及歷史資料中，但不列入遊戲內榜單；可確認的25關成果照常排名。一般與挑戰分開，其餘規則版本和挑戰難度不分榜。';
-      TUTORIAL_CONTENT.CLOUD.desc += '\n\n【1.7.5 存檔管理】\n● 目前網頁進度旁的「槽位」按鈕可找到同一王朝的雲端存檔；沒有對應槽位時不顯示。不同王朝可分別存入不同槽位。\n● 原連結的網頁與雲端進度發生版本衝突時，按「比較進度」查看兩份資料，再選擇保留哪一份完整進度。系統不會自動合併。\n● 匯入下載檔先預覽，再選擇留在目前遊戲或載入備份；切換前保留可復原的網頁進度，雲端存檔不變。刪除雲端槽位前請先確認已收到下載備份。\n● 公開排行戰爭挑戰另有精簡王朝紀錄，不佔五個存檔槽位。從較早備份重試同一部署會沿用原抽選；無法核實的歷史分支可繼續遊玩，但新成績不提交公開排行。';
+      TUTORIAL_CONTENT.CLOUD.desc += '\n\n【1.7.5 存檔管理】\n● 目前網頁進度旁的「槽位」按鈕可找到同一王朝的雲端存檔；沒有對應槽位時不顯示。不同王朝可分別存入不同槽位。\n● 每個雲端槽位第一排顯示目前可用的主要操作與「下載備份」，第二排顯示「重新命名」與「刪除槽位」；可恢復的特殊槽位僅能載入或下載。原連結槽位發生版本衝突時，按「比較並選擇進度」決定保留哪一份完整進度，系統不會自動合併。\n● 匯入下載檔先預覽，再選擇留在目前遊戲或載入備份；切換前保留可復原的網頁進度，雲端存檔不變。刪除雲端槽位前請先確認已收到下載備份。\n● 公開排行戰爭挑戰另有精簡王朝紀錄，不佔五個存檔槽位。從較早備份重試同一部署會沿用原抽選；無法核實的歷史分支可繼續遊玩，但新成績不提交公開排行。';
+      TUTORIAL_CONTENT.CLOUD.desc += '\n● 網頁進度、雲端槽位、匯入預覽與復原資料會標示一般或挑戰模式；只有存檔保有可信挑戰積分時才顯示等級與分數。';
+      TUTORIAL_CONTENT.CLOUD.desc += '\n● 比較或切換存檔時，請核對網頁與雲端的最後存檔時間、城市、國內關卡、域外征服及無盡遠征進度。系統會先把目前網頁進度保留為可復原資料，寫入與回讀核對失敗時停止切換；原雲端槽位不會因載入其他槽位而刪除。未同步進度若只留在本機，清除瀏覽器資料後仍可能遺失，建議先同步或下載備份。';
+      TUTORIAL_CONTENT.WAR.desc += '\n\n【戰事載入與重試】\n● 出征、收復、防守及遠征需要先核對挑戰紀錄。等待時顯示載入畫面並防止重複出征；核對逾時或失敗時，這次尚未結算，可保持相同部署稍後重試。\n● 若選擇繼續遊玩而不核實挑戰紀錄，此王朝的新成績不再提交公開排行榜；戰鬥與收復的原有資源及關卡規則不變。';
       TUTORIAL_CONTENT.CLOUD.desc += '\n\n【雲端繁忙】\n● 槽位清單與讀檔不必等待寫入鎖，讀取後會再次核對版本；若讀取期間槽位更新，請重新整理後再讀。\n● 同步遇到鎖忙會短暫重試；若仍繁忙，網頁進度繼續存在本機並標為「待同步」。稍後按「立即同步」即可再次嘗試；真正的版本衝突仍須先核對兩份進度。\n● 一般錯誤提示8秒後自動關閉，也可手動關閉；需要選擇的正式事件視窗仍須由玩家處理。';
       TUTORIAL_CONTENT.COURT.desc += '\n\n【體力提醒】\n● 上朝呈奏與緊急治理扣除體力後，首次降至20點或10點會提醒。將降至10點以下時會先說明年結健康影響，再由玩家決定是否繼續。';
       TUTORIAL_CONTENT.WAR.desc += '\n【新版十國外交】\n● 朝鮮、大越、阿瑜陀耶、德川、準噶爾、蒙兀兒、俄羅斯、鄂圖曼、英格蘭、法蘭西皆可贈禮與和親。獨立國邦交80以上才有普通隨機進貢機會，每年最多一國。\n● 藩屬國不發動普通入侵，也不參與敵對聯軍；邦交20以下停貢。年度朝貢＝基礎朝貢×國力倍率×邦交比例，國力依正常國內基礎歲入計算，最低倍率1。戶部預算顯示各國明細與停貢原因。';

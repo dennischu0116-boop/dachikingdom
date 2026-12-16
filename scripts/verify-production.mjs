@@ -122,21 +122,40 @@ assert(read('AppState.html').includes("thirdLabel:'下載備份（選用）'")&&
   !read('AppState.html').includes('請確認備份已下載'), 'cloud loading must compare both snapshots and allow either one without forcing a backup');
 assert(read('AppWarAndMain.html').includes('blockingLoadMessage&&<AppLoadingScreen')&&read('ClientShell.html').includes('正在讀取並驗證備份檔')&&
   read('AppWarAndMain.html').includes('replacingCloudSlot={!!pendingCloudReplace}'), 'save loading overlay or same-slot restart flow is missing');
+assert(read('AppState.html').includes("setBlockingLoadMessage(actionKey.startsWith('B:enemy:')")&&
+  read('AppState.html').includes('rankedAttemptPendingRef.current=true')&&
+  read('AppWarAndMain.html').includes('戰果無法顯示：')&&
+  read('AppModals.html').includes('{saveModeLabel(slot)}')&&
+  read('CodeSave.js').includes("gameMode: g.gameMode === 'challenge'"),
+  'war verification loading, visible recapture errors or save mode summaries are missing');
+assert(read('AppState.html').includes("title:'核對王朝進度'")&&
+  read('AppState.html').includes('progressCards:cloudSwitchCards(loaded),warning:cloudSwitchWarning()')&&
+  read('ClientShell.html').includes('sm:grid-cols-2')&&read('ClientShell.html').includes('最後存檔：'),
+  'same-dynasty comparison must show responsive save time and gameplay progress cards');
 assert(read('CodeSave.js').includes('campaignRulesVersion: qcsCampaignRulesVersion_(g)')&&read('CodeSave.js').includes('QCS_CAMPAIGN_RULES_INTRODUCED_AT_'), 'cloud slot summary does not apply the legacy dynasty war-rules migration');
 const stateSource=read('AppState.html'),warSource=read('AppWarAndMain.html');
-const comparisonStart=stateSource.indexOf('        const compareLocalAndCloudProgress =');
+const comparisonStart=stateSource.indexOf('        const cloudSwitchCards=');
 const comparisonEnd=stateSource.indexOf('        const loadCloudSlot =',comparisonStart);
 assert(comparisonStart>=0&&comparisonEnd>comparisonStart,'cloud progress comparison helper is missing');
 let comparisonSavedAt=200000;
 const comparisonContext={
   cloudBindingRef:{current:{revision:2,dirty:true,clockOffsetMs:0}},cloudDirtyRef:{current:true},
+  cloudSyncPhase:'unsynced',isGameStarted:true,cloudBindingMatches:()=>true,
   readAutoSave:()=>({savedAt:comparisonSavedAt}),
+  saveModeLabel:state=>state.gameMode==='challenge'?'🔥 挑戰模式':'👑 一般模式',
+  saveProgressSummary:()=>({dynastyYear:8,army:90,provinceCount:5,domesticCleared:12,domesticTotal:25,
+    expeditionCountries:1,expeditionCountryTotal:10,endlessHighest:20}),
   gameState:{eraName:'本機朝',year:8,playerName:'本機帝',treasury:600}
 };
 vm.createContext(comparisonContext);
-vm.runInContext(`${stateSource.slice(comparisonStart,comparisonEnd)}\nglobalThis.__compare=compareLocalAndCloudProgress;`,comparisonContext);
+vm.runInContext(`${stateSource.slice(comparisonStart,comparisonEnd)}\nglobalThis.__compare=compareLocalAndCloudProgress;globalThis.__warning=cloudSwitchWarning;`,comparisonContext);
+assert(comparisonContext.__warning().includes('清除瀏覽器資料後可能遺失'),
+  'unsynced progress must display an explicit loss warning before switching');
 const comparisonSlot={revision:2,updatedAt:100000,eraName:'雲端朝',year:7,emperorName:'雲端帝',treasury:500};
 assert(comparisonContext.__compare(comparisonSlot).recommended==='local','a dirty local save based on the same cloud revision must be newer');
+assert(comparisonContext.__compare({...comparisonSlot,slot:3,contentSavedAt:90000}).cards[0].provinceCount===5&&
+  comparisonContext.__compare({...comparisonSlot,slot:3,contentSavedAt:90000}).cards[1].savedAt===90000,
+  'comparison must show local progress and the cloud file save time');
 comparisonContext.cloudBindingRef.current.revision=2;
 assert(comparisonContext.__compare({...comparisonSlot,revision:3}).recommended==='local','when both changed, a later local save must be recommended');
 comparisonSavedAt=100000;
@@ -146,6 +165,71 @@ assert(comparisonContext.__compare({...comparisonSlot,revision:3,updatedAt:20000
 delete comparisonContext.cloudBindingRef.current.clockOffsetMs;comparisonSavedAt=300000;
 assert(comparisonContext.__compare({...comparisonSlot,revision:3,updatedAt:100000}).recommended==='uncertain','missing server clock calibration must not guess which device is newer');
 comparisonContext.cloudBindingRef.current.clockOffsetMs=0;
+comparisonSavedAt=300000;
+assert(comparisonContext.__compare({...comparisonSlot,revision:3,updatedAt:900000,contentSavedAt:100000}).recommended==='local',
+  'renaming a cloud slot must not make its older gameplay progress look newer');
+const preserveStart=shellSource.indexOf('      const preserveLocalBeforeSwitch='),
+  preserveEnd=shellSource.indexOf('      const expeditionUnknownLocalSave=',preserveStart);
+assert(preserveStart>=0&&preserveEnd>preserveStart,'pre-switch recovery protection is missing');
+const switchStorage=new Map(),saveKey='qing_saveData',recoveryKey='qing_save_recovery_v175';
+const preserveContext={Date,JSON,String,Error,QING_SAVE_KEY:saveKey,QING_RECOVERY_KEY:recoveryKey,
+  localStorage:{getItem:key=>switchStorage.get(key)||null,setItem:(key,value)=>switchStorage.set(key,value)},
+  normalizeLoadedGame:payload=>payload?.gameState?payload:null,
+  writeLocalGameSave:value=>switchStorage.set(saveKey,value),
+  recoveryDatabase:async()=>{throw new Error('IndexedDB unavailable');},
+  listRecoverySaves:async()=>JSON.parse(switchStorage.get(recoveryKey)||'[]')};
+vm.createContext(preserveContext);
+vm.runInContext(`${shellSource.slice(preserveStart,preserveEnd)}\nglobalThis.__preserve=preserveLocalBeforeSwitch;`,preserveContext);
+let missingSaveBlocked=false;
+try{await preserveContext.__preserve();}catch(error){missingSaveBlocked=/沒有可核對的本機存檔/.test(error.message);}
+assert(missingSaveBlocked,'switching without a local save must stop');
+const liveProgress={version:2,savedAt:123456,gameState:{gameId:'run_live',dynastyId:'dynasty_run_live'},logs:[]};
+assert(await preserveContext.__preserve(liveProgress)===true&&
+  JSON.parse(switchStorage.get(saveKey)).gameState.gameId==='run_live'&&
+  JSON.parse(switchStorage.get(recoveryKey))[0].payload===switchStorage.get(saveKey),
+  'switching must write and verify the live game before replacing the browser save');
+preserveContext.writeLocalGameSave=()=>{throw new Error('storage full');};
+let failedWriteBlocked=false;
+try{await preserveContext.__preserve({...liveProgress,savedAt:234567});}
+catch(error){failedWriteBlocked=/無法保留目前網頁進度/.test(error.message);}
+assert(failedWriteBlocked,'a failed pre-switch write must stop');
+assert(JSON.parse(switchStorage.get(saveKey)).savedAt===123456,
+  'failed pre-switch preservation must keep the original browser progress');
+const rankedStart=stateSource.indexOf('        const prepareRankedAttempt='),rankedEnd=stateSource.indexOf('        const applyAttemptProof=',rankedStart);
+assert(rankedStart>=0&&rankedEnd>rankedStart,'shared battle verification helper is missing');
+const rankedMessages=[];let resolveRanked;
+const rankedContext={console,Math,Number,String,Object,Array,JSON,Promise,setTimeout,clearTimeout,
+  rankedAttemptPendingRef:{current:false},cloudDynastyId:()=> 'dynasty_run_test',
+  localStorage:{getItem:()=>null,setItem:()=>{}},
+  setBlockingLoadMessage:message=>rankedMessages.push(message),
+  qingPlatform:{rankVerification:{beginAttempt:()=>new Promise(resolve=>{resolveRanked=resolve;})}},
+  requestGameConfirm:async()=>true};
+vm.createContext(rankedContext);
+vm.runInContext(`${stateSource.slice(rankedStart,rankedEnd)}\nglobalThis.__prepare=prepareRankedAttempt;`,rankedContext);
+const rankedState={rankProof:{secret:'a'.repeat(64),sequence:0,eligible:true}};
+const rankedPending=rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8);
+assert(rankedMessages.at(-1).includes('正在核對戰事')&&rankedContext.rankedAttemptPendingRef.current,
+  'recapture must display loading and lock concurrent battle attempts');
+assert(await rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8)===null,
+  'recapture must reject a duplicate click while waiting');
+resolveRanked({rolls:Array(8).fill(.5),sequence:1});
+const rankedResolved=await rankedPending;
+assert(rankedResolved.proof.sequence===1&&rankedMessages.at(-1)===''&&!rankedContext.rankedAttemptPendingRef.current,
+  'recapture loading must close after a verified result');
+rankedContext.qingPlatform.rankVerification.beginAttempt=()=>Promise.reject(new Error('戰事核對失敗'));
+rankedContext.requestGameConfirm=async()=>{
+  assert(rankedMessages.at(-1)==='', 'error dialog must be visible above the loading screen');return true;
+};
+const rankedFallback=await rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8);
+assert(rankedFallback.proof.eligible===false&&rankedFallback.rolls.length===8&&rankedMessages.at(-1)==='',
+  'failed recapture verification must allow a clearly unranked battle without leaving the loading screen open');
+rankedContext.qingPlatform.rankVerification.beginAttempt=()=>new Promise(()=>{});
+rankedContext.setTimeout=(callback,delay)=>{if(delay===45000)queueMicrotask(callback);return 1;};
+rankedContext.clearTimeout=()=>{};
+rankedContext.requestGameConfirm=async()=>false;
+assert(await rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8)===null&&
+  rankedMessages.at(-1)===''&&!rankedContext.rankedAttemptPendingRef.current,
+  'a stalled recapture request must time out without settling or leaving the screen locked');
 comparisonContext.cloudDirtyRef.current=false;comparisonContext.cloudBindingRef.current.dirty=false;
 assert(comparisonContext.__compare({...comparisonSlot,revision:3}).recommended==='cloud','an unchanged local save must follow a newer cloud revision');
 const rulesSource=read('ClientRules.html');
@@ -698,6 +782,11 @@ assert(campaign.recoveryStageCount(recoveryBase,recoveryBase.lostProvinces[0])==
   recoveryThree.provinces.find(p=>p.id==='xian').officials.every(id=>id==null)&&recoveryThree.lostProvinces.length===1&&
   !('xian' in recoveryThree.recoveryProgress),
   'three-stage recapture must persist progress and restore only the chosen original city');
+const challengeRecovery=campaign.recoverProvinceStage({...recoveryBase,gameMode:'challenge',challengeConfig:{enemyPower:2}},'xian');
+assert(challengeRecovery.gameMode==='challenge'&&campaign.recoveryStageCount(challengeRecovery,challengeRecovery.lostProvinces[0])===3&&
+  challengeRecovery.recoveryProgress.xian===1&&
+  challengeRecovery.lostProvinces.some(province=>province.id==='xian'),
+  'challenge mode recapture must advance its stage without losing the original city or game mode');
 const freshCampaign=campaign.normalizeCampaignState({campaignVersion:1,campaignProgress:{},campaignStats:{},provinces:[],lostProvinces:[]});
 assert(campaign.campaignCompletedStageCount(freshCampaign)===0&&campaign.campaignNextStage(freshCampaign,'hui').name==='山東北境','fresh campaign must begin at the first regional stage');
 const legacyCampaign=campaign.normalizeCampaignState({gameWon:true,provinces:[],lostProvinces:[],conqueredEnemies:[]});
@@ -878,6 +967,12 @@ assert(cloudApiContext.qcsSummary_({gameId:'run_1796000000000_heir',emperorHisto
   'cloud summary without dynastyId must use the founding reign');
 assert(cloudApiContext.qcsSummary_({gameId:'run_1795940000000_new',dynastyId:'dynasty_run_1795940000000_new',campaignVersion:1}).campaignRulesVersion===1,
   'cloud summary changed a post-v1.5.1 campaign dynasty');
+const progressSummary=cloudApiContext.qcsSummary_({gameId:'run_1795940000000_new',dynastyId:'dynasty_run_1795940000000_new',
+  campaignVersion:1,dynastyYear:14,army:88,provinces:[{id:'capital'}],
+  campaignProgress:{first:{cleared:['a','b']}},expedition:{A:{countries:{viet:{completionClaimed:true}}},B:{highestCleared:27}}});
+assert(progressSummary.dynastyYear===14&&progressSummary.provinceCount===1&&progressSummary.domesticCleared===2&&
+  progressSummary.expeditionCountries===1&&progressSummary.endlessHighest===27,
+  'cloud comparison summary must read actual gameplay progress without changing save data');
 const cloudPayload=(gameId,dynastyId,year)=>({version:2,savedAt:1,gameState:{gameId,dynastyId,year,ministers:[],provinces:[]},logs:[]});
 const legacyPayload=cloudPayload('run_old','dynasty_old',8);
 const legacyFile=cloudDriveFolder.createFile({name:`save_${cloudApiContext.hash('player').slice(0,12)}_1.json`,raw:JSON.stringify(legacyPayload)});
@@ -955,6 +1050,9 @@ const replayed=saveCloudGame('player',2,'新檔',fresh,0,'','','request-a');
 assert(replayed.ok&&replayed.payload.gameState.gameId==='run_fresh'&&cloudFiles.size===afterFlushSize&&cloudRows.length===2,'retry must retrieve the committed creation without duplicating it');
 assert(saveCloudGame('player',2,'新檔',fresh,0,'','','request-b').conflict,'different creation cannot take over an occupied slot');
 assert(renameCloudSave('player',2,'改名',1,replayed.slotIdentity).ok,'rename should preserve verified identity');
+const renamedProgressSlot=listCloudSaves('player').slots.find(slot=>slot.slot===2);
+assert(renamedProgressSlot.contentSavedAt===replayed.contentSavedAt&&renamedProgressSlot.name==='改名'&&renamedProgressSlot.revision===2,
+  'renaming a slot must not change its last gameplay save time');
 assert(deleteCloudSave('player',2,2,replayed.slotIdentity).ok,'healthy file can be deleted by the requested revision');
 const replacement=saveCloudGame('player',2,'重建',fresh,0,'','','request-a');
 assert(replacement.ok&&replacement.slotIdentity!==replayed.slotIdentity&&
