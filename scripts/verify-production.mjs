@@ -1046,7 +1046,7 @@ assert(replayed.ok&&replayed.payload.gameState.gameId==='run_fresh'&&cloudFiles.
 assert(saveCloudGame('player',2,'新檔',fresh,0,'','','request-b').conflict,'different creation cannot take over an occupied slot');
 assert(renameCloudSave('player',2,'改名',1,replayed.slotIdentity).ok,'rename should preserve verified identity');
 const renamedProgressSlot=listCloudSaves('player').slots.find(slot=>slot.slot===2);
-assert(renamedProgressSlot.contentSavedAt===replayed.contentSavedAt&&renamedProgressSlot.updatedAt!==replayed.updatedAt,
+assert(renamedProgressSlot.contentSavedAt===replayed.contentSavedAt&&renamedProgressSlot.name==='改名'&&renamedProgressSlot.revision===2,
   'renaming a slot must not change its last gameplay save time');
 assert(deleteCloudSave('player',2,2,replayed.slotIdentity).ok,'healthy file can be deleted by the requested revision');
 const replacement=saveCloudGame('player',2,'重建',fresh,0,'','','request-a');
