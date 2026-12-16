@@ -1,4 +1,10 @@
       const PALACE_RELEASE_NOTES = [
+          {version:'v1.7.7',title:'收復失土目標與戰前損兵提示',details:[
+              '上朝奏摺與年度事件裁定畫面顯示國庫、人口、民心、軍力及省份資訊，方便處理前核對資源。',
+              '國內進攻、收復失土與各條防守戰線依實際投入兵力、勝率、關卡倍率及副將技能，顯示勝、平、敗可能造成的損兵範圍；正式戰果公式不變。',
+              '從朝堂進入收復失土時自動選定失守城市；京師、江寧及無法對應區域的舊土地使用單關收復，不再借用上次選取區域的關卡。可辨認佔領者使用既有敵軍戰力；無法辨認時固定採首區100戰力相容基準。',
+              '保留既有土地ID、關卡進度、軍費、體力及存檔資料；無有效關卡或資源不足時顯示具體原因。'
+          ]},
           {version:'v1.7.6',title:'戰鬥即時結算與排行背景核對',details:[
               '上朝政務若有機率使民心或國庫歸零，選項會標示亡國風險，執行前再次確認；天災及邊境危機付費治理若會耗盡國庫，也會提醒。取消不會執行該選項或抽取結果。',
               '國內攻城、收復、防守及三種遠征改為本機立即抽選與結算；無盡敵軍及隨機戰役地圖生成也不等待戰前雲端寫入。勝率、傷亡、軍費和獎勵數值不變。',
@@ -1221,6 +1227,15 @@
           if(rate>=25)return {key:'rout',label:'全軍潰敗',kind:'loss',casualty:.45,morale:-25,loot:0};
           return {key:'crushing_defeat',label:'慘敗',kind:'loss',casualty:.50,morale:-30,loot:0};
       };
+      const battleCasualtyRange=(troops,winRate,mode,vice,stageRate=1)=>{
+          const deployed=Math.max(0,Math.floor(Number(troops)||0)),rate=Math.max(0,Math.min(95,Number(winRate)||0));
+          const outcomes=[];
+          if(rate>0)outcomes.push(battleOutcome(rate,()=>0));
+          outcomes.push(battleOutcome(rate,()=>.999999));
+          if(rate>=40&&rate<=60){let step=0;outcomes.push(battleOutcome(rate,()=>step++?0:.999999));}
+          const results=outcomes.map(outcome=>({kind:outcome.kind,damage:Math.floor(deployed*outcome.casualty*stageRate*battleLossMultiplier(mode,outcome.kind,vice))}));
+          return {min:Math.min(...results.map(result=>result.damage)),max:Math.max(...results.map(result=>result.damage)),results};
+      };
       const prepareAnnualInvasions = (sourceState,targetYear,random=Math.random) => {
           let marriages=(sourceState.royalMarriages||[]).map(marriage=>{
               const princess=(sourceState.royalFamily||[]).find(p=>String(p.id)===String(marriage.princessId));
@@ -1395,7 +1410,17 @@
           return REGIONAL_CITIES.find(city=>city.name===enemyName||city.id===enemy?.id)?.name||`${enemyName}舊地`;
       };
       const regionCityId=province=>province?.regionId||REGIONAL_CITIES.find(city=>city.name===province?.name)?.id||null;
-      const recoveryStageCount=(state,province)=>usesCampaignRules(state)&&regionCityId(province)?campaignStagesForEnemy(regionCityId(province)).length:1;
+      const recoveryBattleSetup=(state,province)=>{
+          const region=regionForEnemy(regionCityId(province))||null;
+          const occupier=ENEMIES.find(enemy=>enemy.name===province?.occupier)||FOREIGN_NATIONS.find(enemy=>enemy.name===province?.occupier);
+          // 京師、江寧及未能對應區域的舊土地只有一關；相容基準固定為首區 100 戰力，不隨上次選區變動。
+          const enemy=occupier||region||REGIONAL_CITIES[0];
+          const stages=usesCampaignRules(state)&&region?campaignStagesForEnemy(region):[
+              {id:`recovery_${province?.id||'none'}_1`,index:0,name:`收復${province?.name||'失土'}`,isFinal:true,strengthRate:1,casualtyRate:1,silverCost:500,energyCost:20,lootRate:0,stability:{win:-5,draw:-5,loss:-10}}
+          ];
+          return {region,enemy,stages,source:occupier?'occupier':region?'region':'compatibility'};
+      };
+      const recoveryStageCount=(state,province)=>recoveryBattleSetup(state,province).stages.length;
       const recoverProvinceStage=(state,provinceId)=>{
           const id=String(provinceId),lost=(state.lostProvinces||[]).find(province=>String(province.id)===id);
           const recoveryProgress={...(state.recoveryProgress||{})};
@@ -1923,6 +1948,8 @@
       TUTORIAL_CONTENT.WAR.desc += '\n\n【遠征司】\n● 完成原有天下一統後，兵部開放域外征服、無盡遠征與隨機戰役。三種模式分別記住上次有效出征的兵力與軍職；每次戰前重新計算成本、戰力與勝率。武將死亡、離職或另有任命會自動清除部署。\n● 域外十國共71關，十國可自由選擇、各國關卡依序解鎖。國家特色每場生效，歷史首領技能僅在首領戰生效。已通關關卡不能重打。首次有效交戰邦交-20，之後每場-5；征服後邦交重設50，成為藩屬但不增加國內省份。\n● 無盡遠征的敵國與敵軍於生成時固定存檔，戰敗或平局可重試目前關卡；每5關為精英、每10關為首領、每50關有一次性里程碑獎勵。銀兩獎勵按固定敵軍戰力成長；最高通關與累計戰功列入天下王朝排行榜，不依難度或規則版本分榜。\n● 隨機戰役先選規模、分配兵力與軍費，地圖每場新生成並固定保存。戰鬥、補給、休整或事件各耗一次行軍；一年所有戰役合計最多22次。兵糧與士氣影響戰力，士氣0會被迫撤軍、軍糧0不能正常作戰；補糧只能在戰役據點進行。離開畫面可續玩，年結前須凱旋或撤軍。戰役結束一次結算戰功及返還剩餘資源。';
       TUTORIAL_CONTENT.WAR.desc += '\n● 一統後朝堂改以遠征司為軍事入口；若有失土仍可進入收復。遠征軍職不可由同一官員兼任。A／B 建議兵力按完整技能公式尋找目前最高勝率所需的最低兵力；達到勝率上限後繼續增兵可能增加傷亡。可選投入全部或自行輸入。';
       TUTORIAL_CONTENT.WAR.desc += '\n● 國內攻城、收復、防守及 A／B 遠征可選精兵70%、穩健85%、全力95%或自訂兵力；若達不到目標勝率，採最高可達勝率的最低兵力。軍費先合計固定費及每千兵費，再計國家特色與國策。傷亡只由實際參戰兵力承擔；C 戰役仍手動投入與預撥軍費。';
+      TUTORIAL_CONTENT.WAR.desc += '\n● 國內進攻、收復與各條防守戰線會顯示依目前部署計算的勝、平、敗損兵範圍（單位：千）。變更兵力或武將會重新預估；實際損兵仍由戰果決定。從朝堂的收復入口會先選定失守城市，京師與江寧按單關收復；舊檔無法辨認佔領者時使用固定首區100戰力相容基準。';
+      TUTORIAL_CONTENT.COURT.desc += '\n● 處理奏摺與年度事件裁定時，頁面上方持續顯示國庫、人口、民心、軍力與省份，便於核對處置前後的資源。';
       TUTORIAL_CONTENT.WAR.desc += '\n● 無盡遠征及遠征戰功已整合至天下王朝排行榜；既有經典10關遠征進度與戰功留在存檔及歷史資料中，但不列入遊戲內榜單；可確認的25關成果照常排名。一般與挑戰分開，其餘規則版本和挑戰難度不分榜。';
       TUTORIAL_CONTENT.CLOUD.desc += '\n\n【1.7.5 存檔管理】\n● 目前網頁進度旁的「槽位」按鈕可找到同一王朝的雲端存檔；沒有對應槽位時不顯示。不同王朝可分別存入不同槽位。\n● 每個雲端槽位第一排顯示目前可用的主要操作與「下載備份」，第二排顯示「重新命名」與「刪除槽位」；可恢復的特殊槽位僅能載入或下載。原連結槽位發生版本衝突時，按「比較並選擇進度」決定保留哪一份完整進度，系統不會自動合併。\n● 匯入下載檔先預覽，再選擇留在目前遊戲或載入備份；切換前保留可復原的網頁進度，雲端存檔不變。刪除雲端槽位前請先確認已收到下載備份。\n● 公開排行戰爭挑戰另有精簡王朝紀錄，不佔五個存檔槽位。從較早備份重試同一目標與嘗試次數會沿用原抽選；無法核實的歷史分支可繼續遊玩，但新成績不提交公開排行。';
       TUTORIAL_CONTENT.CLOUD.desc += '\n● 網頁進度、雲端槽位、匯入預覽與復原資料會標示一般或挑戰模式；只有存檔保有可信挑戰積分時才顯示等級與分數。';

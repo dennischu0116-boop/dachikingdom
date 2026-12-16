@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.7.6', 'package.json must be v1.7.6');
+assert(packageJson.version === '1.7.7', 'package.json must be v1.7.7');
 assert(manifest.version === 'v1.7.3' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.7.3');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.6"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.7"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -811,7 +811,7 @@ const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
 vm.createContext(campaignRuleContext);
 vm.runInContext(read('ClientForeignNations.html'),campaignRuleContext);
 vm.runInContext(`${policySource}\n${campaignRuleSource}
-globalThis.__campaign={ENEMIES,FOREIGN_NATIONS,REGIONAL_CITIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,normalizeTerritoryState,warEnemyDefeated,cityAfterLoss,recoverProvinceStage,recoveryStageCount,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,prepareAnnualAffair,diplomacyRelationTier,diplomacyAnnualDecay,positiveDiplomacyGain,normalizeEnemyDiplomacy,enemyInvasionCooldownUntil,enemyInvasionBreakdown,invasionPowerModifier,tributeChanceForRelation,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
+globalThis.__campaign={ENEMIES,FOREIGN_NATIONS,REGIONAL_CITIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,normalizeTerritoryState,warEnemyDefeated,cityAfterLoss,recoverProvinceStage,recoveryStageCount,recoveryBattleSetup,battleOutcome,battleCasualtyRange,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,prepareAnnualAffair,diplomacyRelationTier,diplomacyAnnualDecay,positiveDiplomacyGain,normalizeEnemyDiplomacy,enemyInvasionCooldownUntil,enemyInvasionBreakdown,invasionPowerModifier,tributeChanceForRelation,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
 const campaign=campaignRuleContext.__campaign;
 assert(campaign.CAMPAIGN_TOTAL_STAGES===25,'campaign must contain exactly 25 stages');
 assert(campaign.REGIONAL_CITIES.length===10&&new Set(campaign.REGIONAL_CITIES.map(city=>city.name)).size===10,'ten distinct regional cities are required');
@@ -833,6 +833,32 @@ assert(campaign.cityAfterLoss({id:1,name:'京師',development:120},'回部',true
 const recoveryBase={campaignVersion:1,regionalWarVersion:2,recoveryProgress:{},
   provinces:[{id:'capital',name:'京師'}],lostProvinces:[{id:'xian',name:'西安',regionId:'three_feudatories',development:93,officials:[5,6],occupier:'沙俄'},
     {id:'jiangning',name:'江寧',development:50,occupier:'沙俄'}]};
+const nativeCapital={id:'lost-capital',name:'京師',development:77,occupier:'阿瑜陀耶王國'};
+const nativeSetup=campaign.recoveryBattleSetup(recoveryBase,nativeCapital);
+assert(nativeSetup.region===null&&nativeSetup.enemy.id==='foreign_ayutthaya'&&nativeSetup.stages.length===1&&
+  nativeSetup.stages[0].silverCost===500&&nativeSetup.stages[0].energyCost===20&&
+  campaign.recoveryStageCount(recoveryBase,nativeCapital)===1,
+  'a native city occupied by a current foreign nation must use its actual occupier and one recapture stage');
+const unknownOccupier=campaign.recoveryBattleSetup(recoveryBase,{id:'old-capital',name:'江寧',occupier:'封存舊國'});
+assert(unknownOccupier.source==='compatibility'&&unknownOccupier.enemy.strength===100&&unknownOccupier.stages.length===1,
+  'unmapped old occupiers must use a stable 100-power compatibility baseline rather than the last selected region');
+const regionalRecovery=campaign.recoveryBattleSetup(recoveryBase,recoveryBase.lostProvinces[0]);
+assert(regionalRecovery.region.id==='three_feudatories'&&regionalRecovery.enemy.id==='russia'&&regionalRecovery.stages.length===3,
+  'identified regional recapture must preserve its original campaign stages and occupied-country power');
+const capitalRecovered=campaign.recoverProvinceStage({...recoveryBase,lostProvinces:[nativeCapital]},nativeCapital.id);
+assert(capitalRecovered.provinces.some(province=>province.id===nativeCapital.id&&province.development===77)&&
+  capitalRecovered.lostProvinces.length===0,'one successful native-city recapture must restore the original territory ID and development');
+const attackLossRange=campaign.battleCasualtyRange(100,85,'ATTACK',{},.65);
+const guardedAttackRange=campaign.battleCasualtyRange(100,85,'ATTACK',{specialId:'xu_da'},.65);
+const defenseLossRange=campaign.battleCasualtyRange(100,50,'DEFEND',{specialId:'zhao_yun'});
+assert(attackLossRange.min===3&&attackLossRange.max===26&&guardedAttackRange.min===2&&guardedAttackRange.max===22&&
+  defenseLossRange.min===15&&defenseLossRange.max===30&&defenseLossRange.results.some(result=>result.kind==='draw'),
+  'attack and defense loss ranges must follow actual outcome rates, stage multipliers and vice-general skills');
+assert(warSource.includes('recoveryProvinceId:selected?.id??null')&&
+  warSource.includes("['THRONE','COURT','MEMORIAL'].includes(currentView)")&&
+  warSource.includes("battleCasualtyRange(ourTroops,winRate,'ATTACK'")&&
+  warSource.includes("battleCasualtyRange(info.ourTroops,info.winRate,'DEFEND'"),
+  'recovery entry, decision resources, and both casualty previews must be wired into the UI');
 const recoveryOne=campaign.recoverProvinceStage(recoveryBase,'xian');
 const recoveryTwo=campaign.recoverProvinceStage(recoveryOne,'xian');
 const recoveryThree=campaign.recoverProvinceStage(recoveryTwo,'xian');
@@ -1826,4 +1852,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.7.6 expedition, city scenes, historical rankings, cloud save integrity, character and audio assets.');
+console.log('Production verification passed: v1.7.7 expedition, city scenes, historical rankings, cloud save integrity, character and audio assets.');
