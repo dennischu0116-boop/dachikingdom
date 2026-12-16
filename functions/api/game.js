@@ -38,19 +38,21 @@ export async function onRequest({ request, env }) {
 
   try {
     const signal = AbortSignal.timeout(28000);
-    let response = await fetch(upstream, {
+    const response = await fetch(upstream, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload,
-      redirect: 'manual', signal
+      // GAS ContentService 以 302 交付 JSON；Cloudflare Runtime 的 manual 模式會使此請求失敗。
+      // Fetch 依標準將 302 的 POST 改為 GET，不會把本文中的機密送往重新導向位置。
+      redirect: 'follow', signal
     });
-    // ContentService 用 302／303 交付結果，改用 GET，且不轉送含機密的請求本文。
-    if (response.status === 302 || response.status === 303) {
-      const resultUrl = new URL(response.headers.get('Location'));
-      if (resultUrl.origin !== 'https://script.googleusercontent.com' || resultUrl.pathname !== '/macros/echo') {
-        return json({ error: '雲端需要最新的公開部署。' }, 502);
-      }
-      response = await fetch(resultUrl, { redirect: 'error', signal });
+    const finalUrl = new URL(response.url);
+    if (finalUrl.href !== upstream &&
+        (finalUrl.origin !== 'https://script.googleusercontent.com' || finalUrl.pathname !== '/macros/echo')) {
+      return json({ error: '雲端需要最新的公開部署。' }, 502);
     }
     if (!response.ok) return json({ error: '雲端服務暫時無法連線。' }, 502);
+    if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+      return json({ error: '雲端回應格式無效。' }, 502);
+    }
     const result = await response.json();
     if (result?.transport !== 'qing-pages-v1') {
       return json({ error: '遊戲雲端設定尚未完成。' }, 502);
