@@ -52,3 +52,4 @@ jobs:
       - run: npm run verify:case
       - run: npm run build:gas-production
       - run: npm run verify:spa
+      - run: npm run verify:workers

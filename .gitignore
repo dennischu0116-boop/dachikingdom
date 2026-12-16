@@ -12,6 +12,8 @@ gas_production_deploy/
 .spa-public/
 src/generated/
 .firebase/
+workers/.dist/
+.wrangler/
 
 # Firebase/Vite local settings may contain project identifiers or secrets.
 .env

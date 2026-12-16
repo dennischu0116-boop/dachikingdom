@@ -812,6 +812,24 @@ const api = {
   }
 };
 
+const blockedUnverifiedRankMethods = new Set([
+  'submitLeaderboardScore',
+  'submitDynastyLeaderboardScore',
+  'importExistingLeaderboardScores'
+]);
+
+function invokeBridgeMethod(method: string | symbol, args: unknown[]) {
+  const methodName = String(method);
+  if (blockedUnverifiedRankMethods.has(methodName)) {
+    const error = new Error('此平台尚未具備可信任排行榜驗證，未驗證成績不會寫入正式排行榜。');
+    error.name = 'UNVERIFIED_RANK_SUBMISSION_BLOCKED';
+    return Promise.reject(error);
+  }
+  const target = api[methodName];
+  if (!target) return Promise.reject(new Error(`不支援的 Firebase 方法：${methodName}`));
+  return Promise.resolve(target(...args));
+}
+
 type BridgeSuccessHandler = (result: unknown) => void;
 type BridgeFailureHandler = (error: Error) => void;
 
@@ -821,12 +839,7 @@ function createRunner(success?: BridgeSuccessHandler, failure?: BridgeFailureHan
       if (property === 'withSuccessHandler') return handler => createRunner(handler, failure);
       if (property === 'withFailureHandler') return handler => createRunner(success, handler);
       return (...args) => {
-        const method = api[property];
-        if (!method) {
-          failure?.(new Error(`不支援的 Firebase 方法：${String(property)}`));
-          return;
-        }
-        Promise.resolve().then(() => method(...args)).then(result => success?.(result)).catch(error => {
+        invokeBridgeMethod(property, args).then(result => success?.(result)).catch(error => {
           if (error?.conflict) {
             success?.({ ok: false, conflict: true, error: error.message || 'CONFLICT' });
             return;
@@ -844,11 +857,7 @@ export function installFirebaseBridge() {
     environment: firebaseEnvironment,
     usingEmulators: useEmulators,
     disabledReason: configurationReason,
-    invoke: (method: string, ...args: unknown[]) => {
-      const target = api[method];
-      if (!target) return Promise.reject(new Error(`不支援的 Firebase 方法：${method}`));
-      return Promise.resolve(target(...args));
-    },
+    invoke: (method: string, ...args: unknown[]) => invokeBridgeMethod(method, args),
     loginWithGoogle,
     loginWithEmulatorGoogle: useEmulators ? loginWithEmulatorGoogle : undefined,
     getEmulatorAuthState: useEmulators ? async () => {

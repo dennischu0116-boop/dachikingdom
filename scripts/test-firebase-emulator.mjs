@@ -77,7 +77,10 @@ try {
     maxTreasury: 1234, timestamp: Date.now()
   };
   const leaderboardPath = doc(anonymousDb, 'leaderboards', 'standard_1_0_run_anonymous');
-  await assertSucceeds(setDoc(leaderboardPath, leaderboardRecord));
+  await assertFails(setDoc(leaderboardPath, leaderboardRecord));
+  await testEnvironment.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'leaderboards', 'standard_1_0_run_anonymous'), leaderboardRecord);
+  });
   await assertSucceeds(getDoc(doc(publicDb, 'leaderboards', 'standard_1_0_run_anonymous')));
   await assertFails(setDoc(doc(anonymousDb, 'leaderboards', 'spoofed'),
     { ...leaderboardRecord, authorUid: 'player-one' }));
@@ -91,7 +94,10 @@ try {
     child: { value: 80 }, reign: { value: 12 }, foreign: { countries: ['測試國'], stages: ['A-1'] },
     endless: { value: 3 }, merit: { total: 40, B: 20 }, challengeResult: { score: 100 }, updatedAt: Date.now()
   };
-  await assertSucceeds(setDoc(doc(anonymousDb, 'dynastyLeaderboards', 'dynasty_anonymous'), dynastyRecord));
+  await assertFails(setDoc(doc(anonymousDb, 'dynastyLeaderboards', 'dynasty_anonymous'), dynastyRecord));
+  await testEnvironment.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'dynastyLeaderboards', 'dynasty_anonymous'), dynastyRecord);
+  });
   await assertSucceeds(getDoc(doc(publicDb, 'dynastyLeaderboards', 'dynasty_anonymous')));
   await assertFails(updateDoc(doc(playerTwoDb, 'dynastyLeaderboards', 'dynasty_anonymous'),
     { dynastyName: '他人竄改' }));
@@ -110,7 +116,7 @@ try {
   await assertSucceeds(getDoc(doc(adminDb, 'admins', 'admin-player')));
   await assertSucceeds(deleteDoc(doc(adminDb, 'announcements', 'draft-test')));
 
-  console.log('Firebase Emulator rules passed: auth roles, five saves, conflicts, isolation, rankings, expedition data, and announcements.');
+  console.log('Firebase Emulator rules passed: saves, isolation, public ranking reads, blocked client ranking writes, and announcements.');
 } finally {
   await testEnvironment.cleanup();
 }

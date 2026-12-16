@@ -247,14 +247,17 @@ try {
 
   const rankGameId = 'run_phase03_browser';
   const dynastyId = 'dynasty_phase03_browser';
-  await bridgeCall(page, 'submitLeaderboardScore', [{
+  let legacyRankWriteBlocked = false;
+  try { await bridgeCall(page, 'submitLeaderboardScore', [{
     gameId: rankGameId, dynastyId, name: '測試皇帝', eraName: '測試', gameMode: 'challenge',
     campaignRulesVersion: 1, specialConsortRulesVersion: 0, avatarValue: '', challengePoints: 3,
     challengeProgress: 4, challengeMaxPopulation: 4000, challengeMaxArmy: 80, challengeMaxStability: 75,
     challengeMaxTechCount: 3, years: 5, maxTreasury: 8000, maxMinisterScore: 90, maxChildScore: 80,
     maxConsortCount: 2, maxDescendantCount: 3
-  }]);
-  await bridgeCall(page, 'submitDynastyLeaderboardScore', [{
+  }]); } catch (error) { legacyRankWriteBlocked = /可信任排行榜驗證/.test(String(error)); }
+  assert(legacyRankWriteBlocked, 'Firebase Bridge allowed an unverified legacy leaderboard write');
+  let dynastyRankWriteBlocked = false;
+  try { await bridgeCall(page, 'submitDynastyLeaderboardScore', [{
     dynastyId, gameId: rankGameId, mode: 'challenge', dynastyName: 'Phase03 王朝', emperorName: '測試皇帝',
     eraName: '測試', emperorNames: ['測試皇帝'], dynastyYears: 8, challengePoints: 3,
     firstUnification: { value: 8, at: 1 }, treasury: { value: 9000, at: 2 },
@@ -262,13 +265,12 @@ try {
     foreign: { countries: ['測試國'], stages: ['T-1'], at: 6 }, endless: { value: 4, at: 7 },
     merit: { A: 10, B: 30, C: 5, at: 8 }, challenge: { totalStages: 25, progress: 4,
       population: 4000, army: 80, stability: 75, tech: 3 }, avatarValue: '', snapshotAt: Date.now()
-  }]);
-  for (const metric of ['UNITY', 'TREASURY', 'MINISTER', 'CHILD', 'REIGN', 'FOREIGN', 'ENDLESS', 'MERIT', 'CHALLENGE']) {
-    const result = await bridgeCall(page, 'getDynastyLeaderboard', ['challenge', metric, '', dynastyId]);
-    assert(result.ok && result.data.some(item => item.record?.dynastyId === dynastyId), `Dynasty ranking failed for ${metric}`);
-  }
-  const expedition = await bridgeCall(page, 'getExpeditionLeaderboard', ['challenge', 2, rankGameId, '艱難', 'highest']);
-  assert(expedition.ok && expedition.data.some(item => item.gameId === rankGameId), 'Expedition leaderboard failed');
+  }]); } catch (error) { dynastyRankWriteBlocked = /可信任排行榜驗證/.test(String(error)); }
+  assert(dynastyRankWriteBlocked, 'Firebase Bridge allowed an unverified dynasty leaderboard write');
+  let importRankWriteBlocked = false;
+  try { await bridgeCall(page, 'importExistingLeaderboardScores', [[{ gameId: rankGameId }]]); }
+  catch (error) { importRankWriteBlocked = /可信任排行榜驗證/.test(String(error)); }
+  assert(importRankWriteBlocked, 'Firebase Bridge allowed legacy leaderboard import');
 
   const permissionBefore = await bridgeCall(page, 'canManageAnnouncements');
   assert(permissionBefore.allowed === false, 'Ordinary player unexpectedly has announcement admin permission');
@@ -309,11 +311,12 @@ try {
   await cloudDialog.getByRole('button', { name: '登出', exact: true }).click();
   await page.getByRole('button', { name: '確定', exact: true }).click();
   await page.waitForFunction(async () => (await globalThis.qingFirebase.getEmulatorAuthState())?.anonymous === true);
-  const anonymousRank = await bridgeCall(page, 'submitLeaderboardScore', [{
+  let anonymousRankBlocked = false;
+  try { await bridgeCall(page, 'submitLeaderboardScore', [{
     gameId: 'run_phase03_anonymous', name: '匿名測試玩家', avatarValue: '', gameMode: 'standard',
     campaignRulesVersion: 1, specialConsortRulesVersion: 0, years: 1, maxTreasury: 100
-  }]);
-  assert(anonymousRank.ok, 'Anonymous leaderboard identity handling failed');
+  }]); } catch (error) { anonymousRankBlocked = /可信任排行榜驗證/.test(String(error)); }
+  assert(anonymousRankBlocked, 'Anonymous player bypassed unverified leaderboard protection');
   await desktop.close();
 
   const challengeContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -342,7 +345,7 @@ try {
   assert(mobileOverflow <= 2, `Mobile layout has horizontal overflow: ${mobileOverflow}px`);
   await mobile.close();
 
-  console.log('SPA browser integration passed: startup, simulated auth, persistence, local/legacy saves, annual settlement, cloud CRUD/conflicts, rankings, announcements, offline handling, and desktop/mobile flows.');
+  console.log('SPA browser integration passed: startup, simulated auth, persistence, local/legacy saves, annual settlement, cloud CRUD/conflicts, unverified ranking blocks, announcements, offline handling, and desktop/mobile flows.');
 } finally {
   await browser.close();
   if (viteProcess && !viteProcess.killed) viteProcess.kill('SIGTERM');

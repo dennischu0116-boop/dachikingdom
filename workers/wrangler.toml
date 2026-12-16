@@ -1,0 +1,54 @@
+name = "daqingkingdom-api-local"
+main = "src/index.ts"
+compatibility_date = "2026-08-06"
+compatibility_flags = ["nodejs_compat"]
+
+# Phase 06A is local-only. The placeholder database IDs deliberately cannot
+# address a remote D1 database. Never run `wrangler deploy` from this phase.
+[[d1_databases]]
+binding = "DB"
+database_name = "daqingkingdom-local"
+database_id = "LOCAL_ONLY_DO_NOT_DEPLOY"
+migrations_dir = "migrations"
+
+[vars]
+APP_ENV = "development"
+API_VERSION = "v1"
+ALLOWED_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
+FIREBASE_PROJECT_IDS = "demo-dachikingdom-spa"
+RANKED_WRITES_ENABLED = "false"
+MOCK_AUTH_ENABLED = "false"
+
+[env.test]
+name = "daqingkingdom-api-test-local"
+
+[[env.test.d1_databases]]
+binding = "DB"
+database_name = "daqingkingdom-test-local"
+database_id = "LOCAL_TEST_ONLY_DO_NOT_DEPLOY"
+migrations_dir = "migrations"
+
+[env.test.vars]
+APP_ENV = "test"
+API_VERSION = "v1"
+ALLOWED_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
+FIREBASE_PROJECT_IDS = "demo-dachikingdom-spa,daqingkingdom-spa-test"
+RANKED_WRITES_ENABLED = "false"
+MOCK_AUTH_ENABLED = "true"
+
+[env.production]
+name = "daqingkingdom-api-production-placeholder"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "UNCONFIGURED_PRODUCTION_DATABASE"
+database_id = "REMOTE_DATABASE_NOT_CREATED"
+migrations_dir = "migrations"
+
+[env.production.vars]
+APP_ENV = "production"
+API_VERSION = "v1"
+ALLOWED_ORIGINS = "https://REPLACE_WITH_OFFICIAL_ORIGIN.invalid"
+FIREBASE_PROJECT_IDS = "REPLACE_WITH_APPROVED_FIREBASE_PROJECT_ID"
+RANKED_WRITES_ENABLED = "false"
+MOCK_AUTH_ENABLED = "false"

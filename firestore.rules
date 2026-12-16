@@ -50,44 +50,14 @@ service cloud.firestore {
 
     match /leaderboards/{recordId} {
       allow read: if true;
-      allow create: if signedIn()
-        && request.resource.data.authorUid == request.auth.uid
-        && request.resource.data.gameId is string
-        && request.resource.data.gameId.size() <= 90
-        && request.resource.data.name is string
-        && request.resource.data.name.size() <= 30
-        && request.resource.data.avatarValue is string
-        && request.resource.data.avatarValue.size() <= 18000;
-      allow update: if signedIn()
-        && resource.data.authorUid == request.auth.uid
-        && request.resource.data.authorUid == resource.data.authorUid
-        && request.resource.data.gameId == resource.data.gameId
-        && request.resource.data.gameMode == resource.data.gameMode
-        && request.resource.data.campaignRulesVersion == resource.data.campaignRulesVersion
-        && request.resource.data.specialConsortRulesVersion == resource.data.specialConsortRulesVersion
-        && request.resource.data.avatarValue.size() <= 18000;
-      allow delete: if isAdmin();
+      // Phase 06A: public clients cannot prove a ranked result. Keep public
+      // reads, but reserve all writes for the future trusted Workers service.
+      allow create, update, delete: if false;
     }
 
     match /dynastyLeaderboards/{dynastyId} {
       allow read: if true;
-      allow create: if signedIn()
-        && request.resource.data.authorUid == request.auth.uid
-        && request.resource.data.dynastyId == dynastyId
-        && request.resource.data.dynastyId is string
-        && request.resource.data.dynastyId.size() <= 120
-        && request.resource.data.gameId is string
-        && request.resource.data.gameId.size() <= 120
-        && request.resource.data.avatarValue is string
-        && request.resource.data.avatarValue.size() <= 18000;
-      allow update: if signedIn()
-        && resource.data.authorUid == request.auth.uid
-        && request.resource.data.authorUid == resource.data.authorUid
-        && request.resource.data.dynastyId == resource.data.dynastyId
-        && request.resource.data.mode == resource.data.mode
-        && request.resource.data.avatarValue is string
-        && request.resource.data.avatarValue.size() <= 18000;
-      allow delete: if isAdmin();
+      allow create, update, delete: if false;
     }
 
     match /announcements/{announcementId} {

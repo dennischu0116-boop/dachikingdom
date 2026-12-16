@@ -1,0 +1,93 @@
+{
+  "generatedAt": "2026-12-16T06:26:25.700Z",
+  "environment": "linux/x64 Node v24.22.3",
+  "measurements": [
+    {
+      "dynastyCount": 100,
+      "seedMs": 94.42,
+      "queryLatencyMs": {
+        "min": 31.444,
+        "median": 43.161,
+        "p95": 53.968
+      },
+      "databasePayloadBytesEstimate": 11092,
+      "indexedQueryReturnedRowsMaximum": 21,
+      "scannedRowsEstimate": "<=21 leaderboard index entries plus 21 dynasty primary-key lookups",
+      "queryPlan": [
+        {
+          "id": 5,
+          "parent": 0,
+          "notused": 46,
+          "detail": "SEARCH e USING COVERING INDEX idx_leaderboard_page (mode=? AND metric=? AND rules_version=? AND rank_position>?)"
+        },
+        {
+          "id": 12,
+          "parent": 0,
+          "notused": 44,
+          "detail": "SEARCH d USING COVERING INDEX sqlite_autoindex_dynasties_1 (id=?)"
+        }
+      ],
+      "fixtureWrites": 303,
+      "measuredLocally": true,
+      "caveat": "Miniflare local D1; network and production edge latency are not included."
+    },
+    {
+      "dynastyCount": 1000,
+      "seedMs": 250.53,
+      "queryLatencyMs": {
+        "min": 25.573,
+        "median": 35.663,
+        "p95": 42.011
+      },
+      "databasePayloadBytesEstimate": 111893,
+      "indexedQueryReturnedRowsMaximum": 21,
+      "scannedRowsEstimate": "<=21 leaderboard index entries plus 21 dynasty primary-key lookups",
+      "queryPlan": [
+        {
+          "id": 5,
+          "parent": 0,
+          "notused": 46,
+          "detail": "SEARCH e USING COVERING INDEX idx_leaderboard_page (mode=? AND metric=? AND rules_version=? AND rank_position>?)"
+        },
+        {
+          "id": 12,
+          "parent": 0,
+          "notused": 44,
+          "detail": "SEARCH d USING COVERING INDEX sqlite_autoindex_dynasties_1 (id=?)"
+        }
+      ],
+      "fixtureWrites": 3003,
+      "measuredLocally": true,
+      "caveat": "Miniflare local D1; network and production edge latency are not included."
+    },
+    {
+      "dynastyCount": 10000,
+      "seedMs": 2676.85,
+      "queryLatencyMs": {
+        "min": 31.51,
+        "median": 43.884,
+        "p95": 58.553
+      },
+      "databasePayloadBytesEstimate": 1128894,
+      "indexedQueryReturnedRowsMaximum": 21,
+      "scannedRowsEstimate": "<=21 leaderboard index entries plus 21 dynasty primary-key lookups",
+      "queryPlan": [
+        {
+          "id": 5,
+          "parent": 0,
+          "notused": 46,
+          "detail": "SEARCH e USING COVERING INDEX idx_leaderboard_page (mode=? AND metric=? AND rules_version=? AND rank_position>?)"
+        },
+        {
+          "id": 12,
+          "parent": 0,
+          "notused": 44,
+          "detail": "SEARCH d USING COVERING INDEX sqlite_autoindex_dynasties_1 (id=?)"
+        }
+      ],
+      "fixtureWrites": 30003,
+      "measuredLocally": true,
+      "caveat": "Miniflare local D1; network and production edge latency are not included."
+    }
+  ]
+}
