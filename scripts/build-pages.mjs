@@ -42,7 +42,7 @@ const adSlots = Object.freeze({
   'throne-bottom': '1787371029'
 });
 const adsenseLive = pagesBranch === productionBranch &&
-  process.env.QING_ADSENSE_LIVE === 'true' && !!publisherId;
+  process.env.QING_ADSENSE_LIVE !== 'false' && !!publisherId;
 const verificationTag = publisherId
   ? `\n    <meta name="google-adsense-account" content="${publisherId}">`
   : '';

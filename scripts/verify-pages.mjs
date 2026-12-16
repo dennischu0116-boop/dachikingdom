@@ -27,7 +27,7 @@ const displayAdPreviewMode = adPreviewAllowed &&
   (process.env.QING_DISPLAY_AD_PREVIEW_MODE === 'true' || isAdPreviewBranch);
 assert.ok(gameJs.includes(`globalThis.QING_DISPLAY_AD_PREVIEW_MODE = ${displayAdPreviewMode};`));
 const publisherId = process.env.QING_ADSENSE_PUBLISHER_ID?.trim();
-const adsenseLive = pagesBranch === productionBranch && process.env.QING_ADSENSE_LIVE === 'true' && !!publisherId;
+const adsenseLive = pagesBranch === productionBranch && process.env.QING_ADSENSE_LIVE !== 'false' && !!publisherId;
 assert.ok(gameJs.includes(`globalThis.QING_ADSENSE_LIVE = ${adsenseLive};`));
 assert.ok(gameJs.includes('"throne-left":"8246994281"'));
 assert.ok(gameJs.includes('"throne-right":"8352779377"'));

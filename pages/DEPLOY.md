@@ -16,7 +16,7 @@
 - `preview/v1.7.8-adsense-layout` 分支會由 `CF_PAGES_BRANCH` 自動開啟展示廣告版位預覽，不需要加入正式廣告變數。
 - 預覽卡不載入 AdSense、不產生曝光或收益。1824px 以上且能完整容納90rem遊戲主體、左右各160px直式版位及安全間距時才使用雙側廣告；較窄畫面改用底部單一全寬版位，只用於核對行動／桌面版面，廣告不得覆蓋遊戲內容。
 - 正式 Production 分支不會因這個預覽開關顯示模擬版位。
-- 正式 AdSense 只會在 Production branch 為 `feature/sponsor-ads`、`QING_ADSENSE_LIVE=true`，且 `QING_ADSENSE_PUBLISHER_ID` 格式有效時載入。三個版位固定為左側 `8246994281`、右側 `8352779377`、底部 `1787371029`。
+- 正式 AdSense 只會在 Production branch 為 `feature/sponsor-ads`、`QING_ADSENSE_PUBLISHER_ID` 格式有效，且未明確設定 `QING_ADSENSE_LIVE=false` 時載入。三個版位固定為左側 `8246994281`、右側 `8352779377`、底部 `1787371029`。
 - Google AdSense 控制台的自動廣告須維持關閉；本專案不啟用錨定、插頁或全螢幕廣告。獎勵式廣告也維持停用。
 
 ## AdSense 啟用保護
@@ -35,7 +35,7 @@
 ## AdSense 與獎勵廣告
 
 - 網站可玩後，在 AdSense 新增 `dachikingdom.pages.dev`。若 Google 要求所有權驗證，將 AdSense 提供的公開 `ca-pub-…` ID 設為 Pages 的建置變數 `QING_ADSENSE_PUBLISHER_ID` 並重新部署。建置會為該 ID 產生所有權 meta 標記及根目錄 `ads.txt`。再依 AdSense 畫面進行驗證與送審。
-- 網站通過審核後，先設定 `QING_ADSENSE_LIVE=true` 再重新部署 Production。一般展示廣告不提供任何遊戲資源或獎勵。
+- 網站通過審核後，重新部署 Production 即會啟用；若需緊急停用，設定 `QING_ADSENSE_LIVE=false` 並重新部署。一般展示廣告不提供任何遊戲資源或獎勵。
 - v1.7.8 不啟用獎勵式廣告；以下後端驗證架構只保留供未來另案實作，不得設定 `QING_REWARD_ADS_ENABLED=true`。
 - 通過 AdSense 審核後，在 Ad Manager 標準版確認網頁獎勵廣告、自動廣告來源、同意管理及後端驗證的資格與設定。Google 公開說明描述完成通知，但缺少本專案所需的通知驗證規格、交易識別及如何回傳玩家領獎識別碼。需以實際帳戶能力及平台正式規格完成並驗證後，才能啟用。
 - 前端在玩家同意觀看後，向 GAS 建立一筆領獎請求，再以 GPT 的 `qing_reward_claim` 版位目標設定帶入識別碼。這個設定本身不能保證 Google 的完成通知會回傳此欄位。正式啟用的條件是 Google 的可驗證通知能提供與領獎請求的可靠對應。
