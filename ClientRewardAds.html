@@ -2,8 +2,25 @@
       const QING_REWARD_TEST_UNIT = '/22639388115/rewarded_web_example';
       const QING_REWARD_TEST_KEY = 'qing_reward_test_throne_frame';
       const qingDisplayAdPreviewMode = qingPagesGame && globalThis.QING_DISPLAY_AD_PREVIEW_MODE === true;
-      const qingRewardTestMode = qingPagesGame &&
-          (globalThis.QING_REWARD_AD_TEST_MODE === true || qingDisplayAdPreviewMode);
+      const qingRewardAdsEnabled = false;
+      const qingRewardTestMode = qingRewardAdsEnabled && qingPagesGame && globalThis.QING_REWARD_AD_TEST_MODE === true;
+      const qingAdsenseLive = qingPagesGame && globalThis.QING_ADSENSE_LIVE === true;
+      const qingAdsensePublisherId = qingAdsenseLive ? String(globalThis.QING_ADSENSE_PUBLISHER_ID || '') : '';
+      const qingAdsenseSlots = globalThis.QING_ADSENSE_SLOTS || {};
+
+      const useQingWideAdViewport = () => {
+          const query = '(min-width: 1536px)';
+          const [wide, setWide] = useState(() => typeof matchMedia === 'function' && matchMedia(query).matches);
+          useEffect(() => {
+              if (typeof matchMedia !== 'function') return undefined;
+              const media = matchMedia(query);
+              const update = () => setWide(media.matches);
+              update();
+              media.addEventListener?.('change', update);
+              return () => media.removeEventListener?.('change', update);
+          }, []);
+          return wide;
+      };
 
       const QingDisplayAdPreview = ({ placement, dark = false }) => {
           if (!qingDisplayAdPreviewMode) return null;
@@ -28,6 +45,45 @@
                   </div>
               </div>
           </aside>;
+      };
+      const QingAdsenseUnit = ({ placement }) => {
+          const elementRef = useRef(null);
+          const [status, setStatus] = useState('pending');
+          const slot = String(qingAdsenseSlots[placement] || '');
+          useEffect(() => {
+              const element = elementRef.current;
+              if (!qingAdsenseLive || !element || !slot) return undefined;
+              setStatus('pending');
+              const readStatus = () => {
+                  const next = element.getAttribute('data-ad-status');
+                  if (next === 'filled' || next === 'unfilled') setStatus(next);
+              };
+              const observer = new MutationObserver(readStatus);
+              observer.observe(element, { attributes: true, attributeFilter: ['data-ad-status'] });
+              const timeout = setTimeout(() => {
+                  if (!['filled','unfilled'].includes(element.getAttribute('data-ad-status'))) setStatus('unfilled');
+              }, 12000);
+              try { (globalThis.adsbygoogle ||= []).push({}); }
+              catch (error) { setStatus('unfilled'); }
+              readStatus();
+              return () => { clearTimeout(timeout); observer.disconnect(); };
+          }, [placement, slot]);
+          if (!qingAdsenseLive || !qingAdsensePublisherId || !/^\d{10}$/.test(slot) || status === 'unfilled') return null;
+          const rail = placement === 'throne-left' || placement === 'throne-right';
+          return <aside aria-label="廣告" className={`qing-adsense-unit ${rail?'qing-adsense-rail':'qing-adsense-bottom'}`}
+              data-ad-placement={placement} data-ad-state={status}>
+              <span className="qing-ad-disclosure">廣告</span>
+              <ins ref={elementRef} className="adsbygoogle" style={{display:'block'}}
+                  data-ad-client={qingAdsensePublisherId} data-ad-slot={slot}
+                  data-ad-format="auto" data-full-width-responsive="true"></ins>
+          </aside>;
+      };
+      const QingDisplayAd = ({ placement, dark = false }) => {
+          const wide = useQingWideAdViewport();
+          const rail = placement === 'throne-left' || placement === 'throne-right';
+          if ((rail && !wide) || (!rail && wide)) return null;
+          if (qingDisplayAdPreviewMode) return <QingDisplayAdPreview placement={placement} dark={dark}/>;
+          return <QingAdsenseUnit placement={placement}/>;
       };
       const qingLoadRewardGpt = () => {
           if (!qingRewardGpt) {

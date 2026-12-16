@@ -1,0 +1,55 @@
+name: Publish Google Apps Script web app
+
+on:
+  workflow_dispatch:
+    inputs:
+      deployment_id:
+        description: Existing production web app deployment ID; leave empty to list deployments only
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gas-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run verify:production
+      - name: Select production bundle
+        shell: bash
+        run: |
+          jq '.rootDir = "gas_production_deploy"' .clasp.json > .clasp.deploy.json
+          mv .clasp.deploy.json .clasp.json
+      - name: Restore clasp credentials
+        shell: bash
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          test -n "$CLASPRC_JSON"
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          chmod 600 "$HOME/.clasprc.json"
+      - name: List existing deployments
+        run: npx --yes @google/clasp@3.4.1 deployments
+      - name: Update the selected existing web app
+        if: inputs.deployment_id != ''
+        env:
+          DEPLOYMENT_ID: ${{ inputs.deployment_id }}
+        shell: bash
+        run: |
+          [[ "$DEPLOYMENT_ID" =~ ^[A-Za-z0-9_-]+$ ]]
+          npx --yes @google/clasp@3.4.1 deploy -i "$DEPLOYMENT_ID" -d "v1.6.14 遠征系統"
+      - name: Verify published deployment
+        if: inputs.deployment_id != ''
+        run: npx --yes @google/clasp@3.4.1 deployments

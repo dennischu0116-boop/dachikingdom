@@ -14,19 +14,33 @@ const html = read('dist/pages/index.html');
 assert.match(html, /name="viewport"/);
 assert.match(html, /src="\/game\.js"/);
 assert.doesNotMatch(html, /<\?!=|text\/babel|node_modules|cdn\.tailwindcss/);
-assert.doesNotMatch(html, /adsbygoogle|securepubads\.g\.doubleclick\.net/);
 const gameJs = read('dist/pages/game.js');
 assert.match(gameJs, /^globalThis.QING_PAGES_GAME = true;/);
 const pagesBranch = process.env.CF_PAGES_BRANCH?.trim();
-const isAdPreviewBranch = pagesBranch === 'preview/v1.5.3-ad-layout';
+const productionBranch = 'feature/sponsor-ads';
+const previewBranch = 'preview/v1.7.8-adsense-layout';
+const isAdPreviewBranch = pagesBranch === previewBranch;
 const adPreviewAllowed = !pagesBranch || isAdPreviewBranch;
 const rewardAdTestMode = adPreviewAllowed && process.env.QING_REWARD_AD_TEST_MODE === 'true';
 assert.ok(gameJs.includes(`globalThis.QING_REWARD_AD_TEST_MODE = ${rewardAdTestMode};`));
 const displayAdPreviewMode = adPreviewAllowed &&
   (process.env.QING_DISPLAY_AD_PREVIEW_MODE === 'true' || isAdPreviewBranch);
 assert.ok(gameJs.includes(`globalThis.QING_DISPLAY_AD_PREVIEW_MODE = ${displayAdPreviewMode};`));
-assert.ok(gameJs.includes('/22639388115/rewarded_web_example'));
-assert.ok(gameJs.includes('廣告測試模式'));
+const publisherId = process.env.QING_ADSENSE_PUBLISHER_ID?.trim();
+const adsenseLive = pagesBranch === productionBranch && process.env.QING_ADSENSE_LIVE === 'true' && !!publisherId;
+assert.ok(gameJs.includes(`globalThis.QING_ADSENSE_LIVE = ${adsenseLive};`));
+assert.ok(gameJs.includes('"throne-left":"8246994281"'));
+assert.ok(gameJs.includes('"throne-right":"8352779377"'));
+assert.ok(gameJs.includes('"throne-bottom":"1787371029"'));
+if (adsenseLive) {
+  assert.match(html, /pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js\?client=ca-pub-\d{16}/);
+  assert.ok(gameJs.includes(`globalThis.QING_ADSENSE_PUBLISHER_ID = "${publisherId}";`));
+} else {
+  assert.doesNotMatch(html, /adsbygoogle|securepubads\.g\.doubleclick\.net/);
+  assert.ok(gameJs.includes('globalThis.QING_ADSENSE_PUBLISHER_ID = "";'));
+}
+assert.ok(read('ClientRewardAds.html').includes('const qingRewardAdsEnabled = false'));
+assert.ok(read('AppWarAndMain.html').includes('qingRewardAdsEnabled && reward.confirming'));
 assert.ok(gameJs.includes('qing-ad-preview'));
 assert.ok(gameJs.includes('qing-throne-side-ads'));
 assert.ok(gameJs.includes('throne-bottom'));
@@ -37,11 +51,10 @@ for (const slug of contentPageSlugs) {
   assert.match(content, /大清帝國模擬器/);
   assert.doesNotMatch(content, /adsbygoogle|securepubads\.g\.doubleclick\.net/);
 }
-assert.match(read('dist/pages/privacy.html'), /重新送審期間網站不載入測試或正式廣告/);
+assert.match(read('dist/pages/privacy.html'), /通過 Google AdSense 網站審查/);
 assert.ok(gameJs.includes('start-site-content-nav'));
 assert.ok(!read('ClientShell.html').includes('<QingDisplayAdPreview placement="start"'));
 assert.deepEqual(JSON.parse(read('dist/pages/_routes.json')).include, ['/api/game']);
-const publisherId = process.env.QING_ADSENSE_PUBLISHER_ID?.trim();
 if (publisherId) {
   assert.ok(html.includes(`name="google-adsense-account" content="${publisherId}"`));
   assert.equal(read('dist/pages/ads.txt'), `google.com, ${publisherId.slice(3)}, DIRECT, f08c47fec0942fa0\n`);
@@ -110,6 +123,12 @@ ctx.qcsUser_ = token => {
   return { id: token };
 };
 ctx.getLeaderboard = (...args) => ({ ok: true, args });
+ctx.getExpeditionLeaderboard = (...args) => ({ ok: true, args });
+ctx.submitExpeditionLeaderboardScore = (...args) => ({ ok: true, args });
+ctx.getDynastyLeaderboard = (...args) => ({ ok: true, args });
+ctx.submitDynastyLeaderboardScore = (...args) => ({ ok: true, args });
+ctx.beginRankedAttempt = (...args) => ({ ok: true, args });
+ctx.syncRankedAttempts = (...args) => ({ ok: true, args });
 ctx.saveCloudGame = (...args) => ({ ok: true, args });
 const originalAuth = ctx.qcsGoogleAuthUrl_;
 ctx.qcsGoogleAuthUrl_ = (...args) => ({ ok: true, args });
@@ -121,7 +140,8 @@ const api = (method, ...args) => gas({ method, args, secret: pagesSecret });
 assert.equal(gas({ method: 'getCloudPublicConfig', args: [], secret: 'x'.repeat(64) }).status, 403);
 assert.equal(api('toString').ok, false);
 assert.equal(api('setupCloudSaves').ok, false);
-assert.deepEqual(api('getAnnouncements').data, { ok: true, announcements: [] });
+const announcementsResult = api('getAnnouncements');
+assert.deepEqual(announcementsResult.data, { ok: true, announcements: [] }, JSON.stringify(announcementsResult));
 assert.deepEqual(api('getGoogleAuthUrl', 'same_tab', 'https://example.invalid').data.args, ['same_tab', true]);
 ctx.qcsGoogleAuthUrl_ = originalAuth;
 properties.set('QING_CLOUD_CLIENT_ID', 'test-client');
@@ -206,4 +226,4 @@ globalThis.fetch = async () => new Response('', {
 });
 assert.equal((await makeRequest({ method: 'getCloudPublicConfig', args: [] })).status, 502);
 
-console.log('Pages build, proxy isolation, cloud API compatibility, and reward verification passed.');
+console.log('Pages build, AdSense guards, proxy isolation, cloud API compatibility, and reward backend verification passed.');

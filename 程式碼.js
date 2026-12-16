@@ -9,6 +9,8 @@ const QING_SHEET_PROPERTY = 'QING_LEADERBOARD_SPREADSHEET_ID';
 const QING_SPREADSHEET_ID = '1-4Jbgl5C7_HoJj7VNY2E4GyVm5h1AIWSBxyufWgwKPE';
 const QING_SHEET_NAME = '世界排行榜';
 const QING_CHALLENGE_SHEET_NAME = '挑戰模式排行榜';
+const QING_EXPEDITION_SHEET_NAME = '無盡遠征排行榜';
+const QING_EXPEDITION_HEADERS = ['gameId','dynastyId','name','eraName','gameMode','difficulty','rulesVersion','highestCleared','merit','wins','challengePoints','timestamp','totalMerit'];
 const QING_LEGACY_HEADERS = [
   'gameId', 'name', 'eraName', 'years', 'maxMinisterScore',
   'maxMinisterName', 'maxChildScore', 'maxChildName', 'timestamp', 'gameWon'
@@ -22,7 +24,7 @@ const QING_CAMPAIGN_HEADERS = [
   'campaignAttackLosses', 'campaignDraws', 'campaignDefenseWins',
   'campaignFrontLosses', 'campaignCasualties', 'dynastyWinYears'
 ];
-const QING_HEADERS = [...QING_BASE_HEADERS, ...QING_CAMPAIGN_HEADERS, 'specialConsortRulesVersion'];
+const QING_HEADERS = [...QING_BASE_HEADERS, ...QING_CAMPAIGN_HEADERS, 'specialConsortRulesVersion', 'regionalWarVersion'];
 const QING_CHALLENGE_PERFORMANCE_HEADERS = [
   'challengeProgress', 'challengeMaxPopulation', 'challengeMaxArmy',
   'challengeMaxStability', 'challengeMaxTechCount'
@@ -30,7 +32,7 @@ const QING_CHALLENGE_PERFORMANCE_HEADERS = [
 // 挑戰榜既有欄位必須留在原本位置；治績欄只追加在既有戰役欄右側。
 const QING_CHALLENGE_HEADERS = [
   ...QING_BASE_HEADERS, 'challengePoints', 'challengeTier', 'challengeConfig',
-  ...QING_CAMPAIGN_HEADERS, ...QING_CHALLENGE_PERFORMANCE_HEADERS, 'specialConsortRulesVersion'
+  ...QING_CAMPAIGN_HEADERS, ...QING_CHALLENGE_PERFORMANCE_HEADERS, 'specialConsortRulesVersion', 'regionalWarVersion'
 ];
 const QING_CHALLENGE_POINTS = {
   recruitment:[1,2,3], income:[1,2,3], playerPower:[2,4,6], enemyPower:[2,4,6],
@@ -81,7 +83,10 @@ function doPost(e) {
       getGoogleAuthUrl: mode => qcsGoogleAuthUrl_(mode, true),
       consumeCloudLoginHandoff, logoutCloudSession, listCloudSaves, loadCloudSave,
       saveCloudGame, renameCloudSave, deleteCloudSave,
-      getLeaderboard, getLeaderboardAvatar, submitLeaderboardScore, importExistingLeaderboardScores,
+      getLeaderboard, getLeaderboardAvatar, submitLeaderboardScore,
+      getExpeditionLeaderboard, submitExpeditionLeaderboardScore,
+      getDynastyLeaderboard, submitDynastyLeaderboardScore,
+      beginRankedAttempt, syncRankedAttempts,
       getAnnouncements, listAnnouncementAdmin, canManageAnnouncements, saveAnnouncement, deleteAnnouncement,
       getRewardStatus: qprStatus_, beginRewardAd: qprBegin_
     };
@@ -91,7 +96,7 @@ function doPost(e) {
     }
     return output({ ok: true, data: methods[request.method](...request.args) });
   } catch (error) {
-    console.warn('Pages game request failed');
+    console.warn('Pages game request failed: ' + String(error?.message || error));
     return output({ ok: false, error: '遊戲服務暫時無法完成操作。' });
   }
 }
@@ -117,12 +122,91 @@ function setupLeaderboard() {
   try {
     const sheet = getLeaderboardSheet_();
     getChallengeLeaderboardSheet_();
+    getExpeditionLeaderboardSheet_();
     const url = sheet.getParent().getUrl();
     console.log('世界排行榜試算表：' + url);
     return url;
   } finally {
     lock.releaseLock();
   }
+}
+
+function getExpeditionLeaderboardSheet_() {
+  const book=SpreadsheetApp.openById(QING_SPREADSHEET_ID);
+  let sheet=book.getSheetByName(QING_EXPEDITION_SHEET_NAME);
+  if(!sheet)sheet=book.insertSheet(QING_EXPEDITION_SHEET_NAME);
+  const width=QING_EXPEDITION_HEADERS.length;
+  if(sheet.getMaxColumns()<width)sheet.insertColumnsAfter(sheet.getMaxColumns(),width-sheet.getMaxColumns());
+  if(sheet.getLastRow()===0)sheet.getRange(1,1,1,width).setValues([QING_EXPEDITION_HEADERS]);
+  else{
+    const actual=sheet.getRange(1,1,1,width).getValues()[0].map(String);
+    QING_EXPEDITION_HEADERS.forEach((header,index)=>{if(actual[index]&&actual[index]!==header)throw new Error('無盡遠征排行榜欄名不符，已停止寫入');});
+    sheet.getRange(1,1,1,width).setValues([QING_EXPEDITION_HEADERS]);
+  }
+  sheet.setFrozenRows(1);
+  return sheet;
+}
+
+function normalizeExpeditionRank_(input) {
+  if(!input||typeof input!=='object'||Array.isArray(input))throw new Error('遠征成績格式不正確');
+  const gameId=String(input.gameId||'').trim();
+  if(!/^run_[A-Za-z0-9_-]{1,80}$/.test(gameId)||/test|debug|preview/i.test(gameId))throw new Error('測試或無效存檔不能參加遠征排行榜');
+  if(input.unlocked!==true||input.gameWon!==true)throw new Error('尚未完成原有天下一統');
+  const gameMode=input.gameMode==='challenge'?'challenge':input.gameMode==='standard'?'standard':null;
+  const rulesVersion=Number(input.rulesVersion);
+  if(!gameMode||![1,2].includes(rulesVersion))throw new Error('遠征模式或規則版本無效');
+  const highestCleared=safeNumber_(input.highestCleared,1000000),wins=safeNumber_(input.wins,1000000);
+  const merit=safeNumber_(input.merit,1000000000);
+  const totalMerit=rulesVersion===2?safeNumber_(input.totalMerit,1000000000):merit;
+  if((rulesVersion===1&&!highestCleared)||(rulesVersion===2&&!highestCleared&&!totalMerit)||
+      wins<highestCleared||merit>wins*3000||totalMerit<merit)throw new Error('遠征成績數值異常');
+  const challengePoints=gameMode==='challenge'?challengePoints_(normalizeChallengeConfig_(input.challengeConfig)):0;
+  if(gameMode==='challenge'&&(!challengePoints||Number(input.challengePoints)!==challengePoints))throw new Error('挑戰條件與積分不一致');
+  return {gameId,dynastyId:safeText_(input.dynastyId||'',120),name:safeText_(input.name||'無名氏',30),
+    eraName:safeText_(input.eraName||'天命',20),gameMode,difficulty:gameMode==='challenge'?challengeTier_(challengePoints):'一般',
+    rulesVersion,highestCleared,merit,totalMerit,wins,challengePoints,timestamp:Date.now()};
+}
+function expeditionRankRow_(record) {return QING_EXPEDITION_HEADERS.map(header=>record[header]);}
+function expeditionRankObject_(row) {return Object.fromEntries(QING_EXPEDITION_HEADERS.map((header,index)=>[header,row[index]]));}
+function submitExpeditionLeaderboardScore(input) {
+  const lock=LockService.getScriptLock();let locked=false;
+  try{
+    const incoming=normalizeExpeditionRank_(input);
+    lock.waitLock(30000);locked=true;
+    const sheet=getExpeditionLeaderboardSheet_(),last=sheet.getLastRow();
+    const rows=last>1?sheet.getRange(2,1,last-1,QING_EXPEDITION_HEADERS.length).getValues():[];
+    const index=rows.findIndex(row=>{const old=expeditionRankObject_(row);return old.gameId===incoming.gameId&&old.gameMode===incoming.gameMode&&old.difficulty===incoming.difficulty&&Number(old.rulesVersion)===incoming.rulesVersion;});
+    if(index>=0){
+      const old=expeditionRankObject_(rows[index]);
+      const merged={...incoming,highestCleared:Math.max(Number(old.highestCleared)||0,incoming.highestCleared),
+        merit:Math.max(Number(old.merit)||0,incoming.merit),totalMerit:Math.max(Number(old.totalMerit)||0,incoming.totalMerit),
+        wins:Math.max(Number(old.wins)||0,incoming.wins),
+        timestamp:Number(old.timestamp)||incoming.timestamp};
+      sheet.getRange(index+2,1,1,QING_EXPEDITION_HEADERS.length).setValues([expeditionRankRow_(merged)]);
+    }else sheet.appendRow(expeditionRankRow_(incoming));
+    SpreadsheetApp.flush();return {ok:true,updated:true};
+  }catch(error){console.error('submitExpeditionLeaderboardScore: '+error);return {ok:false,error:String(error.message||error)};}
+  finally{if(locked)lock.releaseLock();}
+}
+function getExpeditionLeaderboard(gameMode,requestedRulesVersion,playerGameId,requestedDifficulty,metric) {
+  try{
+    const mode=gameMode==='challenge'?'challenge':'standard',version=Number(requestedRulesVersion);
+    if(![1,2].includes(version))throw new Error('遠征規則版本無效');
+    const difficulty=mode==='standard'?'一般':String(requestedDifficulty||'');
+    if(mode==='challenge'&&!['艱難','嚴苛','地獄','絕境'].includes(difficulty))throw new Error('挑戰難度無效');
+    const sheet=getExpeditionLeaderboardSheet_(),last=sheet.getLastRow();
+    const rows=last>1?sheet.getRange(2,1,last-1,QING_EXPEDITION_HEADERS.length).getValues():[];
+    const meritRanking=version===2&&metric==='merit';
+    const all=rows.map(expeditionRankObject_).filter(row=>row.gameMode===mode&&row.difficulty===difficulty&&Number(row.rulesVersion)===version&&
+      /^run_[A-Za-z0-9_-]{1,80}$/.test(String(row.gameId||''))&&
+      (meritRanking?Number(row.totalMerit)>0:Number(row.highestCleared)>0))
+      .sort((a,b)=>meritRanking?(Number(b.totalMerit)||0)-(Number(a.totalMerit)||0)||
+        (Number(b.highestCleared)||0)-(Number(a.highestCleared)||0)||(Number(a.timestamp)||0)-(Number(b.timestamp)||0):
+        (Number(b.highestCleared)||0)-(Number(a.highestCleared)||0)||
+        (Number(b.merit)||0)-(Number(a.merit)||0)||(Number(a.timestamp)||0)-(Number(b.timestamp)||0));
+    const position=all.findIndex(row=>row.gameId===String(playerGameId||''));
+    return {ok:true,data:all.slice(0,20),mine:position>=0?{rank:position+1,record:all[position]}:null};
+  }catch(error){console.error('getExpeditionLeaderboard: '+error);return {ok:false,error:String(error.message||error)};}
 }
 
 /** 固定使用現有試算表，避免未設定指令碼屬性時建立新檔案。 */
@@ -230,6 +314,7 @@ function campaignRulesVersion_(record, requestedVersion) {
 function normalizeCampaignRecord_(record) {
   record.campaignRulesVersion=campaignRulesVersion_(record,record.campaignRulesVersion);
   record.specialConsortRulesVersion=Number(record.specialConsortRulesVersion)===1?1:0;
+  record.regionalWarVersion=Number(record.regionalWarVersion)===2?2:0;
   if(record.campaignRulesVersion===0){
     record.campaignCompletedStages=0;
     record.campaignAttackWins=0;
@@ -308,6 +393,7 @@ function normalizeScore_(input) {
   const avatar = normalizeLeaderboardAvatar_(input.avatarKind, input.avatarValue);
   const campaignRulesVersion = campaignRulesVersion_({gameId,dynastyId},input.campaignRulesVersion);
   const specialConsortRulesVersion=Number(input.specialConsortRulesVersion)===1?1:0;
+  const regionalWarVersion=Number(input.regionalWarVersion)===2?2:0;
   return stripRoyalChildMinister_(normalizeCampaignRecord_({
     gameId,
     name: safeText_(input.name || '無名氏', 30),
@@ -329,6 +415,7 @@ function normalizeScore_(input) {
     avatarValue: avatar.avatarValue,
     campaignRulesVersion,
     specialConsortRulesVersion,
+    regionalWarVersion,
     campaignCompletedStages: safeNumber_(input.campaignCompletedStages, 25),
     campaignAttackWins: safeNumber_(input.campaignAttackWins, 1000000),
     campaignAttackLosses: safeNumber_(input.campaignAttackLosses, 1000000),
@@ -420,7 +507,7 @@ function normalizeChallengeScore_(input) {
 function challengeRowToObject_(row) {
   const baseWidth=QING_BASE_HEADERS.length,campaignStart=baseWidth+3;
   const standardRow=[...row.slice(0,baseWidth),...row.slice(campaignStart,campaignStart+QING_CAMPAIGN_HEADERS.length),
-    row[QING_CHALLENGE_HEADERS.length-1]];
+    row[QING_CHALLENGE_HEADERS.length-2],row[QING_CHALLENGE_HEADERS.length-1]];
   const record=rowToObject_(standardRow);
   record.challengePoints=safeNumber_(row[baseWidth],27);
   record.challengeTier=safeText_(row[baseWidth+1]||challengeTier_(record.challengePoints),10);
@@ -438,7 +525,7 @@ function challengeScoreToRow_(record) {
     ...QING_BASE_HEADERS.map(key=>record[key]),
     record.challengePoints,record.challengeTier,JSON.stringify(record.challengeConfig),
     ...QING_CAMPAIGN_HEADERS.map(key=>record[key]),
-    ...QING_CHALLENGE_PERFORMANCE_HEADERS.map(key=>record[key]),record.specialConsortRulesVersion
+    ...QING_CHALLENGE_PERFORMANCE_HEADERS.map(key=>record[key]),record.specialConsortRulesVersion,record.regionalWarVersion
   ];
 }
 
@@ -460,6 +547,7 @@ function rowToObject_(row) {
   o.avatarValue = String(o.avatarValue || '');
   o.campaignRulesVersion = campaignRulesVersion_(o,o.campaignRulesVersion);
   o.specialConsortRulesVersion=Number(o.specialConsortRulesVersion)===1?1:0;
+  o.regionalWarVersion=Number(o.regionalWarVersion)===2?2:0;
   o.campaignCompletedStages = safeNumber_(o.campaignCompletedStages, 25);
   o.campaignAttackWins = safeNumber_(o.campaignAttackWins, 1000000);
   o.campaignAttackLosses = safeNumber_(o.campaignAttackLosses, 1000000);
@@ -492,6 +580,7 @@ function mergeLeaderboardScore_(old, incoming) {
   };
   const mergedCampaign = {
     campaignRulesVersion: Math.max(old.campaignRulesVersion || 0, incoming.campaignRulesVersion || 0),
+    regionalWarVersion: Math.max(old.regionalWarVersion || 0, incoming.regionalWarVersion || 0),
     campaignCompletedStages: Math.max(old.campaignCompletedStages || 0, incoming.campaignCompletedStages || 0),
     campaignAttackWins: Math.max(old.campaignAttackWins || 0, incoming.campaignAttackWins || 0),
     campaignAttackLosses: Math.max(old.campaignAttackLosses || 0, incoming.campaignAttackLosses || 0),
@@ -569,7 +658,7 @@ function collapseLeaderboardRecords_(records) {
   const byKey=new Map();
   (records||[]).forEach(record=>{
     const normalized=normalizeCampaignRecord_({...record});
-    const key=leaderboardRecordKey_(normalized);
+    const key=leaderboardViewKey_(normalized);
     const previous=byKey.get(key);
     if(!previous){byKey.set(key,normalized);return;}
     byKey.set(key,mergeComparableLeaderboardRecords_(previous,normalized));
@@ -578,20 +667,25 @@ function collapseLeaderboardRecords_(records) {
 }
 
 function leaderboardRecordKey_(record) {
-  return `${Number(record&&record.campaignRulesVersion)===0?0:1}:${Number(record&&record.specialConsortRulesVersion)===1?1:0}:${String(record&&record.gameId||'')}`;
+  return `${Number(record&&record.campaignRulesVersion)===0?0:1}:${Number(record&&record.specialConsortRulesVersion)===1?1:0}:${Number(record&&record.regionalWarVersion)===2?2:0}:${String(record&&record.gameId||'')}`;
+}
+
+// 妃子及區域規則版本保留於原始列；顯示排名時同一局合併，避免重複上榜。
+function leaderboardViewKey_(record) {
+  return `${Number(record&&record.campaignRulesVersion)===0?0:1}:${String(record&&record.gameId||'')}`;
 }
 
 function challengeLeaderboardKeys_() {
   const sheet=getChallengeLeaderboardSheet_(),last=sheet.getLastRow();
   if(last<=1)return new Set();
   return new Set(sheet.getRange(2,1,last-1,QING_CHALLENGE_HEADERS.length).getValues()
-    .map(challengeRowToObject_).filter(record=>record.gameId).map(leaderboardRecordKey_));
+    .map(challengeRowToObject_).filter(record=>record.gameId).map(leaderboardViewKey_));
 }
 
-function removeStandardLeaderboardRecord_(gameId,rulesVersion,consortVersion) {
+function removeStandardLeaderboardRecord_(gameId,rulesVersion,consortVersion,regionalVersion=0) {
   const sheet=getLeaderboardSheet_(),last=sheet.getLastRow();
   if(last<=1)return 0;
-  const target=`${Number(rulesVersion)===0?0:1}:${Number(consortVersion)===1?1:0}:${String(gameId||'')}`;
+  const target=`${Number(rulesVersion)===0?0:1}:${Number(consortVersion)===1?1:0}:${Number(regionalVersion)===2?2:0}:${String(gameId||'')}`;
   const rows=sheet.getRange(2,1,last-1,QING_HEADERS.length).getValues();
   const indexes=[];
   rows.forEach((row,index)=>{if(leaderboardRecordKey_(rowToObject_(row))===target)indexes.push(index);});
@@ -667,7 +761,7 @@ function submitChallengeLeaderboardScore_(input) {
       sheet.getRange(matchingIndexes[0]+2,1,1,QING_CHALLENGE_HEADERS.length).setValues([challengeScoreToRow_(merged)]);
       matchingIndexes.slice(1).sort((a,b)=>b-a).forEach(index=>sheet.deleteRow(index+2));
     }else sheet.appendRow(challengeScoreToRow_(incoming));
-    const removedStandardRecords=removeStandardLeaderboardRecord_(incoming.gameId,incoming.campaignRulesVersion,incoming.specialConsortRulesVersion);
+    const removedStandardRecords=removeStandardLeaderboardRecord_(incoming.gameId,incoming.campaignRulesVersion,incoming.specialConsortRulesVersion,incoming.regionalWarVersion);
     SpreadsheetApp.flush();return {ok:true,updated:true,removedStandardRecords};
   }catch(error){
     console.error('submitChallengeLeaderboardScore_: '+error);
@@ -688,8 +782,8 @@ function getLeaderboard(playerGameId) {
     const values = sheet.getRange(2, 1, last - 1, QING_HEADERS.length).getValues();
     const challengeKeys=challengeLeaderboardKeys_();
     const all = collapseLeaderboardRecords_(values.map(rowToObject_)).filter(record =>
-      record.gameId&&record.campaignRulesVersion===rulesVersion&&record.specialConsortRulesVersion===consortVersion&&
-      !challengeKeys.has(leaderboardRecordKey_(record)));
+      record.gameId&&record.campaignRulesVersion===rulesVersion&&
+      !challengeKeys.has(leaderboardViewKey_(record)));
     const worldYears = record => record.campaignRulesVersion===1
       ? (record.dynastyWinYears>0?record.dynastyWinYears:9999)
       : (record.winYears > 0 ? record.winYears : (record.years || 9999));
@@ -733,7 +827,7 @@ function getChallengeLeaderboard_(playerGameId,requestedRulesVersion,requestedCo
     const values=sheet.getRange(2,1,last-1,QING_CHALLENGE_HEADERS.length).getValues();
     const rulesVersion=Number(requestedRulesVersion)===0?0:1;
     const all=collapseLeaderboardRecords_(values.map(challengeRowToObject_)).filter(record=>record.gameId&&
-      record.campaignRulesVersion===rulesVersion&&record.specialConsortRulesVersion===requestedConsortVersion).map(withChallengePerformance_);
+      record.campaignRulesVersion===rulesVersion).map(withChallengePerformance_);
     const pointsTie=(a,b)=>(b.challengePoints||0)-(a.challengePoints||0)||a.timestamp-b.timestamp;
     const worldYears=record=>record.campaignRulesVersion===1
       ?(record.dynastyWinYears>0?record.dynastyWinYears:9999)
@@ -775,79 +869,15 @@ function getLeaderboardAvatar(gameId) {
     if(last<=1)return {ok:false,error:'找不到排行榜紀錄'};
     const width=mode==='challenge'?QING_CHALLENGE_HEADERS.length:QING_HEADERS.length;
     const rows=sheet.getRange(2,1,last-1,width).getValues();
-    const index=rows.findIndex(values=>{
-      const record=mode==='challenge'?challengeRowToObject_(values):rowToObject_(values);
-      return String(record.gameId)===id&&record.campaignRulesVersion===rulesVersion&&record.specialConsortRulesVersion===consortVersion;
-    });
-    if(index<0)return {ok:false,error:'找不到排行榜紀錄'};
-    const row=mode==='challenge'?challengeRowToObject_(sheet.getRange(index+2,1,1,QING_CHALLENGE_HEADERS.length).getValues()[0]):rowToObject_(sheet.getRange(index+2,1,1,QING_HEADERS.length).getValues()[0]);
+    const candidates=rows.map(values=>mode==='challenge'?challengeRowToObject_(values):rowToObject_(values)).filter(record=>
+      String(record.gameId)===id&&record.campaignRulesVersion===rulesVersion);
+    if(!candidates.length)return {ok:false,error:'找不到排行榜紀錄'};
+    const row=collapseLeaderboardRecords_(candidates)[0];
     if(row.avatarKind!=='custom')return {ok:true,kind:row.avatarKind,value:row.avatarValue||''};
     const avatar=normalizeLeaderboardAvatar_(row.avatarKind,row.avatarValue);
     return {ok:true,kind:avatar.avatarKind,value:avatar.avatarValue};
   }catch(error){
     console.error('getLeaderboardAvatar: '+error);
     return {ok:false,error:String(error.message||error)};
-  }
-}
-
-/**
- * 遷移舊版瀏覽器排行榜資料；以規則版本＋gameId 合併，不清空雲端資料。
- * 單次最多 200 筆，且在鎖內一次讀取、一次回寫。
- */
-function importExistingLeaderboardScores(records) {
-  if (!Array.isArray(records)) return { ok: false, error: '匯入資料不是陣列' };
-  if (records.length > 200) return { ok: false, error: '每批最多匯入 200 筆' };
-  const lock = LockService.getScriptLock();
-  let locked = false;
-  try {
-    const rejectedChallengeRecords=records.filter(record=>record&&record.gameMode==='challenge').length;
-    const normalized = records.filter(record=>!record||record.gameMode!=='challenge').map(normalizeScore_);
-    lock.waitLock(30000);
-    locked = true;
-    const sheet = getLeaderboardSheet_();
-    const last = sheet.getLastRow();
-    const current = last > 1 ? sheet.getRange(2, 1, last - 1, QING_HEADERS.length).getValues() : [];
-    const keyOf=leaderboardRecordKey_;
-    const byId = new Map();
-    current.forEach((row, i) => byId.set(keyOf(rowToObject_(row)), i));
-    let added = 0, updated = 0, skipped = rejectedChallengeRecords;
-    normalized.forEach(incoming => {
-      const recordKey=keyOf(incoming),index = byId.get(recordKey);
-      if (index === undefined) {
-        byId.set(recordKey, current.length);
-        current.push(scoreToRow_(incoming));
-        added++;
-      } else {
-        const old = rowToObject_(current[index]);
-        const merged = mergeLeaderboardScore_(old, incoming);
-        if (!merged) { skipped++; return; }
-        if (merged.years === old.years && merged.maxMinisterScore === old.maxMinisterScore &&
-            merged.maxMinisterName === old.maxMinisterName &&
-            merged.maxChildScore === old.maxChildScore && merged.maxChildName === old.maxChildName &&
-            merged.gameWon === old.gameWon && merged.winYears === old.winYears &&
-            merged.dynastyId === old.dynastyId &&
-            merged.unificationOwnerGameId === old.unificationOwnerGameId &&
-            merged.maxTreasury === old.maxTreasury &&
-            merged.maxConsortCount === old.maxConsortCount &&
-            merged.maxDescendantCount === old.maxDescendantCount &&
-            merged.avatarKind === old.avatarKind && merged.avatarValue === old.avatarValue &&
-            QING_CAMPAIGN_HEADERS.every(key=>merged[key]===old[key])) {
-          skipped++;
-          return;
-        }
-        current[index] = scoreToRow_(merged);
-        updated++;
-      }
-    });
-    if (current.length && (added || updated)) {
-      sheet.getRange(2, 1, current.length, QING_HEADERS.length).setValues(current);
-      SpreadsheetApp.flush();
-    }
-    return { ok: true, added, updated, skipped };
-  } catch (error) {
-    console.error('importExistingLeaderboardScores: ' + error);
-    return { ok: false, error: String(error.message || error) };
-  } finally {
-    if (locked) lock.releaseLock();
   }
 }

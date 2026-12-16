@@ -320,11 +320,15 @@ function qcsRows_(sheet, userId) {
 }
 function qcsResult_(fn) {
   try { return fn(); }
-  catch (e) { console.error('CloudSave: ' + e); return { ok: false, error: String(e.message || e) }; }
+  catch (e) { console.error('CloudSave: ' + e); return { ok: false, error: String(e.message || e), busy:e.busy===true }; }
 }
 function qcsLocked_(operation) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  if (!lock.tryLock(2000)) {
+    const error=new Error('雲端目前繁忙，存檔尚未寫入，請稍後重試。');
+    error.busy=true;
+    throw error;
+  }
   try { return operation(); }
   finally { lock.releaseLock(); }
 }
@@ -340,6 +344,13 @@ function qcsCampaignRulesVersion_(game) {
     ? 0 : (Number(game.campaignVersion) === 1 ? 1 : 0);
 }
 function qcsSummary_(g) {
+  const campaign=qcsCampaignRulesVersion_(g)===1;
+  const campaignProgress=g.campaignProgress&&typeof g.campaignProgress==='object'?g.campaignProgress:{};
+  const domesticCleared=campaign
+    ? Math.min(25,Object.values(campaignProgress).reduce((sum,entry)=>sum+(Array.isArray(entry?.cleared)?entry.cleared.length:0),0))
+    : Math.min(10,new Set((Array.isArray(g.conqueredEnemies)?g.conqueredEnemies:[]).map(Number).filter(Number.isInteger)).size);
+  const expeditionCountries=g.expedition?.A?.countries&&typeof g.expedition.A.countries==='object'
+    ? Math.min(10,Object.values(g.expedition.A.countries).filter(entry=>entry?.completionClaimed).length):0;
   return {
     eraName: String(g.eraName || '').slice(0, 40), year: Number(g.year) || 0,
     gameId: String(g.gameId), dynastyId: qcsDynasty_(g),
@@ -348,7 +359,17 @@ function qcsSummary_(g) {
     consortCount: Array.isArray(g.consorts) ? g.consorts.length : 0,
     descendantCount: Array.isArray(g.childrenList) ? g.childrenList.length : 0,
     unified: !!(g.gameWon || g.unificationGameId),
-    campaignRulesVersion: qcsCampaignRulesVersion_(g)
+    dynastyYear: Math.max(1,Math.floor(Number(g.dynastyYear||g.year)||1)),
+    army: Math.max(0,Math.floor(Number(g.army)||0)),
+    provinceCount: Array.isArray(g.provinces)?g.provinces.length:null,
+    domesticCleared,domesticTotal:campaign?25:10,
+    expeditionCountries,expeditionCountryTotal:10,
+    endlessHighest: Math.max(0,Math.floor(Number(g.expedition?.B?.highestCleared)||0)),
+    gameMode: g.gameMode === 'challenge' ? 'challenge' : 'standard',
+    challengePoints: g.gameMode === 'challenge' && Number.isInteger(Number(g.challengePoints)) &&
+      Number(g.challengePoints) > 0 && Number(g.challengePoints) <= 27 ? Number(g.challengePoints) : null,
+    campaignRulesVersion: qcsCampaignRulesVersion_(g),
+    regionalWarVersion: Number(g.regionalWarVersion) === 2 ? 2 : 0
   };
 }
 function qcsSlotRows_(rows, slot) {
@@ -406,7 +427,7 @@ function qcsReadFile_(row, includePayload) {
   if (legacyName || filename.startsWith(qcsFilePrefix_(row.userId, row.slot) + '_')) {
     try {
       cache = CacheService.getScriptCache();
-      key = 'cloud-v152-war-rules-' + qcsSha256_(JSON.stringify([row.userId,row.slot,row.fileId,row.gameId,row.revision,
+      key = 'cloud-v175-progress-' + qcsSha256_(JSON.stringify([row.userId,row.slot,row.fileId,row.gameId,row.revision,
         row.name,row.updatedAt,file.getLastUpdated().getTime(),filename]));
       if (!includePayload) {
         const cached = cache.get(key);
@@ -449,7 +470,8 @@ function qcsReadFile_(row, includePayload) {
         String(reign?.successorId || '') && String(game.dynastyId || '')))) {
     throw qcsFileReview_('game_id', '檔案的遊戲編號與槽位不同，且找不到可核對的承繼紀錄。');
   }
-  const record = { slot:row.slot, name:row.name, revision:row.revision, updatedAt:row.updatedAt, slotIdentity, ...summary };
+  const record = { slot:row.slot, name:row.name, revision:row.revision, updatedAt:row.updatedAt,
+    contentSavedAt:file.getLastUpdated().getTime(),slotIdentity, ...summary };
   if (!sameGame) {
     record.status = 'recoverable';
     record.error = '找到同一王朝的承繼進度。可以恢復到本機，雲端原檔會保留。';
@@ -462,8 +484,9 @@ function qcsReadFile_(row, includePayload) {
 function listCloudSaves(sessionToken) {
   return qcsResult_(() => {
     const user = qcsUser_(sessionToken);
-    return qcsLocked_(() => {
-      const rows = qcsRows_(qcsSheet_(), user.id);
+    const sheet=qcsSheet_();
+    for(let attempt=0;attempt<2;attempt++){
+      const rows = qcsRows_(sheet, user.id);
       const slots = [];
       for (let slot = 1; slot <= QCS_SLOTS; slot++) {
         const matches = qcsSlotRows_(rows, slot);
@@ -475,15 +498,20 @@ function listCloudSaves(sessionToken) {
         try { slots.push(qcsReadFile_(matches[0], false).record); }
         catch (error) { slots.push(qcsNeedsReview_(slot, error.reviewCode ? error.message : undefined)); }
       }
-      return { ok:true, user:{id:user.id, name:user.name, email:user.email}, slots, serverNow:Date.now() };
-    });
+      const after=qcsRows_(sheet,user.id);
+      const signature=items=>items.map(row=>`${row.slot}:${row.revision}:${row.fileId}:${row.fileReferences}`).sort().join('|');
+      if(signature(rows)===signature(after))
+        return { ok:true, user:{id:user.id, name:user.name, email:user.email}, slots, serverNow:Date.now() };
+    }
+    const error=new Error('雲端槽位正在更新，請稍後重試。');error.busy=true;throw error;
   });
 }
 function loadCloudSave(sessionToken, slot, expectedRevision, expectedIdentity, recoverLocal) {
   return qcsResult_(() => {
     const user = qcsUser_(sessionToken), n = qcsSlot_(slot);
-    return qcsLocked_(() => {
-      const matches = qcsSlotRows_(qcsRows_(qcsSheet_(), user.id), n);
+    const sheet=qcsSheet_();
+    const read = () => {
+      const matches = qcsSlotRows_(qcsRows_(sheet, user.id), n);
       if (matches.length !== 1) return qcsConflict_('雲端槽位已變更或需要核對，請重新整理。');
       if (expectedRevision != null && matches[0].revision !== Number(expectedRevision)) return qcsConflict_('存檔已變更，請核對清單後再讀取。');
       let current;
@@ -494,8 +522,14 @@ function loadCloudSave(sessionToken, slot, expectedRevision, expectedIdentity, r
           (recoverLocal === true && (!expectedIdentity || expectedRevision == null))) {
         return qcsConflict_('槽位的復原狀態已變更，請重新整理後再操作。');
       }
+      // 讀取期間寫入者可能已換檔；僅交付讀取前後索引一致的完整版本。
+      const after=qcsSlotRows_(qcsRows_(sheet,user.id),n);
+      if(after.length!==1||after[0].revision!==matches[0].revision||after[0].fileId!==matches[0].fileId||
+          after[0].fileReferences!==matches[0].fileReferences)
+        return qcsConflict_('讀取期間雲端存檔已更新，請重新整理後再讀取。');
       return { ok:true, userId:user.id, ...current.record, payload:current.payload, serverNow:Date.now() };
-    });
+    };
+    return read();
   });
 }
 function qcsSaveReply_(record, userId) {
@@ -576,7 +610,8 @@ function saveCloudGame(sessionToken, slot, name, payload, expectedRevision, expe
       if (old && old.fileId !== file.getId() && !rows.some(row => row.row !== old.row && row.fileId === old.fileId)) {
         try { DriveApp.getFileById(old.fileId).setTrashed(true); } catch (error) { console.warn('舊版存檔清理失敗'); }
       }
-      return qcsSaveReply_({slot:n, name:label, revision, updatedAt, slotIdentity, ...summary}, user.id);
+      return qcsSaveReply_({slot:n, name:label, revision, updatedAt,
+        contentSavedAt:file.getLastUpdated().getTime(),slotIdentity, ...summary}, user.id);
     });
   });
 }

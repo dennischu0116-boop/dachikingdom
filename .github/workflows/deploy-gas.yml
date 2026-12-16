@@ -38,8 +38,8 @@ jobs:
       - name: Confirm the precompiled production Apps Script application
         shell: bash
         run: |
-          test "$(find gas_production_deploy -maxdepth 1 -type f | wc -l)" -eq 4
-          test "$(find gas_production_deploy -maxdepth 1 -type f -name '*.js' | wc -l)" -eq 2
+          test "$(find gas_production_deploy -maxdepth 1 -type f | wc -l)" -eq 6
+          test "$(find gas_production_deploy -maxdepth 1 -type f -name '*.js' | wc -l)" -eq 4
           test "$(find gas_production_deploy -maxdepth 1 -type f -name '*.html' | wc -l)" -eq 1
           test ! -e gas_production_deploy/BetaServer.js
           ! grep -q 'type="text/babel"\|cdn.tailwindcss.com\|@babel/standalone' gas_production_deploy/Index.html

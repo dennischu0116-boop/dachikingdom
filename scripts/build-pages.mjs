@@ -26,7 +26,9 @@ const css = await postcss([
 ]).process(read('scripts/beta-preview-tailwind.css'), { from: undefined });
 const publisherId = process.env.QING_ADSENSE_PUBLISHER_ID?.trim();
 const pagesBranch = process.env.CF_PAGES_BRANCH?.trim();
-const isAdPreviewBranch = pagesBranch === 'preview/v1.5.3-ad-layout';
+const productionBranch = 'feature/sponsor-ads';
+const previewBranch = 'preview/v1.7.8-adsense-layout';
+const isAdPreviewBranch = pagesBranch === previewBranch;
 const adPreviewAllowed = !pagesBranch || isAdPreviewBranch;
 const rewardAdTestMode = adPreviewAllowed && process.env.QING_REWARD_AD_TEST_MODE === 'true';
 const displayAdPreviewMode = adPreviewAllowed &&
@@ -34,8 +36,18 @@ const displayAdPreviewMode = adPreviewAllowed &&
 if (publisherId && !/^ca-pub-\d{16}$/.test(publisherId)) {
   throw new Error('QING_ADSENSE_PUBLISHER_ID must be a public ca-pub- ID');
 }
+const adSlots = Object.freeze({
+  'throne-left': '8246994281',
+  'throne-right': '8352779377',
+  'throne-bottom': '1787371029'
+});
+const adsenseLive = pagesBranch === productionBranch &&
+  process.env.QING_ADSENSE_LIVE === 'true' && !!publisherId;
 const verificationTag = publisherId
   ? `\n    <meta name="google-adsense-account" content="${publisherId}">`
+  : '';
+const adsenseScript = adsenseLive
+  ? `\n    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${publisherId}" crossorigin="anonymous"></script>`
   : '';
 const html = source
   .replace('<html>', '<html lang="zh-Hant">')
@@ -43,7 +55,7 @@ const html = source
   .replace('<meta charset="UTF-8">', `<meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="大清帝國模擬器是免費的網頁策略遊戲。經營朝堂、發展疆域，完成二十五關戰役。">
-    <title>大清帝國模擬器</title>${verificationTag}
+    <title>大清帝國模擬器</title>${verificationTag}${adsenseScript}
     <link rel="stylesheet" href="/game.css">`)
   .replace('https://unpkg.com/react@18/umd/react.production.min.js', '/react.js')
   .replace('https://unpkg.com/react-dom@18/umd/react-dom.production.min.js', '/react-dom.js')
@@ -55,7 +67,7 @@ const html = source
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output, { recursive: true });
 fs.writeFileSync(path.join(output, 'index.html'), html);
-fs.writeFileSync(path.join(output, 'game.js'), `globalThis.QING_PAGES_GAME = true;\nglobalThis.QING_REWARD_AD_TEST_MODE = ${rewardAdTestMode};\nglobalThis.QING_DISPLAY_AD_PREVIEW_MODE = ${displayAdPreviewMode};\nglobalThis.QING_IMAGE_BETA_ASSET_BASE = '/assets/characters/';\n${code}\n`);
+fs.writeFileSync(path.join(output, 'game.js'), `globalThis.QING_PAGES_GAME = true;\nglobalThis.QING_REWARD_AD_TEST_MODE = ${rewardAdTestMode};\nglobalThis.QING_DISPLAY_AD_PREVIEW_MODE = ${displayAdPreviewMode};\nglobalThis.QING_ADSENSE_LIVE = ${adsenseLive};\nglobalThis.QING_ADSENSE_PUBLISHER_ID = ${JSON.stringify(adsenseLive ? publisherId : '')};\nglobalThis.QING_ADSENSE_SLOTS = ${JSON.stringify(adSlots)};\nglobalThis.QING_IMAGE_BETA_ASSET_BASE = '/assets/characters/';\n${code}\n`);
 fs.writeFileSync(path.join(output, 'game.css'), css.css);
 fs.copyFileSync(path.join(root, 'node_modules/react/umd/react.production.min.js'), path.join(output, 'react.js'));
 fs.copyFileSync(path.join(root, 'node_modules/react-dom/umd/react-dom.production.min.js'), path.join(output, 'react-dom.js'));

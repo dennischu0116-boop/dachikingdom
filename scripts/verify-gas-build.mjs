@@ -7,7 +7,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const outputDir=path.join(root,'gas_production_deploy');
 const assert=(condition,message)=>{if(!condition)throw new Error(message);};
 const files=fs.readdirSync(outputDir).sort();
-assert(JSON.stringify(files)===JSON.stringify(['CodeSave.js','Index.html','appsscript.json','程式碼.js'].sort()),
+assert(JSON.stringify(files)===JSON.stringify(['CodeSave.js','CodeDynastyLeaderboard.js','CodeBattleLedger.js','Index.html','appsscript.json','程式碼.js'].sort()),
   `unexpected GAS production files: ${files.join(', ')}`);
 
 const html=fs.readFileSync(path.join(outputDir,'Index.html'),'utf8');
