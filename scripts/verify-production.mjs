@@ -674,11 +674,12 @@ const courtContext={console,Math,Number,String,Object,Array,Set,Map,Date,
   emperorPolicyBonus:()=>0,courtSpecialChanceBonus:()=>0,activeSpecialConsort:()=>false,challengeValue:()=>0,improvePositive:value=>Math.round(value),
   diplomaticSilverCost:(_state,amount)=>amount,scaledSpecialConsortPercent:()=>0,
   normalizeCorruptionRate:value=>Number(value)||.1,MIN_CORRUPTION_RATE:0,
+  hasCentralSpecial:()=>false,
   royalNewId:prefix=>`${prefix}_test`,generateName:()=> '測試官',getGenericAvatar:()=>'',
   grantInventoryItem:(state,itemId)=>({...state,inventory:{...(state.inventory||{}),[itemId]:1}})};
 vm.createContext(courtContext);
 const technologySource=contentSource.slice(contentSource.indexOf('      const TECHNOLOGY_CATEGORIES ='),contentSource.indexOf('      const ACHIEVEMENTS ='));
-vm.runInContext(`${technologySource}\n${policySource}\n${courtSource}\nglobalThis.__court={COURT_CATEGORY_ORDER,COURT_EVENTS,COURT_DISASTERS,generateAnnualCourtEvents,normalizeCourtAnnual,courtOpenNext,resolveCourtEvent,courtSelectDiplomacyTarget,generateAnnualDisaster,applyDisasterIncomePenalty,applyBorderIncomePenalty,settleDisasterYearlyLoss,settleBorderYearlyLoss,prepareAnnualBorderRaid,resolveBorderCrisisAttempt,normalizeActiveBorderCrises,normalizeActiveDisasters,courtDisasterCost,courtDisasterInstallmentCost,resolveDisasterAttempt,TECHNOLOGIES,TECHNOLOGY_CATEGORIES,normalizeTechnologyState};`,courtContext);
+vm.runInContext(`${technologySource}\n${policySource}\n${courtSource}\nglobalThis.__court={COURT_CATEGORY_ORDER,COURT_EVENTS,COURT_DISASTERS,generateAnnualCourtEvents,normalizeCourtAnnual,courtOpenNext,resolveCourtEvent,courtOptionTerminalRisk,courtSelectDiplomacyTarget,generateAnnualDisaster,applyDisasterIncomePenalty,applyBorderIncomePenalty,settleDisasterYearlyLoss,settleBorderYearlyLoss,prepareAnnualBorderRaid,resolveBorderCrisisAttempt,normalizeActiveBorderCrises,normalizeActiveDisasters,courtDisasterCost,courtDisasterInstallmentCost,resolveDisasterAttempt,TECHNOLOGIES,TECHNOLOGY_CATEGORIES,normalizeTechnologyState};`,courtContext);
 const court=courtContext.__court;
 assert(court.COURT_EVENTS.length===74&&court.COURT_EVENTS.filter(event=>!event.legacyOnly).length===70&&court.COURT_DISASTERS.length===10,'court tables must contain 70 current petitions, 4 legacy petitions, and 10 emergency definitions');
 assert(contentSource.includes("{silver:200,relation:8,label:'薄禮'}")&&contentSource.includes("{silver:500,relation:15,label:'厚禮'}")&&contentSource.includes("{silver:1000,relation:24,label:'國禮'}"),'diplomatic gifts must use the approved relation gains');
@@ -695,6 +696,14 @@ assert(migratedTechnology.unlockedTechs.join(',')==='tax_reform'&&migratedTechno
   migratedTechnology.techProgress.waterworks===100&&migratedTechnology.techProgress.grand_council===0&&
   Object.keys(migratedTechnology.techProgress).length===17,'technology save migration must preserve completions, clamp progress, and add new technologies');
 const courtBase={dynastyYear:3,year:3,army:100,population:3000,energy:100,treasury:10000,stability:70,civil:60,military:60,ministers:[{id:1,name:'老臣',age:60,loyalty:70,civil:40,military:35,aptitude:50}],centralOfficials:{warMinister:1},unlockedTechs:[],techProgress:{},inventory:{}};
+const terminalAnnual={baseline:{revenue:5000,population:3000}},terminalEvent={category:'governance'},terminalInstance={};
+const spentAllRisk=court.courtOptionTerminalRisk({...courtBase,treasury:200},terminalAnnual,terminalInstance,{cost:200,effect:{treasury:-200}},terminalEvent);
+assert(spentAllRisk?.certain&&spentAllRisk.warning.includes('國庫耗盡'),'court must warn when a valid payment exhausts the treasury');
+assert(!court.courtOptionTerminalRisk({...courtBase,treasury:200},terminalAnnual,terminalInstance,{cost:200,effect:{treasury:0,dynamicSilver:{base:50,rate:0}}},terminalEvent),'a guaranteed silver reward must prevent a false bankruptcy warning');
+const failedCourtRisk=court.courtOptionTerminalRisk({...courtBase,stability:3},terminalAnnual,terminalInstance,{stat:'civil',base:55,success:{stability:2},failure:{stability:-3}},terminalEvent);
+assert(!failedCourtRisk?.certain&&failedCourtRisk.outcomes.length===1&&failedCourtRisk.outcomes[0].label==='失敗'&&failedCourtRisk.outcomes[0].chance===45&&failedCourtRisk.warning.includes('民心歸零'),'court must warn for an exact-threshold failed roll without warning for success');
+assert(!court.courtOptionTerminalRisk({...courtBase,stability:4},terminalAnnual,terminalInstance,{stat:'civil',base:55,success:{stability:2},failure:{stability:-3}},terminalEvent),'safe court rolls must not show a terminal warning');
+assert(stateSource.indexOf('if(risk&&!await requestGameConfirm')<stateSource.indexOf('const result=resolveCourtEvent(gameState,optionIndex)')&&read('AppGovernment.html').includes('⚠️ 亡國風險・{risk.warning}'),'court risk confirmation and visible option warning must precede settlement');
 const annualCourt=court.generateAnnualCourtEvents(courtBase,3,()=>.5,5000);
 assert(court.COURT_CATEGORY_ORDER.length===6&&Object.values(annualCourt.pools).flat().length===14,'the six court categories must produce the expected average 14 petitions');
 assert(new Set(Object.values(annualCourt.pools).flat().map(item=>item.eventId)).size===14,'annual court allocation must not duplicate an event');

@@ -301,6 +301,36 @@
         const amount=Math.max(Number(option.cost)||0,populationCost,dynamicCost);
         return event?.category==='diplomacy'?diplomaticSilverCost(state,amount):amount;
       };
+      // 只讀預覽：不得呼叫 courtApplyEffect，避免提前抽取寶物或人才。
+      const courtOptionTerminalRisk=(state,annual,instance,option,event)=>{
+        if(!option||!annual||!instance||!event)return null;
+        const cost=courtOptionCost(state,annual,instance,option,event);
+        const startingSilver=Number(state.treasury)||0;
+        if(startingSilver<cost)return null;
+        const evaluate=(effect,label,chance)=>{
+          const value=effect||{};
+          let silver=Number(value.treasury)||0;
+          if(cost&&silver===-Number(option.cost||0))silver=0;
+          if(value.dynamicSilver){
+            const raw=Number(value.dynamicSilver.base)+(Number(annual.baseline?.revenue)||0)*Number(value.dynamicSilver.rate||0);
+            silver+=value.dynamicSilver.stat?improvePositive(Math.round(raw),state,value.dynamicSilver.stat):Math.round(raw);
+          }
+          if(value.dynamicCost&&!cost)silver-=Math.round(Number(value.dynamicCost.base)+(Number(annual.baseline?.revenue)||0)*Number(value.dynamicCost.rate||0));
+          const treasury=Math.max(0,startingSilver-cost+silver);
+          const extraStability=value.corruption&&value.weiZheng&&hasCentralSpecial(state,'wei_zheng')?2:0;
+          const stability=Math.max(0,(Number(state.stability)||0)+(Number(value.stability)||0)+extraStability);
+          const reasons=[];
+          if(treasury<=0)reasons.push('國庫耗盡');
+          if(stability<=0)reasons.push('民心歸零');
+          return {label,chance,reasons};
+        };
+        const successChance=option.stat?courtChance(state,option):100;
+        const outcomes=option.stat?[evaluate(option.success,'成功',successChance),evaluate(option.failure,'失敗',100-successChance)]:[evaluate(option.effect,'執行後',100)];
+        const risky=outcomes.filter(outcome=>outcome.reasons.length);
+        if(!risky.length)return null;
+        return {certain:risky.length===outcomes.length,outcomes:risky,
+          warning:risky.map(outcome=>`${outcome.label}${option.stat?`（${outcome.chance}%）`:''}：${outcome.reasons.join('、')}`).join('；')};
+      };
       const resolveCourtEvent=(state,optionIndex,random=Math.random)=>{
         const annual=normalizeCourtAnnual(state.courtAnnual,state),pending=annual.pendingEvent;
         if(!pending)return {state,error:'沒有待處理奏摺'};
