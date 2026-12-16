@@ -335,6 +335,13 @@ function qcsCampaignRulesVersion_(game) {
     ? 0 : (Number(game.campaignVersion) === 1 ? 1 : 0);
 }
 function qcsSummary_(g) {
+  const campaign=qcsCampaignRulesVersion_(g)===1;
+  const campaignProgress=g.campaignProgress&&typeof g.campaignProgress==='object'?g.campaignProgress:{};
+  const domesticCleared=campaign
+    ? Math.min(25,Object.values(campaignProgress).reduce((sum,entry)=>sum+(Array.isArray(entry?.cleared)?entry.cleared.length:0),0))
+    : Math.min(10,new Set((Array.isArray(g.conqueredEnemies)?g.conqueredEnemies:[]).map(Number).filter(Number.isInteger)).size);
+  const expeditionCountries=g.expedition?.A?.countries&&typeof g.expedition.A.countries==='object'
+    ? Math.min(10,Object.values(g.expedition.A.countries).filter(entry=>entry?.completionClaimed).length):0;
   return {
     eraName: String(g.eraName || '').slice(0, 40), year: Number(g.year) || 0,
     gameId: String(g.gameId), dynastyId: qcsDynasty_(g),
@@ -343,6 +350,12 @@ function qcsSummary_(g) {
     consortCount: Array.isArray(g.consorts) ? g.consorts.length : 0,
     descendantCount: Array.isArray(g.childrenList) ? g.childrenList.length : 0,
     unified: !!(g.gameWon || g.unificationGameId),
+    dynastyYear: Math.max(1,Math.floor(Number(g.dynastyYear||g.year)||1)),
+    army: Math.max(0,Math.floor(Number(g.army)||0)),
+    provinceCount: Array.isArray(g.provinces)?g.provinces.length:null,
+    domesticCleared,domesticTotal:campaign?25:10,
+    expeditionCountries,expeditionCountryTotal:10,
+    endlessHighest: Math.max(0,Math.floor(Number(g.expedition?.B?.highestCleared)||0)),
     gameMode: g.gameMode === 'challenge' ? 'challenge' : 'standard',
     challengePoints: g.gameMode === 'challenge' && Number.isInteger(Number(g.challengePoints)) &&
       Number(g.challengePoints) > 0 && Number(g.challengePoints) <= 27 ? Number(g.challengePoints) : null,
@@ -405,7 +418,7 @@ function qcsReadFile_(row, includePayload) {
   if (legacyName || filename.startsWith(qcsFilePrefix_(row.userId, row.slot) + '_')) {
     try {
       cache = CacheService.getScriptCache();
-      key = 'cloud-v175-mode-' + qcsSha256_(JSON.stringify([row.userId,row.slot,row.fileId,row.gameId,row.revision,
+      key = 'cloud-v175-progress-' + qcsSha256_(JSON.stringify([row.userId,row.slot,row.fileId,row.gameId,row.revision,
         row.name,row.updatedAt,file.getLastUpdated().getTime(),filename]));
       if (!includePayload) {
         const cached = cache.get(key);
@@ -448,7 +461,8 @@ function qcsReadFile_(row, includePayload) {
         String(reign?.successorId || '') && String(game.dynastyId || '')))) {
     throw qcsFileReview_('game_id', '檔案的遊戲編號與槽位不同，且找不到可核對的承繼紀錄。');
   }
-  const record = { slot:row.slot, name:row.name, revision:row.revision, updatedAt:row.updatedAt, slotIdentity, ...summary };
+  const record = { slot:row.slot, name:row.name, revision:row.revision, updatedAt:row.updatedAt,
+    contentSavedAt:file.getLastUpdated().getTime(),slotIdentity, ...summary };
   if (!sameGame) {
     record.status = 'recoverable';
     record.error = '找到同一王朝的承繼進度。可以恢復到本機，雲端原檔會保留。';
@@ -587,7 +601,8 @@ function saveCloudGame(sessionToken, slot, name, payload, expectedRevision, expe
       if (old && old.fileId !== file.getId() && !rows.some(row => row.row !== old.row && row.fileId === old.fileId)) {
         try { DriveApp.getFileById(old.fileId).setTrashed(true); } catch (error) { console.warn('舊版存檔清理失敗'); }
       }
-      return qcsSaveReply_({slot:n, name:label, revision, updatedAt, slotIdentity, ...summary}, user.id);
+      return qcsSaveReply_({slot:n, name:label, revision, updatedAt,
+        contentSavedAt:file.getLastUpdated().getTime(),slotIdentity, ...summary}, user.id);
     });
   });
 }

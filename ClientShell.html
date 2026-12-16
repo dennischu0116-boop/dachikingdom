@@ -378,21 +378,24 @@
           return [...byId.values()].sort((a,b)=>Number(b.savedAt)-Number(a.savedAt));
       };
       const readRecoverySave=async()=> (await listRecoverySaves())[0]||null;
-      const preserveLocalBeforeSwitch=async()=>{
-          const text=localStorage.getItem(QING_SAVE_KEY);
-          if(!text)return false;
+      const preserveLocalBeforeSwitch=async currentPayload=>{
+          const text=currentPayload?JSON.stringify(currentPayload):localStorage.getItem(QING_SAVE_KEY);
+          if(!text)throw new Error('目前網頁進度沒有可核對的本機存檔，已停止切換。');
           const parsed=JSON.parse(text);
           if(!normalizeLoadedGame(parsed))throw new Error('目前網頁存檔無法驗證，已停止切換以保護原檔。');
           try{
+              if(currentPayload){
+                  writeLocalGameSave(text);
+                  if(localStorage.getItem(QING_SAVE_KEY)!==text)throw new Error('本機存檔回讀不符。');
+              }
               const state=normalizeLoadedGame(parsed).gameState;
               const record={id:`${state.dynastyId||'dynasty_'+state.gameId}:${state.gameId}`,savedAt:Date.now(),payload:text};
-              let fallback=false;
               try{
                   const database=await recoveryDatabase();
                   await new Promise((resolve,reject)=>{const transaction=database.transaction('snapshots','readwrite');
                       transaction.objectStore('snapshots').put(record,record.id);
                       transaction.oncomplete=()=>{database.close();resolve();};transaction.onerror=()=>reject(transaction.error);});
-              }catch(error){fallback=true;
+              }catch(error){
                   const records=(await listRecoverySaves()).filter(value=>value.id!==record.id);
                   localStorage.setItem(QING_RECOVERY_KEY,JSON.stringify([record,...records]));
               }
@@ -433,6 +436,12 @@
           const lastCompositionEnd=useRef(-Infinity);
           const isPrompt=dialog.type==='prompt';
           const danger=dialog.danger!==false;
+          const progressCards=Array.isArray(dialog.progressCards)?dialog.progressCards:[];
+          const progressNumber=value=>value==null||!Number.isFinite(Number(value))?'未記錄':Number(value).toLocaleString('zh-TW');
+          const progressTime=value=>{
+              const date=new Date(Number(value));
+              return Number(value)>0&&!Number.isNaN(date.getTime())?date.toLocaleString('zh-TW',{hour12:false}):'未記錄';
+          };
           const submit=()=>{
               if(!composing.current)onResolve(isPrompt?input.current.value:true);
           };
@@ -446,15 +455,25 @@
               submit();
           };
           return <div className="fixed inset-0 z-[260] bg-black/80 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="game-dialog-title">
-              <div className={`w-full max-w-md overflow-hidden rounded-xl border-4 bg-[#fffdf5] shadow-2xl ${danger?'border-red-900':'border-amber-600'}`}>
+              <div className={`flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-xl border-4 bg-[#fffdf5] shadow-2xl ${progressCards.length?'max-w-2xl':'max-w-md'} ${danger?'border-red-900':'border-amber-600'}`}>
                   <div className={`p-4 text-center ${danger?'bg-red-950 text-amber-50':'bg-amber-100 text-amber-950'}`}><h2 id="game-dialog-title" className="font-serif text-2xl font-bold">{dialog.title||(isPrompt?'✍️ 御前輸入':'📜 御前確認')}</h2></div>
-                  <div className="p-5"><p id="game-dialog-message" className="whitespace-pre-wrap text-sm leading-7 text-stone-800">{dialog.message}</p>
+                  <div className="min-h-0 overflow-y-auto p-5"><p id="game-dialog-message" className="whitespace-pre-wrap text-sm leading-7 text-stone-800">{dialog.message}</p>
+                      {dialog.warning&&<p role="alert" className="mt-3 rounded border border-red-400 bg-red-50 p-3 text-sm font-bold text-red-950">{dialog.warning}</p>}
+                      {!!progressCards.length&&<div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">{progressCards.map((card,index)=><section key={`${card.label}-${index}`} className="rounded-lg border-2 border-amber-300 bg-white p-3 text-sm text-stone-800">
+                          <h3 className="font-bold text-red-950">{card.label}</h3>
+                          <p className="mt-2 rounded bg-amber-50 px-2 py-1 font-bold">最後存檔：{progressTime(card.savedAt)}</p>
+                          <p className="mt-2">{card.eraName||'年號未記錄'}{card.year||'？'}年・{card.emperorName||'皇帝未記錄'}</p>
+                          <p>王朝第 {progressNumber(card.dynastyYear)} 年・{card.mode||'模式未記錄'}</p>
+                          <p className="mt-2">國庫 {progressNumber(card.treasury)} 兩・兵力 {progressNumber(card.army)} 千</p>
+                          <p>持有城市 {progressNumber(card.provinceCount)}・國內關卡 {progressNumber(card.domesticCleared)}/{progressNumber(card.domesticTotal)}</p>
+                          <p>域外征服 {progressNumber(card.expeditionCountries)}/{progressNumber(card.expeditionCountryTotal)} 國・無盡最高第 {progressNumber(card.endlessHighest)} 關</p>
+                      </section>)}</div>}
                       {isPrompt&&<input ref={input} autoFocus lang="zh-Hant" aria-labelledby="game-dialog-message" defaultValue={dialog.value} maxLength={dialog.maxLength||100}
                           onCompositionStart={()=>{composing.current=true;}}
                           onCompositionEnd={event=>{composing.current=false;lastCompositionEnd.current=event.timeStamp;}}
                           onKeyDown={onPromptKey} className="mt-4 w-full rounded border-2 border-amber-300 bg-white p-3 text-stone-900 outline-none focus:border-amber-600" />}
                   </div>
-                  <div className={`grid ${dialog.alternateLabel?'grid-cols-2':dialog.thirdLabel?'grid-cols-1 sm:grid-cols-3':'grid-cols-2'} gap-3 border-t bg-white p-4`}>
+                  <div className={`grid shrink-0 ${dialog.alternateLabel?'grid-cols-2':dialog.thirdLabel?'grid-cols-1 sm:grid-cols-3':'grid-cols-2'} gap-3 border-t bg-white p-4`}>
                       <button onClick={()=>onResolve(isPrompt?null:false)} className="rounded bg-stone-200 px-4 py-3 font-bold text-stone-800">{dialog.cancelLabel||'取消'}</button>
                       {dialog.thirdLabel&&<button onClick={()=>onResolve('third')} className="rounded bg-indigo-700 px-4 py-3 font-bold text-white">{dialog.thirdLabel}</button>}
                       {dialog.alternateLabel&&<button onClick={()=>onResolve('alternate')} className="rounded bg-stone-700 px-4 py-3 font-bold text-white">{dialog.alternateLabel}</button>}
