@@ -36,33 +36,23 @@ export async function onRequest({ request, env }) {
     return json({ error: '請求格式無效。' }, 400);
   }
 
-  const startedAt = Date.now();
-  let stage = 'timeout_setup';
-  let upstreamStatus = null;
   try {
-    const diagnostic = origin === 'https://fix-pages-gas-502.dachikingdom.pages.dev'
-      ? request.headers.get('X-Qing-Diagnostic') : null;
-    const signal = diagnostic === 'no-timeout' ? undefined : AbortSignal.timeout(28000);
-    stage = diagnostic === 'no-timeout' ? 'upstream_post_no_timeout'
-      : diagnostic === 'follow' ? 'upstream_post_follow' : 'upstream_post';
-    let response = await fetch(upstream, {
+    const signal = AbortSignal.timeout(28000);
+    const response = await fetch(upstream, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload,
-      redirect: diagnostic === 'follow' ? 'follow' : 'manual', signal
+      // GAS ContentService 以 302 交付 JSON；Cloudflare Runtime 的 manual 模式會使此請求失敗。
+      // Fetch 依標準將 302 的 POST 改為 GET，不會把本文中的機密送往重新導向位置。
+      redirect: 'follow', signal
     });
-    upstreamStatus = response.status;
-    // ContentService 用 302／303 交付結果，改用 GET，且不轉送含機密的請求本文。
-    if (response.status === 302 || response.status === 303) {
-      stage = 'redirect_validation';
-      const resultUrl = new URL(response.headers.get('Location'));
-      if (resultUrl.origin !== 'https://script.googleusercontent.com' || resultUrl.pathname !== '/macros/echo') {
-        return json({ error: '雲端需要最新的公開部署。' }, 502);
-      }
-      stage = 'redirect_get';
-      response = await fetch(resultUrl, { redirect: 'error', signal });
-      upstreamStatus = response.status;
+    const finalUrl = new URL(response.url);
+    if (finalUrl.href !== upstream &&
+        (finalUrl.origin !== 'https://script.googleusercontent.com' || finalUrl.pathname !== '/macros/echo')) {
+      return json({ error: '雲端需要最新的公開部署。' }, 502);
     }
     if (!response.ok) return json({ error: '雲端服務暫時無法連線。' }, 502);
-    stage = 'response_json';
+    if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+      return json({ error: '雲端回應格式無效。' }, 502);
+    }
     const result = await response.json();
     if (result?.transport !== 'qing-pages-v1') {
       return json({ error: '遊戲雲端設定尚未完成。' }, 502);
@@ -70,12 +60,7 @@ export async function onRequest({ request, env }) {
     return result.ok
       ? json({ data: result.data }, 200)
       : json({ error: result.error || '雲端操作失敗。' }, result.status === 403 ? 503 : 400);
-  } catch (error) {
-    const name = error?.name;
-    const errorType = ['AbortError', 'TimeoutError', 'TypeError', 'SyntaxError', 'RangeError'].includes(name)
-      ? name : 'Other';
-    console.error(JSON.stringify({ event: 'pages_gas_proxy_failure', stage, errorType,
-      upstreamStatus, elapsedMs: Math.max(0, Date.now() - startedAt) }));
+  } catch {
     return json({ error: '雲端服務暫時無法連線，請稍後再試。' }, 502);
   }
 }

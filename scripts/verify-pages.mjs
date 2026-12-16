@@ -204,19 +204,20 @@ const makeRequest = (body, from = origin, bindings = env) => onRequest({
   env: bindings
 });
 let calls = 0;
+const gasResponse = (body, url = 'https://script.googleusercontent.com/macros/echo?test=1') => {
+  const response = Response.json(body);
+  Object.defineProperty(response, 'url', { value: url });
+  return response;
+};
 globalThis.fetch = async (url, opts) => {
   calls++;
-  if (String(url) === execUrl) {
-    const payload = JSON.parse(opts.body);
-    assert.equal(payload.secret, pagesSecret);
-    assert.equal(Object.hasOwn(payload, 'kind'), false);
-    return new Response('', {
-      status: 302, headers: { Location: 'https://script.googleusercontent.com/macros/echo?test=1' }
-    });
-  }
-  assert.match(String(url), /^https:\/\/script\.googleusercontent\.com\/macros\/echo\?/);
-  assert.equal(opts.body, undefined);
-  return Response.json({ transport: 'qing-pages-v1', ok: true, data: { ok: true } });
+  assert.equal(String(url), execUrl);
+  assert.equal(opts.method, 'POST');
+  assert.equal(opts.redirect, 'follow');
+  const payload = JSON.parse(opts.body);
+  assert.equal(payload.secret, pagesSecret);
+  assert.equal(Object.hasOwn(payload, 'kind'), false);
+  return gasResponse({ transport: 'qing-pages-v1', ok: true, data: { ok: true } });
 };
 assert.equal((await makeRequest({}, 'https://example.invalid')).status, 403);
 assert.equal((await makeRequest({}, origin, {})).status, 503);
@@ -225,9 +226,17 @@ const upstream = await makeRequest({ method: 'getCloudPublicConfig', args: [], k
 assert.equal(upstream.status, 200);
 assert.deepEqual(await upstream.json(), { data: { ok: true } });
 assert.equal(upstream.headers.get('Cache-Control'), 'no-store');
-globalThis.fetch = async () => new Response('', {
-  status: 302, headers: { Location: 'https://example.invalid/collect' }
-});
+globalThis.fetch = async () => gasResponse({ transport: 'qing-pages-v1', ok: true, data: {} },
+  'https://example.invalid/collect');
 assert.equal((await makeRequest({ method: 'getCloudPublicConfig', args: [] })).status, 502);
+globalThis.fetch = async () => {
+  const response = new Response('<html>login</html>', { headers: { 'Content-Type': 'text/html' } });
+  Object.defineProperty(response, 'url', { value: execUrl });
+  return response;
+};
+assert.equal((await makeRequest({ method: 'getCloudPublicConfig', args: [] })).status, 502);
+globalThis.fetch = async () => gasResponse({ transport: 'qing-pages-v1', ok: false,
+  status: 403, error: '來源驗證失敗。' });
+assert.equal((await makeRequest({ method: 'getCloudPublicConfig', args: [] })).status, 503);
 
 console.log('Pages build, AdSense guards, proxy isolation, cloud API compatibility, and reward backend verification passed.');
