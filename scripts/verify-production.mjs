@@ -104,7 +104,7 @@ assert(read('AppState.html').includes('if(feedbackTimerRef.current)clearTimeout(
   read('AppState.html').includes("type==='success'?3000:type==='error'?8000:5000")&&
   read('AppModals.html').includes('onClick={dismissFeedback}'), 'feedback must auto-close by type and clear stale timers');
 assert(read('AppWarAndMain.html').includes('const attackBlockReason=')&&read('AppWarAndMain.html').includes('銀兩還差')&&
-  read('AppWarAndMain.html').includes('體力還差')&&read('AppWarAndMain.html').includes('disabled={!!attackBlockReason}')&&
+  read('AppWarAndMain.html').includes('體力還差')&&read('AppWarAndMain.html').includes('disabled={!!attackBlockReason||!!rankedAttemptMessage}')&&
   read('AppState.html').includes('const yearEndPendingItems=')&&read('AppModals.html').includes('年結前待辦'),
   'attack preconditions or year-end checklist is missing');
 assert(read('AppState.html').includes('const throneNotificationKeys=')&&read('AppState.html').includes('seenThroneNotificationsRef.current.has(key)')&&
@@ -117,19 +117,21 @@ assert(read('AppGovernment.html').includes('const courtTabs=')&&read('AppGovernm
   !read('AppGovernment.html').includes('<b className="text-red-950">政務奏摺</b>')&&
   read('ClientContent.html').includes('【朝堂通知與年結待辦】')&&read('ClientContent.html').includes('【上朝分頁】'),
   'shared court tabs or gameplay help is missing');
-assert(read('AppState.html').includes("thirdLabel:'下載備份（選用）'")&&read('AppState.html').includes("alternateLabel:primarySide==='local'?'改用雲端進度':'改用本機進度'")&&
-  read('AppState.html').includes('compareLocalAndCloudProgress(slotRecord)')&&read('ClientShell.html').includes("onResolve('alternate')")&&
+assert(read('AppState.html').includes("thirdLabel:'下載備份（選用）'")&&read('AppState.html').includes("{label:'保留網頁進度並同步',value:'local'}")&&
+  read('AppState.html').includes("{label:'讀取雲端進度',value:'cloud'}")&&read('AppState.html').includes('compareLocalAndCloudProgress(slotRecord)')&&
   !read('AppState.html').includes('請確認備份已下載'), 'cloud loading must compare both snapshots and allow either one without forcing a backup');
 assert(read('AppWarAndMain.html').includes('blockingLoadMessage&&<AppLoadingScreen')&&read('ClientShell.html').includes('正在讀取並驗證備份檔')&&
   read('AppWarAndMain.html').includes('replacingCloudSlot={!!pendingCloudReplace}'), 'save loading overlay or same-slot restart flow is missing');
-assert(read('AppState.html').includes("setBlockingLoadMessage(actionKey.startsWith('B:enemy:')")&&
+assert(read('AppState.html').includes("setRankedAttemptMessage(actionKey.startsWith('B:enemy:')")&&
   read('AppState.html').includes('rankedAttemptPendingRef.current=true')&&
+  read('AppWarAndMain.html').includes('rankedAttemptMessage&&<div role="status"')&&
   read('AppWarAndMain.html').includes('戰果無法顯示：')&&
   read('AppModals.html').includes('{saveModeLabel(slot)}')&&
   read('CodeSave.js').includes("gameMode: g.gameMode === 'challenge'"),
   'war verification loading, visible recapture errors or save mode summaries are missing');
 assert(read('AppState.html').includes("title:'核對王朝進度'")&&
   read('AppState.html').includes('progressCards:cloudSwitchCards(loaded),warning:cloudSwitchWarning()')&&
+  read('ClientShell.html').includes('progressActions[index]')&&
   read('ClientShell.html').includes('sm:grid-cols-2')&&read('ClientShell.html').includes('最後存檔：'),
   'same-dynasty comparison must show responsive save time and gameplay progress cards');
 assert(read('CodeSave.js').includes('campaignRulesVersion: qcsCampaignRulesVersion_(g)')&&read('CodeSave.js').includes('QCS_CAMPAIGN_RULES_INTRODUCED_AT_'), 'cloud slot summary does not apply the legacy dynasty war-rules migration');
@@ -168,6 +170,44 @@ comparisonContext.cloudBindingRef.current.clockOffsetMs=0;
 comparisonSavedAt=300000;
 assert(comparisonContext.__compare({...comparisonSlot,revision:3,updatedAt:900000,contentSavedAt:100000}).recommended==='local',
   'renaming a cloud slot must not make its older gameplay progress look newer');
+const autoSaveSource=read('ClientRules.html');
+const autoSaveStart=autoSaveSource.indexOf('      const readAutoSave = () => {');
+const autoSaveEnd=autoSaveSource.indexOf('\n      };',autoSaveStart)+9;
+assert(autoSaveStart>=0&&autoSaveEnd>autoSaveStart,'browser save reader is missing');
+const autoSaveContext={JSON,Number,Object,console,QING_SAVE_KEY:'save',
+  localStorage:{getItem:()=>JSON.stringify({savedAt:1700000000000,gameState:{gameId:'run_a'},cloudBinding:null})},
+  normalizeLoadedGame:raw=>({gameState:raw.gameState,logs:[]})};
+vm.createContext(autoSaveContext);
+vm.runInContext(`${autoSaveSource.slice(autoSaveStart,autoSaveEnd)}\nglobalThis.__read=readAutoSave;`,autoSaveContext);
+assert(autoSaveContext.__read().savedAt===1700000000000,
+  'browser save cards must show the actual savedAt value from the existing save envelope');
+const loadStart=stateSource.indexOf('        const loadCloudSlot ='),loadEnd=stateSource.indexOf('        const overwriteCloudSlotFromLocal =',loadStart);
+assert(loadStart>=0&&loadEnd>loadStart,'cloud save switch flow is missing');
+const loadEvents=[],loadSlot={slot:1,name:'另一王朝',revision:2,slotIdentity:'slot-1',dynastyId:'dynasty_other'};
+const loadContext={cloudToken:'token',cloudUser:{id:'player'},cloudActionRef:{current:false},cloudWritingRef:{current:false},
+  cloudBindingRef:{current:null},cloudDirtyRef:{current:false},cloudGuard:null,isGameStarted:true,gameState:{gameId:'run_local'},
+  cloudSwitchWarning:()=>'',cloudDynastyId:()=> 'dynasty_local',cloudBindingMatches:()=>false,
+  beginCloudAction:()=>{loadContext.cloudActionRef.current=true;},endCloudAction:()=>{loadContext.cloudActionRef.current=false;},
+  setBlockingLoadMessage:()=>{},requestGameConfirm:async(...args)=>{loadEvents.push(['confirm',...args]);return true;},
+  qingCloudGas:async()=>({...loadSlot,payload:{gameState:{gameId:'run_other'}}}),
+  preserveCurrentProgress:async()=>{loadEvents.push(['preserved']);},
+  applyLoadedCloudSave:()=>{loadEvents.push(['applied']);},showMessage:()=>{},refreshCloudSlots:async()=>null};
+vm.createContext(loadContext);
+vm.runInContext(`${stateSource.slice(loadStart,loadEnd)}\nglobalThis.__load=loadCloudSlot;`,loadContext);
+await loadContext.__load(loadSlot);
+assert(!loadEvents.some(event=>event[0]==='confirm')&&loadEvents.map(event=>event[0]).join(',')==='preserved,applied',
+  'switching between synced, different dynasties should preserve and load directly without a comparison dialog');
+loadEvents.length=0;loadContext.cloudSwitchWarning=()=> '尚未同步';
+await loadContext.__load(loadSlot);
+assert(loadEvents.filter(event=>event[0]==='confirm').length===1&&
+  !loadEvents.find(event=>event[0]==='confirm')[2].progressCards&&
+  loadEvents.map(event=>event[0]).join(',')==='confirm,preserved,applied',
+  'an unsynced dynasty switch must show a short preservation warning, not a progress comparison');
+loadEvents.length=0;loadContext.cloudSwitchWarning=()=>'';
+loadContext.preserveCurrentProgress=async()=>{throw new Error('復原資料寫入失敗');};
+await loadContext.__load(loadSlot);
+assert(!loadEvents.some(event=>event[0]==='applied'),
+  'a failed pre-switch recovery write must leave the current game visible');
 const preserveStart=shellSource.indexOf('      const preserveLocalBeforeSwitch='),
   preserveEnd=shellSource.indexOf('      const expeditionUnknownLocalSave=',preserveStart);
 assert(preserveStart>=0&&preserveEnd>preserveStart,'pre-switch recovery protection is missing');
@@ -201,7 +241,7 @@ const rankedMessages=[];let resolveRanked;
 const rankedContext={console,Math,Number,String,Object,Array,JSON,Promise,setTimeout,clearTimeout,
   rankedAttemptPendingRef:{current:false},cloudDynastyId:()=> 'dynasty_run_test',
   localStorage:{getItem:()=>null,setItem:()=>{}},
-  setBlockingLoadMessage:message=>rankedMessages.push(message),
+  setRankedAttemptMessage:message=>rankedMessages.push(message),
   qingPlatform:{rankVerification:{beginAttempt:()=>new Promise(resolve=>{resolveRanked=resolve;})}},
   requestGameConfirm:async()=>true};
 vm.createContext(rankedContext);
@@ -209,7 +249,7 @@ vm.runInContext(`${stateSource.slice(rankedStart,rankedEnd)}\nglobalThis.__prepa
 const rankedState={rankProof:{secret:'a'.repeat(64),sequence:0,eligible:true}};
 const rankedPending=rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8);
 assert(rankedMessages.at(-1).includes('正在核對戰事')&&rankedContext.rankedAttemptPendingRef.current,
-  'recapture must display loading and lock concurrent battle attempts');
+  'recapture must display inline status and lock concurrent battle attempts');
 assert(await rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8)===null,
   'recapture must reject a duplicate click while waiting');
 resolveRanked({rolls:Array(8).fill(.5),sequence:1});
@@ -218,13 +258,13 @@ assert(rankedResolved.proof.sequence===1&&rankedMessages.at(-1)===''&&!rankedCon
   'recapture loading must close after a verified result');
 rankedContext.qingPlatform.rankVerification.beginAttempt=()=>Promise.reject(new Error('戰事核對失敗'));
 rankedContext.requestGameConfirm=async()=>{
-  assert(rankedMessages.at(-1)==='', 'error dialog must be visible above the loading screen');return true;
+  assert(rankedMessages.at(-1)==='', 'error dialog must replace the inline battle status');return true;
 };
 const rankedFallback=await rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8);
 assert(rankedFallback.proof.eligible===false&&rankedFallback.rolls.length===8&&rankedMessages.at(-1)==='',
   'failed recapture verification must allow a clearly unranked battle without leaving the loading screen open');
 rankedContext.qingPlatform.rankVerification.beginAttempt=()=>new Promise(()=>{});
-rankedContext.setTimeout=(callback,delay)=>{if(delay===45000)queueMicrotask(callback);return 1;};
+rankedContext.setTimeout=(callback,delay)=>{if(delay===20000)queueMicrotask(callback);return 1;};
 rankedContext.clearTimeout=()=>{};
 rankedContext.requestGameConfirm=async()=>false;
 assert(await rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8)===null&&
@@ -415,7 +455,7 @@ vm.createContext(dialogContext);
 vm.runInContext(transformSync(`${dialogSource}
 globalThis.promptTree=GameDialogModal({dialog:{id:1,type:'prompt',value:'景祐'},onResolve:value=>promptResults.push(value)});
 `,{presets:[presetReact]}).code,dialogContext);
-const promptNodes=(node)=>node?.children?[node,...node.children.flatMap(promptNodes)]:[];
+const promptNodes=(node)=>Array.isArray(node)?node.flatMap(promptNodes):node?.children?[node,...node.children.flatMap(promptNodes)]:[];
 const textField=promptNodes(dialogContext.promptTree).find(node=>node.type==='input').props;
 const confirmPrompt=promptNodes(dialogContext.promptTree).filter(node=>node.type==='button')[1].props;
 textField.ref.current={value:'景祐ㄅ'};
@@ -431,6 +471,16 @@ imeEnter(220,{keyCode:229});
 assert(promptResults.length===0,'candidate selection must never submit unfinished input');
 imeEnter(250);
 assert(promptResults.length===1&&promptResults[0]==='景祐寶','Enter after composition must submit committed Chinese text');
+dialogContext.__progressResults=[];
+dialogContext.__progressDialog={title:'核對王朝進度',progressCards:[{label:'目前網頁進度'},{label:'雲端槽位 3'}],
+  progressActions:[{label:'保留網頁進度並同步',value:'local'},{label:'讀取雲端進度',value:'cloud'}],cancelLabel:'先不切換'};
+const progressTree=vm.runInContext('GameDialogModal({dialog:globalThis.__progressDialog,onResolve:value=>globalThis.__progressResults.push(value)})',dialogContext);
+const progressSections=promptNodes(progressTree).filter(node=>node.type==='section');
+assert(progressSections.length===2&&progressSections.every(section=>promptNodes(section).some(node=>node.type==='button')),
+  'each save card must own its corresponding action, including on stacked mobile layouts');
+progressSections.forEach(section=>promptNodes(section).find(node=>node.type==='button').props.onClick());
+assert(dialogContext.__progressResults.join(',')==='local,cloud',
+  'left web-save action and right cloud-save action must keep their source order');
 assert(!modalSource.includes('完成 Google 登入'), 'manual cloud-login completion button remains');
 assert(modalSource.includes("beginCloudLogin('same_tab')")&&modalSource.includes('改在目前頁面登入'), 'same-tab OAuth fallback is missing');
 const cloudServer=read('CodeSave.js');
@@ -1012,6 +1062,12 @@ vm.runInContext(read('ClientPlatform.html')+'\n'+cloudRunnerSource+'\nglobalThis
 const recoveredSync=await clientGasContext.callCloud('saveCloudGame');
 assert(recoveredSync.ok&&clientCloudCalls===3&&clientCloudWaits.join(',')==='800,1600',
   'cloud writes must retry only structured lock-busy responses with bounded delay');
+let rankedCloudCalls=0;clientCloudWaits.length=0;
+scriptRunner.beginRankedAttempt=function(){rankedCloudCalls++;this.success(rankedCloudCalls<3?
+  {ok:false,busy:true,error:'戰事核對暫時繁忙'}:{ok:true,sequence:1,rolls:Array(8).fill(.5)});};
+const rankedCloudReply=await clientGasContext.callCloud('beginRankedAttempt');
+assert(rankedCloudReply.ok&&rankedCloudCalls===3&&clientCloudWaits.join(',')==='400,800',
+  'battle verification must retry brief lock contention without waiting on a full-screen loader');
 scriptRunner.saveCloudGame=function(){clientCloudCalls++;this.success({ok:false,conflict:true,error:'版本衝突'});};
 let conflictStopped=false;
 try{await clientGasContext.callCloud('saveCloudGame');}catch(error){conflictStopped=error.conflict===true;}

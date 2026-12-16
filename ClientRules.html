@@ -1118,7 +1118,8 @@
               if (!text) return null;
               const raw=JSON.parse(text), saved=normalizeLoadedGame(raw);
               if (!saved) return null;
-              return {...saved, cloudBinding:Object.prototype.hasOwnProperty.call(raw,'cloudBinding')?raw.cloudBinding:readCloudBinding()};
+              return {...saved,savedAt:Number.isFinite(Number(raw.savedAt))&&Number(raw.savedAt)>0?Number(raw.savedAt):null,
+                  cloudBinding:Object.prototype.hasOwnProperty.call(raw,'cloudBinding')?raw.cloudBinding:readCloudBinding()};
           } catch (error) {
               console.warn('無法讀取自動存檔：', error);
               return null;
