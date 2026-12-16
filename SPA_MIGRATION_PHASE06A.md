@@ -184,7 +184,7 @@ Cloudflare D1 local API 沒有在此測試回報 production billing `rows_read`�
 - `npm run verify:emulator`：通過。首次因執行環境 home cache 不可寫而未啟動；改用 `/tmp` 的 `FIREBASE_EMULATORS_PATH` 後重跑成功。Firebase CLI 只警告未來 v16 將要求 Java 25；目前 v15 + Java 21 測試成功。
 - `npm run test:firebase:spark`：通過；只對 `daqingkingdom-spa-test` 建立並刪除虛構匿名帳號，匿名雲端存檔遭拒、公開讀取成功，沒有輸出 config／API key。
 - `npx wrangler types --config workers/wrangler.toml --env test`：通過，確認 test D1 binding 與環境隔離設定可解析；只輸出暫存型別，未部署。
-- GitHub Actions Linux／Windows／Emulator：待 push 後確認；Windows job 已加入 `npm run verify:workers`。
+- GitHub Actions run [49736569502](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/49736569502)：全部通過。Linux `verify:all` 1m16s、Windows（含 `verify:workers`）2m17s、Firebase Emulator 1m54s。
 
 ## 11. 尚未完成的功能及風險
 
