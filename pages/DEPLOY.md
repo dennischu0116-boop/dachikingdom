@@ -5,7 +5,7 @@
 | 欄位 | 值 |
 | --- | --- |
 | GitHub repo | `dennischu0116-boop/dachikingdom` |
-| Production branch | `feature/sponsor-ads` |
+| Production branch | `main`（完成下列發布準備後才切換） |
 | Framework preset | None |
 | Build command | `npm run build:pages` |
 | Build output directory | `dist/pages` |
@@ -16,7 +16,7 @@
 - `preview/v1.7.8-adsense-layout` 分支會由 `CF_PAGES_BRANCH` 自動開啟展示廣告版位預覽，不需要加入正式廣告變數。
 - 預覽卡不載入 AdSense、不產生曝光或收益。1824px 以上且能完整容納90rem遊戲主體、左右各160px直式版位及安全間距時才使用雙側廣告；較窄畫面改用底部單一全寬版位，只用於核對行動／桌面版面，廣告不得覆蓋遊戲內容。
 - 正式 Production 分支不會因這個預覽開關顯示模擬版位。
-- 正式 AdSense 只會在 Production branch 為 `feature/sponsor-ads`、`QING_ADSENSE_PUBLISHER_ID` 格式有效，且未明確設定 `QING_ADSENSE_LIVE=false` 時載入。三個版位固定為左側 `8246994281`、右側 `8352779377`、底部 `1787371029`。
+- 正式 AdSense 只會在 `CF_PAGES_BRANCH=main`、`QING_ADSENSE_PUBLISHER_ID` 格式有效，且未明確設定 `QING_ADSENSE_LIVE=false` 時載入。三個版位固定為左側 `8246994281`、右側 `8352779377`、底部 `1787371029`。切換 Production branch 前，既有廣告分支上的正式 Pages 仍沿用舊建置設定。
 - Google AdSense 控制台的自動廣告須維持關閉；本專案不啟用錨定、插頁或全螢幕廣告。獎勵式廣告也維持停用。
 
 ## AdSense 啟用保護
@@ -27,10 +27,20 @@
 
 ## 接回 GAS
 
+正式發布順序：先完成整合 PR 驗證並合併 `main`；確認 GAS source push Action 成功，再由維護者更新**現有** `/exec` 部署（保留網址與部署 ID）。接著核對下方兩項 Production 變數與 GAS 指令碼屬性，驗證同站 API，最後才把 Cloudflare Pages 的 Production branch 從 `feature/sponsor-ads` 改為 `main` 並部署。不要清除或重建玩家存檔或排行榜工作表。
+
 1. 依專案批准的發布流程將含同站 API 的版本推送到 Google Apps Script，並更新原有正式 `/exec` 部署。原部署網址可沿用，既有 Google OAuth 重新導向 URI 繼續指向該網址。僅推送功能分支時，正式 GAS 的 GitHub Actions 部署不會執行。
 2. 產生高熵機密，例如使用 `openssl rand -hex 32`，把同一值存入 GAS 專案的指令碼屬性及 Cloudflare Pages Production 的加密機密，名稱都使用 `QING_PAGES_API_SECRET`。請在各自控制台輸入機密。
 3. 在 Pages Production 設定 `QING_GAS_EXEC_URL`，值為正式 Apps Script 網頁的 `https://script.google.com/macros/s/…/exec`。
 4. 部署後，先核對遊客版、新站 OAuth、五槽讀寫及排行榜。使用同頁 Google 登入時，授權後按「返回大清帝國」回到新站。跨網址可從舊版下載備份並匯入新版。
+
+### `/api/game` 回傳 503 時
+
+- 回應為 `遊戲雲端連線尚未啟用。`：Pages Production 的 `QING_GAS_EXEC_URL` 不是完整正式 `/exec` 網址，或 `QING_PAGES_API_SECRET` 未設定／長度不足。到 Cloudflare Pages → Settings → Variables and Secrets 核對 Production 作用域，修正後重新部署；不要在 GitHub 或回報中貼出機密。這是 Pages 設定檢查，請先處理，再判斷 GAS。
+- 回應為 `雲端操作失敗。`：GAS 已收到請求，但拒絕共用機密；核對 GAS → Project Settings → Script properties 的同名機密與 Pages 設定是否一致，並確認正式 `/exec` 已更新。
+- 回應為 `遊戲雲端設定尚未完成。`（502）：正式 `/exec` 尚未包含 `qing-pages-v1` API；更新既有 GAS 部署的版本。其他 502 可檢查 GAS 執行記錄及現有部署存取權限。
+
+回滾時保留既有玩家資料：Cloudflare Production branch 可先切回 `feature/sponsor-ads` 的已知正常部署；GAS 可將原 `/exec` 部署改回前一版本。Git 程式碼則以合併前備份標記 `backup/pre-sponsor-main-71aec51` 為依據，對合併提交建立 revert，不強制重設 `main`。
 
 ## AdSense 與獎勵廣告
 

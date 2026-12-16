@@ -26,7 +26,7 @@ const css = await postcss([
 ]).process(read('scripts/beta-preview-tailwind.css'), { from: undefined });
 const publisherId = process.env.QING_ADSENSE_PUBLISHER_ID?.trim();
 const pagesBranch = process.env.CF_PAGES_BRANCH?.trim();
-const productionBranch = 'feature/sponsor-ads';
+const productionBranch = 'main';
 const previewBranch = 'preview/v1.7.8-adsense-layout';
 const isAdPreviewBranch = pagesBranch === previewBranch;
 const adPreviewAllowed = !pagesBranch || isAdPreviewBranch;

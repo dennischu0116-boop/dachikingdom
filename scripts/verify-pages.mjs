@@ -17,7 +17,7 @@ assert.doesNotMatch(html, /<\?!=|text\/babel|node_modules|cdn\.tailwindcss/);
 const gameJs = read('dist/pages/game.js');
 assert.match(gameJs, /^globalThis.QING_PAGES_GAME = true;/);
 const pagesBranch = process.env.CF_PAGES_BRANCH?.trim();
-const productionBranch = 'feature/sponsor-ads';
+const productionBranch = 'main';
 const previewBranch = 'preview/v1.7.8-adsense-layout';
 const isAdPreviewBranch = pagesBranch === previewBranch;
 const adPreviewAllowed = !pagesBranch || isAdPreviewBranch;
