@@ -119,6 +119,12 @@ assert(read('AppState.html').includes("thirdLabel:'下載備份（選用）'")&&
   !read('AppState.html').includes('請確認備份已下載'), 'cloud loading must compare both snapshots and allow either one without forcing a backup');
 assert(read('AppWarAndMain.html').includes('blockingLoadMessage&&<AppLoadingScreen')&&read('ClientShell.html').includes('正在讀取並驗證備份檔')&&
   read('AppWarAndMain.html').includes('replacingCloudSlot={!!pendingCloudReplace}'), 'save loading overlay or same-slot restart flow is missing');
+assert(read('AppState.html').includes("setBlockingLoadMessage(actionKey.startsWith('B:enemy:')")&&
+  read('AppState.html').includes('rankedAttemptPendingRef.current=true')&&
+  read('AppWarAndMain.html').includes('戰果無法顯示：')&&
+  read('AppModals.html').includes('{saveModeLabel(slot)}')&&
+  read('CodeSave.js').includes("gameMode: g.gameMode === 'challenge'"),
+  'war verification loading, visible recapture errors or save mode summaries are missing');
 assert(read('CodeSave.js').includes('campaignRulesVersion: qcsCampaignRulesVersion_(g)')&&read('CodeSave.js').includes('QCS_CAMPAIGN_RULES_INTRODUCED_AT_'), 'cloud slot summary does not apply the legacy dynasty war-rules migration');
 const stateSource=read('AppState.html'),warSource=read('AppWarAndMain.html');
 const comparisonStart=stateSource.indexOf('        const compareLocalAndCloudProgress =');
@@ -128,6 +134,7 @@ let comparisonSavedAt=200000;
 const comparisonContext={
   cloudBindingRef:{current:{revision:2,dirty:true,clockOffsetMs:0}},cloudDirtyRef:{current:true},
   readAutoSave:()=>({savedAt:comparisonSavedAt}),
+  saveModeLabel:state=>state.gameMode==='challenge'?'🔥 挑戰模式':'👑 一般模式',
   gameState:{eraName:'本機朝',year:8,playerName:'本機帝',treasury:600}
 };
 vm.createContext(comparisonContext);
@@ -143,6 +150,41 @@ assert(comparisonContext.__compare({...comparisonSlot,revision:3,updatedAt:20000
 delete comparisonContext.cloudBindingRef.current.clockOffsetMs;comparisonSavedAt=300000;
 assert(comparisonContext.__compare({...comparisonSlot,revision:3,updatedAt:100000}).recommended==='uncertain','missing server clock calibration must not guess which device is newer');
 comparisonContext.cloudBindingRef.current.clockOffsetMs=0;
+const rankedStart=stateSource.indexOf('        const prepareRankedAttempt='),rankedEnd=stateSource.indexOf('        const applyAttemptProof=',rankedStart);
+assert(rankedStart>=0&&rankedEnd>rankedStart,'shared battle verification helper is missing');
+const rankedMessages=[];let resolveRanked;
+const rankedContext={console,Math,Number,String,Object,Array,JSON,Promise,setTimeout,clearTimeout,
+  rankedAttemptPendingRef:{current:false},cloudDynastyId:()=> 'dynasty_run_test',
+  localStorage:{getItem:()=>null,setItem:()=>{}},
+  setBlockingLoadMessage:message=>rankedMessages.push(message),
+  qingCloudGas:()=>new Promise(resolve=>{resolveRanked=resolve;}),
+  requestGameConfirm:async()=>true};
+vm.createContext(rankedContext);
+vm.runInContext(`${stateSource.slice(rankedStart,rankedEnd)}\nglobalThis.__prepare=prepareRankedAttempt;`,rankedContext);
+const rankedState={rankProof:{secret:'a'.repeat(64),sequence:0,eligible:true}};
+const rankedPending=rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8);
+assert(rankedMessages.at(-1).includes('正在核對戰事')&&rankedContext.rankedAttemptPendingRef.current,
+  'recapture must display loading and lock concurrent battle attempts');
+assert(await rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8)===null,
+  'recapture must reject a duplicate click while waiting');
+resolveRanked({rolls:Array(8).fill(.5),sequence:1});
+const rankedResolved=await rankedPending;
+assert(rankedResolved.proof.sequence===1&&rankedMessages.at(-1)===''&&!rankedContext.rankedAttemptPendingRef.current,
+  'recapture loading must close after a verified result');
+rankedContext.qingCloudGas=()=>Promise.reject(new Error('戰事核對失敗'));
+rankedContext.requestGameConfirm=async()=>{
+  assert(rankedMessages.at(-1)==='', 'error dialog must be visible above the loading screen');return true;
+};
+const rankedFallback=await rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8);
+assert(rankedFallback.proof.eligible===false&&rankedFallback.rolls.length===8&&rankedMessages.at(-1)==='',
+  'failed recapture verification must allow a clearly unranked battle without leaving the loading screen open');
+rankedContext.qingCloudGas=()=>new Promise(()=>{});
+rankedContext.setTimeout=(callback,delay)=>{if(delay===45000)queueMicrotask(callback);return 1;};
+rankedContext.clearTimeout=()=>{};
+rankedContext.requestGameConfirm=async()=>false;
+assert(await rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8)===null&&
+  rankedMessages.at(-1)===''&&!rankedContext.rankedAttemptPendingRef.current,
+  'a stalled recapture request must time out without settling or leaving the screen locked');
 comparisonContext.cloudDirtyRef.current=false;comparisonContext.cloudBindingRef.current.dirty=false;
 assert(comparisonContext.__compare({...comparisonSlot,revision:3}).recommended==='cloud','an unchanged local save must follow a newer cloud revision');
 const rulesSource=read('ClientRules.html');
@@ -693,6 +735,11 @@ assert(campaign.recoveryStageCount(recoveryBase,recoveryBase.lostProvinces[0])==
   recoveryThree.provinces.find(p=>p.id==='xian').officials.every(id=>id==null)&&recoveryThree.lostProvinces.length===1&&
   !('xian' in recoveryThree.recoveryProgress),
   'three-stage recapture must persist progress and restore only the chosen original city');
+const challengeRecovery=campaign.recoverProvinceStage({...recoveryBase,gameMode:'challenge',challengeConfig:{enemyPower:2}},'xian');
+assert(challengeRecovery.gameMode==='challenge'&&campaign.recoveryStageCount(challengeRecovery,challengeRecovery.lostProvinces[0])===3&&
+  challengeRecovery.recoveryProgress.xian===1&&
+  challengeRecovery.lostProvinces.some(province=>province.id==='xian'),
+  'challenge mode recapture must advance its stage without losing the original city or game mode');
 const freshCampaign=campaign.normalizeCampaignState({campaignVersion:1,campaignProgress:{},campaignStats:{},provinces:[],lostProvinces:[]});
 assert(campaign.campaignCompletedStageCount(freshCampaign)===0&&campaign.campaignNextStage(freshCampaign,'hui').name==='山東北境','fresh campaign must begin at the first regional stage');
 const legacyCampaign=campaign.normalizeCampaignState({gameWon:true,provinces:[],lostProvinces:[],conqueredEnemies:[]});

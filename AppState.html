@@ -368,7 +368,8 @@
             setRecoverySummary(records.flatMap(record=>{
                 try{const restored=normalizeLoadedGame(JSON.parse(record.payload));
                     return restored?[{id:record.id,savedAt:record.savedAt,eraName:restored.gameState.eraName,
-                        year:restored.gameState.year,emperor:restored.gameState.playerName,dynastyId:cloudDynastyId(restored.gameState)}]:[];
+                        year:restored.gameState.year,emperor:restored.gameState.playerName,dynastyId:cloudDynastyId(restored.gameState),
+                        gameMode:restored.gameState.gameMode,challengePoints:restored.gameState.challengePoints}]:[];
                 }catch(error){return [];}
             }));
         }).catch(()=>setRecoverySummary([]));}},[showCloudPanel]);
@@ -1046,8 +1047,8 @@
             }
             const format=value=>value?new Date(value).toLocaleString('zh-TW',{hour12:false}):'時間未記錄';
             return {recommended,reason,localSavedAt,cloudSavedAt,
-                localSummary:`本機：${gameState.eraName||'本朝'}${gameState.year||1}年・${gameState.playerName||'皇帝'}・國庫 ${Math.floor(Number(gameState.treasury)||0)}・${format(localSavedAt)}`,
-                cloudSummary:`雲端：${slotRecord.eraName||'年號未記錄'}${slotRecord.year||1}年・${slotRecord.emperorName||'皇帝未記錄'}・國庫 ${Math.floor(Number(slotRecord.treasury)||0)}・${format(cloudSavedAt)}`};
+                localSummary:`本機：${gameState.eraName||'本朝'}${gameState.year||1}年・${gameState.playerName||'皇帝'}・${saveModeLabel(gameState)}・國庫 ${Math.floor(Number(gameState.treasury)||0)}・${format(localSavedAt)}`,
+                cloudSummary:`雲端：${slotRecord.eraName||'年號未記錄'}${slotRecord.year||1}年・${slotRecord.emperorName||'皇帝未記錄'}・${saveModeLabel(slotRecord)}・國庫 ${Math.floor(Number(slotRecord.treasury)||0)}・${format(cloudSavedAt)}`};
         };
 
         const loadCloudSlot = async slotRecord => {
@@ -1288,11 +1289,14 @@
 
         const deleteCloudSlot = async slotRecord => {
             if(cloudActionRef.current||cloudWritingRef.current||slotRecord.status==='review')return;
+            beginCloudAction(`正在核對槽位 ${slotRecord.slot} 的備份…`);
+            setBlockingLoadMessage(`正在準備槽位 ${slotRecord.slot} 的刪除前備份…`);
             try{
                 const {normalized}=await readCloudSlotForReview(slotRecord);
                 downloadBackup(encodeSaveText({version:2,savedAt:Date.now(),gameState:normalized.gameState,
                     logs:normalized.logs,betaPortraitAssignments:normalized.betaPortraitAssignments}),`大清帝國-雲端槽位${slotRecord.slot}-刪除前備份.txt`);
             }catch(error){showMessage('無法先下載槽位備份，已停止刪除：'+(error.message||''),'error');return;}
+            finally{setBlockingLoadMessage('');endCloudAction();}
             if(!await requestGameConfirm(`已提供槽位 ${slotRecord.slot}「${slotRecord.name}」的下載檔。請先確認裝置已收到備份；刪除槽位後，檔案只能靠下載備份恢復。`,
                 {title:'確認刪除雲端存檔',cancelLabel:'取消',confirmLabel:'已確認備份，刪除槽位'}))return;
             if(cloudActionRef.current||cloudWritingRef.current)return;
@@ -1340,12 +1344,16 @@
             return {loaded,normalized};
         };
         const downloadCloudSlotBackup=async slot=>{
+            if(cloudActionRef.current)return;
+            beginCloudAction(`正在讀取槽位 ${slot.slot} 的備份…`);
+            setBlockingLoadMessage(`正在準備雲端槽位 ${slot.slot} 的下載檔…`);
             try{
                 const {normalized}=await readCloudSlotForReview(slot);
                 downloadBackup(encodeSaveText({version:2,savedAt:Date.now(),gameState:normalized.gameState,
                     logs:normalized.logs,betaPortraitAssignments:normalized.betaPortraitAssignments}),`大清帝國-雲端槽位${slot.slot}-備份.txt`);
                 showMessage(`已提供槽位 ${slot.slot} 的下載檔，請在裝置下載清單核對。`,'success');
             }catch(error){showMessage(error.message||'雲端備份下載失敗','error');}
+            finally{setBlockingLoadMessage('');endCloudAction();}
         };
         const reconnectMatchingCloudSlot=async slot=>{
             if(!isGameStarted||slot.dynastyId!==cloudDynastyId(gameState)||cloudActionRef.current||cloudWritingRef.current)return;
@@ -1375,11 +1383,14 @@
         };
         const restoreRecoverySnapshot=async id=>{
             try{
+                setBlockingLoadMessage('正在讀取保留的網頁進度…');
                 const record=(await listRecoverySaves()).find(item=>item.id===id);
                 if(!record?.payload)throw new Error('找不到復原資料。');
                 // 先讀入記憶體，再由匯入流程另存目前進度。
+                setBlockingLoadMessage('');
                 await processImport(record.payload);
             }catch(error){showMessage(error.message||'復原失敗','error');}
+            finally{setBlockingLoadMessage('');}
         };
         const processImport = async (code) => {
             try {
@@ -2935,6 +2946,7 @@
         const prepareRankedAttempt=async (state,actionKey,deployment,rollCount=8)=>{
             if(rankedAttemptPendingRef.current)return null;
             rankedAttemptPendingRef.current=true;
+            let waitTimer=null,timeoutTimer=null;
             try{
             const dynastyId=cloudDynastyId(state),previous=state.rankProof||{};
             if(previous.eligible===false)return {rolls:Array.from({length:rollCount},()=>Math.random()),
@@ -2950,15 +2962,26 @@
                 try{localStorage.setItem(storageKey,secret);}catch(error){}
             }
             try{
-                const result=await qingCloudGas('beginRankedAttempt',dynastyId,secret,Number(previous.sequence)||0,
-                    actionKey,JSON.stringify(deployment),rollCount);
+                setBlockingLoadMessage(actionKey.startsWith('B:enemy:')?'正在確認無盡遠征敵軍…':
+                    actionKey.startsWith('C:map:')?'正在建立遠征地圖…':'正在核對戰事，請稍候…');
+                waitTimer=setTimeout(()=>setBlockingLoadMessage('仍在等待戰事核對，請勿重複出征或關閉頁面…'),8000);
+                const result=await Promise.race([
+                    qingCloudGas('beginRankedAttempt',dynastyId,secret,Number(previous.sequence)||0,
+                        actionKey,JSON.stringify(deployment),rollCount),
+                    new Promise((_,reject)=>{timeoutTimer=setTimeout(()=>reject(new Error('戰事核對等待過久，這次尚未結算。請保持相同部署重試，或選擇繼續遊玩但不提交新成績。')),45000);})
+                ]);
+                if(!Array.isArray(result?.rolls)||result.rolls.length!==rollCount||
+                    result.rolls.some(roll=>!Number.isFinite(roll)||roll<0||roll>=1))
+                    throw new Error('戰事核對結果不完整，這次尚未結算。');
                 return {rolls:result.rolls,proof:{secret,sequence:result.sequence,eligible:true}};
             }catch(error){
+                clearTimeout(waitTimer);clearTimeout(timeoutTimer);
+                setBlockingLoadMessage('');
                 const confirmed=await requestGameConfirm(`${error.message||'挑戰紀錄無法連線'}\n\n仍可繼續遊玩，但此王朝從這次操作起的新成績不會提交公開排行榜。若要維持排行資格，請取消並稍後重試。`,
                     {title:'排行榜挑戰無法核實',cancelLabel:'取消挑戰',confirmLabel:'繼續遊玩，不提交新成績'});
                 return confirmed?{rolls:Array.from({length:rollCount},()=>Math.random()),proof:{secret,sequence:Number(previous.sequence)||0,eligible:false}}:null;
             }
-            }finally{rankedAttemptPendingRef.current=false;}
+            }finally{clearTimeout(waitTimer);clearTimeout(timeoutTimer);setBlockingLoadMessage('');rankedAttemptPendingRef.current=false;}
         };
         const applyAttemptProof=(state,attempt)=>attempt?{...state,rankProof:attempt.proof}:state;
 

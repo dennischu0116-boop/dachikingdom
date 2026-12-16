@@ -343,6 +343,9 @@ function qcsSummary_(g) {
     consortCount: Array.isArray(g.consorts) ? g.consorts.length : 0,
     descendantCount: Array.isArray(g.childrenList) ? g.childrenList.length : 0,
     unified: !!(g.gameWon || g.unificationGameId),
+    gameMode: g.gameMode === 'challenge' ? 'challenge' : 'standard',
+    challengePoints: g.gameMode === 'challenge' && Number.isInteger(Number(g.challengePoints)) &&
+      Number(g.challengePoints) > 0 && Number(g.challengePoints) <= 27 ? Number(g.challengePoints) : null,
     campaignRulesVersion: qcsCampaignRulesVersion_(g),
     regionalWarVersion: Number(g.regionalWarVersion) === 2 ? 2 : 0
   };
@@ -402,7 +405,7 @@ function qcsReadFile_(row, includePayload) {
   if (legacyName || filename.startsWith(qcsFilePrefix_(row.userId, row.slot) + '_')) {
     try {
       cache = CacheService.getScriptCache();
-      key = 'cloud-v152-war-rules-' + qcsSha256_(JSON.stringify([row.userId,row.slot,row.fileId,row.gameId,row.revision,
+      key = 'cloud-v175-mode-' + qcsSha256_(JSON.stringify([row.userId,row.slot,row.fileId,row.gameId,row.revision,
         row.name,row.updatedAt,file.getLastUpdated().getTime(),filename]));
       if (!includePayload) {
         const cached = cache.get(key);
