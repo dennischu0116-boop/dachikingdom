@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.7.5', 'package.json must be v1.7.5');
+assert(packageJson.version === '1.7.6', 'package.json must be v1.7.6');
 assert(manifest.version === 'v1.7.3' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.7.3');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.5"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.6"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -101,7 +101,7 @@ assert(read('AppState.html').includes('if(feedbackTimerRef.current)clearTimeout(
   read('AppState.html').includes("type==='success'?3000:type==='error'?8000:5000")&&
   read('AppModals.html').includes('onClick={dismissFeedback}'), 'feedback must auto-close by type and clear stale timers');
 assert(read('AppWarAndMain.html').includes('const attackBlockReason=')&&read('AppWarAndMain.html').includes('銀兩還差')&&
-  read('AppWarAndMain.html').includes('體力還差')&&read('AppWarAndMain.html').includes('disabled={!!attackBlockReason||!!rankedAttemptMessage}')&&
+  read('AppWarAndMain.html').includes('體力還差')&&read('AppWarAndMain.html').includes('disabled={!!attackBlockReason}')&&
   read('AppState.html').includes('const yearEndPendingItems=')&&read('AppModals.html').includes('年結前待辦'),
   'attack preconditions or year-end checklist is missing');
 assert(read('AppState.html').includes('const throneNotificationKeys=')&&read('AppState.html').includes('seenThroneNotificationsRef.current.has(key)')&&
@@ -119,13 +119,13 @@ assert(read('AppState.html').includes("thirdLabel:'下載備份（選用）'")&&
   !read('AppState.html').includes('請確認備份已下載'), 'cloud loading must compare both snapshots and allow either one without forcing a backup');
 assert(read('AppWarAndMain.html').includes('blockingLoadMessage&&<AppLoadingScreen')&&read('ClientShell.html').includes('正在讀取並驗證備份檔')&&
   read('AppWarAndMain.html').includes('replacingCloudSlot={!!pendingCloudReplace}'), 'save loading overlay or same-slot restart flow is missing');
-assert(read('AppState.html').includes("setRankedAttemptMessage(actionKey.startsWith('B:enemy:')")&&
+assert(read('AppState.html').includes('rankedLocalAttempt(state,actionKey,deployment,rollCount)')&&
   read('AppState.html').includes('rankedAttemptPendingRef.current=true')&&
-  read('AppWarAndMain.html').includes('rankedAttemptMessage&&<div role="status"')&&
+  read('AppModals.html').includes('戰鬥排行紀錄：')&&
   read('AppWarAndMain.html').includes('戰果無法顯示：')&&
   read('AppModals.html').includes('{saveModeLabel(slot)}')&&
   read('CodeSave.js').includes("gameMode: g.gameMode === 'challenge'"),
-  'war verification loading, visible recapture errors or save mode summaries are missing');
+  'instant battle, visible recapture errors or save mode summaries are missing');
 assert(read('AppState.html').includes("title:'核對王朝進度'")&&
   read('AppState.html').includes('progressCards:cloudSwitchCards(loaded),warning:cloudSwitchWarning()')&&
   read('ClientShell.html').includes('progressActions[index]')&&
@@ -234,39 +234,45 @@ assert(JSON.parse(switchStorage.get(saveKey)).savedAt===123456,
   'failed pre-switch preservation must keep the original browser progress');
 const rankedStart=stateSource.indexOf('        const prepareRankedAttempt='),rankedEnd=stateSource.indexOf('        const applyAttemptProof=',rankedStart);
 assert(rankedStart>=0&&rankedEnd>rankedStart,'shared battle verification helper is missing');
-const rankedMessages=[];let resolveRanked;
+const coreRankSource=read('ClientCore.html');
+const coreRankStart=coreRankSource.indexOf('      const rankedHash ='),coreRankEnd=coreRankSource.indexOf('      const cloudBindingMatches',coreRankStart);
+assert(coreRankStart>=0&&coreRankEnd>coreRankStart,'deterministic battle draw helpers are missing');
+const rankedStorage=new Map();
 const rankedContext={console,Math,Number,String,Object,Array,JSON,Promise,setTimeout,clearTimeout,
   rankedAttemptPendingRef:{current:false},cloudDynastyId:()=> 'dynasty_run_test',
-  localStorage:{getItem:()=>null,setItem:()=>{}},
-  setRankedAttemptMessage:message=>rankedMessages.push(message),
-  qingCloudGas:()=>new Promise(resolve=>{resolveRanked=resolve;}),
-  requestGameConfirm:async()=>true};
+  localStorage:{getItem:key=>rankedStorage.get(key)||null,setItem:(key,value)=>rankedStorage.set(key,value)},
+  qingCloudGas:()=>{throw new Error('battle must not call GAS before settlement');}};
 vm.createContext(rankedContext);
-vm.runInContext(`${stateSource.slice(rankedStart,rankedEnd)}\nglobalThis.__prepare=prepareRankedAttempt;`,rankedContext);
-const rankedState={rankProof:{secret:'a'.repeat(64),sequence:0,eligible:true}};
+vm.runInContext(`${coreRankSource.slice(coreRankStart,coreRankEnd)}\n${stateSource.slice(rankedStart,rankedEnd)}\nglobalThis.__prepare=prepareRankedAttempt;globalThis.__local=rankedLocalAttempt;globalThis.__normalize=rankedNormalizeProof;globalThis.__ack=rankedAcknowledgeProof;globalThis.__remember=rankedRememberHighWater;globalThis.__older=rankedIsOlderLocalProgress;`,rankedContext);
+const rankedState={gameId:'run_test',rankProof:{version:2,seed:'a'.repeat(64),secret:'a'.repeat(64),sequence:0,
+  verifiedSequence:0,eligible:true,attempts:{},pending:[]}};
 const rankedPending=rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8);
-assert(rankedMessages.at(-1).includes('正在核對戰事')&&rankedContext.rankedAttemptPendingRef.current,
-  'recapture must display inline status and lock concurrent battle attempts');
+assert(rankedContext.rankedAttemptPendingRef.current,'duplicate attempts must be guarded until local preparation finishes');
 assert(await rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8)===null,
-  'recapture must reject a duplicate click while waiting');
-resolveRanked({rolls:Array(8).fill(.5),sequence:1});
+  'recapture must reject a duplicate click');
 const rankedResolved=await rankedPending;
-assert(rankedResolved.proof.sequence===1&&rankedMessages.at(-1)===''&&!rankedContext.rankedAttemptPendingRef.current,
-  'recapture loading must close after a verified result');
-rankedContext.qingCloudGas=()=>Promise.reject(new Error('戰事核對失敗'));
-rankedContext.requestGameConfirm=async()=>{
-  assert(rankedMessages.at(-1)==='', 'error dialog must replace the inline battle status');return true;
-};
-const rankedFallback=await rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8);
-assert(rankedFallback.proof.eligible===false&&rankedFallback.rolls.length===8&&rankedMessages.at(-1)==='',
-  'failed recapture verification must allow a clearly unranked battle without leaving the loading screen open');
-rankedContext.qingCloudGas=()=>new Promise(()=>{});
-rankedContext.setTimeout=(callback,delay)=>{if(delay===20000)queueMicrotask(callback);return 1;};
-rankedContext.clearTimeout=()=>{};
-rankedContext.requestGameConfirm=async()=>false;
-assert(await rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8)===null&&
-  rankedMessages.at(-1)===''&&!rankedContext.rankedAttemptPendingRef.current,
-  'a stalled recapture request must time out without settling or leaving the screen locked');
+const sameDraw=rankedContext.__local(rankedState,'recovery:city:stage',{troops:99},8);
+assert(rankedResolved.proof.sequence===1&&rankedResolved.proof.pending.length===1&&
+  JSON.stringify(rankedResolved.rolls)===JSON.stringify(sameDraw.rolls)&&
+  rankedResolved.proof.pending[0].digest!==sameDraw.proof.pending[0].digest&&
+  !rankedContext.rankedAttemptPendingRef.current,
+  'same restored backup and target must replay the same draw without accepting changed deployment as the same receipt');
+const retry=rankedContext.__local({...rankedState,rankProof:rankedResolved.proof},'recovery:city:stage',{troops:88},8);
+assert(retry.proof.sequence===2&&retry.proof.pending.length===2&&
+  JSON.stringify(retry.rolls)!==JSON.stringify(rankedResolved.rolls),
+  'a settled failed attempt must advance the target attempt counter');
+const acknowledged=rankedContext.__ack(retry.proof,1);
+assert(acknowledged.pending.length===1&&acknowledged.pending[0].sequence===2&&
+  acknowledged.verifiedSequence===1&&rankedContext.__ack(acknowledged,2).pending.length===0,
+  'background acknowledgements must remove only submitted receipts and support later retries');
+const legacyProof=rankedContext.__normalize({gameId:'run_test',rankProof:{secret:'b'.repeat(64),sequence:7,eligible:true}});
+assert(legacyProof.version===2&&legacyProof.sequence===7&&legacyProof.secret==='b'.repeat(64)&&
+  rankedContext.__normalize({gameId:'run_test'}).seed===rankedContext.__normalize({gameId:'run_test'}).seed,
+  'old saves must keep their verified sequence and receive a stable deterministic seed');
+rankedContext.__remember({...rankedState,rankProof:retry.proof});
+assert(rankedContext.__older({...rankedState,rankProof:rankedResolved.proof})&&
+  !rankedContext.__older({...rankedState,rankProof:retry.proof}),
+  'loading an older backup must warn without blocking or changing the save');
 comparisonContext.cloudDirtyRef.current=false;comparisonContext.cloudBindingRef.current.dirty=false;
 assert(comparisonContext.__compare({...comparisonSlot,revision:3}).recommended==='cloud','an unchanged local save must follow a newer cloud revision');
 const rulesSource=read('ClientRules.html');
@@ -1063,6 +1069,13 @@ scriptRunner.beginRankedAttempt=function(){rankedCloudCalls++;this.success(ranke
 const rankedCloudReply=await clientGasContext.callCloud('beginRankedAttempt');
 assert(rankedCloudReply.ok&&rankedCloudCalls===3&&clientCloudWaits.join(',')==='400,800',
   'battle verification must retry brief lock contention without waiting on a full-screen loader');
+let receiptCloudCalls=0;clientCloudWaits.length=0;
+scriptRunner.syncRankedAttempts=function(){receiptCloudCalls++;this.success(receiptCloudCalls<3?
+  {ok:false,busy:true,error:'挑戰紀錄暫時繁忙'}:{ok:true,sequence:2});};
+const receiptCloudReply=await clientGasContext.callCloud('syncRankedAttempts');
+assert(receiptCloudReply.ok&&receiptCloudCalls===3&&clientCloudWaits.join(',')==='400,800'&&
+  stateSource.includes("qingCloudGas('syncRankedAttempts'")&&stateSource.includes('rankedAcknowledgeProof(current,result.sequence)'),
+  'background receipt upload must retry contention and acknowledge only stored attempts');
 scriptRunner.saveCloudGame=function(){clientCloudCalls++;this.success({ok:false,conflict:true,error:'版本衝突'});};
 let conflictStopped=false;
 try{await clientGasContext.callCloud('saveCloudGame');}catch(error){conflictStopped=error.conflict===true;}
@@ -1804,4 +1817,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.7.5 expedition, city scenes, historical rankings, cloud save integrity, character and audio assets.');
+console.log('Production verification passed: v1.7.6 expedition, city scenes, historical rankings, cloud save integrity, character and audio assets.');

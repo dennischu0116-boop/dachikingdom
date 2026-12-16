@@ -9,6 +9,7 @@
                       const error=new Error(result.error || '雲端操作失敗');
                       error.conflict=!!result.conflict;
                       error.busy=!!result.busy;
+                      error.historical=!!result.historical;
                       reject(error);
                   } else resolve(result);
               })
@@ -24,6 +25,7 @@
               else if (method === 'renameCloudSave') runner.renameCloudSave(...args);
               else if (method === 'deleteCloudSave') runner.deleteCloudSave(...args);
               else if (method === 'beginRankedAttempt') runner.beginRankedAttempt(...args);
+              else if (method === 'syncRankedAttempts') runner.syncRankedAttempts(...args);
               else if (method === 'getAnnouncements') runner.getAnnouncements(...args);
               else if (method === 'listAnnouncementAdmin') runner.listAnnouncementAdmin(...args);
               else if (method === 'canManageAnnouncements') runner.canManageAnnouncements(...args);
@@ -35,7 +37,7 @@
           }
       });
       const qingCloudGas = async (method, ...args) => {
-          const rankedAttempt=method==='beginRankedAttempt';
+          const rankedAttempt=method==='beginRankedAttempt'||method==='syncRankedAttempts';
           const retryable=rankedAttempt||['listCloudSaves','loadCloudSave','saveCloudGame','renameCloudSave','deleteCloudSave'].includes(method);
           const attempts=rankedAttempt?3:retryable?4:1;
           for(let index=0;index<attempts;index++){

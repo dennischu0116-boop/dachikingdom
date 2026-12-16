@@ -111,7 +111,8 @@
                 if(!attempt)return;
                 expeditionSettlementRef.current=true;
                 const started=expeditionCStart(latest,expeditionCSize,expeditionDeployment,expeditionCWarChest,
-                    Math.floor(attempt.rolls[0]*4294967296),royalNewId('expedition_c'));
+                    Math.floor(attempt.rolls[0]*4294967296),
+                    `expedition_c_${attempt.proof.sequence}_${rankedHash(attempt.proof.seed).toString(16)}`);
                 if(started.result){setGameState(applyAttemptProof(started.state,attempt));addLog(`【隨機戰役】出征${expeditionCSize==='small'?'小型':expeditionCSize==='medium'?'中型':'大型'}戰役，預留軍力${expeditionDeployment.troops}千、軍費${expeditionCWarChest}兩。`);}
                 else showMessage('兵力、軍費、官員或年度行軍額度已變動，請重新確認。','error');
                 setTimeout(()=>{expeditionSettlementRef.current=false;},300);

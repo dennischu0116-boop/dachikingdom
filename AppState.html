@@ -35,7 +35,7 @@
         const [pendingCloudNewGameSlot, setPendingCloudNewGameSlot] = useState(initialCloudDraft?.slot||null);
         const [pendingCloudReplace,setPendingCloudReplace]=useState(null);
         const [blockingLoadMessage,setBlockingLoadMessage]=useState('');
-        const [rankedAttemptMessage,setRankedAttemptMessage]=useState('');
+        const [rankReceiptRetry,setRankReceiptRetry]=useState(0);
         const [replayOpeningCinematic,setReplayOpeningCinematic]=useState(false);
         const scene=!isGameStarted||pendingCloudNewGameSlot||gameState.openingCinematicPending||replayOpeningCinematic?'title':['WAR','DEFEND','EXPEDITION'].includes(currentView)?'war':'court';
         const {preferences,change:changePreferences,reduceMotion,play:playPalaceCue}=usePlayerPreferences(scene);
@@ -218,6 +218,7 @@
         const processingTurnRef = useRef(false);
         const battleSettlementRef = useRef(false);
         const rankedAttemptPendingRef = useRef(false);
+        const rankReceiptInFlightRef = useRef(false);
 
         const [examResult, setExamResult] = useState(null);
         const [recruitReveal, setRecruitReveal] = useState(null);
@@ -593,6 +594,8 @@
                 emperorAvatarAssets:avatarSelection.assets||{},
                 consorts:(base.consorts||[]).map(makeConsort),
                 dynastyId: `dynasty_${gameId}`, accessionAge: 16,
+                rankProof:{version:2,seed:rankedFreshSeed(),secret:null,sequence:0,verifiedSequence:0,
+                    eligible:true,attempts:{},pending:[]},
                 eraName: finalEraName,
                 playerName: finalPlayerName,
                 corruptionRate: normalizeCorruptionRate(DEFAULT_CORRUPTION_RATE,challengeSeed),
@@ -752,6 +755,7 @@
             if (!saved) { showMessage('目前沒有可讀取的本機存檔', 'error'); return; }
             const binding=saved.cloudBinding;
             const linked=cloudBindingMatches(binding,saved.gameState);
+            const olderBattleProgress=rankedIsOlderLocalProgress(saved.gameState);
             if(cloudWritingRef.current||cloudActionRef.current){showMessage('請等候雲端操作完成後再讀取。','error');return;}
             setBlockingLoadMessage('正在讀取本機存檔…');
             await new Promise(resolve=>setTimeout(resolve,40));
@@ -782,6 +786,7 @@
             },150);
             setBlockingLoadMessage('');
             showMessage('已恢復最近一次自動存檔', 'success');
+            if(olderBattleProgress)showMessage('這份存檔的挑戰編號較早；可繼續遊玩，新排行成績須待核對。','error');
         };
 
         const makeSavePayload = () => ({
@@ -1003,6 +1008,7 @@
                 throw new Error('帳號、槽位或存檔內容不符，目前進度已保留。');
             }
             const binding=recoverLocal?null:cloudBindingFor(loaded);
+            const olderBattleProgress=rankedIsOlderLocalProgress(normalized.gameState);
             // 一次寫入完整進度與綁定，成功後才切換畫面。
             writeLocalGameSave(JSON.stringify({version:2,savedAt:Date.now(),
                 gameState:cleanGameStateForSave(normalized.gameState),logs:normalized.logs,
@@ -1023,6 +1029,7 @@
             setRecruitReveal(null);setExamResult(null);setDeathEvent(null);setRetireEvent(null);
             cancelCloudNewGame();setShowCloudPanel(false);setShowSystemSettings(false);
             setTimeout(()=>{cloudPauseRef.current=false;},150);
+            if(olderBattleProgress)showMessage('這份存檔的挑戰編號較早；可繼續遊玩，新排行成績須待核對。','error');
         };
 
         const cloudSwitchCards=slotRecord=>{
@@ -1420,6 +1427,7 @@
                 if (!Array.isArray(imported.gameState.ministers) || !Array.isArray(imported.gameState.provinces)) {
                     return {ok: false, error: '存檔缺少官員或省份資料，無法安全恢復。'};
                 }
+                const olderBattleProgress=rankedIsOlderLocalProgress(imported.gameState);
                 if(cloudWritingRef.current||cloudActionRef.current)return {ok:false,error:'請等候雲端操作完成後再匯入。'};
                 if(isGameStarted){
                     if(!await requestGameConfirm(`目前：${gameState.eraName||'本朝'}${gameState.year||1}年・${gameState.playerName||'皇帝'}\n備份：${imported.gameState.eraName||'本朝'}${imported.gameState.year||1}年・${imported.gameState.playerName||'皇帝'}\n\n切換前會保留目前網頁進度，雲端存檔不變。`,
@@ -1454,6 +1462,7 @@
                 setAutoSaveStatus('已導入存檔');
                 setTimeout(()=>{cloudPauseRef.current=false;},150);
                 showMessage(`已載入${imported.gameState.eraName||'本朝'}${imported.gameState.year||1}年・${imported.gameState.playerName||'皇帝'}。${isGameStarted?'原網頁進度可在存檔管理復原。':''}`, 'success');
+                if(olderBattleProgress)showMessage('這份存檔的挑戰編號較早；可繼續遊玩，新排行成績須待核對。','error');
                 return {ok: true};
             } catch (error) {
                 console.error('代碼讀檔失敗：', error);
@@ -1592,6 +1601,11 @@
         const submitDynastyScore=(silent=true,onDone=null)=>{
             const saveEnvelope=readAutoSave(),saved=saveEnvelope?.gameState;
             if(!saved||saved.gameId!==gameState.gameId||typeof google==='undefined'||!google.script?.run){if(onDone)onDone();return;}
+            const proof=rankedNormalizeProof(saved);
+            if(proof?.eligible===false){if(onDone)onDone();return;}
+            if(proof?.version===2&&(proof.pending.length||Number(proof.verifiedSequence||0)<Number(proof.sequence||0))){
+                if(onDone)onDone();return;
+            }
             if(!gameState.dynastyRanking||JSON.stringify(saved.dynastyRanking)!==JSON.stringify(gameState.dynastyRanking)){
                 if(onDone)onDone();return;
             }
@@ -1599,7 +1613,9 @@
                 (cloudSyncPhase!=='synced'||cloudDirtyRef.current||cloudWritingRef.current)){if(onDone)onDone();return;}
             if(dynastyRankInFlightRef.current){if(onDone)onDone();return;}
             const record={...dynastyLeaderboardOf(saved),snapshotAt:saveEnvelope.savedAt,
-                rankProof:saved.rankProof||null,...emperorLeaderboardAvatarPayload(saved)};
+                rankProof:proof?{version:proof.version,secret:proof.secret,seed:proof.seed,
+                    sequence:proof.sequence,eligible:proof.eligible,pending:[]}:null,
+                ...emperorLeaderboardAvatarPayload(saved)};
             const signature=JSON.stringify({...record,snapshotAt:null});
             if(signature===dynastyRankSubmittedRef.current){if(onDone)onDone();return;}
             dynastyRankSubmittedRef.current=signature;
@@ -1622,6 +1638,44 @@
             if(!isGameStarted||!gameState.gameId)return;
             submitDynastyScore(true);
         },[isGameStarted,gameState,cloudSyncPhase,dynastyRankRefresh]);
+        useEffect(()=>{
+            if(!isGameStarted||!gameState.gameId||rankReceiptInFlightRef.current)return;
+            const proof=rankedNormalizeProof(gameState);
+            if(!proof?.eligible||!proof.pending.length||typeof google==='undefined'||!google.script?.run)return;
+            const saved=readAutoSave();
+            if(saved?.gameState?.gameId!==gameState.gameId||
+                Number(saved.gameState.rankProof?.sequence)!==proof.sequence)return;
+            const dynastyId=cloudDynastyId(gameState),batch=proof.pending.slice(0,32);
+            rankReceiptInFlightRef.current=true;
+            let retryAfterCompletion=true;
+            qingCloudGas('syncRankedAttempts',dynastyId,proof.secret,proof.seed,batch).then(result=>{
+                setGameState(previous=>{
+                    if(cloudDynastyId(previous)!==dynastyId)return previous;
+                    const current=rankedNormalizeProof(previous);
+                    if(current.eligible===false||current.sequence<Number(result.sequence)||
+                        current.seed!==proof.seed||current.secret!==proof.secret||
+                        !current.pending.some(item=>item.sequence===batch[0].sequence&&item.digest===batch[0].digest))return previous;
+                    return {...previous,rankProof:rankedAcknowledgeProof(current,result.sequence)};
+                });
+            }).catch(error=>{
+                if(error.historical){
+                    setGameState(previous=>{
+                        if(cloudDynastyId(previous)!==dynastyId)return previous;
+                        const current=rankedNormalizeProof(previous);
+                        if(current.seed!==proof.seed||current.secret!==proof.secret||
+                            !current.pending.some(item=>item.sequence===batch[0].sequence&&item.digest===batch[0].digest))return previous;
+                        return {...previous,rankProof:{...current,eligible:false,pending:[]}};
+                    });
+                }else{
+                    retryAfterCompletion=false;
+                    console.warn('戰鬥紀錄待補交：',error);
+                    setTimeout(()=>setRankReceiptRetry(value=>value+1),5000);
+                }
+            }).finally(()=>{
+                rankReceiptInFlightRef.current=false;
+                if(retryAfterCompletion)setRankReceiptRetry(value=>value+1);
+            });
+        },[isGameStarted,gameState.gameId,gameState.rankProof,rankReceiptRetry]);
         useEffect(()=>{
             if(!showLeaderboard)return;
             const timer=setTimeout(()=>fetchDynastyLeaderboard(dynastyRankMode,dynastyRankMetric,dynastyRankSearch),
@@ -2969,43 +3023,18 @@
         const prepareRankedAttempt=async (state,actionKey,deployment,rollCount=8)=>{
             if(rankedAttemptPendingRef.current)return null;
             rankedAttemptPendingRef.current=true;
-            let waitTimer=null,timeoutTimer=null;
-            const previous=state.rankProof||{};
-            let secret=previous.secret;
             try{
-            const dynastyId=cloudDynastyId(state);
-            if(previous.eligible===false)return {rolls:Array.from({length:rollCount},()=>Math.random()),
-                proof:{...previous,eligible:false}};
-            const storageKey=`qing_rank_secret_${dynastyId}`;
-            try{secret=secret||localStorage.getItem(storageKey);}catch(error){}
-            if(!secret){
-                const bytes=new Uint8Array(32);
-                if(!globalThis.crypto?.getRandomValues)throw new Error('此裝置無法建立挑戰識別，請更新瀏覽器。');
-                globalThis.crypto.getRandomValues(bytes);
-                secret=Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
-                try{localStorage.setItem(storageKey,secret);}catch(error){}
-            }
-                setRankedAttemptMessage(actionKey.startsWith('B:enemy:')?'正在確認無盡遠征敵軍…':
-                    actionKey.startsWith('C:map:')?'正在建立遠征地圖…':'正在核對戰事，請稍候…');
-                waitTimer=setTimeout(()=>setRankedAttemptMessage('戰事核對仍在進行；這次尚未扣除資源，請勿重複出征。'),3000);
-                const result=await Promise.race([
-                    qingCloudGas('beginRankedAttempt',dynastyId,secret,Number(previous.sequence)||0,
-                        actionKey,JSON.stringify(deployment),rollCount),
-                    new Promise((_,reject)=>{timeoutTimer=setTimeout(()=>reject(new Error('戰事核對等待過久，這次尚未結算。請保持相同部署重試，或選擇繼續遊玩但不提交新成績。')),20000);})
-                ]);
-                if(!Array.isArray(result?.rolls)||result.rolls.length!==rollCount||
-                    result.rolls.some(roll=>!Number.isFinite(roll)||roll<0||roll>=1))
-                    throw new Error('戰事核對結果不完整，這次尚未結算。');
-                return {rolls:result.rolls,proof:{secret,sequence:result.sequence,eligible:true}};
-            }catch(error){
-                clearTimeout(waitTimer);clearTimeout(timeoutTimer);
-                setRankedAttemptMessage('');
-                const confirmed=await requestGameConfirm(`${error.message||'挑戰紀錄無法連線'}\n\n仍可繼續遊玩，但此王朝從這次操作起的新成績不會提交公開排行榜。若要維持排行資格，請取消並稍後重試。`,
-                    {title:'排行榜挑戰無法核實',cancelLabel:'取消挑戰',confirmLabel:'繼續遊玩，不提交新成績'});
-                return confirmed?{rolls:Array.from({length:rollCount},()=>Math.random()),proof:{secret,sequence:Number(previous.sequence)||0,eligible:false}}:null;
-            }finally{clearTimeout(waitTimer);clearTimeout(timeoutTimer);setRankedAttemptMessage('');rankedAttemptPendingRef.current=false;}
+                const attempt=rankedLocalAttempt(state,actionKey,deployment,rollCount);
+                await Promise.resolve();
+                return attempt;
+            }finally{rankedAttemptPendingRef.current=false;}
         };
-        const applyAttemptProof=(state,attempt)=>attempt?{...state,rankProof:attempt.proof}:state;
+        const applyAttemptProof=(state,attempt)=>{
+            if(!attempt)return state;
+            const next={...state,rankProof:attempt.proof};
+            rankedRememberHighWater(next);
+            return next;
+        };
 
         const handleAction = async (baseEnergyCost, moneyCost, actionName, effectFn) => {
           const energyCost = val(baseEnergyCost);
