@@ -29,7 +29,7 @@
               placement === 'throne-left' ? '朝堂左側' :
               placement === 'throne-right' ? '朝堂右側' : '朝堂底部';
           return <aside aria-label={`${placementLabel}廣告版位預覽`}
-              className={`qing-ad-preview ${rail?'qing-ad-preview-rail':'qing-ad-preview-bottom mt-4 w-full'} rounded-lg border border-dashed p-3 text-left ${dark
+              className={`qing-ad-preview ${rail?'qing-ad-preview-rail':'qing-ad-preview-bottom col-span-full mt-4 w-full'} rounded-lg border border-dashed p-3 text-left ${dark
                   ? 'border-amber-300/60 bg-stone-950/55 text-amber-50'
                   : 'border-amber-500 bg-amber-50 text-stone-800'}`}>
               <div className={`flex gap-3 ${rail?'flex-col items-start':'items-center justify-between'}`}>
