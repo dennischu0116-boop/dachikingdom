@@ -36,21 +36,30 @@ export async function onRequest({ request, env }) {
     return json({ error: '請求格式無效。' }, 400);
   }
 
+  const startedAt = Date.now();
+  let stage = 'timeout_setup';
+  let upstreamStatus = null;
   try {
     const signal = AbortSignal.timeout(28000);
+    stage = 'upstream_post';
     let response = await fetch(upstream, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload,
       redirect: 'manual', signal
     });
+    upstreamStatus = response.status;
     // ContentService 用 302／303 交付結果，改用 GET，且不轉送含機密的請求本文。
     if (response.status === 302 || response.status === 303) {
+      stage = 'redirect_validation';
       const resultUrl = new URL(response.headers.get('Location'));
       if (resultUrl.origin !== 'https://script.googleusercontent.com' || resultUrl.pathname !== '/macros/echo') {
         return json({ error: '雲端需要最新的公開部署。' }, 502);
       }
+      stage = 'redirect_get';
       response = await fetch(resultUrl, { redirect: 'error', signal });
+      upstreamStatus = response.status;
     }
     if (!response.ok) return json({ error: '雲端服務暫時無法連線。' }, 502);
+    stage = 'response_json';
     const result = await response.json();
     if (result?.transport !== 'qing-pages-v1') {
       return json({ error: '遊戲雲端設定尚未完成。' }, 502);
@@ -58,7 +67,12 @@ export async function onRequest({ request, env }) {
     return result.ok
       ? json({ data: result.data }, 200)
       : json({ error: result.error || '雲端操作失敗。' }, result.status === 403 ? 503 : 400);
-  } catch {
+  } catch (error) {
+    const name = error?.name;
+    const errorType = ['AbortError', 'TimeoutError', 'TypeError', 'SyntaxError', 'RangeError'].includes(name)
+      ? name : 'Other';
+    console.error(JSON.stringify({ event: 'pages_gas_proxy_failure', stage, errorType,
+      upstreamStatus, elapsedMs: Math.max(0, Date.now() - startedAt) }));
     return json({ error: '雲端服務暫時無法連線，請稍後再試。' }, 502);
   }
 }
