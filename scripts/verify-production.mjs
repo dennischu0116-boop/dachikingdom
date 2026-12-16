@@ -189,7 +189,7 @@ const loadContext={cloudToken:'token',cloudUser:{id:'player'},cloudActionRef:{cu
   cloudSwitchWarning:()=>'',cloudDynastyId:()=> 'dynasty_local',cloudBindingMatches:()=>false,
   beginCloudAction:()=>{loadContext.cloudActionRef.current=true;},endCloudAction:()=>{loadContext.cloudActionRef.current=false;},
   setBlockingLoadMessage:()=>{},requestGameConfirm:async(...args)=>{loadEvents.push(['confirm',...args]);return true;},
-  qingCloudGas:async()=>({...loadSlot,payload:{gameState:{gameId:'run_other'}}}),
+  qingPlatform:{save:{loadCloud:async()=>({...loadSlot,payload:{gameState:{gameId:'run_other'}}})}},
   preserveCurrentProgress:async()=>{loadEvents.push(['preserved']);},
   applyLoadedCloudSave:()=>{loadEvents.push(['applied']);},showMessage:()=>{},refreshCloudSlots:async()=>null};
 vm.createContext(loadContext);

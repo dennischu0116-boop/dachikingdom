@@ -12,7 +12,7 @@
 
 唯一衝突位於 `AppState.html` 的 `prepareRankedAttempt`：保留 main 的逾時與回傳驗證，同時保留第五階段 `qingPlatform.rankVerification.beginAttempt` 抽象層。`scripts/verify-production.mjs` 的 fixture 同步改用平台介面。未合併回 main，未修改 SPA01。
 
-階段結束前會再 fetch 並記錄 main 是否另有更新；本階段採階段性同步，不因一般遊戲更新重啟工作。
+階段結束 fetch 時 main 又新增 `5dc6089a4d54499356edb831db6fca984ef89b2b`（戰鬥驗證與存檔切換）。因涉及 `beginRankedAttempt`、存檔安全與核心 UI，已依政策優先同步，合併提交為 `60dc46d`。衝突只在 `scripts/verify-production.mjs` fixture；保留 main 的 20 秒 inline 戰鬥核對／短鎖重試，同時讓實際遊戲與測試仍透過 `qingPlatform.rankVerification.beginAttempt`，未倒退成核心直接呼叫 `qingCloudGas`。結束基準為 main `5dc6089`，沒有已知未同步 main 提交。
 
 ## 2. Workers 後端架構
 
@@ -175,7 +175,7 @@ Cloudflare D1 local API 沒有在此測試回報 production billing `rows_read`�
 
 完整驗證結果：
 
-- `npm run verify:production`：通過（v1.7.5，GAS bundle 1,613,320 bytes）。
+- `npm run verify:production`：通過（v1.7.5；最終同步後 GAS bundle 1,614,761 bytes）。
 - `npm run verify:spa`：通過（747 個路徑無大小寫衝突、TypeScript、Vite、靜態素材）。
 - `npm run verify:all`：通過；已包含 production、SPA、Workers。
 - `npm run verify:case`：通過。
