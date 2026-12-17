@@ -167,6 +167,21 @@ const manualAcademyCost=(person,minister=false,count=1)=>{
   const price=base*academyHighAbilityFeeMultiplier(Math.max(civil,military))*academyRepeatFeeMultiplier(count);
   return Number.isFinite(price)?Math.min(Number.MAX_SAFE_INTEGER,Math.ceil(price)):Number.MAX_SAFE_INTEGER;
 };
+const getMinisterStudyTier=minister=>{
+  const aptitude=Math.max(0,finite(minister?.aptitude));
+  const label=aptitude<20?'基礎':aptitude<40?'普通':aptitude<60?'良好':aptitude<80?'優秀':'卓越';
+  const multiplier=Math.max(1,academyAptitudeMultiplier(minister)/1.25);
+  return {label,aptitude,minGain:1,maxGain:Math.round(8*multiplier),
+    expectedGain:(1+7*Math.min(100,aptitude)/100)*multiplier};
+};
+const rollMinisterStudyGain=(minister,state,randoms)=>{
+  if(!Array.isArray(randoms)||randoms.length!==7||randoms.some(value=>!Number.isFinite(value)||value<0||value>=1))
+    throw new Error('TRUSTED_RNG_REQUIRED');
+  const probability=Math.min(1,getMinisterStudyTier(minister).aptitude/100);
+  let gain=1; randoms.forEach(value=>{if(value<probability)gain++;});
+  return Math.max(1,Math.round(gain*Math.max(1,academyAptitudeMultiplier(minister)/1.25)*
+    imperialTrainingItemMultiplier(state,minister)));
+};
 const imperialTrainingItemMultiplier=(state,person)=>{
   const year=finite(state?.dynastyYear||state?.year,1),teacher=finite(person?.itemTeacherUntilYear)>year?.30:0;
   const rulerId=String(state?.currentEmperorId||`emperor_${state?.gameId||'unknown'}`);
@@ -243,6 +258,7 @@ const QingPersonRules=Object.freeze({PERSON_RULES_ENGINE_VERSION,MINISTER_RETIRE
   consortOldAgeIllnessRate,ageConsortForNewYear,specialConsortMultiplier,scaledSpecialConsortValue,
   scaledSpecialConsortPercent,calculateSuccessionLoyaltyLossForState,specialConsortReducedCost,calculateAppointmentEnergyCost,safeAcademyAbility,
   academyAptitudeMultiplier,academyHighAbilityFeeMultiplier,academyRepeatFeeMultiplier,manualAcademyCost,
+  getMinisterStudyTier,rollMinisterStudyGain,
   imperialTrainingItemMultiplier,calculateRoyalTrainingQuote,calculateRoyalTrainingGrowth,annualConsortSkillSnapshot,
   specialEmperorDecay,applySpecialEmperorGain,specialEmperorAnnualGrowth,createRoyalBabyCore,ageRoyalChild,validHeirs});
 
@@ -255,6 +271,7 @@ export {PERSON_RULES_ENGINE_VERSION,MINISTER_RETIRE_AGE,MINISTER_RETENTION_YEARS
   specialConsortMultiplier,scaledSpecialConsortValue,scaledSpecialConsortPercent,calculateSuccessionLoyaltyLossForState,annualConsortSkillSnapshot,
   specialConsortReducedCost,calculateAppointmentEnergyCost,safeAcademyAbility,academyAptitudeMultiplier,
   academyHighAbilityFeeMultiplier,academyRepeatFeeMultiplier,manualAcademyCost,imperialTrainingItemMultiplier,
+  getMinisterStudyTier,rollMinisterStudyGain,
   calculateRoyalTrainingQuote,calculateRoyalTrainingGrowth,specialEmperorDecay,applySpecialEmperorGain,
   specialEmperorAnnualGrowth,createRoyalBabyCore,ageRoyalChild,validHeirs};
 export default QingPersonRules;

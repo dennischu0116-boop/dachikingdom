@@ -26,6 +26,9 @@ export function scaledSpecialConsortValue(state:Record<string,any>,id:string,bas
 export function calculateAppointmentEnergyCost(state:Record<string,any>,challengeEnergyPercent?:number):number;
 export function calculateRoyalTrainingQuote(state:Record<string,any>,child:Record<string,any>,count:number,challengeEnergyPercent?:number):{silver:number;energy:number};
 export function calculateRoyalTrainingGrowth(state:Record<string,any>,child:Record<string,any>,growth:Record<string,any>):{civil:number;military:number};
+export function manualAcademyCost(person:Record<string,any>,minister?:boolean,count?:number):number;
+export function getMinisterStudyTier(minister:Record<string,any>):Record<string,any>;
+export function rollMinisterStudyGain(minister:Record<string,any>,state:Record<string,any>,randoms:number[]):number;
 export function annualConsortSkillSnapshot(state:Record<string,any>):Record<string,number>;
 export function specialEmperorAnnualGrowth(state:Record<string,any>,civil:number,military:number,allTechnologiesUnlocked?:boolean):Record<string,number>;
 export function createRoyalBabyCore(state:Record<string,any>,mother:Record<string,any>,input:Record<string,any>):Record<string,any>;

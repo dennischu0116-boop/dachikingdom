@@ -8,7 +8,8 @@ export function generateSharedRulesFragment(){
   const targetPath=path.join(root,'ClientSharedRules.html');
   const modules=[
     {file:'dynasty-rules.mjs',name:'QingDynastyRules'},
-    {file:'person-rules.mjs',name:'QingPersonRules'}
+    {file:'person-rules.mjs',name:'QingPersonRules'},
+    {file:'policy-rules.mjs',name:'QingPolicyRules'}
   ];
   const source=modules.map(({file,name})=>{
     const code=fs.readFileSync(path.join(root,'shared',file),'utf8')

@@ -23,6 +23,10 @@ assert.equal(person.getFertility({id:'legacy-consort'}),browser.getFertility({id
 assert.equal(person.specialConsortMultiplier({consorts:[{specialConsortId:'lu_zhi',affection:100,rank:'皇后'}]},'lu_zhi'),1.25);
 assert.equal(person.longestEmperorReign({year:12,emperorHistory:[{reignYears:31},{reignYears:8}]}),31);
 assert.throws(()=>person.rollChildEducation(child),/TRUSTED_RNG_REQUIRED/);
+const studyMinister={id:'study-1',age:30,civil:60,military:55,aptitude:50};
+const studyRolls=[.1,.9,.2,.8,.3,.7,.4];
+assert.equal(browser.rollMinisterStudyGain(studyMinister,{},studyRolls),person.rollMinisterStudyGain(studyMinister,{},studyRolls));
+assert.throws(()=>person.rollMinisterStudyGain(studyMinister,{},[.1]),/TRUSTED_RNG_REQUIRED/);
 
 const core=createInitialDynastyCore({mode:'standard',eraName:'天命',playerName:'玄燁'});
 Object.assign(core,{currentEmperorId:'emperor-001',emperorHistory:[],royalFamily:[
@@ -31,6 +35,7 @@ Object.assign(core,{currentEmperorId:'emperor-001',emperorHistory:[],royalFamily
 ],childrenList:[child],retiredMinisters:[]});
 const initial={schemaVersion:3,rulesVersion:DYNASTY_RANKING_RULES_VERSION,rulesEngineVersion:'dynasty-core-v1',
   personRulesVersion:person.PERSON_RULES_ENGINE_VERSION,mode:'standard',challengeConfig:{},challengePoints:0,core,
+  policyRulesVersion:'dynasty-policy-v1',
   annualCoreSettlements:0,annualPersonSettlements:0,personAnnualPreparedFor:null,
   verification:{fullyVerified:false,unsupportedDependencies:['academy','war']},lastSequence:0};
 
@@ -44,6 +49,14 @@ assert.throws(()=>reduceTrustedGameEvent(state,event(2,'MINISTER_APPOINTMENT',{m
   error=>error instanceof ApiError&&error.code==='MINISTER_ALREADY_APPOINTED');
 assert.throws(()=>reduceTrustedGameEvent(state,event(2,'MINISTER_APPOINTMENT',{ministerId:'forged',post:'warMinister',provinceId:null})),
   error=>error instanceof ApiError&&error.code==='INVALID_MINISTER_ID');
+
+const studyState=structuredClone(initial),studyId=studyState.core.ministers[0].id;
+const studySamples=Object.fromEntries(studyRolls.map((value,index)=>[`minister-study:${studyId}:${index}`,value]));
+const studied=reduceTrustedGameEvent(studyState,event(1,'MINISTER_MANUAL_STUDY',{ministerId:studyId}),studySamples);
+assert.ok(studied.core.ministers[0].civil>studyState.core.ministers[0].civil);
+assert.ok(studied.core.treasury<studyState.core.treasury); assert.equal(studied.core.energy,95);
+assert.throws(()=>reduceTrustedGameEvent(studyState,event(1,'MINISTER_MANUAL_STUDY',{ministerId:studyId,civilGain:999}),studySamples),
+  error=>error instanceof ApiError&&error.code==='INVALID_EVENT_INPUT');
 
 state=reduceTrustedGameEvent(state,event(2,'CHILD_EDUCATION',{childId:'child-001'}),{'child-education:child-001':.5});
 assert.equal(state.core.childrenList[0].civil,28);

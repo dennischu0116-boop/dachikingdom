@@ -5,7 +5,8 @@ import { Miniflare } from 'miniflare';
 import { ApiError } from '../src/http';
 import { DYNASTY_RANKING_RULES_VERSION } from '../src/ranking-contract';
 import { beginTrustedAttempt, completeTrustedAttempt, createTrustedDynasty, deriveTrustedRngReference,
-  renewTrustedAttempt, resumeTrustedAttempt, submitTrustedEventBatch, type TrustedEventInput } from '../src/trusted-events';
+  renewTrustedAttempt, resumeExpiredTrustedAttempt, resumeTrustedAttempt, submitTrustedEventBatch,
+  type TrustedEventInput } from '../src/trusted-events';
 import type { Actor } from '../src/types';
 import { applyAllMigrations } from './helpers';
 
@@ -105,9 +106,34 @@ try{
   ]));
   assert.equal(await db.prepare("SELECT id FROM trusted_protocol_audit WHERE id='must-not-commit'").first(),null);
 
-  const completed=await completeTrustedAttempt(db,actor,attempt.id,1,resumed.stateDigest,now+10);
+  const resumeInput={attemptId:attempt.id,idempotencyKey:'hard-expiry-resume-0001',checkpointId:committed.checkpointId as string,
+    expectedSequence:1,expectedStateDigest:resumed.stateDigest};
+  await assert.rejects(()=>resumeExpiredTrustedAttempt(db,actor,resumeInput,now+9,random),
+    rejects('TRUSTED_ATTEMPT_NOT_HARD_EXPIRED'));
+  await db.prepare(`UPDATE trusted_ranked_attempts SET hard_expires_at=?,active_until=?,status='expired',
+    lease_token=NULL,lease_expires_at=0 WHERE id=?`).bind(now+9,now+9,attempt.id).run();
+  await assert.rejects(()=>resumeExpiredTrustedAttempt(db,otherActor,resumeInput,now+10,random),
+    rejects('TRUSTED_DYNASTY_OWNER_REQUIRED'));
+  await assert.rejects(()=>resumeExpiredTrustedAttempt(db,actor,{...resumeInput,checkpointId:initialCheckpoint.id,
+    idempotencyKey:'hard-expiry-rollback-01'},now+10,random),rejects('TRUSTED_CHECKPOINT_ROLLBACK_BLOCKED'));
+  const [epochOne,epochTwo]=await Promise.all([
+    resumeExpiredTrustedAttempt(db,actor,resumeInput,now+10,random),
+    resumeExpiredTrustedAttempt(db,actor,resumeInput,now+10,random)
+  ]);
+  assert.equal(epochOne.id,attempt.id); assert.equal(epochOne.resumeEpoch,2);
+  assert.equal(epochOne.sequence,1); assert.equal(epochOne.stateDigest,resumed.stateDigest);
+  assert.equal(epochOne.rngCommitment,attempt.rngCommitment); assert.equal(epochOne.checkpointId,committed.checkpointId);
+  assert.ok(epochOne.replayed!==epochTwo.replayed);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM trusted_attempt_epochs WHERE attempt_id=?')
+    .bind(attempt.id).first<any>()).count,2);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM trusted_resume_requests WHERE attempt_id=?')
+    .bind(attempt.id).first<any>()).count,1);
+  await assert.rejects(()=>resumeExpiredTrustedAttempt(db,actor,{...resumeInput,expectedSequence:0},now+10,random),
+    rejects('IDEMPOTENCY_KEY_REUSED'));
+
+  const completed=await completeTrustedAttempt(db,actor,attempt.id,1,resumed.stateDigest,now+11);
   assert.equal(completed.status,'completed');
-  await assert.rejects(()=>beginTrustedAttempt(db,actor,{dynastyId:dynasty.id,idempotencyKey:'rebuild-after-complete'},now+11,random),
+  await assert.rejects(()=>beginTrustedAttempt(db,actor,{dynastyId:dynasty.id,idempotencyKey:'rebuild-after-complete'},now+12,random),
     rejects('TRUSTED_ATTEMPT_HISTORY_LOCKED'));
 
   const challengeConfig={recruitment:1,income:2,playerPower:0,enemyPower:0,energyCost:0,corruptionFloor:1,stabilityDrain:1};

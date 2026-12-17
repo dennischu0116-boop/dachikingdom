@@ -7,8 +7,11 @@ import { DYNASTY_RULES_ENGINE_VERSION, calculateChallengePoints, calculateInitia
   normalizeCustomName } from '../../shared/dynasty-rules.mjs';
 import { PERSON_RULES_ENGINE_VERSION, ageConsortForNewYear, ageRoyalChild, annualConsortSkillSnapshot,
   calculateAppointmentEnergyCost, calculateMaxEnergy, calculateRoyalTrainingGrowth, calculateRoyalTrainingQuote,
-  calculateSuccessionHealth, calculateSuccessionLoyaltyLossForState, createRoyalBabyCore, isMinisterRetiring, rollChildEducation, settleMinisterYear,
+  calculateSuccessionHealth, calculateSuccessionLoyaltyLossForState, createRoyalBabyCore, isMinisterRetiring, manualAcademyCost,
+  rollChildEducation, rollMinisterStudyGain, settleMinisterYear,
   specialEmperorAnnualGrowth, updatePersonHistoryPeaks, validHeirs } from '../../shared/person-rules.mjs';
+import { POLICY_RULES_ENGINE_VERSION, isNationalPolicyChoice, setNationalPolicy } from '../../shared/policy-rules.mjs';
+import { TRUSTED_UNSUPPORTED_DEPENDENCIES } from './trusted-coverage';
 
 export const TRUSTED_EVENT_SCHEMA_VERSION = 3 as const;
 export const MAX_TRUSTED_BATCH_EVENTS = 32;
@@ -21,13 +24,14 @@ const ID_PATTERN = /^[A-Za-z0-9_.:-]{8,128}$/;
 export type TrustedMode = 'standard' | 'challenge';
 export type TrustedAttemptStatus = 'active' | 'completed' | 'rejected' | 'expired';
 export type TrustedEventType = 'ANNUAL_PERSON_SETTLEMENT'|'ANNUAL_CORE_SETTLEMENT'|'MINISTER_APPOINTMENT'|
-  'CHILD_EDUCATION'|'ROYAL_BIRTH'|'IMPERIAL_SUCCESSION';
+  'CHILD_EDUCATION'|'ROYAL_BIRTH'|'IMPERIAL_SUCCESSION'|'NATIONAL_POLICY_SET'|'MINISTER_MANUAL_STUDY';
 
 export interface TrustedCanonicalStateV3 {
   schemaVersion: 3;
   rulesVersion: string;
   rulesEngineVersion: string;
   personRulesVersion: string;
+  policyRulesVersion: string;
   mode: TrustedMode;
   challengeConfig: Record<string, number>;
   challengePoints: number;
@@ -61,6 +65,7 @@ export interface TrustedAttemptView {
   rngCommitment: string;
   activeUntil: number;
   hardExpiresAt: number;
+  resumeEpoch: number;
 }
 
 type RandomSource = (length: number) => Uint8Array;
@@ -68,7 +73,7 @@ type AttemptRow = {
   id: string; dynastyId: string; ownerIdentityId: string; mode: TrustedMode; rulesVersion: string;
   status: TrustedAttemptStatus; sequence: number; checkpointSequence: number; canonicalStateJson: string;
   stateDigest: string; rngSecret: string; rngCommitment: string; leaseToken: string | null;
-  leaseExpiresAt: number; activeUntil: number; hardExpiresAt: number; version: number;
+  leaseExpiresAt: number; activeUntil: number; hardExpiresAt: number; version: number; resumeEpoch: number;
 };
 
 function secureRandom(length: number): Uint8Array {
@@ -158,6 +163,7 @@ function parseState(value: string): TrustedCanonicalStateV3 {
   if (state.schemaVersion !== TRUSTED_EVENT_SCHEMA_VERSION) throw new ApiError(409, 'UNSUPPORTED_STATE_SCHEMA', '可信狀態版本不支援');
   if (state.rulesEngineVersion !== DYNASTY_RULES_ENGINE_VERSION) throw new ApiError(409, 'TRUSTED_RULES_ENGINE_CONFLICT', '可信規則引擎版本不一致');
   if (state.personRulesVersion !== PERSON_RULES_ENGINE_VERSION) throw new ApiError(409, 'TRUSTED_PERSON_RULES_CONFLICT', '可信人物規則版本不一致');
+  if (state.policyRulesVersion !== POLICY_RULES_ENGINE_VERSION) throw new ApiError(409, 'TRUSTED_POLICY_RULES_CONFLICT', '可信國策規則版本不一致');
   return state;
 }
 
@@ -168,7 +174,8 @@ async function stateDigest(state: TrustedCanonicalStateV3): Promise<string> {
 function attemptView(row: AttemptRow): TrustedAttemptView {
   return { id: row.id, dynastyId: row.dynastyId, mode: row.mode, rulesVersion: row.rulesVersion,
     status: row.status, sequence: Number(row.sequence), stateDigest: row.stateDigest,
-    rngCommitment: row.rngCommitment, activeUntil: Number(row.activeUntil), hardExpiresAt: Number(row.hardExpiresAt) };
+    rngCommitment: row.rngCommitment, activeUntil: Number(row.activeUntil), hardExpiresAt: Number(row.hardExpiresAt),
+    resumeEpoch: Number(row.resumeEpoch) };
 }
 
 async function readAttempt(db: D1Database, attemptId: string): Promise<AttemptRow> {
@@ -176,7 +183,7 @@ async function readAttempt(db: D1Database, attemptId: string): Promise<AttemptRo
     mode, rules_version AS rulesVersion, status, sequence, checkpoint_sequence AS checkpointSequence,
     canonical_state_json AS canonicalStateJson, state_digest AS stateDigest, rng_secret AS rngSecret,
     rng_commitment AS rngCommitment, lease_token AS leaseToken, lease_expires_at AS leaseExpiresAt,
-    active_until AS activeUntil, hard_expires_at AS hardExpiresAt, version
+    active_until AS activeUntil, hard_expires_at AS hardExpiresAt, version, resume_epoch AS resumeEpoch
     FROM trusted_ranked_attempts WHERE id=?`).bind(attemptId).first<AttemptRow>();
   if (!row) throw new ApiError(404, 'TRUSTED_ATTEMPT_NOT_FOUND', '找不到可信挑戰');
   return row;
@@ -206,11 +213,10 @@ export async function createTrustedDynasty(db: D1Database, actor: Actor, input: 
   const core=createInitialDynastyCore({mode:input.mode,challengeConfig,eraName:dynastyName,playerName:emperorName});
   const state: TrustedCanonicalStateV3 = {
     schemaVersion: 3, rulesVersion, rulesEngineVersion:DYNASTY_RULES_ENGINE_VERSION,
-    personRulesVersion:PERSON_RULES_ENGINE_VERSION, mode: input.mode,
+    personRulesVersion:PERSON_RULES_ENGINE_VERSION, policyRulesVersion:POLICY_RULES_ENGINE_VERSION, mode: input.mode,
     challengeConfig,challengePoints:calculateChallengePoints(challengeConfig),core,annualCoreSettlements:0,
     annualPersonSettlements:0,personAnnualPreparedFor:null,
-    verification:{fullyVerified:false,unsupportedDependencies:['minister-aging','consort-aging','academy','corruption-cases',
-      'disasters','border-crises','national-policies','expedition-tribute','palace-events','annual-events','war']},
+    verification:{fullyVerified:false,unsupportedDependencies:[...TRUSTED_UNSUPPORTED_DEPENDENCIES]},
     lastSequence: 0
   };
   const digest = await stateDigest(state);
@@ -289,6 +295,9 @@ export async function beginTrustedAttempt(db: D1Database, actor: Actor, input: {
         (id,attempt_id,dynasty_id,rules_version,sequence,state_json,state_digest,previous_checkpoint_id,created_at)
         VALUES (?,?,?,?,0,?,?,NULL,?)`).bind(checkpointId, attemptId, dynasty.id, dynasty.rulesVersion,
           dynasty.initialStateJson, dynasty.initialStateDigest, now),
+      db.prepare(`INSERT INTO trusted_attempt_epochs
+        (attempt_id,epoch,checkpoint_id,start_sequence,state_digest,rng_commitment,opened_at,hard_expires_at)
+        VALUES (?,1,?,0,?,?,?,?)`).bind(attemptId, checkpointId, dynasty.initialStateDigest, commitment, now, hardExpiresAt),
       db.prepare(`INSERT INTO trusted_begin_requests VALUES (?,?,?,?,?)`)
         .bind(actor.actorKey, input.idempotencyKey, requestHash, attemptId, now),
       db.prepare(`INSERT INTO trusted_protocol_audit
@@ -303,6 +312,112 @@ export async function beginTrustedAttempt(db: D1Database, actor: Actor, input: {
     const other = await db.prepare(`SELECT id,status FROM trusted_ranked_attempts WHERE dynasty_id=?`).bind(input.dynastyId).first<any>();
     if (other) throw new ApiError(409, other.status==='active'?'TRUSTED_ATTEMPT_ALREADY_ACTIVE':'TRUSTED_ATTEMPT_HISTORY_LOCKED',
       other.status==='active'?'此王朝已有進行中的可信挑戰':'此王朝已有可信歷程，不可重建 attempt');
+    throw mapDatabaseError(error);
+  }
+}
+
+export async function resumeExpiredTrustedAttempt(db: D1Database, actor: Actor, input: {
+  attemptId: string; idempotencyKey: string; checkpointId: string;
+  expectedSequence: number; expectedStateDigest: string;
+}, now = Date.now(), random: RandomSource = secureRandom): Promise<TrustedAttemptView & {
+  checkpointId: string; replayed: boolean;
+}> {
+  assertId(input.attemptId, 'INVALID_ATTEMPT_ID');
+  assertId(input.idempotencyKey, 'INVALID_IDEMPOTENCY_KEY');
+  assertId(input.checkpointId, 'INVALID_CHECKPOINT_ID');
+  if (!Number.isSafeInteger(input.expectedSequence) || input.expectedSequence < 0 ||
+      !/^[a-f0-9]{64}$/.test(input.expectedStateDigest)) {
+    throw new ApiError(400, 'INVALID_RESUME_HIGH_WATER', '續接的 sequence 或狀態 commitment 格式無效');
+  }
+  const requestJson = stableJson({ attemptId: input.attemptId, checkpointId: input.checkpointId,
+    expectedSequence: input.expectedSequence, expectedStateDigest: input.expectedStateDigest });
+  const requestHash = await sha256Hex(requestJson);
+  const replay = await db.prepare(`SELECT request_hash AS requestHash,response_json AS responseJson
+    FROM trusted_resume_requests WHERE actor_key=? AND idempotency_key=?`)
+    .bind(actor.actorKey, input.idempotencyKey).first<any>();
+  if (replay) {
+    if (replay.requestHash !== requestHash) throw new ApiError(409, 'IDEMPOTENCY_KEY_REUSED', '同一冪等鍵不可用於不同續接請求');
+    return { ...JSON.parse(replay.responseJson), replayed: true };
+  }
+  const attempt = await readAttempt(db, input.attemptId);
+  await assertOwner(db, actor, attempt.ownerIdentityId);
+  if (attempt.status === 'completed' || attempt.status === 'rejected') {
+    throw new ApiError(409, 'TRUSTED_ATTEMPT_TERMINAL', '已完成或拒絕的可信挑戰不可重新開啟');
+  }
+  if (attempt.hardExpiresAt > now) throw new ApiError(409, 'TRUSTED_ATTEMPT_NOT_HARD_EXPIRED', '可信挑戰尚未到達 hard expiry');
+  if (attempt.leaseToken && attempt.leaseExpiresAt > now) throw new ApiError(409, 'TRUSTED_ATTEMPT_BUSY', '其他裝置仍持有有效更新 lease');
+  if (attempt.sequence !== input.expectedSequence || attempt.stateDigest !== input.expectedStateDigest) {
+    throw new ApiError(409, 'TRUSTED_STATE_CONFLICT', '續接必須使用 server 最新可信 high-water');
+  }
+  const latest = await db.prepare(`SELECT id,sequence,rules_version AS rulesVersion,state_digest AS stateDigest
+    FROM trusted_checkpoints WHERE attempt_id=? ORDER BY sequence DESC LIMIT 1`)
+    .bind(attempt.id).first<any>();
+  if (!latest || latest.rulesVersion !== attempt.rulesVersion || Number(latest.sequence) !== attempt.checkpointSequence ||
+      latest.id !== input.checkpointId || (Number(latest.sequence) === attempt.sequence && latest.stateDigest !== attempt.stateDigest)) {
+    throw new ApiError(409, latest?.id !== input.checkpointId ? 'TRUSTED_CHECKPOINT_ROLLBACK_BLOCKED' :
+      'TRUSTED_CHECKPOINT_VERSION_CONFLICT', '續接 checkpoint 不是最新可信 checkpoint');
+  }
+  const nextEpoch = attempt.resumeEpoch + 1;
+  const activeUntil = now + ATTEMPT_RENEWAL_MS;
+  const hardExpiresAt = now + ATTEMPT_MAX_LIFETIME_MS;
+  const checkpointId = attempt.checkpointSequence === attempt.sequence ? latest.id : `tc_${hex(random(16))}`;
+  const nextView: TrustedAttemptView = { ...attemptView(attempt), status: 'active', activeUntil, hardExpiresAt,
+    resumeEpoch: nextEpoch };
+  const response = { ...nextView, checkpointId, replayed: false };
+  const statements: D1PreparedStatement[] = [
+    db.prepare(`INSERT INTO trusted_resume_guards(attempt_id,version,created_at)
+      SELECT id,version,? FROM trusted_ranked_attempts
+      WHERE id=? AND version=? AND status IN ('active','expired') AND hard_expires_at<=?
+        AND (lease_token IS NULL OR lease_expires_at<=?)`).bind(now, attempt.id, attempt.version, now, now),
+    db.prepare(`INSERT INTO trusted_resume_assertions(attempt_id,version) VALUES (?,?)`).bind(attempt.id, attempt.version)
+  ];
+  if (checkpointId !== latest.id) statements.push(db.prepare(`INSERT INTO trusted_checkpoints
+    (id,attempt_id,dynasty_id,rules_version,sequence,state_json,state_digest,previous_checkpoint_id,created_at)
+    VALUES (?,?,?,?,?,?,?,?,?)`).bind(checkpointId, attempt.id, attempt.dynastyId, attempt.rulesVersion,
+      attempt.sequence, attempt.canonicalStateJson, attempt.stateDigest, latest.id, now));
+  statements.push(
+    db.prepare(`UPDATE trusted_attempt_epochs SET closed_at=?,close_reason='hard-expiry-resume'
+      WHERE attempt_id=? AND epoch=? AND closed_at IS NULL`).bind(now, attempt.id, attempt.resumeEpoch),
+    db.prepare(`DELETE FROM trusted_resume_assertions WHERE attempt_id=? AND version=?`).bind(attempt.id, attempt.version),
+    db.prepare(`DELETE FROM trusted_resume_guards WHERE attempt_id=? AND version=?`).bind(attempt.id, attempt.version)
+  );
+  const updateIndex = statements.length;
+  statements.push(
+    db.prepare(`UPDATE trusted_ranked_attempts SET status='active',checkpoint_sequence=?,active_until=?,hard_expires_at=?,
+      lease_token=NULL,lease_expires_at=0,resume_epoch=?,version=version+1,updated_at=?
+      WHERE id=? AND version=? AND status IN ('active','expired') AND hard_expires_at<=?
+        AND (lease_token IS NULL OR lease_expires_at<=?)`).bind(attempt.sequence, activeUntil, hardExpiresAt,
+        nextEpoch, now, attempt.id, attempt.version, now, now),
+    db.prepare(`INSERT INTO trusted_attempt_epochs
+      (attempt_id,epoch,checkpoint_id,start_sequence,state_digest,rng_commitment,opened_at,hard_expires_at)
+      VALUES (?,?,?,?,?,?,?,?)`).bind(attempt.id, nextEpoch, checkpointId, attempt.sequence, attempt.stateDigest,
+        attempt.rngCommitment, now, hardExpiresAt),
+    db.prepare(`INSERT INTO trusted_resume_requests
+      (actor_key,idempotency_key,request_hash,attempt_id,epoch,response_json,created_at)
+      VALUES (?,?,?,?,?,?,?)`).bind(actor.actorKey, input.idempotencyKey, requestHash, attempt.id, nextEpoch,
+        JSON.stringify(response), now),
+    db.prepare(`INSERT INTO trusted_protocol_audit
+      (id,attempt_id,dynasty_id,actor_key,action,reason_code,sequence,metadata_json,created_at)
+      VALUES (?,?,?,?, 'resume_epoch','ACCEPTED',?,?,?)`).bind(`au_${hex(random(16))}`, attempt.id,
+        attempt.dynastyId, actor.actorKey, attempt.sequence, JSON.stringify({ fromEpoch: attempt.resumeEpoch, toEpoch: nextEpoch }), now)
+  );
+  try {
+    const results = await db.batch(statements);
+    if (Number(results[updateIndex].meta.changes || 0) !== 1) {
+      throw new ApiError(409, 'TRUSTED_ATTEMPT_CONCURRENT_UPDATE', '可信續接發生並行更新');
+    }
+    return response;
+  } catch (error) {
+    const raced = await db.prepare(`SELECT request_hash AS requestHash,response_json AS responseJson
+      FROM trusted_resume_requests WHERE actor_key=? AND idempotency_key=?`)
+      .bind(actor.actorKey, input.idempotencyKey).first<any>();
+    if (raced?.requestHash === requestHash) return { ...JSON.parse(raced.responseJson), replayed: true };
+    if (raced) throw new ApiError(409, 'IDEMPOTENCY_KEY_REUSED', '同一冪等鍵不可用於不同續接請求');
+    const current = await readAttempt(db, attempt.id);
+    if (current.version !== attempt.version || current.resumeEpoch !== attempt.resumeEpoch) {
+      throw new ApiError(409, 'TRUSTED_ATTEMPT_CONCURRENT_UPDATE', '其他裝置已先完成可信續接');
+    }
+    if (error instanceof ApiError) throw error;
     throw mapDatabaseError(error);
   }
 }
@@ -328,6 +443,7 @@ function copyState(state: TrustedCanonicalStateV3): TrustedCanonicalStateV3 {
 export const TRUSTED_PERSON_RNG_CATALOG=Object.freeze({
   ANNUAL_PERSON_SETTLEMENT:Object.freeze(['minister-loyalty:<server-minister-id>','consort-illness:<server-consort-id>']),
   CHILD_EDUCATION:Object.freeze(['child-education:<server-child-id>']),
+  MINISTER_MANUAL_STUDY:Object.freeze(['minister-study:<server-minister-id>:0..6']),
   ROYAL_BIRTH:Object.freeze(['birth-gender','birth-aptitude','birth-civil','birth-military','birth-talent'])
 });
 
@@ -339,6 +455,10 @@ function eventRngOperations(state:TrustedCanonicalStateV3,event:TrustedEventInpu
   if(event.type==='CHILD_EDUCATION'){
     const input=event.input as Record<string,unknown>;
     return [`child-education:${String(input?.childId??'')}`];
+  }
+  if(event.type==='MINISTER_MANUAL_STUDY'){
+    const input=event.input as Record<string,unknown>;
+    return Array.from({length:7},(_,index)=>`minister-study:${String(input?.ministerId??'')}:${index}`);
   }
   return event.type==='ROYAL_BIRTH'?[...TRUSTED_PERSON_RNG_CATALOG.ROYAL_BIRTH]:[];
 }
@@ -483,6 +603,36 @@ export function reduceTrustedGameEvent(state: TrustedCanonicalStateV3, event: Tr
         accessionAge:Number(heir.age),age:Number(heir.age),health:successionHealth,energy:calculateMaxEnergy(successionHealth),
         civil:Number(heir.civil),military:Number(heir.military),consorts:[],childrenList:[],
         ministers:(next.core.ministers||[]).map((item:any)=>({...item,loyalty:Math.max(0,Math.round(Number(item.loyalty)||0)-loyaltyLoss)}))};
+      next.core.statsHistory=updatePersonHistoryPeaks(next.core);
+      break;
+    }
+    case 'NATIONAL_POLICY_SET': {
+      const input=exactObject(event.input,['category','choice']);
+      const category=String(input.category),choice=String(input.choice);
+      if(!isNationalPolicyChoice(category,choice))throw new ApiError(400,'INVALID_NATIONAL_POLICY','國策類別或選項無效');
+      const changed=setNationalPolicy(next.core,category,choice);
+      if(changed===next.core)throw new ApiError(409,'NATIONAL_POLICY_ALREADY_CHANGED','本年此類國策已完成選擇');
+      next.core=changed;
+      break;
+    }
+    case 'MINISTER_MANUAL_STUDY': {
+      const input=exactObject(event.input,['ministerId']);
+      const index=(next.core.ministers||[]).findIndex((item:any)=>String(item.id)===String(input.ministerId));
+      const minister=next.core.ministers?.[index];
+      if(!minister||Number(minister.age)<16)throw new ApiError(400,'INVALID_MINISTER_ID','官員不存在或不具進修資格');
+      const prior=Number(minister.manualTrainingYear)===Number(next.core.dynastyYear)?Number(minister.manualTrainingCount)||0:0;
+      const silver=manualAcademyCost(minister,true,prior+1);
+      const energy=Math.ceil(5*(1+Math.max(0,challengeValueFor(next.mode,next.challengeConfig,'energyCost'))/100));
+      if(Number(next.core.treasury)<silver||Number(next.core.energy)<energy){
+        throw new ApiError(409,'INSUFFICIENT_TRUSTED_RESOURCES','官員進修所需銀兩或體力不足');
+      }
+      const randoms=Array.from({length:7},(_,draw)=>rngValue(rngSamples,`minister-study:${String(minister.id)}:${draw}`));
+      const gain=rollMinisterStudyGain(minister,next.core,randoms);
+      const updated={...minister,civil:Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,Number(minister.civil)||0)+gain),
+        military:Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,Number(minister.military)||0)+gain),
+        manualTrainingYear:next.core.dynastyYear,manualTrainingCount:prior+1};
+      next.core={...next.core,treasury:Number(next.core.treasury)-silver,energy:Number(next.core.energy)-energy,
+        ministers:next.core.ministers.map((item:any,i:number)=>i===index?updated:item)};
       next.core.statsHistory=updatePersonHistoryPeaks(next.core);
       break;
     }

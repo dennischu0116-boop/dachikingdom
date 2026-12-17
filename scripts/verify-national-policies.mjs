@@ -2,13 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { generateSharedRulesFragment } from './shared-rules-generator.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
 const assert=(condition,message)=>{if(!condition)throw new Error(message);};
 const context={ENEMIES:[],enemyTerritoryName:name=>name};
 vm.createContext(context);
-vm.runInContext(`${read('ClientPolicies.html')}\nglobalThis.policyTest={createNationalPolicies,normalizeNationalPolicies,setNationalPolicy,advanceNationalPolicies,nationalWarMorale,nationalBattleCost,nationalDisasterMorale,nationalDisasterCost,nationalTerritoryEffect};`,context);
+const generated=fs.readFileSync(generateSharedRulesFragment(),'utf8');
+vm.runInContext(`${generated}\n${read('ClientPolicies.html')}\nglobalThis.policyTest={createNationalPolicies,normalizeNationalPolicies,setNationalPolicy,advanceNationalPolicies,nationalWarMorale,nationalBattleCost,nationalDisasterMorale,nationalDisasterCost,nationalTerritoryEffect};`,context);
 const p=context.policyTest;
 const base={dynastyYear:8,treasury:1000,provinces:[{id:'home',name:'京城',development:40}]};
 assert(Object.values(p.normalizeNationalPolicies(undefined).active).every(value=>value==='none'),'old save must start without policies');

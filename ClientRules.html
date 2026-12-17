@@ -279,20 +279,9 @@
               [civilField]:Math.max(0,civilRaw-civilGain),[militaryField]:Math.max(0,militaryRaw-militaryGain)}};
       };
       // 手動進修固定成長1點，再依資質進行7次獨立加成判定；皇家書院年度訓練不受此公式影響。
-      const getMinisterStudyTier = minister => {
-          const aptitude = Math.max(0,Number(minister?.aptitude)||0);
-          const label = aptitude < 20 ? '基礎' : aptitude < 40 ? '普通' : aptitude < 60 ? '良好' : aptitude < 80 ? '優秀' : '卓越';
-          const multiplier=Math.max(1,academyAptitudeMultiplier(minister)/1.25);
-          return {label,aptitude,minGain:1,maxGain:Math.round(8*multiplier),
-              expectedGain:(1+7*Math.min(100,aptitude)/100)*multiplier};
-      };
-      const rollMinisterStudyGain = (minister,state=null) => {
-          const probability = Math.min(1,getMinisterStudyTier(minister).aptitude / 100);
-          let gain = 1;
-          for (let i=0;i<7;i++) if (Math.random()<probability) gain++;
-          return Math.max(1,Math.round(gain*Math.max(1,academyAptitudeMultiplier(minister)/1.25)*
-              imperialTrainingItemMultiplier(state,minister)));
-      };
+      const getMinisterStudyTier = QingPersonRules.getMinisterStudyTier;
+      const rollMinisterStudyGain = (minister,state=null) =>
+          QingPersonRules.rollMinisterStudyGain(minister,state,Array.from({length:7},()=>Math.random()));
       const settleMinisterTrainingYear = (state, ministers, nextDynastyYear, availableSilver=state.treasury) => {
           const targetYear = Math.max(1, Number(nextDynastyYear) || 1);
           const lastSettled = Math.max(1, Number(state.ministerTrainingLastSettledYear) || Number(state.dynastyYear) || Number(state.year) || 1);

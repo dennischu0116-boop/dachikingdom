@@ -1,0 +1,17 @@
+export const POLICY_RULES_ENGINE_VERSION:string;
+export const NATIONAL_POLICY_CATEGORIES:readonly Record<string,string>[];
+export const NATIONAL_POLICY_OPTIONS:Record<string,readonly Record<string,string>[]>;
+export function createNationalPolicies():Record<string,any>;
+export function normalizeNationalPolicies(raw:unknown):Record<string,any>;
+export function nationalPolicy(state:Record<string,any>,category:string):string;
+export function hasNationalPolicy(state:Record<string,any>,category:string,id:string):boolean;
+export function isNationalPolicyChoice(category:string,choice:string):boolean;
+export function setNationalPolicy(state:Record<string,any>,category:string,choice:string):Record<string,any>;
+export function advanceNationalPolicies(state:Record<string,any>,newYear:number):Record<string,any>;
+export function nationalWarMorale(state:Record<string,any>,amount:number,kind:string):number;
+export function nationalBattleCost(state:Record<string,any>,base:number):number;
+export function nationalDisasterMorale(state:Record<string,any>,loss:number):number;
+export function nationalDisasterCost(state:Record<string,any>,cost:number):number;
+export function nationalTerritoryEffect(state:Record<string,any>,input?:Record<string,any>):{state:Record<string,any>;changes:string[]};
+declare const rules:Record<string,unknown>;
+export default rules;
