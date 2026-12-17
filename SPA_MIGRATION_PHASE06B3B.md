@@ -140,7 +140,9 @@ event ID、batch idempotency key 或輸入序列化格式不在 RNG 選擇權內
 
 Emulator 的 `PERMISSION_DENIED` 是預期拒絕測試；使用 demo project，未連線遠端 Firebase。Firebase CLI 顯示未來 v16 將要求 Java 25，目前 Java 版本仍可通過，CI 後續需升級 runtime。
 
-Linux、Windows、Firebase Emulator GitHub Actions 會在推送後執行；run ID 與最終結果記錄於完成回報，並在後續報告提交補記。
+實作提交 `3a0f63e5f41c36059adf4afe0e18efc3b89815b9` 的 GitHub Actions run
+[50048535043](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/50048535043) 全數通過：
+Linux `verify:all` 1m07s、Firebase Emulator 1m36s、Windows GAS／SPA／Workers 3m17s。補記此結果的純文件提交會再觸發一次相同 workflow；最終 SHA 與最終 run 由完成回報列出。
 
 ## 11. 尚未支援與已知限制
 
