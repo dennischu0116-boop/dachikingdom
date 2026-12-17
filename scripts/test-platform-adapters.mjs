@@ -68,6 +68,9 @@ assert((await offline.leaderboard.getDynasty('standard', 'UNITY', '', '')).data.
 await nodeAssert.rejects(offline.rankVerification.beginAttempt('dynasty', 'a'.repeat(64), 0, 'test', '{}', 2), error =>
   error.code === 'RANK_VERIFICATION_UNAVAILABLE' && error.supported === false,
   'Offline rank verification must be explicitly unsupported');
+await nodeAssert.rejects(offline.rankVerification.syncAttempts('dynasty', 'a'.repeat(64), 'b'.repeat(64), []), error =>
+  error.code === 'PLATFORM_OPERATION_FAILED' || error.code === 'PLATFORM_UNSUPPORTED',
+  'Offline background rank receipts must be explicitly unsupported');
 
 const lifecycleEvents = [];
 offline.lifecycle.on('pause', detail => lifecycleEvents.push(`pause:${detail.source}`));
@@ -85,6 +88,7 @@ base.google = { script: { run: gasRunner({
   getCloudPublicConfig: { ok: true, oauthReady: true, maxSlots: 5 },
   listCloudSaves: { ok: true, slots: [{ slot: 1, empty: true }] },
   beginRankedAttempt: { ok: true, sequence: 1, rolls: [0.1, 0.2], verified: true },
+  syncRankedAttempts: { ok: true, sequence: 1 },
   getDynastyLeaderboard: { ok: true, data: [], mine: null },
   submitDynastyLeaderboardScore: { ok: true }
 }, gasCalls) } };
@@ -93,9 +97,22 @@ assert(gas.supports('rankVerification') && gas.supports('leaderboardSubmit'), 'G
 assert((await gas.save.listCloud('session')).slots.length === 1, 'GAS save adapter failed');
 assert((await gas.rankVerification.beginAttempt('dynasty', 'a'.repeat(64), 0, 'battle', '{}', 2)).verified,
   'GAS rank verification did not use the server response');
+assert((await gas.rankVerification.syncAttempts('dynasty', 'a'.repeat(64), 'b'.repeat(64), [{ sequence:1 }])).sequence === 1,
+  'GAS background rank receipts did not use the platform adapter');
 await gas.leaderboard.submitDynasty({ dynastyId: 'dynasty', rankProof: { eligible: true } });
 assert(gasCalls.some(call => call.method === 'beginRankedAttempt') &&
+  gasCalls.some(call => call.method === 'syncRankedAttempts') &&
   gasCalls.some(call => call.method === 'submitDynastyLeaderboardScore'), 'GAS transport did not receive expected calls');
+
+const pagesCalls = [];
+const pages = platformContext({ QING_PAGES_GAME:true, fetch:async(url,init)=>{
+  pagesCalls.push({url,body:JSON.parse(init.body)});
+  return { ok:true, json:async()=>({data:{ok:true,slots:[]}}) };
+}});
+assert(pages.qingPlatform.id === 'gas', 'Pages legacy deployment must select the shared GAS-compatible adapter');
+await pages.qingPlatform.save.listCloud('session');
+assert(pagesCalls[0].url === '/api/game' && pagesCalls[0].body.method === 'listCloudSaves',
+  'Pages legacy proxy must stay behind qingPlatform instead of leaking into game core');
 
 const webCalls = [];
 base.qingFirebase = {

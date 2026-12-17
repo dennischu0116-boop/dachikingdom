@@ -20,6 +20,7 @@ const fragments = [
   'ImageBeta',
   'ClientCityImages',
   'ClientPreferences',
+  'ClientRewardAds',
   'ClientCinematics',
   'AppState',
   'AppModals',

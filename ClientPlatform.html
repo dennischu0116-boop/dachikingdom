@@ -7,7 +7,7 @@
               auth:['getConfig','login','completeLogin','logout','identity'],
               save:['listCloud','loadCloud','writeCloud','renameCloud','deleteCloud','readLocalRaw','writeLocalRaw','removeLocal','describeLimits'],
               leaderboard:['get','submit','getAvatar','getDynasty','submitDynasty','getDynastyAvatar','getExpedition'],
-              rankVerification:['beginAttempt','status'],
+              rankVerification:['beginAttempt','syncAttempts','status'],
               announcement:['getPublic','listAdmin','canManage','save','delete'],
               ads:['showInterstitial','showRewarded','claimReward','availability'],
               assets:['getBase','resolve'],
@@ -24,6 +24,7 @@
               renameCloudSave:['save','renameCloud'],
               deleteCloudSave:['save','deleteCloud'],
               beginRankedAttempt:['rankVerification','beginAttempt'],
+              syncRankedAttempts:['rankVerification','syncAttempts'],
               getLeaderboard:['leaderboard','get'],
               submitLeaderboardScore:['leaderboard','submit'],
               getLeaderboardAvatar:['leaderboard','getAvatar'],
@@ -35,7 +36,9 @@
               listAnnouncementAdmin:['announcement','listAdmin'],
               canManageAnnouncements:['announcement','canManage'],
               saveAnnouncement:['announcement','save'],
-              deleteAnnouncement:['announcement','delete']
+              deleteAnnouncement:['announcement','delete'],
+              getRewardStatus:['ads','legacyStatus'],
+              beginRewardAd:['ads','legacyBegin']
           })
       });
 
@@ -45,6 +48,7 @@
               this.platform=details.platform||'unknown';this.service=details.service||'';
               this.method=details.method||'';this.supported=details.supported!==false;
               this.conflict=!!details.conflict;this.busy=!!details.busy;
+              this.historical=!!details.historical;
           }
       }
       const qingPlatformError=(adapter,service,method,code,message,details={})=>
@@ -114,7 +118,16 @@
           };
       };
       const qingGasMethodNames=new Set(Object.keys(QING_PLATFORM_CONTRACT.legacyMethods));
+      const qingPagesTransport=async(method,args)=>{
+          if(!qingGasMethodNames.has(method))throw new Error(`Pages 相容服務不支援方法：${method}`);
+          const response=await fetch('/api/game',{method:'POST',headers:{'Content-Type':'application/json'},
+              body:JSON.stringify({method,args})});
+          const result=await response.json().catch(()=>null);
+          if(!response.ok||!result||!Object.hasOwn(result,'data'))throw new Error(result?.error||'Pages 相容服務暫時無法連線。');
+          return result.data;
+      };
       const qingGasTransport=(method,args)=>new Promise((resolve,reject)=>{
+          if(globalThis.QING_PAGES_GAME===true){qingPagesTransport(method,args).then(resolve,reject);return;}
           if(typeof google==='undefined'||!google.script?.run){reject(new Error('GAS 服務目前無法使用。'));return;}
           if(!qingGasMethodNames.has(method)){reject(new Error(`GAS 不支援方法：${method}`));return;}
           const runner=google.script.run.withSuccessHandler(resolve)
@@ -153,10 +166,10 @@
               let result;
               try{result=await transport(method,args);}catch(error){
                   if(error instanceof QingPlatformError)throw error;
-                  throw qingPlatformError(adapter,mapping[0],mapping[1],'PLATFORM_SERVICE_ERROR',error?.message||String(error),{conflict:error?.conflict,busy:error?.busy});
+                  throw qingPlatformError(adapter,mapping[0],mapping[1],'PLATFORM_SERVICE_ERROR',error?.message||String(error),{conflict:error?.conflict,busy:error?.busy,historical:error?.historical});
               }
               if(result?.ok===false)throw qingPlatformError(adapter,mapping[0],mapping[1],result.code||'PLATFORM_OPERATION_FAILED',
-                  result.error||`${adapter.label}操作失敗`,{supported:result.supported!==false,conflict:result.conflict,busy:result.busy});
+                  result.error||`${adapter.label}操作失敗`,{supported:result.supported!==false,conflict:result.conflict,busy:result.busy,historical:result.historical});
               return result;
           };
           adapter.auth={
@@ -174,6 +187,7 @@
               submitDynasty:(...args)=>adapter.requestLegacy('submitDynastyLeaderboardScore',...args),getDynastyAvatar:(...args)=>adapter.requestLegacy('getDynastyLeaderboardAvatar',...args),
               getExpedition:(...args)=>adapter.requestLegacy('getExpeditionLeaderboard',...args)};
           adapter.rankVerification={beginAttempt:(...args)=>adapter.requestLegacy('beginRankedAttempt',...args),
+              syncAttempts:(...args)=>adapter.requestLegacy('syncRankedAttempts',...args),
               status:()=>({supported:adapter.supports('rankVerification'),trusted:adapter.supports('rankVerification'),platform:id})};
           adapter.announcement={getPublic:(...args)=>adapter.requestLegacy('getAnnouncements',...args),listAdmin:(...args)=>adapter.requestLegacy('listAnnouncementAdmin',...args),
               canManage:(...args)=>adapter.requestLegacy('canManageAnnouncements',...args),save:(...args)=>adapter.requestLegacy('saveAnnouncement',...args),
@@ -218,7 +232,7 @@
           const requested=String(globalThis.QING_PLATFORM_KIND||'');
           if(qingPlatformFactories[requested])return requested;
           if(globalThis.qingFirebase)return 'web';
-          if(typeof google!=='undefined'&&google.script?.run)return 'gas';
+          if(globalThis.QING_PAGES_GAME===true||typeof google!=='undefined'&&google.script?.run)return 'gas';
           return 'offline';
       };
       const installQingPlatform=(kind=qingDetectedPlatform(),options)=>{

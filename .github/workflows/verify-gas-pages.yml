@@ -1,0 +1,39 @@
+name: Verify GAS and Pages integration
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - integration/sponsor-pages-gas-v1.7.8
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Verify GAS source and production bundle
+        run: npm run verify:production
+      - name: Verify Pages production build and API
+        env:
+          CF_PAGES_BRANCH: main
+          QING_ADSENSE_PUBLISHER_ID: ca-pub-1234567890123456
+        run: |
+          npm run build:pages
+          npm run verify:pages
+      - name: Verify Pages preview never loads live AdSense
+        env:
+          CF_PAGES_BRANCH: integration/sponsor-pages-gas-v1.7.8
+          QING_ADSENSE_PUBLISHER_ID: ca-pub-1234567890123456
+        run: |
+          npm run build:pages
+          npm run verify:pages

@@ -931,7 +931,7 @@
       const normalizeLoadedGame = (raw) => {
           if (!raw || typeof raw !== 'object' || !raw.gameState || typeof raw.gameState !== 'object') return null;
           // 未知的未來資料版本必須保留原檔；不能將其當舊檔覆寫。
-          if (expeditionHasUnsupportedVersion(raw.gameState)) return null;
+          if (expeditionHasUnsupportedVersion(raw.gameState)||Number(raw.gameState.rankProof?.version)>2) return null;
           const saved = sanitizeAppointments(normalizeTerritoryState(
               migrateLegacyConsortNames(ensureMinisterAges(cleanGameStateForSave(raw.gameState)))));
           const missingGameId=!saved.gameId;
@@ -983,6 +983,7 @@
               const nextCourse=ACADEMY_COURSES[record?.nextCourse]?record.nextCourse:course;
               return [id,{...record,course,nextCourse}];
           }));
+          saved.rankProof=rankedNormalizeProof(saved);
           return {
               gameState: normalizeTechnologyState(normalizeCourtSystemState(normalizeExpeditionState(normalizeChallengeState(normalizeCampaignState(normalizeEmperorAvatarState(normalizeRoyalState({
                   ...INITIAL_STATE, ...saved,

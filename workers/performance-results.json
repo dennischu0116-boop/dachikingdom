@@ -1,27 +1,27 @@
 {
-  "generatedAt": "2026-12-16T06:26:25.700Z",
+  "generatedAt": "2026-12-17T01:59:51.279Z",
   "environment": "linux/x64 Node v24.22.3",
   "measurements": [
     {
       "dynastyCount": 100,
-      "seedMs": 94.42,
+      "seedMs": 29.64,
       "queryLatencyMs": {
-        "min": 31.444,
-        "median": 43.161,
-        "p95": 53.968
+        "min": 15.396,
+        "median": 19.892,
+        "p95": 112.767
       },
       "databasePayloadBytesEstimate": 11092,
       "indexedQueryReturnedRowsMaximum": 21,
-      "scannedRowsEstimate": "<=21 leaderboard index entries plus 21 dynasty primary-key lookups",
+      "scannedRowsEstimate": "<=21 score-index entries plus 21 dynasty primary-key lookups",
       "queryPlan": [
         {
-          "id": 5,
+          "id": 6,
           "parent": 0,
-          "notused": 46,
-          "detail": "SEARCH e USING COVERING INDEX idx_leaderboard_page (mode=? AND metric=? AND rules_version=? AND rank_position>?)"
+          "notused": 49,
+          "detail": "SEARCH e USING INDEX idx_leaderboard_score_page (mode=? AND metric=? AND rules_version=? AND sort_primary>?)"
         },
         {
-          "id": 12,
+          "id": 14,
           "parent": 0,
           "notused": 44,
           "detail": "SEARCH d USING COVERING INDEX sqlite_autoindex_dynasties_1 (id=?)"
@@ -33,24 +33,24 @@
     },
     {
       "dynastyCount": 1000,
-      "seedMs": 250.53,
+      "seedMs": 184.02,
       "queryLatencyMs": {
-        "min": 25.573,
-        "median": 35.663,
-        "p95": 42.011
+        "min": 13.767,
+        "median": 19.87,
+        "p95": 112.521
       },
       "databasePayloadBytesEstimate": 111893,
       "indexedQueryReturnedRowsMaximum": 21,
-      "scannedRowsEstimate": "<=21 leaderboard index entries plus 21 dynasty primary-key lookups",
+      "scannedRowsEstimate": "<=21 score-index entries plus 21 dynasty primary-key lookups",
       "queryPlan": [
         {
-          "id": 5,
+          "id": 6,
           "parent": 0,
-          "notused": 46,
-          "detail": "SEARCH e USING COVERING INDEX idx_leaderboard_page (mode=? AND metric=? AND rules_version=? AND rank_position>?)"
+          "notused": 49,
+          "detail": "SEARCH e USING INDEX idx_leaderboard_score_page (mode=? AND metric=? AND rules_version=? AND sort_primary>?)"
         },
         {
-          "id": 12,
+          "id": 14,
           "parent": 0,
           "notused": 44,
           "detail": "SEARCH d USING COVERING INDEX sqlite_autoindex_dynasties_1 (id=?)"
@@ -62,24 +62,24 @@
     },
     {
       "dynastyCount": 10000,
-      "seedMs": 2676.85,
+      "seedMs": 2070.33,
       "queryLatencyMs": {
-        "min": 31.51,
-        "median": 43.884,
-        "p95": 58.553
+        "min": 15.445,
+        "median": 29.081,
+        "p95": 134.975
       },
       "databasePayloadBytesEstimate": 1128894,
       "indexedQueryReturnedRowsMaximum": 21,
-      "scannedRowsEstimate": "<=21 leaderboard index entries plus 21 dynasty primary-key lookups",
+      "scannedRowsEstimate": "<=21 score-index entries plus 21 dynasty primary-key lookups",
       "queryPlan": [
         {
-          "id": 5,
+          "id": 6,
           "parent": 0,
-          "notused": 46,
-          "detail": "SEARCH e USING COVERING INDEX idx_leaderboard_page (mode=? AND metric=? AND rules_version=? AND rank_position>?)"
+          "notused": 49,
+          "detail": "SEARCH e USING INDEX idx_leaderboard_score_page (mode=? AND metric=? AND rules_version=? AND sort_primary>?)"
         },
         {
-          "id": 12,
+          "id": 14,
           "parent": 0,
           "notused": 44,
           "detail": "SEARCH d USING COVERING INDEX sqlite_autoindex_dynasties_1 (id=?)"

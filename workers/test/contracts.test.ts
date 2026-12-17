@@ -1,16 +1,21 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { Miniflare } from 'miniflare';
-import { authenticate, verifyCrazyGamesToken, verifyFirebaseIdToken } from '../src/auth';
-import { claimIdempotency, consumeRateLimit, mapDatabaseError } from '../src/db';
-import { ApiError } from '../src/http';
+import { authenticate, resetJwksCacheForTests, verifyCrazyGamesToken, verifyFirebaseIdToken } from '../src/auth';
+import { claimIdempotency, completeIdempotency, consumeRateLimit, failIdempotency, mapDatabaseError } from '../src/db';
+import { ApiError, assertRequestSize } from '../src/http';
 import { mergeHistoricalPeaks } from '../src/history';
+import { BoundedRateLimiter, publicRateKey } from '../src/rate-limit';
+import { calculateChallengeScore, compareRankingRecords, DYNASTY_RANKING_RULES_VERSION,
+  isCurrentCampaignEligible, rankingValue } from '../src/ranking-contract';
 import type { Env } from '../src/types';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const migration = await fs.readFile(path.join(root, 'workers/migrations/0001_initial.sql'), 'utf8');
+const gasRankingSource = await fs.readFile(path.join(root, 'CodeDynastyLeaderboard.js'), 'utf8');
 const applyMigration = async (database: D1Database) => {
   for (const statement of migration.split(/;\s*(?:\n|$)/).map(value => value.trim()).filter(Boolean)) {
     await database.prepare(statement).run();
@@ -67,12 +72,12 @@ const db = await mf.getD1Database('DB');
 await applyMigration(db);
 const timestamp = Date.now();
 await db.batch([
-  db.prepare(`INSERT INTO leaderboard_rules VALUES (?, ?, ?, ?, NULL)`).bind('1.7.5', 'standard', '{}', timestamp),
-  db.prepare(`INSERT INTO leaderboard_rules VALUES (?, ?, ?, ?, NULL)`).bind('1.7.5', 'challenge', '{}', timestamp),
+  db.prepare(`INSERT INTO leaderboard_rules VALUES (?, ?, ?, ?, NULL)`).bind(DYNASTY_RANKING_RULES_VERSION, 'standard', '{}', timestamp),
+  db.prepare(`INSERT INTO leaderboard_rules VALUES (?, ?, ?, ?, NULL)`).bind(DYNASTY_RANKING_RULES_VERSION, 'challenge', '{}', timestamp),
   db.prepare(`INSERT INTO players VALUES (?, ?, ?, ?)`).bind('player-firebase', timestamp, timestamp, 'active'),
   db.prepare(`INSERT INTO players VALUES (?, ?, ?, ?)`).bind('player-crazy', timestamp, timestamp, 'active'),
-  db.prepare(`INSERT INTO player_identities VALUES (?, ?, ?, ?, ?, ?, ?)`).bind('identity-firebase', 'player-firebase', 'firebase', 'firebase-user', 'Firebase 玩家', timestamp, timestamp),
-  db.prepare(`INSERT INTO player_identities VALUES (?, ?, ?, ?, ?, ?, ?)`).bind('identity-crazy', 'player-crazy', 'crazygames', 'crazy-user', 'Crazy 玩家', timestamp, timestamp)
+  db.prepare(`INSERT INTO player_identities VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind('identity-firebase', 'player-firebase', 'firebase', 'demo-dachikingdom-spa', 'firebase-user', 'Firebase 玩家', timestamp, timestamp),
+  db.prepare(`INSERT INTO player_identities VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind('identity-crazy', 'player-crazy', 'crazygames', 'fixture:test', 'crazy-user', 'Crazy 玩家', timestamp, timestamp)
 ]);
 
 for (let index = 1; index <= 60; index += 1) {
@@ -81,11 +86,12 @@ for (let index = 1; index <= 60; index += 1) {
   await db.batch([
     db.prepare(`INSERT INTO dynasties
       (id,owner_identity_id,mode,rules_version,name,emperor_name,era_name,public_detail_json,source,source_key,verification_status,created_at,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, owner, 'standard', '1.7.5', `測試王朝 ${index}`, `皇帝 ${index}`, `年號 ${index}`, JSON.stringify({ years: index }), 'fixture', id, 'historical', timestamp, timestamp),
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, owner, 'standard', DYNASTY_RANKING_RULES_VERSION, `測試王朝 ${index}`, `皇帝 ${index}`, `年號 ${index}`, JSON.stringify({ years: index }), 'fixture', id, 'historical', timestamp, timestamp),
     db.prepare(`INSERT INTO dynasty_search_terms VALUES (?, ?)`).bind(`測試王朝 ${index}`.toLocaleLowerCase('zh-Hant'), id),
     db.prepare(`INSERT INTO leaderboard_entries
-      (id,dynasty_id,mode,metric,rules_version,score_value,tie_value,achieved_at,rank_position,verification_status,source,source_record_id,detail_json,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(`entry-${index}`, id, 'standard', 'TREASURY', '1.7.5', 100000 - index, 0, timestamp + index, index, index % 2 ? 'historical' : 'verified', 'fixture', `record-${index}`, '{}', timestamp)
+      (id,dynasty_id,mode,metric,rules_version,score_value,tie_value,achieved_at,sort_primary,sort_secondary,rank_position,rank_snapshot_version,verification_status,source,source_record_id,detail_json,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(`entry-${index}`, id, 'standard', 'TREASURY', DYNASTY_RANKING_RULES_VERSION,
+        100000 - index, 0, timestamp + index, -(100000-index), 0, index, 1, index % 2 ? 'historical' : 'verified', 'fixture', `record-${index}`, '{}', timestamp)
   ]);
 }
 await db.batch([
@@ -105,14 +111,14 @@ try {
   const capabilityBody = await capabilities.json() as any;
   assert.equal(capabilityBody.data.rankedWrites, false); assert.equal(capabilityBody.data.nineMetrics.length, 9);
 
-  const firstPage = await call('/api/v1/leaderboards?mode=standard&metric=TREASURY&rulesVersion=1.7.5&limit=20');
+  const firstPage = await call(`/api/v1/leaderboards?mode=standard&metric=TREASURY&rulesVersion=${DYNASTY_RANKING_RULES_VERSION}&limit=20`);
   const firstBody = await firstPage.json() as any;
   assert.equal(firstBody.data.length, 20); assert.equal(firstBody.data[0].rank, 1); assert.ok(firstBody.meta.nextCursor);
-  const secondBody = await (await call(`/api/v1/leaderboards?mode=standard&metric=TREASURY&rulesVersion=1.7.5&limit=20&cursor=${firstBody.meta.nextCursor}`)).json() as any;
+  const secondBody = await (await call(`/api/v1/leaderboards?mode=standard&metric=TREASURY&rulesVersion=${DYNASTY_RANKING_RULES_VERSION}&limit=20&cursor=${firstBody.meta.nextCursor}`)).json() as any;
   assert.equal(secondBody.data[0].rank, 21);
-  const searchBody = await (await call('/api/v1/leaderboards?mode=standard&metric=TREASURY&rulesVersion=1.7.5&search=%E6%B8%AC%E8%A9%A6%E7%8E%8B%E6%9C%9D%201&limit=50')).json() as any;
+  const searchBody = await (await call(`/api/v1/leaderboards?mode=standard&metric=TREASURY&rulesVersion=${DYNASTY_RANKING_RULES_VERSION}&search=%E6%B8%AC%E8%A9%A6%E7%8E%8B%E6%9C%9D%201&limit=50`)).json() as any;
   assert.ok(searchBody.data.length > 0); assert.ok(searchBody.data.every((item: any) => String(item.dynastyName).startsWith('測試王朝 1')));
-  assert.equal((await call('/api/v1/leaderboards?mode=standard&metric=CHALLENGE&rulesVersion=1.7.5')).status, 400);
+  assert.equal((await call(`/api/v1/leaderboards?mode=standard&metric=CHALLENGE&rulesVersion=${DYNASTY_RANKING_RULES_VERSION}`)).status, 400);
 
   const dynasty = await (await call('/api/v1/dynasties/dynasty-001')).json() as any;
   assert.equal(dynasty.data.publicDetail.years, 1);
@@ -122,12 +128,12 @@ try {
   assert.deepEqual(announcements.data.map((item: any) => item.id), ['published']);
 
   const firebaseBearer = await firebaseToken('firebase-user');
-  const myFirebase = await (await call('/api/v1/leaderboards/me?rulesVersion=1.7.5', { headers: { authorization: `Bearer ${firebaseBearer}` } })).json() as any;
+  const myFirebase = await (await call(`/api/v1/leaderboards/me?rulesVersion=${DYNASTY_RANKING_RULES_VERSION}`, { headers: { authorization: `Bearer ${firebaseBearer}` } })).json() as any;
   assert.ok(myFirebase.data.some((item: any) => item.dynastyId === 'dynasty-001'));
   const crazyBearer = await crazyToken('crazy-user', fixtureSecret);
-  const myCrazy = await (await call('/api/v1/leaderboards/me?rulesVersion=1.7.5', { headers: { authorization: `Bearer ${crazyBearer}` } })).json() as any;
+  const myCrazy = await (await call(`/api/v1/leaderboards/me?rulesVersion=${DYNASTY_RANKING_RULES_VERSION}`, { headers: { authorization: `Bearer ${crazyBearer}` } })).json() as any;
   assert.deepEqual(myCrazy.data.map((item: any) => item.dynastyId), ['dynasty-002']);
-  assert.equal((await call('/api/v1/leaderboards/me?rulesVersion=1.7.5')).status, 401);
+  assert.equal((await call(`/api/v1/leaderboards/me?rulesVersion=${DYNASTY_RANKING_RULES_VERSION}`)).status, 401);
 
   const rejectedWrite = await call('/api/v1/leaderboards/submit', { method: 'POST', headers: { authorization: `Bearer ${firebaseBearer}` }, body: '{}' });
   assert.equal(rejectedWrite.status, 403);
@@ -138,13 +144,22 @@ try {
     FIREBASE_PROJECT_IDS: 'demo-dachikingdom-spa', FIREBASE_JWKS_JSON: JSON.stringify({ keys: [publicJwk] }),
     APP_ENV: 'test', MOCK_AUTH_ENABLED: 'true', MOCK_AUTH_SECRET: fixtureSecret
   } as Env;
-  assert.equal((await verifyFirebaseIdToken(firebaseBearer, authEnv, now)).platform, 'firebase');
+  const verifiedFirebase = await verifyFirebaseIdToken(firebaseBearer, authEnv, now);
+  assert.equal(verifiedFirebase.platform, 'firebase'); assert.equal(verifiedFirebase.identityNamespace, 'demo-dachikingdom-spa');
+  assert.equal(verifiedFirebase.authProvider, 'google.com'); assert.equal(verifiedFirebase.rankedEligible, true);
+  const anonymousBearer = await firebaseToken('anonymous-user', { firebase: { sign_in_provider: 'anonymous' } });
+  assert.equal((await verifyFirebaseIdToken(anonymousBearer, authEnv, now)).rankedEligible, false);
+  const sameUidOtherProject = await firebaseToken('firebase-user', { aud: 'daqingkingdom-spa-test', iss: 'https://securetoken.google.com/daqingkingdom-spa-test' });
+  const multiProjectEnv = { ...authEnv, FIREBASE_PROJECT_IDS: 'demo-dachikingdom-spa,daqingkingdom-spa-test' };
+  assert.notEqual((await verifyFirebaseIdToken(sameUidOtherProject, multiProjectEnv, now)).actorKey, verifiedFirebase.actorKey);
   const attackerKeys = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048,
     publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
   const forgedSignature = await firebaseToken('firebase-user', {}, attackerKeys.privateKey);
   const wrongAudience = await firebaseToken('firebase-user', { aud: 'production-project', iss: 'https://securetoken.google.com/production-project' });
   const missingSubject = await firebaseToken('', {});
   const expiredToken = await firebaseToken('firebase-user', { exp: now - 1 });
+  const stringExpiry = await firebaseToken('firebase-user', { exp: String(now + 3600) });
+  const missingProvider = await firebaseToken('firebase-user', { firebase: {} });
   const tamperedParts = firebaseBearer.split('.');
   tamperedParts[2] = `${tamperedParts[2][0] === 'A' ? 'B' : 'A'}${tamperedParts[2].slice(1)}`;
   await assert.rejects(() => verifyFirebaseIdToken(tamperedParts.join('.'), authEnv, now), (error: ApiError) => error.code === 'INVALID_ID_TOKEN_SIGNATURE');
@@ -152,6 +167,23 @@ try {
   await assert.rejects(() => verifyFirebaseIdToken(wrongAudience, authEnv, now), (error: ApiError) => error.code === 'INVALID_ID_TOKEN_AUDIENCE');
   await assert.rejects(() => verifyFirebaseIdToken(missingSubject, authEnv, now), (error: ApiError) => error.code === 'INVALID_ID_TOKEN_SUBJECT');
   await assert.rejects(() => verifyFirebaseIdToken(expiredToken, authEnv, now), (error: ApiError) => error.code === 'ID_TOKEN_EXPIRED');
+  await assert.rejects(() => verifyFirebaseIdToken(stringExpiry, authEnv, now), (error: ApiError) => error.code === 'ID_TOKEN_EXPIRED');
+  await assert.rejects(() => verifyFirebaseIdToken(missingProvider, authEnv, now), (error: ApiError) => error.code === 'INVALID_FIREBASE_PROVIDER');
+  await assert.rejects(() => verifyFirebaseIdToken(firebaseBearer, { ...authEnv, APP_ENV: 'production' }, now),
+    (error: ApiError) => error.code === 'TEST_JWKS_FORBIDDEN');
+  const remoteAuthEnv = { ...authEnv, FIREBASE_JWKS_JSON: undefined };
+  resetJwksCacheForTests(); let failedJwksFetches = 0;
+  const failedFetcher = (async() => { failedJwksFetches += 1; return new Response('{}', { status:503 }); }) as typeof fetch;
+  await assert.rejects(() => verifyFirebaseIdToken(firebaseBearer, remoteAuthEnv, now, failedFetcher),
+    (error: ApiError) => error.code === 'IDENTITY_PROVIDER_UNAVAILABLE');
+  await assert.rejects(() => verifyFirebaseIdToken(firebaseBearer, remoteAuthEnv, now, failedFetcher),
+    (error: ApiError) => error.code === 'IDENTITY_PROVIDER_UNAVAILABLE');
+  assert.equal(failedJwksFetches, 1);
+  resetJwksCacheForTests(); let cachedJwksFetches = 0;
+  const successfulFetcher = (async() => { cachedJwksFetches += 1; return Response.json({ keys:[publicJwk] }); }) as typeof fetch;
+  await verifyFirebaseIdToken(firebaseBearer, remoteAuthEnv, now, successfulFetcher);
+  await verifyFirebaseIdToken(firebaseBearer, remoteAuthEnv, now, successfulFetcher);
+  assert.equal(cachedJwksFetches, 1);
   await assert.rejects(() => authenticate(new Request('http://local', { headers: { authorization: `Bearer ${crazyBearer}` } }),
     { ...authEnv, APP_ENV: 'production', MOCK_AUTH_ENABLED: 'false' }), (error: ApiError) => error.code === 'MOCK_IDENTITY_FORBIDDEN');
   await assert.rejects(() => authenticate(new Request('http://local', { headers: { authorization: 'CrazyGames placeholder.jwt.token' } }),
@@ -162,14 +194,30 @@ try {
   await assert.rejects(() => verifyCrazyGamesToken(officialCrazy, { ...crazyEnv, CRAZYGAMES_GAME_ID: 'another-game' }),
     (error: ApiError) => error.code === 'INVALID_CRAZYGAMES_GAME');
 
-  assert.equal(await claimIdempotency(db, { actorKey: 'actor:test', endpoint: '/submit', key: 'request-0001', requestHash: 'a', now: timestamp }), 'claimed');
-  assert.equal(await claimIdempotency(db, { actorKey: 'actor:test', endpoint: '/submit', key: 'request-0001', requestHash: 'a', now: timestamp }), 'replay');
+  const idempotencyInput = { actorKey: 'actor:test', endpoint: '/submit', key: 'request-0001', requestHash: 'a', now: timestamp };
+  const parallelClaims = await Promise.all(Array.from({ length: 8 }, () => claimIdempotency(db, idempotencyInput)));
+  assert.equal(parallelClaims.filter(value => value === 'claimed').length, 1);
+  assert.ok(parallelClaims.filter(value => value === 'processing').length >= 1);
+  await completeIdempotency(db, { ...idempotencyInput, status: 200, responseJson: '{"ok":true}' });
+  assert.equal(await claimIdempotency(db, idempotencyInput), 'replay');
   await assert.rejects(() => claimIdempotency(db, { actorKey: 'actor:test', endpoint: '/submit', key: 'request-0001', requestHash: 'b', now: timestamp }),
     (error: ApiError) => error.code === 'IDEMPOTENCY_KEY_REUSED');
+  const retryInput = { actorKey: 'actor:test', endpoint: '/submit', key: 'request-retry', requestHash: 'retry-hash', now: timestamp };
+  assert.equal(await claimIdempotency(db, retryInput), 'claimed');
+  await failIdempotency(db, { ...retryInput, code: 'UPSTREAM_TIMEOUT' });
+  assert.equal(await claimIdempotency(db, { ...retryInput, now: timestamp + 1 }), 'recovered');
+  const leaseInput = { actorKey: 'actor:test', endpoint: '/submit', key: 'request-lease', requestHash: 'lease-hash', now: timestamp, leaseMs: 1000 };
+  assert.equal(await claimIdempotency(db, leaseInput), 'claimed');
+  assert.equal(await claimIdempotency(db, { ...leaseInput, now: timestamp + 2000 }), 'recovered');
   assert.equal((await consumeRateLimit(db, 'actor:test', 2, timestamp)).allowed, true);
   assert.equal((await consumeRateLimit(db, 'actor:test', 2, timestamp)).allowed, true);
   assert.equal((await consumeRateLimit(db, 'actor:test', 2, timestamp)).allowed, false);
   assert.equal(mapDatabaseError(new Error('D1 quota exceeded')).code, 'SERVICE_CAPACITY_EXCEEDED');
+
+  const limiter = new BoundedRateLimiter(2, 1000);
+  limiter.consume('a', 2, 0); limiter.consume('b', 2, 1); limiter.consume('c', 2, 2);
+  assert.equal(limiter.size, 2);
+  assert.equal(publicRateKey(new Request('https://example.test', { headers: { origin: 'https://attacker.test', 'cf-connecting-ip': '203.0.113.1' } }), 'test'), 'test:203.0.113.1');
 
   const peaks = mergeHistoricalPeaks([
     { source: 'gas_legacy', sourceRecordId: 'a', dynastyKey: 'same', metric: 'TREASURY', rulesVersion: 'old', value: 100, achievedAt: 2 },
@@ -180,9 +228,42 @@ try {
   assert.equal(peaks.find(item => item.metric === 'TREASURY')?.value, 200);
   assert.equal(peaks.find(item => item.metric === 'UNITY')?.value, 10);
   assert.ok(peaks.every(item => item.verificationStatus === 'historical'));
+  const tiePeaks = mergeHistoricalPeaks([
+    { source:'gas_legacy',sourceRecordId:'early',dynastyKey:'tie',metric:'TREASURY',rulesVersion:'old',value:100,tieValue:1,achievedAt:1 },
+    { source:'gas_dynasty',sourceRecordId:'late',dynastyKey:'tie',metric:'TREASURY',rulesVersion:'old',value:100,tieValue:99,achievedAt:2 }
+  ]);
+  assert.equal(tiePeaks[0].sourceRecordId, 'early');
+  const baseRecord: any = { dynastyId:'dynasty_a', mode:'challenge', campaignRulesVersion:1, dynastyYears:12,
+    challengePoints:9, firstUnification:{value:8,at:30}, treasury:{value:5000,at:20}, minister:{value:200,at:20},
+    child:{value:180,at:20}, reign:{value:12,at:20}, foreign:{countries:['a','b'],stages:['a:1'],at:20},
+    endless:{value:9,at:20}, merit:{total:700,at:20}, challengeResult:{score:300,at:20} };
+  assert.deepEqual(['UNITY','TREASURY','MINISTER','CHILD','REIGN','FOREIGN','ENDLESS','MERIT','CHALLENGE'].map(metric =>
+    rankingValue(baseRecord, metric as any)), [8,5000,200,180,12,2,9,700,300]);
+  assert.ok(isCurrentCampaignEligible(baseRecord, 'CHALLENGE'));
+  assert.ok(!isCurrentCampaignEligible({ ...baseRecord, campaignRulesVersion:0 }, 'TREASURY'));
+  assert.ok(compareRankingRecords(baseRecord, { ...baseRecord, dynastyId:'dynasty_b', foreign:{...baseRecord.foreign,stages:[]} }, 'FOREIGN') < 0);
+  assert.deepEqual(calculateChallengeScore({ totalStages:25,progress:25,dynastyYears:12,treasury:5000,population:6000,
+    army:300,stability:100,tech:17,firstUnification:true,foreignCountries:2,challengePoints:9 }), { score:287,base:215.1,multiplier:4/3 });
+  const gasContext: any = {};
+  vm.createContext(gasContext);
+  const intBlock = gasRankingSource.slice(gasRankingSource.indexOf('function dynastyRankInt_'), gasRankingSource.indexOf('function dynastyRankText_'));
+  const roundBlock = gasRankingSource.slice(gasRankingSource.indexOf('function dynastyRankRound_'), gasRankingSource.indexOf('function dynastyRankCampaignRules_'));
+  const challengeBlock = gasRankingSource.slice(gasRankingSource.indexOf('function dynastyRankChallenge_'), gasRankingSource.indexOf('function dynastyRankNormalize_'));
+  vm.runInContext(`${intBlock}\n${roundBlock}\n${challengeBlock}\nglobalThis.challenge=dynastyRankChallenge_;`, gasContext);
+  const gasChallenge = gasContext.challenge({ mode:'challenge', dynastyYears:12, challengePoints:9,
+    treasury:{value:5000}, firstUnification:{value:8}, foreign:{countries:['a','b']},
+    challenge:{totalStages:25,progress:25,population:6000,army:300,stability:100,tech:17} });
+  assert.deepEqual(JSON.parse(JSON.stringify(gasChallenge)), calculateChallengeScore({ totalStages:25,progress:25,dynastyYears:12,
+    treasury:5000,population:6000,army:300,stability:100,tech:17,firstUnification:true,foreignCountries:2,challengePoints:9 }));
 
   const oversized = await call('/api/v1/dynasties', { method: 'POST', headers: { authorization: `Bearer ${firebaseBearer}` }, body: 'x'.repeat(70_000) });
   assert.equal(oversized.status, 413);
+  const chunked = new ReadableStream<Uint8Array>({ start(controller) {
+    controller.enqueue(new Uint8Array(40_000)); controller.enqueue(new Uint8Array(30_000)); controller.close();
+  }});
+  const chunkedRequest = new Request('http://local/upload', { method:'POST', body:chunked, duplex:'half' } as RequestInit & { duplex:'half' });
+  assert.equal(chunkedRequest.headers.has('content-length'), false);
+  await assert.rejects(() => assertRequestSize(chunkedRequest), (error: ApiError) => error.code === 'REQUEST_TOO_LARGE');
   const forbiddenOrigin = await mf.dispatchFetch('http://localhost/api/v1/capabilities', { headers: { origin: 'https://evil.example' } });
   assert.equal(forbiddenOrigin.headers.get('access-control-allow-origin'), null);
 
@@ -193,7 +274,7 @@ try {
       FIREBASE_PROJECT_IDS: 'demo-dachikingdom-spa', RANKED_WRITES_ENABLED: 'false', MOCK_AUTH_ENABLED: 'false'
     }
   });
-  const degraded = await unavailableMf.dispatchFetch('http://localhost/api/v1/leaderboards?mode=standard&metric=TREASURY&rulesVersion=1.7.5');
+  const degraded = await unavailableMf.dispatchFetch(`http://localhost/api/v1/leaderboards?mode=standard&metric=TREASURY&rulesVersion=${DYNASTY_RANKING_RULES_VERSION}`);
   assert.equal(degraded.status, 503); assert.equal((await degraded.json() as any).error.code, 'DATABASE_UNAVAILABLE');
   await unavailableMf.dispose();
 

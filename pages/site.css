@@ -1,0 +1,29 @@
+:root { color-scheme: light; font-family: system-ui, -apple-system, "Noto Sans TC", sans-serif; color: #292524; background: #f5efe2; }
+* { box-sizing: border-box; }
+body { margin: 0; font-size: 16px; line-height: 1.8; background: linear-gradient(#f8f1df, #fffdf7 20rem); }
+a { color: #8b1e1e; text-underline-offset: .2em; }
+.site-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.1rem max(1rem, calc((100% - 72rem)/2)); color: #fff7d6; background: #241814; border-bottom: 4px solid #b7791f; }
+.site-header p { margin: .15rem 0 0; color: #f5d99b; font-size: .9rem; }
+.brand { color: inherit; font: 700 clamp(1.25rem, 3vw, 1.65rem)/1.2 serif; text-decoration: none; }
+.play, .button { display: inline-block; padding: .65rem 1rem; border-radius: .5rem; color: white; background: #991b1b; font-weight: 700; text-decoration: none; }
+.site-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem 1rem; padding: .85rem 1rem; background: #fff8e7; border-bottom: 1px solid #e3c98c; }
+.site-nav a { font-weight: 650; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 2rem; width: min(72rem, calc(100% - 2rem)); margin: 2rem auto; align-items: start; }
+article, .related { border: 1px solid #dfc891; border-radius: .9rem; background: rgba(255,255,255,.94); box-shadow: 0 .4rem 1.4rem #4c2d1614; }
+article { padding: clamp(1.25rem, 4vw, 2.5rem); }
+.eyebrow { margin: 0; color: #9a3412; font-size: .9rem; font-weight: 800; letter-spacing: .08em; }
+h1 { margin: .15rem 0 1rem; color: #6f1515; font: 800 clamp(2rem, 5vw, 3rem)/1.2 serif; }
+.lead { padding: 1rem 1.1rem; border-left: 4px solid #b7791f; background: #fff8dc; font-size: 1.08rem; }
+section { margin-top: 2rem; }
+h2 { color: #7f1d1d; font: 750 1.35rem/1.35 serif; }
+p { margin: .75rem 0; }
+.related { position: sticky; top: 1rem; padding: 1rem; }
+.related h2 { margin-top: 0; }
+.related a { display: block; padding: .45rem .25rem; border-bottom: 1px solid #eee2ca; }
+footer { padding: 1.5rem 1rem 2rem; text-align: center; color: #675d55; background: #eee4d0; }
+footer p { margin: .2rem; }
+@media (max-width: 800px) {
+  .site-header { align-items: flex-start; }
+  main { grid-template-columns: 1fr; margin-top: 1rem; }
+  .related { position: static; }
+}

@@ -153,12 +153,18 @@ try {
 
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await desktop.newPage();
+  const browserErrors = [];
+  page.on('pageerror', error => browserErrors.push(String(error?.stack || error).slice(0, 2000)));
   await page.addInitScript(() => {
     let seed = 173;
     Math.random = () => ((seed = seed * 48271 % 2147483647) - 1) / 2147483646;
   });
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: '登基大典（開始新遊戲）', exact: true }).waitFor();
+  try { await page.getByRole('button', { name: '登基大典（開始新遊戲）', exact: true }).waitFor(); }
+  catch (error) {
+    const diagnostic = await page.evaluate(() => ({ text:document.body.innerText.slice(0, 3000), html:document.body.innerHTML.slice(0, 1000) }));
+    throw new Error(`SPA start screen did not render: ${JSON.stringify({ browserErrors, diagnostic })}`, { cause:error });
+  }
   const bridge = await page.evaluate(() => ({
     configured: globalThis.qingFirebase?.configured,
     environment: globalThis.qingFirebase?.environment,

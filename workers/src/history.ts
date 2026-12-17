@@ -1,4 +1,5 @@
 import type { LeaderboardMetric } from './types';
+import { DYNASTY_RANKING_RULES_VERSION } from './ranking-contract';
 
 export type HistoricalSource = 'gas_legacy' | 'gas_dynasty' | 'firestore_legacy' | 'firestore_dynasty';
 export interface HistoricalCandidate {
@@ -19,10 +20,13 @@ export interface HistoricalPeak extends HistoricalCandidate {
 
 function isBetter(left: HistoricalCandidate, right: HistoricalCandidate): boolean {
   if (left.value !== right.value) return left.metric === 'UNITY' ? left.value < right.value : left.value > right.value;
-  if (Number(left.tieValue || 0) !== Number(right.tieValue || 0)) return Number(left.tieValue || 0) > Number(right.tieValue || 0);
+  // GAS 只在 FOREIGN 以已完成關卡數作第二排序；其他八項不可套用通用 tieValue。
+  if (left.metric === 'FOREIGN' && Number(left.tieValue || 0) !== Number(right.tieValue || 0)) return Number(left.tieValue || 0) > Number(right.tieValue || 0);
   if (left.achievedAt !== right.achievedAt) return left.achievedAt < right.achievedAt;
   return `${left.source}:${left.sourceRecordId}` < `${right.source}:${right.sourceRecordId}`;
 }
+
+export const CURRENT_HISTORY_RULES_VERSION = DYNASTY_RANKING_RULES_VERSION;
 
 export function mergeHistoricalPeaks(candidates: HistoricalCandidate[]): HistoricalPeak[] {
   const bySource = new Map<string, HistoricalCandidate>();

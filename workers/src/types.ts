@@ -19,8 +19,11 @@ export interface Env {
 export interface Actor {
   platform: PlatformNamespace;
   subject: string;
+  identityNamespace: string;
   actorKey: string;
   tokenType: 'firebase' | 'crazygames' | 'crazygames-fixture';
+  authProvider: string;
+  rankedEligible: boolean;
 }
 
 export interface ApiMeta {

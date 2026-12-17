@@ -1,9 +1,10 @@
 import { authenticate } from './auth';
 import { decodeCursor, mapDatabaseError, readLeaderboard, readMyLeaderboard, validateMetric } from './db';
 import { ApiError, assertRequestSize, corsHeaders, failure, ok, parseLimit, requestId } from './http';
+import { BoundedRateLimiter, publicRateKey } from './rate-limit';
 import type { Env } from './types';
 
-const PUBLIC_CACHE = new Map<string, { count: number; resetAt: number }>();
+const PUBLIC_LIMITER = new BoundedRateLimiter(2048, 60_000);
 
 function routePath(url: URL): string { return url.pathname.replace(/\/+$/, '') || '/'; }
 
@@ -13,20 +14,23 @@ function requireMode(value: string | null): 'standard' | 'challenge' {
 }
 
 function requireRulesVersion(value: string | null): string {
-  const result = String(value || '1.7.5');
+  const result = String(value || 'dynasty-v1');
   if (!/^[A-Za-z0-9_.-]{1,32}$/.test(result)) throw new ApiError(400, 'INVALID_RULES_VERSION', '規則版本格式無效');
   return result;
 }
 
 function publicRateLimit(request: Request, env: Env): void {
-  const origin = request.headers.get('origin') || 'no-origin';
-  const key = `${env.APP_ENV}:${origin}`;
-  const now = Date.now();
-  const current = PUBLIC_CACHE.get(key);
-  const bucket = !current || current.resetAt <= now ? { count: 0, resetAt: now + 60_000 } : current;
-  bucket.count += 1;
-  PUBLIC_CACHE.set(key, bucket);
-  if (bucket.count > 120) throw new ApiError(429, 'RATE_LIMITED', '公開 API 請求過於頻繁');
+  PUBLIC_LIMITER.consume(publicRateKey(request, env.APP_ENV), 120);
+}
+
+function routeLabel(request: Request): string {
+  const path = routePath(new URL(request.url));
+  if (/^\/api\/v1\/dynasties\/[^/]+\/avatar$/.test(path)) return '/api/v1/dynasties/:id/avatar';
+  if (/^\/api\/v1\/dynasties\/[^/]+$/.test(path)) return '/api/v1/dynasties/:id';
+  const known = new Set(['/api/v1/health','/api/v1/capabilities','/api/v1/leaderboards',
+    '/api/v1/leaderboards/me','/api/v1/announcements','/api/v1/dynasties','/api/v1/ranked-attempts',
+    '/api/v1/ranked-attempts/complete','/api/v1/leaderboards/submit']);
+  return known.has(path) ? path : '/unmatched';
 }
 
 async function handle(request: Request, env: Env, id: string): Promise<Response> {
@@ -124,8 +128,8 @@ export default {
     catch (error) {
       response = failure(request, env, id, error instanceof ApiError ? error : new ApiError(500, 'INTERNAL_ERROR', '伺服器內部錯誤'));
     }
-    console.log(JSON.stringify({ event: 'api_request', requestId: id, method: request.method,
-      path: new URL(request.url).pathname, status: response.status, durationMs: Date.now() - started,
+    console.log(JSON.stringify({ event: 'api_request', requestId: id, method: request.method.slice(0, 12),
+      route: routeLabel(request), status: response.status, durationMs: Math.min(Date.now() - started, 3_600_000),
       environment: env.APP_ENV }));
     return response;
   }

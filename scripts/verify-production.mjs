@@ -104,7 +104,7 @@ assert(read('AppState.html').includes('if(feedbackTimerRef.current)clearTimeout(
   read('AppState.html').includes("type==='success'?3000:type==='error'?8000:5000")&&
   read('AppModals.html').includes('onClick={dismissFeedback}'), 'feedback must auto-close by type and clear stale timers');
 assert(read('AppWarAndMain.html').includes('const attackBlockReason=')&&read('AppWarAndMain.html').includes('銀兩還差')&&
-  read('AppWarAndMain.html').includes('體力還差')&&read('AppWarAndMain.html').includes('disabled={!!attackBlockReason||!!rankedAttemptMessage}')&&
+  read('AppWarAndMain.html').includes('體力還差')&&read('AppWarAndMain.html').includes('disabled={!!attackBlockReason}')&&
   read('AppState.html').includes('const yearEndPendingItems=')&&read('AppModals.html').includes('年結前待辦'),
   'attack preconditions or year-end checklist is missing');
 assert(read('AppState.html').includes('const throneNotificationKeys=')&&read('AppState.html').includes('seenThroneNotificationsRef.current.has(key)')&&
@@ -122,13 +122,13 @@ assert(read('AppState.html').includes("thirdLabel:'下載備份（選用）'")&&
   !read('AppState.html').includes('請確認備份已下載'), 'cloud loading must compare both snapshots and allow either one without forcing a backup');
 assert(read('AppWarAndMain.html').includes('blockingLoadMessage&&<AppLoadingScreen')&&read('ClientShell.html').includes('正在讀取並驗證備份檔')&&
   read('AppWarAndMain.html').includes('replacingCloudSlot={!!pendingCloudReplace}'), 'save loading overlay or same-slot restart flow is missing');
-assert(read('AppState.html').includes("setRankedAttemptMessage(actionKey.startsWith('B:enemy:')")&&
+assert(read('AppState.html').includes('rankedLocalAttempt(state,actionKey,deployment,rollCount)')&&
   read('AppState.html').includes('rankedAttemptPendingRef.current=true')&&
-  read('AppWarAndMain.html').includes('rankedAttemptMessage&&<div role="status"')&&
+  read('AppModals.html').includes('戰鬥排行紀錄：')&&
   read('AppWarAndMain.html').includes('戰果無法顯示：')&&
   read('AppModals.html').includes('{saveModeLabel(slot)}')&&
   read('CodeSave.js').includes("gameMode: g.gameMode === 'challenge'"),
-  'war verification loading, visible recapture errors or save mode summaries are missing');
+  'instant battle, visible recapture errors or save mode summaries are missing');
 assert(read('AppState.html').includes("title:'核對王朝進度'")&&
   read('AppState.html').includes('progressCards:cloudSwitchCards(loaded),warning:cloudSwitchWarning()')&&
   read('ClientShell.html').includes('progressActions[index]')&&
@@ -237,39 +237,45 @@ assert(JSON.parse(switchStorage.get(saveKey)).savedAt===123456,
   'failed pre-switch preservation must keep the original browser progress');
 const rankedStart=stateSource.indexOf('        const prepareRankedAttempt='),rankedEnd=stateSource.indexOf('        const applyAttemptProof=',rankedStart);
 assert(rankedStart>=0&&rankedEnd>rankedStart,'shared battle verification helper is missing');
-const rankedMessages=[];let resolveRanked;
+const coreRankSource=read('ClientCore.html');
+const coreRankStart=coreRankSource.indexOf('      const rankedHash ='),coreRankEnd=coreRankSource.indexOf('      const cloudBindingMatches',coreRankStart);
+assert(coreRankStart>=0&&coreRankEnd>coreRankStart,'deterministic battle draw helpers are missing');
+const rankedStorage=new Map();
 const rankedContext={console,Math,Number,String,Object,Array,JSON,Promise,setTimeout,clearTimeout,
   rankedAttemptPendingRef:{current:false},cloudDynastyId:()=> 'dynasty_run_test',
-  localStorage:{getItem:()=>null,setItem:()=>{}},
-  setRankedAttemptMessage:message=>rankedMessages.push(message),
-  qingPlatform:{rankVerification:{beginAttempt:()=>new Promise(resolve=>{resolveRanked=resolve;})}},
-  requestGameConfirm:async()=>true};
+  localStorage:{getItem:key=>rankedStorage.get(key)||null,setItem:(key,value)=>rankedStorage.set(key,value)},
+  qingCloudGas:()=>{throw new Error('battle must not call GAS before settlement');}};
 vm.createContext(rankedContext);
-vm.runInContext(`${stateSource.slice(rankedStart,rankedEnd)}\nglobalThis.__prepare=prepareRankedAttempt;`,rankedContext);
-const rankedState={rankProof:{secret:'a'.repeat(64),sequence:0,eligible:true}};
+vm.runInContext(`${coreRankSource.slice(coreRankStart,coreRankEnd)}\n${stateSource.slice(rankedStart,rankedEnd)}\nglobalThis.__prepare=prepareRankedAttempt;globalThis.__local=rankedLocalAttempt;globalThis.__normalize=rankedNormalizeProof;globalThis.__ack=rankedAcknowledgeProof;globalThis.__remember=rankedRememberHighWater;globalThis.__older=rankedIsOlderLocalProgress;`,rankedContext);
+const rankedState={gameId:'run_test',rankProof:{version:2,seed:'a'.repeat(64),secret:'a'.repeat(64),sequence:0,
+  verifiedSequence:0,eligible:true,attempts:{},pending:[]}};
 const rankedPending=rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8);
-assert(rankedMessages.at(-1).includes('正在核對戰事')&&rankedContext.rankedAttemptPendingRef.current,
-  'recapture must display inline status and lock concurrent battle attempts');
+assert(rankedContext.rankedAttemptPendingRef.current,'duplicate attempts must be guarded until local preparation finishes');
 assert(await rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8)===null,
-  'recapture must reject a duplicate click while waiting');
-resolveRanked({rolls:Array(8).fill(.5),sequence:1});
+  'recapture must reject a duplicate click');
 const rankedResolved=await rankedPending;
-assert(rankedResolved.proof.sequence===1&&rankedMessages.at(-1)===''&&!rankedContext.rankedAttemptPendingRef.current,
-  'recapture loading must close after a verified result');
-rankedContext.qingPlatform.rankVerification.beginAttempt=()=>Promise.reject(new Error('戰事核對失敗'));
-rankedContext.requestGameConfirm=async()=>{
-  assert(rankedMessages.at(-1)==='', 'error dialog must replace the inline battle status');return true;
-};
-const rankedFallback=await rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8);
-assert(rankedFallback.proof.eligible===false&&rankedFallback.rolls.length===8&&rankedMessages.at(-1)==='',
-  'failed recapture verification must allow a clearly unranked battle without leaving the loading screen open');
-rankedContext.qingPlatform.rankVerification.beginAttempt=()=>new Promise(()=>{});
-rankedContext.setTimeout=(callback,delay)=>{if(delay===20000)queueMicrotask(callback);return 1;};
-rankedContext.clearTimeout=()=>{};
-rankedContext.requestGameConfirm=async()=>false;
-assert(await rankedContext.__prepare(rankedState,'recovery:city:stage',{troops:88},8)===null&&
-  rankedMessages.at(-1)===''&&!rankedContext.rankedAttemptPendingRef.current,
-  'a stalled recapture request must time out without settling or leaving the screen locked');
+const sameDraw=rankedContext.__local(rankedState,'recovery:city:stage',{troops:99},8);
+assert(rankedResolved.proof.sequence===1&&rankedResolved.proof.pending.length===1&&
+  JSON.stringify(rankedResolved.rolls)===JSON.stringify(sameDraw.rolls)&&
+  rankedResolved.proof.pending[0].digest!==sameDraw.proof.pending[0].digest&&
+  !rankedContext.rankedAttemptPendingRef.current,
+  'same restored backup and target must replay the same draw without accepting changed deployment as the same receipt');
+const retry=rankedContext.__local({...rankedState,rankProof:rankedResolved.proof},'recovery:city:stage',{troops:88},8);
+assert(retry.proof.sequence===2&&retry.proof.pending.length===2&&
+  JSON.stringify(retry.rolls)!==JSON.stringify(rankedResolved.rolls),
+  'a settled failed attempt must advance the target attempt counter');
+const acknowledged=rankedContext.__ack(retry.proof,1);
+assert(acknowledged.pending.length===1&&acknowledged.pending[0].sequence===2&&
+  acknowledged.verifiedSequence===1&&rankedContext.__ack(acknowledged,2).pending.length===0,
+  'background acknowledgements must remove only submitted receipts and support later retries');
+const legacyProof=rankedContext.__normalize({gameId:'run_test',rankProof:{secret:'b'.repeat(64),sequence:7,eligible:true}});
+assert(legacyProof.version===2&&legacyProof.sequence===7&&legacyProof.secret==='b'.repeat(64)&&
+  rankedContext.__normalize({gameId:'run_test'}).seed===rankedContext.__normalize({gameId:'run_test'}).seed,
+  'old saves must keep their verified sequence and receive a stable deterministic seed');
+rankedContext.__remember({...rankedState,rankProof:retry.proof});
+assert(rankedContext.__older({...rankedState,rankProof:rankedResolved.proof})&&
+  !rankedContext.__older({...rankedState,rankProof:retry.proof}),
+  'loading an older backup must warn without blocking or changing the save');
 comparisonContext.cloudDirtyRef.current=false;comparisonContext.cloudBindingRef.current.dirty=false;
 assert(comparisonContext.__compare({...comparisonSlot,revision:3}).recommended==='cloud','an unchanged local save must follow a newer cloud revision');
 const rulesSource=read('ClientRules.html');
@@ -673,11 +679,12 @@ const courtContext={console,Math,Number,String,Object,Array,Set,Map,Date,
   emperorPolicyBonus:()=>0,courtSpecialChanceBonus:()=>0,activeSpecialConsort:()=>false,challengeValue:()=>0,improvePositive:value=>Math.round(value),
   diplomaticSilverCost:(_state,amount)=>amount,scaledSpecialConsortPercent:()=>0,
   normalizeCorruptionRate:value=>Number(value)||.1,MIN_CORRUPTION_RATE:0,
+  hasCentralSpecial:()=>false,
   royalNewId:prefix=>`${prefix}_test`,generateName:()=> '測試官',getGenericAvatar:()=>'',
   grantInventoryItem:(state,itemId)=>({...state,inventory:{...(state.inventory||{}),[itemId]:1}})};
 vm.createContext(courtContext);
 const technologySource=contentSource.slice(contentSource.indexOf('      const TECHNOLOGY_CATEGORIES ='),contentSource.indexOf('      const ACHIEVEMENTS ='));
-vm.runInContext(`${technologySource}\n${policySource}\n${courtSource}\nglobalThis.__court={COURT_CATEGORY_ORDER,COURT_EVENTS,COURT_DISASTERS,generateAnnualCourtEvents,normalizeCourtAnnual,courtOpenNext,resolveCourtEvent,courtSelectDiplomacyTarget,generateAnnualDisaster,applyDisasterIncomePenalty,applyBorderIncomePenalty,settleDisasterYearlyLoss,settleBorderYearlyLoss,prepareAnnualBorderRaid,resolveBorderCrisisAttempt,normalizeActiveBorderCrises,normalizeActiveDisasters,courtDisasterCost,courtDisasterInstallmentCost,resolveDisasterAttempt,TECHNOLOGIES,TECHNOLOGY_CATEGORIES,normalizeTechnologyState};`,courtContext);
+vm.runInContext(`${technologySource}\n${policySource}\n${courtSource}\nglobalThis.__court={COURT_CATEGORY_ORDER,COURT_EVENTS,COURT_DISASTERS,generateAnnualCourtEvents,normalizeCourtAnnual,courtOpenNext,resolveCourtEvent,courtOptionTerminalRisk,courtSelectDiplomacyTarget,generateAnnualDisaster,applyDisasterIncomePenalty,applyBorderIncomePenalty,settleDisasterYearlyLoss,settleBorderYearlyLoss,prepareAnnualBorderRaid,resolveBorderCrisisAttempt,normalizeActiveBorderCrises,normalizeActiveDisasters,courtDisasterCost,courtDisasterInstallmentCost,resolveDisasterAttempt,TECHNOLOGIES,TECHNOLOGY_CATEGORIES,normalizeTechnologyState};`,courtContext);
 const court=courtContext.__court;
 assert(court.COURT_EVENTS.length===74&&court.COURT_EVENTS.filter(event=>!event.legacyOnly).length===70&&court.COURT_DISASTERS.length===10,'court tables must contain 70 current petitions, 4 legacy petitions, and 10 emergency definitions');
 assert(contentSource.includes("{silver:200,relation:8,label:'薄禮'}")&&contentSource.includes("{silver:500,relation:15,label:'厚禮'}")&&contentSource.includes("{silver:1000,relation:24,label:'國禮'}"),'diplomatic gifts must use the approved relation gains');
@@ -694,6 +701,14 @@ assert(migratedTechnology.unlockedTechs.join(',')==='tax_reform'&&migratedTechno
   migratedTechnology.techProgress.waterworks===100&&migratedTechnology.techProgress.grand_council===0&&
   Object.keys(migratedTechnology.techProgress).length===17,'technology save migration must preserve completions, clamp progress, and add new technologies');
 const courtBase={dynastyYear:3,year:3,army:100,population:3000,energy:100,treasury:10000,stability:70,civil:60,military:60,ministers:[{id:1,name:'老臣',age:60,loyalty:70,civil:40,military:35,aptitude:50}],centralOfficials:{warMinister:1},unlockedTechs:[],techProgress:{},inventory:{}};
+const terminalAnnual={baseline:{revenue:5000,population:3000}},terminalEvent={category:'governance'},terminalInstance={};
+const spentAllRisk=court.courtOptionTerminalRisk({...courtBase,treasury:200},terminalAnnual,terminalInstance,{cost:200,effect:{treasury:-200}},terminalEvent);
+assert(spentAllRisk?.certain&&spentAllRisk.warning.includes('國庫耗盡'),'court must warn when a valid payment exhausts the treasury');
+assert(!court.courtOptionTerminalRisk({...courtBase,treasury:200},terminalAnnual,terminalInstance,{cost:200,effect:{treasury:0,dynamicSilver:{base:50,rate:0}}},terminalEvent),'a guaranteed silver reward must prevent a false bankruptcy warning');
+const failedCourtRisk=court.courtOptionTerminalRisk({...courtBase,stability:3},terminalAnnual,terminalInstance,{stat:'civil',base:55,success:{stability:2},failure:{stability:-3}},terminalEvent);
+assert(!failedCourtRisk?.certain&&failedCourtRisk.outcomes.length===1&&failedCourtRisk.outcomes[0].label==='失敗'&&failedCourtRisk.outcomes[0].chance===45&&failedCourtRisk.warning.includes('民心歸零'),'court must warn for an exact-threshold failed roll without warning for success');
+assert(!court.courtOptionTerminalRisk({...courtBase,stability:4},terminalAnnual,terminalInstance,{stat:'civil',base:55,success:{stability:2},failure:{stability:-3}},terminalEvent),'safe court rolls must not show a terminal warning');
+assert(stateSource.indexOf('if(risk&&!await requestGameConfirm')<stateSource.indexOf('const result=resolveCourtEvent(gameState,optionIndex)')&&read('AppGovernment.html').includes('⚠️ 亡國風險・{risk.warning}'),'court risk confirmation and visible option warning must precede settlement');
 const annualCourt=court.generateAnnualCourtEvents(courtBase,3,()=>.5,5000);
 assert(court.COURT_CATEGORY_ORDER.length===6&&Object.values(annualCourt.pools).flat().length===14,'the six court categories must produce the expected average 14 petitions');
 assert(new Set(Object.values(annualCourt.pools).flat().map(item=>item.eventId)).size===14,'annual court allocation must not duplicate an event');
@@ -801,7 +816,7 @@ const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
 vm.createContext(campaignRuleContext);
 vm.runInContext(read('ClientForeignNations.html'),campaignRuleContext);
 vm.runInContext(`${policySource}\n${campaignRuleSource}
-globalThis.__campaign={ENEMIES,FOREIGN_NATIONS,REGIONAL_CITIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,normalizeTerritoryState,warEnemyDefeated,cityAfterLoss,recoverProvinceStage,recoveryStageCount,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,prepareAnnualAffair,diplomacyRelationTier,diplomacyAnnualDecay,positiveDiplomacyGain,normalizeEnemyDiplomacy,enemyInvasionCooldownUntil,enemyInvasionBreakdown,invasionPowerModifier,tributeChanceForRelation,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
+globalThis.__campaign={ENEMIES,FOREIGN_NATIONS,REGIONAL_CITIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,normalizeTerritoryState,warEnemyDefeated,cityAfterLoss,recoverProvinceStage,recoveryStageCount,recoveryBattleSetup,battleOutcome,battleCasualtyRange,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,prepareAnnualAffair,diplomacyRelationTier,diplomacyAnnualDecay,positiveDiplomacyGain,normalizeEnemyDiplomacy,enemyInvasionCooldownUntil,enemyInvasionBreakdown,invasionPowerModifier,tributeChanceForRelation,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
 const campaign=campaignRuleContext.__campaign;
 assert(campaign.CAMPAIGN_TOTAL_STAGES===25,'campaign must contain exactly 25 stages');
 assert(campaign.REGIONAL_CITIES.length===10&&new Set(campaign.REGIONAL_CITIES.map(city=>city.name)).size===10,'ten distinct regional cities are required');
@@ -823,6 +838,32 @@ assert(campaign.cityAfterLoss({id:1,name:'京師',development:120},'回部',true
 const recoveryBase={campaignVersion:1,regionalWarVersion:2,recoveryProgress:{},
   provinces:[{id:'capital',name:'京師'}],lostProvinces:[{id:'xian',name:'西安',regionId:'three_feudatories',development:93,officials:[5,6],occupier:'沙俄'},
     {id:'jiangning',name:'江寧',development:50,occupier:'沙俄'}]};
+const nativeCapital={id:'lost-capital',name:'京師',development:77,occupier:'阿瑜陀耶王國'};
+const nativeSetup=campaign.recoveryBattleSetup(recoveryBase,nativeCapital);
+assert(nativeSetup.region===null&&nativeSetup.enemy.id==='foreign_ayutthaya'&&nativeSetup.stages.length===1&&
+  nativeSetup.stages[0].silverCost===500&&nativeSetup.stages[0].energyCost===20&&
+  campaign.recoveryStageCount(recoveryBase,nativeCapital)===1,
+  'a native city occupied by a current foreign nation must use its actual occupier and one recapture stage');
+const unknownOccupier=campaign.recoveryBattleSetup(recoveryBase,{id:'old-capital',name:'江寧',occupier:'封存舊國'});
+assert(unknownOccupier.source==='compatibility'&&unknownOccupier.enemy.strength===100&&unknownOccupier.stages.length===1,
+  'unmapped old occupiers must use a stable 100-power compatibility baseline rather than the last selected region');
+const regionalRecovery=campaign.recoveryBattleSetup(recoveryBase,recoveryBase.lostProvinces[0]);
+assert(regionalRecovery.region.id==='three_feudatories'&&regionalRecovery.enemy.id==='russia'&&regionalRecovery.stages.length===3,
+  'identified regional recapture must preserve its original campaign stages and occupied-country power');
+const capitalRecovered=campaign.recoverProvinceStage({...recoveryBase,lostProvinces:[nativeCapital]},nativeCapital.id);
+assert(capitalRecovered.provinces.some(province=>province.id===nativeCapital.id&&province.development===77)&&
+  capitalRecovered.lostProvinces.length===0,'one successful native-city recapture must restore the original territory ID and development');
+const attackLossRange=campaign.battleCasualtyRange(100,85,'ATTACK',{},.65);
+const guardedAttackRange=campaign.battleCasualtyRange(100,85,'ATTACK',{specialId:'xu_da'},.65);
+const defenseLossRange=campaign.battleCasualtyRange(100,50,'DEFEND',{specialId:'zhao_yun'});
+assert(attackLossRange.min===3&&attackLossRange.max===26&&guardedAttackRange.min===2&&guardedAttackRange.max===22&&
+  defenseLossRange.min===15&&defenseLossRange.max===30&&defenseLossRange.results.some(result=>result.kind==='draw'),
+  'attack and defense loss ranges must follow actual outcome rates, stage multipliers and vice-general skills');
+assert(warSource.includes('recoveryProvinceId:selected?.id??null')&&
+  warSource.includes("['THRONE','COURT','MEMORIAL'].includes(currentView)")&&
+  warSource.includes("battleCasualtyRange(ourTroops,winRate,'ATTACK'")&&
+  warSource.includes("battleCasualtyRange(info.ourTroops,info.winRate,'DEFEND'"),
+  'recovery entry, decision resources, and both casualty previews must be wired into the UI');
 const recoveryOne=campaign.recoverProvinceStage(recoveryBase,'xian');
 const recoveryTwo=campaign.recoverProvinceStage(recoveryOne,'xian');
 const recoveryThree=campaign.recoverProvinceStage(recoveryTwo,'xian');
@@ -1068,6 +1109,13 @@ scriptRunner.beginRankedAttempt=function(){rankedCloudCalls++;this.success(ranke
 const rankedCloudReply=await clientGasContext.callCloud('beginRankedAttempt');
 assert(rankedCloudReply.ok&&rankedCloudCalls===3&&clientCloudWaits.join(',')==='400,800',
   'battle verification must retry brief lock contention without waiting on a full-screen loader');
+let receiptCloudCalls=0;clientCloudWaits.length=0;
+scriptRunner.syncRankedAttempts=function(){receiptCloudCalls++;this.success(receiptCloudCalls<3?
+  {ok:false,busy:true,error:'挑戰紀錄暫時繁忙'}:{ok:true,sequence:2});};
+const receiptCloudReply=await clientGasContext.callCloud('syncRankedAttempts');
+assert(receiptCloudReply.ok&&receiptCloudCalls===3&&clientCloudWaits.join(',')==='400,800'&&
+  stateSource.includes('qingPlatform.rankVerification.syncAttempts(')&&stateSource.includes('rankedAcknowledgeProof(current,result.sequence)'),
+  'background receipt upload must retry contention and acknowledge only stored attempts');
 scriptRunner.saveCloudGame=function(){clientCloudCalls++;this.success({ok:false,conflict:true,error:'版本衝突'});};
 let conflictStopped=false;
 try{await clientGasContext.callCloud('saveCloudGame');}catch(error){conflictStopped=error.conflict===true;}
@@ -1810,4 +1858,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log(`Production verification passed: ${gameVersion} expedition, city scenes, historical rankings, cloud save integrity, character and audio assets.`);
+console.log(`Production verification passed: ${gameVersion} AdSense layout, expedition, city scenes, historical rankings, cloud save integrity, Pages content, character and audio assets.`);

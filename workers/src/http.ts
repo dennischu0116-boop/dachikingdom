@@ -59,12 +59,22 @@ export function parseLimit(value: string | null, maximum = 50): number {
 }
 
 export async function assertRequestSize(request: Request, maximum = 65_536): Promise<void> {
-  const length = Number(request.headers.get('content-length') || 0);
-  if (length > maximum) throw new ApiError(413, 'REQUEST_TOO_LARGE', '請求內容超過 64 KiB 限制');
-  if (request.method !== 'GET' && request.method !== 'HEAD' && length === 0) {
-    const clone = request.clone();
-    if ((await clone.arrayBuffer()).byteLength > maximum) {
-      throw new ApiError(413, 'REQUEST_TOO_LARGE', '請求內容超過 64 KiB 限制');
-    }
+  const rawLength = request.headers.get('content-length');
+  if (rawLength !== null && (!/^\d+$/.test(rawLength) || Number(rawLength) > maximum)) {
+    throw new ApiError(413, 'REQUEST_TOO_LARGE', '請求內容超過 64 KiB 限制');
   }
+  if (request.method === 'GET' || request.method === 'HEAD' || !request.body) return;
+  const reader = request.clone().body!.getReader();
+  let received = 0;
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      received += chunk.value.byteLength;
+      if (received > maximum) {
+        await reader.cancel();
+        throw new ApiError(413, 'REQUEST_TOO_LARGE', '請求內容超過 64 KiB 限制');
+      }
+    }
+  } finally { reader.releaseLock(); }
 }
