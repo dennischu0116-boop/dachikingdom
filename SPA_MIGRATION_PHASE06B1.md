@@ -20,6 +20,16 @@
 - 內容頁與導覽：`pages/site-content.mjs`、`pages/site.css`、`ClientShell.html` 的 `QingSiteContentNav`。
 - Pages 建置／測試：`scripts/build-pages.mjs`、`scripts/verify-pages.mjs`。不將 `functions/api/game.js` 作為新全球排行後端。
 
+### 2026-12-17 補充平台決策
+
+- GAS 與現有 Cloudflare Pages 廣告版 v1.7.8 已完成整合與人工驗收；Phase 06B-1 不再處理既往 502／503，不重複合併廣告分支。
+- SPA 遷移繼續只使用本 Repository 的 `migration/spa`；舊 `daQingkingdom-spa01` 只供參考，不修改。
+- 新版 SPA 官網未來使用獨立 Cloudflare Pages 專案，候選網址為 `daqingkingdom.pages.dev`。本階段不建立專案、不佔用網址、不部署。
+- 現有 `dachikingdom.pages.dev` 廣告網站與 GAS 正式入口繼續保留，新 SPA 不取代、不改寫其部署流程。
+- 第九階段再於新 SPA 重用現有 AdSense 版位、響應式配置、公開內容頁與廣告安全機制；`daqingkingdom.pages.dev` 必須獨立申請 AdSense 審核，不沿用現有網址的審核狀態。
+- 官網與 CrazyGames 的帳號、雲端存檔及未來廣告系統保持彼此獨立；兩平台只共用 Workers／D1 全球排行榜與公告 API，不開發跨平台自動存檔同步。
+- 本階段仍不部署 Workers／D1／Pages，不建立新 Cloudflare 專案，不啟用廣告、CrazyGames SDK 或付費服務。
+
 ## 2. 平台契約與相容修正
 
 - `ClientPlatform.html` 的 `rankVerification` 增加 `syncAttempts`，`AppState.html` 背景 receipt 不再直接呼叫 `qingCloudGas('syncRankedAttempts')`。
