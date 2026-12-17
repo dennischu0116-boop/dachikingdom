@@ -141,7 +141,7 @@ Workers 新增 `workers/src/ranking-contract.ts`，與 `CodeDynastyLeaderboard.j
 | `npm run verify:all` | 通過；串行 GAS、SPA、Workers 全部驗證 |
 | `git diff --check` | 通過 |
 
-CI 契約位於 `.github/workflows/verify-spa-migration.yml`：Linux 執行 `verify:all`，Windows 執行 case／GAS／SPA／Workers，Linux 另有 Firebase Emulator job。推送後應以實際 GitHub Actions run 為最終 CI 結果；本階段不將「尚未觸發的遠端 run」先標為通過。
+CI 契約位於 `.github/workflows/verify-spa-migration.yml`：Linux 執行 `verify:all`，Windows 執行 case／GAS／SPA／Workers，Linux 另有 Firebase Emulator job。實作合併提交 `e8084f15202d2f5d419f2b827520005eea0395af` 對應的 GitHub Actions run [49955593459](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/49955593459) 已實際通過：Linux `verify:all` 1m21s、Windows 2m25s、Firebase Emulator 1m50s。
 
 ## 9. 未完成與風險
 
