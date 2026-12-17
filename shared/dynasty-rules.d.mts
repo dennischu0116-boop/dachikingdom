@@ -4,6 +4,7 @@ export const CHALLENGE_DEBUFFS: ReadonlyArray<{id:string;name:string;icon:string
 export function emptyChallengeConfig(): Record<string,number>;
 export function normalizeChallengeConfig(value: unknown): Record<string,number>;
 export function calculateChallengePoints(value: unknown): number;
+export function challengeValueFor(mode:string,value:unknown,id:string):number;
 export function normalizeCustomName(value: unknown, maximum: number): string;
 export function createInitialDynastyCore(input?: Record<string,unknown>): Record<string,any>;
 export function calculateInitialAnnualCore(state: Record<string,any>): {

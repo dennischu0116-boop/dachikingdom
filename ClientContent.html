@@ -746,15 +746,10 @@
           ...allConsortRecords(state).map(c=>c.specialConsortId).filter(Boolean)
       ].filter(id=>SPECIAL_CONSORT_MAP[id]));
       const specialConsortPerson=(state,id)=>(state?.consorts||[]).find(c=>c.specialConsortId===id&&c.alive!==false&&!c.inColdPalace)||null;
-      const specialConsortMultiplier=(state,id)=>{
-          const person=specialConsortPerson(state,id),affection=Number(person?.affection)||0;
-          if(!person||affection<60)return 0;
-          const base=affection>=100?1:affection>=80?.75:.5;
-          return base+(person.rank==='皇后'?.25:0);
-      };
+      const specialConsortMultiplier=QingPersonRules.specialConsortMultiplier;
       const activeSpecialConsort=(state,id)=>specialConsortMultiplier(state,id)>0;
-      const scaledSpecialConsortValue=(state,id,base)=>Math.round(Math.max(0,Number(base)||0)*specialConsortMultiplier(state,id));
-      const scaledSpecialConsortPercent=(state,id,base)=>Math.max(0,Number(base)||0)*specialConsortMultiplier(state,id);
+      const scaledSpecialConsortValue=QingPersonRules.scaledSpecialConsortValue;
+      const scaledSpecialConsortPercent=QingPersonRules.scaledSpecialConsortPercent;
       const specialConsortEffectNow=(state,id)=>{
           if(!activeSpecialConsort(state,id))return '目前未生效';
           const fixed=base=>scaledSpecialConsortValue(state,id,base);
@@ -796,22 +791,12 @@
       const allForeignStatesConquered=state=>FOREIGN_NATIONS.every(nation=>foreignNationIsSubject(state,nation.id));
       const diplomaticSilverCost=(state,base)=>allForeignStatesConquered(state)?Math.max(0,Number(base)||0):
           specialConsortReducedCost(state,base,[['wang_zhaojun',15]]);
-      const specialEmperorDecay=ability=>ability<=120?1:ability<=150?.8:ability<=180?.6:ability<=200?.4:ability<=250?.2:.1;
-      const applySpecialEmperorGain=(state,ability,baseGain,fractionKey)=>{
-          const raw=Math.max(0,Number(baseGain)||0)*specialEmperorDecay(ability)+Math.max(0,Number(state?.[fractionKey])||0);
-          const gain=Math.floor(raw+1e-9);
-          return {ability:ability+gain,fraction:raw-gain,gain};
-      };
-      const specialEmperorAnnualGrowth=(state,civil,military)=>{
-          const civilBase=scaledSpecialConsortPercent(state,'li_qingzhao',5)+scaledSpecialConsortPercent(state,'chen_yuanyuan',3)+
-              (TECHNOLOGIES.every(tech=>(state?.unlockedTechs||[]).includes(tech.id))?scaledSpecialConsortPercent(state,'ban_zhao',3):0);
-          const militaryBase=scaledSpecialConsortPercent(state,'chen_yuanyuan',3)+scaledSpecialConsortPercent(state,'sun_shangxiang',3);
-          const c=applySpecialEmperorGain(state,civil,civilBase,'specialCivilFraction');
-          const m=applySpecialEmperorGain(state,military,militaryBase,'specialMilitaryFraction');
-          return {civil:c.ability,military:m.ability,specialCivilFraction:c.fraction,specialMilitaryFraction:m.fraction,civilGain:c.gain,militaryGain:m.gain};
-      };
+      const specialEmperorDecay=QingPersonRules.specialEmperorDecay;
+      const applySpecialEmperorGain=QingPersonRules.applySpecialEmperorGain;
+      const specialEmperorAnnualGrowth=(state,civil,military)=>QingPersonRules.specialEmperorAnnualGrowth(state,civil,military,
+          TECHNOLOGIES.every(tech=>(state?.unlockedTechs||[]).includes(tech.id)));
       const courtSpecialChanceBonus=state=>(appointedSpecialId(state,'primeMinister')==='zhang_liang'?5:0)+scaledSpecialConsortPercent(state,'zhangsun',6);
-      const successionLossForState=(state,heir)=>Math.max(0,successionLoss(heir)-scaledSpecialConsortValue(state,'xiaozhuang',10));
+      const successionLossForState=QingPersonRules.calculateSuccessionLoyaltyLossForState;
       const specialConsortStatus=(state,id)=>{
           const current=(state?.consorts||[]).find(c=>c.specialConsortId===id);
           if(current)return {status:'current',label:current.inColdPalace?'冷宮中':'現任后妃',person:current};

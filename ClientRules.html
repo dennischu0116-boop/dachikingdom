@@ -223,7 +223,7 @@
       // === v1.1.2 帝王能力與皇家書院（不改動既有臣子或後宮能力公式） ===
       const ROYAL_ACADEMY_FEE = 500;
       const ROYAL_ACADEMY_GRADUATION_AGE = 16;
-      const safeAcademyAbility = value => Number.isFinite(Number(value)) ? Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Number(value))) : 0;
+      const safeAcademyAbility = QingPersonRules.safeAcademyAbility;
       const ACADEMY_COURSES = {
           civil:{name:'文治專修',civil:8,military:0},
           military:{name:'武力專修',civil:0,military:8},
@@ -237,22 +237,8 @@
           military:{name:'武力專修',civil:0,military:4},
           balanced:{name:'文武兼修',civil:2,military:2}
       };
-      const academyAptitudeMultiplier = person => {
-          const aptitude=Math.max(0,Number(person?.aptitude)||0);
-          return .75+.005*Math.min(100,aptitude)+.0025*Math.min(100,Math.max(0,aptitude-100))+
-              .00125*Math.min(100,Math.max(0,aptitude-200))+
-              .000625*Math.min(200,Math.max(0,aptitude-300))+
-              .0003125*Math.max(0,aptitude-500);
-      };
-      const imperialTrainingItemMultiplier=(state,person)=>{
-          const year=Number(state?.dynastyYear||state?.year)||1;
-          const teacher=Number(person?.itemTeacherUntilYear)>year ? .30 : 0;
-          const knownMothers=[...(state?.consorts||[]),...(state?.historicalConsorts||[]).flatMap(group=>group.consorts||[])];
-          const mother=knownMothers.find(consort=>consort.alive!==false&&
-              String(consort.royalConsortId||royalConsortIdOf(consort,rulerIdOf(state)))===String(person?.motherId));
-          const maternal=mother&&Number(mother.itemMotherUntilYear)>year ? .20 : 0;
-          return 1+teacher+maternal;
-      };
+      const academyAptitudeMultiplier = QingPersonRules.academyAptitudeMultiplier;
+      const imperialTrainingItemMultiplier=QingPersonRules.imperialTrainingItemMultiplier;
       const academyTalentMultiplier = (person,courseKey) => {
           const talent=person?.isRoyalChild || person?.royalId ? getChildEducationTalent(person) : ministerEducationTalent(person);
           return talent==='balanced' ? (courseKey==='balanced'?1.1:1) : talent===courseKey?1.1:courseKey==='balanced'?1:.9;
@@ -265,25 +251,9 @@
               Math.max(1,Math.floor(Math.ceil(fee)*(minister?1:1-scaledSpecialConsortPercent(state,'wei_zifu',15)/100)))):Number.MAX_SAFE_INTEGER;
       };
       const academyFeeNodes=[[120,1],[150,2],[170,4],[200,10],[250,40],[300,150]];
-      const academyHighAbilityFeeMultiplier = ability => {
-          const value=safeAcademyAbility(ability);
-          if(value<=120)return 1;
-          let index=1;
-          while(index<academyFeeNodes.length-1 && value>academyFeeNodes[index][0])index++;
-          const [lowAt,lowFee]=academyFeeNodes[index-1], [highAt,highFee]=academyFeeNodes[index];
-          if(value===highAt)return highFee;
-          return Math.exp(Math.log(lowFee)+(value-lowAt)/(highAt-lowAt)*(Math.log(highFee)-Math.log(lowFee)));
-      };
-      const academyRepeatFeeMultiplier = count => {
-          const steps=[1,1.5,3,5.5,9],index=Math.max(1,Math.floor(Number(count)||1));
-          return index<=5?steps[index-1]:9+3.5*(index-5);
-      };
-      const manualAcademyCost = (person,minister=false,count=1) => {
-          const civil=safeAcademyAbility(person?.civil),military=safeAcademyAbility(person?.military);
-          const base=(minister?100:30)+(minister?1.5:.6)*(civil+military);
-          const price=base*academyHighAbilityFeeMultiplier(Math.max(civil,military))*academyRepeatFeeMultiplier(count);
-          return Number.isFinite(price)?Math.min(Number.MAX_SAFE_INTEGER,Math.ceil(price)):Number.MAX_SAFE_INTEGER;
-      };
+      const academyHighAbilityFeeMultiplier = QingPersonRules.academyHighAbilityFeeMultiplier;
+      const academyRepeatFeeMultiplier = QingPersonRules.academyRepeatFeeMultiplier;
+      const manualAcademyCost = QingPersonRules.manualAcademyCost;
       const getAcademyCourseGrowth = (state, courseKey, minister = false, person = null) => {
           const courses = minister ? MINISTER_TRAINING_COURSES : ACADEMY_COURSES;
           const base = courses[courseKey] || courses.balanced;
@@ -526,57 +496,26 @@
       };
 
       // 生育值為 1～100，舊存檔以妃嬪 ID 固定推算，不會每次重開改變。
-      const getFertility = (consort) => {
-          if (Number.isFinite(Number(consort.fertility)) && consort.fertility !== undefined && consort.fertility !== null) return Math.max(1, Math.round(Number(consort.fertility)));
-          const seed = String(consort.id ?? consort.name ?? 'unknown');
-          let hash = 2166136261;
-          for (let i = 0; i < seed.length; i++) hash = Math.imul(hash ^ seed.charCodeAt(i), 16777619);
-          return 20 + (hash >>> 0) % 81;
-      };
+      const getFertility = QingPersonRules.getFertility;
       // 舊后妃沒有年齡時，以永久 ID 產生穩定的初始年齡；升級後保存於存檔。
-      const getConsortAge = (consort) => {
-          if (consort.age !== undefined && consort.age !== null && Number.isFinite(Number(consort.age)))
-              return Math.max(16, Math.floor(Number(consort.age)));
-          const id = String(consort.id ?? consort.name ?? 'consort');
-          let hash = 2166136261;
-          for (let i=0;i<id.length;i++) hash = Math.imul(hash ^ id.charCodeAt(i),16777619);
-          return 18 + ((hash >>> 0) % 18);
-      };
+      const getConsortAge = QingPersonRules.getConsortAge;
       // v1.1.6：40歲起衰退。每位妃嬪依永久ID生成固定的30年隨機扣減表，
       // 30年總降幅為20～40點（平均30點）；每年扣減不固定，重新讀檔也不會重抽。
-      const buildConsortFertilitySchedule = personId => {
-          const seedText=String(personId??'consort');
-          let hash=2166136261;
-          for(let i=0;i<seedText.length;i++)hash=Math.imul(hash^seedText.charCodeAt(i),16777619);
-          let seed=hash>>>0;
-          const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-          const target=20+(hash>>>0)%21;
-          // 將20～40次年度扣減隨機分配到30個年齡年度，允許某年0、1、2或更多點，總量固定。
-          const result=Array(30).fill(0);
-          for(let i=0;i<target;i++)result[Math.floor(random()*30)]++;
-          return result;
-      };
-      const yearlyConsortFertilityLoss = (age, personId) => {
-          if(Number(age)<40||Number(age)>69)return 0;
-          return buildConsortFertilitySchedule(personId)[Math.max(0,Math.min(29,Math.floor(Number(age)-40)))]||0;
-      };
-      const consortOldAgeIllnessRate = age => age < 70 ? 0 : Math.min(.8,.02+(age-70)*.02);
+      const buildConsortFertilitySchedule = QingPersonRules.buildConsortFertilitySchedule;
+      const yearlyConsortFertilityLoss = QingPersonRules.yearlyConsortFertilityLoss;
+      const consortOldAgeIllnessRate = QingPersonRules.consortOldAgeIllnessRate;
       const makeConsort = (consort) => ({...consort, age:getConsortAge(consort),
           fertility: getFertility(consort), fertilityKnown: !!consort.fertilityKnown,
           // 是否需要再診脈僅表示上一份結果過期，不影響實際生育計算。
           fertilityCheckExpired:!!consort.fertilityCheckExpired,
           personality:palacePersonalityOf(consort), personalityKnown:!!consort.personalityKnown,
           pregnancy:consort.pregnancy || null, injuredUntil: Number(consort.injuredUntil)||0});
-      const ageConsortsForNewYear = (consorts, random=Math.random) => {
+      const ageConsortsForNewYear = (consorts,random=Math.random) => {
           const illnesses=[];
           const updated=(consorts||[]).map(raw=>{
-              const c=makeConsort(raw), age=c.age+1, oldFertility=getFertility(c);
-              const fertility=Math.max(1,oldFertility-yearlyConsortFertilityLoss(age,c.id));
-              const changed=fertility!==oldFertility;
-              if(random()<consortOldAgeIllnessRate(age)) illnesses.push(String(c.id));
-              return {...c,age,fertility,
-                  fertilityKnown:changed?false:c.fertilityKnown,
-                  fertilityCheckExpired:changed && (c.fertilityKnown||c.fertilityCheckExpired)};
+              const result=QingPersonRules.ageConsortForNewYear(makeConsort(raw),random());
+              if(result.ill)illnesses.push(String(raw.id));
+              return result.consort;
           });
           return {consorts:updated,illnesses};
       };
@@ -920,14 +859,7 @@
           if (state.pendingPalaceEvent) return state;
           return state.pendingBirthSettlement?settlePalacePregnancies(state):state;
       };
-      const validHeirs = (state) => {
-          const familyById=new Map((state.royalFamily||[]).map(person=>[String(person.id),person]));
-          return (state.childrenList || []).filter(child => {
-              const member=familyById.get(String(child.royalId||royalIdOf(child,state)));
-              return child.gender === 'male' && Number(child.age) >= 16 && child.alive !== false && !child.expelled &&
-                  member?.alive !== false && !member?.expelled && !member?.hasBeenEmperor;
-          });
-      };
+      const validHeirs = QingPersonRules.validHeirs;
       const normalizeLoadedGame = (raw) => {
           if (!raw || typeof raw !== 'object' || !raw.gameState || typeof raw.gameState !== 'object') return null;
           // 未知的未來資料版本必須保留原檔；不能將其當舊檔覆寫。

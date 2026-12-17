@@ -301,6 +301,7 @@ const academyContext={royalIdOf:child=>String(child.royalId),rulerIdOf:()=>Strin
   ministerEducationTalent:person=>person.educationTalent||'balanced',
   withMinisterEducationTalent:person=>({...person,educationTalent:person.educationTalent||'balanced'})};
 vm.createContext(academyContext);
+vm.runInContext(read('ClientSharedRules.html'),academyContext);
 vm.runInContext(`${rulesSource.slice(academyStart,academyEnd)}\nglobalThis.__academy={academyTuition,manualAcademyCost,academyRepeatFeeMultiplier,getAcademyCourseGrowth,settleAcademyYear,settleMinisterTrainingYear,applyAcademyGrowth,schoolEligible,withdrawRoyalAcademy,enrollRoyalAcademy};`,academyContext);
 const academyRules=academyContext.__academy;
 const techGrowth=academyRules.getAcademyCourseGrowth({unlockedTechs:['modern_academy']},'civil',false,
@@ -547,6 +548,7 @@ const consortRuleSource=contentSource.slice(contentSource.indexOf('      const S
 const consortRuleContext={globalThis:{},successionLoss:()=>20,appointedSpecialId:()=>null,generateConsortName:()=> '普通秀女',
   ENEMIES:[{id:'hui'}],FOREIGN_NATIONS:[{id:'foreign_joseon'}],foreignNationIsSubject:()=>false,TECHNOLOGIES:[{id:'tech'}]};
 consortRuleContext.globalThis=consortRuleContext;
+vm.runInNewContext(read('ClientSharedRules.html'),consortRuleContext);
 vm.runInNewContext(`${consortRuleSource}\nglobalThis.__consort={SPECIAL_CONSORTS,specialConsortMultiplier,scaledSpecialConsortValue,scaledSpecialConsortPercent,activeSpecialConsort,acquiredSpecialConsortIds,specialConsortDrawOdds,drawConsortCandidate,specialConsortEffectNow,specialEmperorAnnualGrowth};`,consortRuleContext);
 const consort=consortRuleContext.__consort,consortState=(affection,rank='貴妃')=>({consorts:[{specialConsortId:'xi_shi',alive:true,inColdPalace:false,affection,rank}]});
 assert(consort.specialConsortMultiplier(consortState(59),'xi_shi')===0&&consort.specialConsortMultiplier(consortState(60),'xi_shi')===.5&&

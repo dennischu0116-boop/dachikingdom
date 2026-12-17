@@ -2241,13 +2241,8 @@
             return {progress,gain,silver,energy,undiscountedSilver,undiscountedEnergy,wangAnshiActive,zhugeLiangActive,grandCouncilActive};
         };
 
-        const getAppointmentCost = () => {
-            const pm = getOfficialStats(gameState.centralOfficials.primeMinister);
-            const baseCost = 5; 
-            const reduction = Math.floor((pm.civil || 0) / 200 * 4); 
-            return applyChallengeEnergyCost(specialConsortReducedCost(gameState,
-                Math.max(1,baseCost-reduction)*getCostMultiplier(),[['wu_zetian',30]]),gameState);
-        };
+        const getAppointmentCost = () => QingPersonRules.calculateAppointmentEnergyCost(gameState,
+            challengeValue(gameState,'energyCost'));
         const getPrimeMinisterBonus = () => {
             const pm=getOfficialStats(gameState.centralOfficials.primeMinister);
             const specialBonus=pm.specialId==='zhuge_liang'?10:0;

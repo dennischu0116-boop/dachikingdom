@@ -3,10 +3,14 @@ import { mapDatabaseError } from './db';
 import { DYNASTY_RANKING_RULES_VERSION } from './ranking-contract';
 import type { Actor } from './types';
 import { DYNASTY_RULES_ENGINE_VERSION, calculateChallengePoints, calculateInitialAnnualCore,
-  createInitialDynastyCore, emptyChallengeConfig, normalizeChallengeConfig as normalizeGameChallengeConfig,
+  challengeValueFor, createInitialDynastyCore, emptyChallengeConfig, normalizeChallengeConfig as normalizeGameChallengeConfig,
   normalizeCustomName } from '../../shared/dynasty-rules.mjs';
+import { PERSON_RULES_ENGINE_VERSION, ageConsortForNewYear, ageRoyalChild, annualConsortSkillSnapshot,
+  calculateAppointmentEnergyCost, calculateMaxEnergy, calculateRoyalTrainingGrowth, calculateRoyalTrainingQuote,
+  calculateSuccessionHealth, calculateSuccessionLoyaltyLossForState, createRoyalBabyCore, isMinisterRetiring, rollChildEducation, settleMinisterYear,
+  specialEmperorAnnualGrowth, updatePersonHistoryPeaks, validHeirs } from '../../shared/person-rules.mjs';
 
-export const TRUSTED_EVENT_SCHEMA_VERSION = 2 as const;
+export const TRUSTED_EVENT_SCHEMA_VERSION = 3 as const;
 export const MAX_TRUSTED_BATCH_EVENTS = 32;
 export const MAX_TRUSTED_BATCH_BYTES = 49_152;
 export const ATTEMPT_RENEWAL_MS = 6 * 60 * 60 * 1000;
@@ -16,17 +20,21 @@ const ID_PATTERN = /^[A-Za-z0-9_.:-]{8,128}$/;
 
 export type TrustedMode = 'standard' | 'challenge';
 export type TrustedAttemptStatus = 'active' | 'completed' | 'rejected' | 'expired';
-export type TrustedEventType = 'ANNUAL_CORE_SETTLEMENT';
+export type TrustedEventType = 'ANNUAL_PERSON_SETTLEMENT'|'ANNUAL_CORE_SETTLEMENT'|'MINISTER_APPOINTMENT'|
+  'CHILD_EDUCATION'|'ROYAL_BIRTH'|'IMPERIAL_SUCCESSION';
 
-export interface TrustedCanonicalStateV2 {
-  schemaVersion: 2;
+export interface TrustedCanonicalStateV3 {
+  schemaVersion: 3;
   rulesVersion: string;
   rulesEngineVersion: string;
+  personRulesVersion: string;
   mode: TrustedMode;
   challengeConfig: Record<string, number>;
   challengePoints: number;
   core: Record<string, any>;
   annualCoreSettlements: number;
+  annualPersonSettlements: number;
+  personAnnualPreparedFor: number|null;
   verification: { fullyVerified: false; unsupportedDependencies: string[] };
   lastSequence: number;
 }
@@ -105,6 +113,11 @@ export async function deriveTrustedRngReference(secretHex:string,attemptId:strin
   return hmacHex(secretHex,`qing:event-rng:v2\0${attemptId}\0${sequence}\0${eventType}`);
 }
 
+export async function deriveTrustedRngOperation(secretHex:string,attemptId:string,sequence:number,eventType:string,
+  operation:string):Promise<string>{
+  return hmacHex(secretHex,`qing:person-rng:v1\0${attemptId}\0${sequence}\0${eventType}\0${operation}`);
+}
+
 function assertId(value: string, code: string): void {
   if (!ID_PATTERN.test(value)) throw new ApiError(400, code, '識別碼格式無效');
 }
@@ -140,15 +153,16 @@ function normalizeChallengeConfig(mode: TrustedMode, value: unknown): Record<str
   return config;
 }
 
-function parseState(value: string): TrustedCanonicalStateV2 {
-  const state = JSON.parse(value) as TrustedCanonicalStateV2;
+function parseState(value: string): TrustedCanonicalStateV3 {
+  const state = JSON.parse(value) as TrustedCanonicalStateV3;
   if (state.schemaVersion !== TRUSTED_EVENT_SCHEMA_VERSION) throw new ApiError(409, 'UNSUPPORTED_STATE_SCHEMA', '可信狀態版本不支援');
   if (state.rulesEngineVersion !== DYNASTY_RULES_ENGINE_VERSION) throw new ApiError(409, 'TRUSTED_RULES_ENGINE_CONFLICT', '可信規則引擎版本不一致');
+  if (state.personRulesVersion !== PERSON_RULES_ENGINE_VERSION) throw new ApiError(409, 'TRUSTED_PERSON_RULES_CONFLICT', '可信人物規則版本不一致');
   return state;
 }
 
-async function stateDigest(state: TrustedCanonicalStateV2): Promise<string> {
-  return sha256Hex(`qing:canonical-state:v2\0${stableJson(state)}`);
+async function stateDigest(state: TrustedCanonicalStateV3): Promise<string> {
+  return sha256Hex(`qing:canonical-state:v3\0${stableJson(state)}`);
 }
 
 function attemptView(row: AttemptRow): TrustedAttemptView {
@@ -190,9 +204,11 @@ export async function createTrustedDynasty(db: D1Database, actor: Actor, input: 
   const emperorName=normalizeCustomName(input.emperorName,16);
   if (!dynastyName || !emperorName) throw new ApiError(400, 'TRUSTED_NAMES_REQUIRED', '可信王朝必須提供合法年號與皇帝名');
   const core=createInitialDynastyCore({mode:input.mode,challengeConfig,eraName:dynastyName,playerName:emperorName});
-  const state: TrustedCanonicalStateV2 = {
-    schemaVersion: 2, rulesVersion, rulesEngineVersion:DYNASTY_RULES_ENGINE_VERSION, mode: input.mode,
+  const state: TrustedCanonicalStateV3 = {
+    schemaVersion: 3, rulesVersion, rulesEngineVersion:DYNASTY_RULES_ENGINE_VERSION,
+    personRulesVersion:PERSON_RULES_ENGINE_VERSION, mode: input.mode,
     challengeConfig,challengePoints:calculateChallengePoints(challengeConfig),core,annualCoreSettlements:0,
+    annualPersonSettlements:0,personAnnualPreparedFor:null,
     verification:{fullyVerified:false,unsupportedDependencies:['minister-aging','consort-aging','academy','corruption-cases',
       'disasters','border-crises','national-policies','expedition-tribute','palace-events','annual-events','war']},
     lastSequence: 0
@@ -305,13 +321,74 @@ function integer(value: unknown, minimum: number, maximum: number): number {
   return Number(value);
 }
 
-function copyState(state: TrustedCanonicalStateV2): TrustedCanonicalStateV2 {
-  return JSON.parse(JSON.stringify(state)) as TrustedCanonicalStateV2;
+function copyState(state: TrustedCanonicalStateV3): TrustedCanonicalStateV3 {
+  return JSON.parse(JSON.stringify(state)) as TrustedCanonicalStateV3;
 }
 
-export function reduceTrustedGameEvent(state: TrustedCanonicalStateV2, event: TrustedEventInput): TrustedCanonicalStateV2 {
+export const TRUSTED_PERSON_RNG_CATALOG=Object.freeze({
+  ANNUAL_PERSON_SETTLEMENT:Object.freeze(['minister-loyalty:<server-minister-id>','consort-illness:<server-consort-id>']),
+  CHILD_EDUCATION:Object.freeze(['child-education:<server-child-id>']),
+  ROYAL_BIRTH:Object.freeze(['birth-gender','birth-aptitude','birth-civil','birth-military','birth-talent'])
+});
+
+function eventRngOperations(state:TrustedCanonicalStateV3,event:TrustedEventInput):string[]{
+  if(event.type==='ANNUAL_PERSON_SETTLEMENT')return [
+    ...(state.core.ministers||[]).map((item:any)=>`minister-loyalty:${String(item.id)}`).sort(),
+    ...(state.core.consorts||[]).map((item:any)=>`consort-illness:${String(item.id)}`).sort()
+  ];
+  if(event.type==='CHILD_EDUCATION'){
+    const input=event.input as Record<string,unknown>;
+    return [`child-education:${String(input?.childId??'')}`];
+  }
+  return event.type==='ROYAL_BIRTH'?[...TRUSTED_PERSON_RNG_CATALOG.ROYAL_BIRTH]:[];
+}
+
+function rngValue(samples:Record<string,number>,operation:string):number{
+  const value=samples[operation];
+  if(!Number.isFinite(value)||value<0||value>=1)throw new ApiError(503,'TRUSTED_RNG_UNAVAILABLE','可信亂數操作缺少伺服器樣本');
+  return value;
+}
+
+function clearMinisterAppointments(core:Record<string,any>,ids:Set<string>):Record<string,any>{
+  return {...core,
+    centralOfficials:Object.fromEntries(Object.entries(core.centralOfficials||{}).map(([key,id])=>[key,ids.has(String(id))?null:id])),
+    provinces:(core.provinces||[]).map((province:any)=>({...province,
+      officials:(province.officials||[null,null]).map((id:any)=>ids.has(String(id))?null:id)}))};
+}
+
+export function reduceTrustedGameEvent(state: TrustedCanonicalStateV3, event: TrustedEventInput,
+  rngSamples:Record<string,number>={}): TrustedCanonicalStateV3 {
   const next = copyState(state);
   switch (event.type) {
+    case 'ANNUAL_PERSON_SETTLEMENT': {
+      const input=exactObject(event.input,['expectedDynastyYear']);
+      const expected=integer(input.expectedDynastyYear,2,1_000_000),current=Number(next.core.dynastyYear)||1;
+      if(next.personAnnualPreparedFor!==null||next.annualPersonSettlements!==0||current!==1||expected!==2){
+        throw new ApiError(409,'PERSON_DEPENDENCIES_UNVERIFIED','目前只驗證來源固定的初始年度人物生命週期');
+      }
+      const skill=annualConsortSkillSnapshot(next.core);
+      const aged=(next.core.ministers||[]).map((item:any)=>settleMinisterYear(item,next.core,
+        rngValue(rngSamples,`minister-loyalty:${String(item.id)}`)<.5?1:0,Number(skill.ministerLoyalty)||0));
+      const retired:any[]=aged.filter((item:any)=>isMinisterRetiring(item));
+      const retiredIds:Set<string>=new Set(retired.map((item:any)=>String(item.id)));
+      const active=aged.filter((item:any)=>!retiredIds.has(String(item.id)));
+      const consortResults=(next.core.consorts||[]).map((item:any)=>ageConsortForNewYear(item,
+        rngValue(rngSamples,`consort-illness:${String(item.id)}`)));
+      const agedChildren=(next.core.childrenList||[]).map(ageRoyalChild);
+      const personPeaks=updatePersonHistoryPeaks({...next.core,ministers:aged,childrenList:agedChildren});
+      const emperorGrowth=specialEmperorAnnualGrowth(next.core,Number(next.core.civil)||0,Number(next.core.military)||0,false);
+      next.core=clearMinisterAppointments({...next.core,ministers:active,
+        retiredMinisters:[...(next.core.retiredMinisters||[]),...retired],
+        childrenList:agedChildren,statsHistory:personPeaks,
+        consorts:consortResults.map((item:{consort:Record<string,any>;ill:boolean})=>item.consort),
+        pendingConsortIllnessIds:consortResults
+          .map((item:{consort:Record<string,any>;ill:boolean},index:number)=>item.ill?String(next.core.consorts[index].id):null)
+          .filter(Boolean),
+        annualConsortSkillSnapshot:skill,civil:emperorGrowth.civil,military:emperorGrowth.military,
+        specialCivilFraction:emperorGrowth.specialCivilFraction,specialMilitaryFraction:emperorGrowth.specialMilitaryFraction},retiredIds);
+      next.annualPersonSettlements=1; next.personAnnualPreparedFor=expected;
+      break;
+    }
     case 'ANNUAL_CORE_SETTLEMENT': {
       const input=exactObject(event.input,['expectedDynastyYear']);
       const expectedDynastyYear=integer(input.expectedDynastyYear,2,1_000_000);
@@ -325,6 +402,88 @@ export function reduceTrustedGameEvent(state: TrustedCanonicalStateV2, event: Tr
         statsHistory:{...next.core.statsHistory,maxTreasury:Math.max(Number(next.core.statsHistory?.maxTreasury)||0,
           calculated.resources.treasury)}};
       next.annualCoreSettlements=1;
+      if(next.personAnnualPreparedFor===2)next.personAnnualPreparedFor=null;
+      break;
+    }
+    case 'MINISTER_APPOINTMENT': {
+      const input=exactObject(event.input,['ministerId','post','provinceId']);
+      const minister=(next.core.ministers||[]).find((item:any)=>String(item.id)===String(input.ministerId));
+      if(!minister)throw new ApiError(400,'INVALID_MINISTER_ID','官員 ID 不存在於可信狀態');
+      const appointmentCost=calculateAppointmentEnergyCost(next.core,challengeValueFor(next.mode,next.challengeConfig,'energyCost'));
+      if(Number(next.core.energy)<appointmentCost)throw new ApiError(409,'INSUFFICIENT_TRUSTED_RESOURCES','任命所需體力不足');
+      const occupied=new Set([...Object.values(next.core.centralOfficials||{}),
+        ...(next.core.provinces||[]).flatMap((item:any)=>item.officials||[])].filter(value=>value!=null).map(String));
+      if(occupied.has(String(minister.id)))throw new ApiError(409,'MINISTER_ALREADY_APPOINTED','官員已有正式職務');
+      const post=String(input.post);
+      if(['primeMinister','revenueMinister','warMinister'].includes(post)){
+        if(input.provinceId!==null||next.core.centralOfficials?.[post]!=null)throw new ApiError(409,'APPOINTMENT_CONFLICT','中央官職不可任命');
+        next.core.centralOfficials={...next.core.centralOfficials,[post]:minister.id};
+      }else if(['governor','deputy'].includes(post)){
+        const province=(next.core.provinces||[]).find((item:any)=>String(item.id)===String(input.provinceId));
+        const slot=post==='governor'?0:1;
+        if(!province||province.officials?.[slot]!=null)throw new ApiError(409,'APPOINTMENT_CONFLICT','地方官職不可任命');
+        next.core.provinces=next.core.provinces.map((item:any)=>String(item.id)===String(province.id)
+          ?{...item,officials:[...(item.officials||[null,null])].map((id:any,index:number)=>index===slot?minister.id:id)}:item);
+      }else throw new ApiError(400,'UNSUPPORTED_APPOINTMENT','官職不在可信白名單');
+      next.core.energy=Number(next.core.energy)-appointmentCost;
+      break;
+    }
+    case 'CHILD_EDUCATION': {
+      const input=exactObject(event.input,['childId']);
+      const index=(next.core.childrenList||[]).findIndex((item:any)=>String(item.id)===String(input.childId));
+      const child=next.core.childrenList?.[index];
+      if(!child||child.alive===false||child.expelled||Number(child.age)>=16)throw new ApiError(400,'INVALID_ROYAL_CHILD','皇嗣不存在或不具受教資格');
+      const operation=`child-education:${String(child.id)}`;
+      const count=Number(child.manualTrainingYear)===Number(next.core.dynastyYear)?Number(child.manualTrainingCount)||0:0;
+      const quote=calculateRoyalTrainingQuote(next.core,child,count+1,challengeValueFor(next.mode,next.challengeConfig,'energyCost'));
+      if(Number(next.core.treasury)<quote.silver||Number(next.core.energy)<quote.energy){
+        throw new ApiError(409,'INSUFFICIENT_TRUSTED_RESOURCES','皇嗣培養所需銀兩或體力不足');
+      }
+      const baseGrowth=rollChildEducation(child,()=>rngValue(rngSamples,operation));
+      const growth=calculateRoyalTrainingGrowth(next.core,child,baseGrowth);
+      const updated={...child,civil:Number(child.civil||0)+Number(growth.civil),
+        military:Number(child.military||0)+Number(growth.military),manualTrainingYear:next.core.dynastyYear,
+        manualTrainingCount:count+1};
+      next.core.treasury=Number(next.core.treasury)-quote.silver;
+      next.core.energy=Number(next.core.energy)-quote.energy;
+      next.core.childrenList=next.core.childrenList.map((item:any,i:number)=>i===index?updated:item);
+      next.core.royalFamily=(next.core.royalFamily||[]).map((item:any)=>String(item.id)===String(child.royalId)
+        ?{...item,civil:updated.civil,military:updated.military}:item);
+      next.core.statsHistory=updatePersonHistoryPeaks(next.core);
+      break;
+    }
+    case 'ROYAL_BIRTH': {
+      const input=exactObject(event.input,['motherId']);
+      const mother=(next.core.consorts||[]).find((item:any)=>String(item.id)===String(input.motherId));
+      if(!mother?.pregnancy||Number(mother.pregnancy.dueDynastyYear)>Number(next.core.dynastyYear)){
+        throw new ApiError(409,'PREGNANCY_NOT_DUE','沒有可由伺服器結算的到期孕期');
+      }
+      const randoms=TRUSTED_PERSON_RNG_CATALOG.ROYAL_BIRTH.map(operation=>rngValue(rngSamples,operation));
+      const child=createRoyalBabyCore(next.core,mother,{randoms,childId:`trusted-child-${event.sequence}`,
+        royalId:`trusted-royal-${event.sequence}`,name:'待賜名',fatherGeneration:1});
+      next.core.childrenList=[...(next.core.childrenList||[]),child];
+      next.core.royalFamily=[...(next.core.royalFamily||[]),{...child,id:child.royalId,childId:child.id}];
+      next.core.consorts=next.core.consorts.map((item:any)=>String(item.id)===String(mother.id)?{...item,pregnancy:null,nextBirthAptitude:0}:item);
+      next.core.statsHistory=updatePersonHistoryPeaks(next.core);
+      break;
+    }
+    case 'IMPERIAL_SUCCESSION': {
+      const input=exactObject(event.input,['heirId','voluntary','eraName']);
+      if(typeof input.voluntary!=='boolean')throw new ApiError(400,'INVALID_EVENT_INPUT','禪讓欄位必須是布林值');
+      const heir=validHeirs(next.core).find((item:any)=>String(item.royalId||item.id)===String(input.heirId));
+      if(!heir)throw new ApiError(409,'INVALID_SUCCESSOR','指定皇嗣不具可信繼位資格');
+      const eraName=normalizeCustomName(input.eraName,4);
+      if(!eraName)throw new ApiError(400,'INVALID_ERA_NAME','新年號無效');
+      const loyaltyLoss=calculateSuccessionLoyaltyLossForState(next.core,heir),currentReign=Math.max(1,Number(next.core.year)||1);
+      const successionHealth=calculateSuccessionHealth(heir);
+      next.core.emperorHistory=[...(next.core.emperorHistory||[]),{emperorId:next.core.currentEmperorId||'trusted-emperor-1',
+        name:next.core.playerName,eraName:next.core.eraName,reignYears:currentReign,ageAtEnd:next.core.age,
+        endType:input.voluntary?'禪讓':'駕崩',successorId:heir.royalId||heir.id,successorName:heir.name}];
+      next.core={...next.core,currentEmperorId:heir.royalId||heir.id,playerName:heir.name,eraName,year:1,
+        accessionAge:Number(heir.age),age:Number(heir.age),health:successionHealth,energy:calculateMaxEnergy(successionHealth),
+        civil:Number(heir.civil),military:Number(heir.military),consorts:[],childrenList:[],
+        ministers:(next.core.ministers||[]).map((item:any)=>({...item,loyalty:Math.max(0,Math.round(Number(item.loyalty)||0)-loyaltyLoss)}))};
+      next.core.statsHistory=updatePersonHistoryPeaks(next.core);
       break;
     }
     default:
@@ -395,12 +554,16 @@ export async function submitTrustedEventBatch(db: D1Database, actor: Actor, inpu
       if (duplicate) throw new ApiError(409, 'TRUSTED_EVENT_ALREADY_APPLIED', '事件已經套用');
       const inputJson = stableJson(event.input);
       const inputHash = await sha256Hex(inputJson);
-      // 目前唯一白名單事件是確定性年結核心，不消耗或洩露 RNG；未來隨機事件才會在白名單中取 reference。
-      const usesRng=false;
+      const operations=eventRngOperations(state,event);
+      const usesRng=operations.length>0;
       const rngReference = usesRng?await deriveTrustedRngReference(attempt.rngSecret,attempt.id,event.sequence,event.type):null;
       const rngSample = rngReference?Number.parseInt(rngReference.slice(0,8),16):null;
+      const rngSamples=Object.fromEntries(await Promise.all(operations.map(async operation=>{
+        const reference=await deriveTrustedRngOperation(attempt.rngSecret,attempt.id,event.sequence,event.type,operation);
+        return [operation,Number.parseInt(reference.slice(0,13),16)/0x10000000000000];
+      })));
       const before = digest;
-      state = reduceTrustedGameEvent(state, event);
+      state = reduceTrustedGameEvent(state, event, rngSamples);
       digest = await stateDigest(state);
       if (event.expectedAfterDigest && event.expectedAfterDigest !== digest) {
         throw new ApiError(409, 'CLIENT_STATE_DIGEST_REJECTED', '客戶端提交的後狀態未通過伺服器 reducer');
@@ -465,7 +628,7 @@ export async function submitTrustedEventBatch(db: D1Database, actor: Actor, inpu
 }
 
 export async function resumeTrustedAttempt(db: D1Database, actor: Actor, attemptId: string,
-  checkpointId?: string, now = Date.now()): Promise<TrustedAttemptView & { state: TrustedCanonicalStateV2; checkpointId: string }> {
+  checkpointId?: string, now = Date.now()): Promise<TrustedAttemptView & { state: TrustedCanonicalStateV3; checkpointId: string }> {
   const attempt = await readAttempt(db, attemptId);
   await assertOwner(db, actor, attempt.ownerIdentityId);
   if (attempt.status !== 'active') throw new ApiError(409, 'TRUSTED_ATTEMPT_NOT_ACTIVE', '可信挑戰目前不可恢復');

@@ -49,7 +49,7 @@ try{
   assert.equal(replay.id,dynasty.id); assert.equal(replay.created,false);
   const stored=await db.prepare('SELECT initial_state_json AS state FROM trusted_dynasties WHERE id=?').bind(dynasty.id).first<any>();
   const initial=JSON.parse(stored.state);
-  assert.equal(initial.schemaVersion,2); assert.equal(initial.core.treasury,3000); assert.equal(initial.core.population,3000);
+  assert.equal(initial.schemaVersion,3); assert.equal(initial.core.treasury,3000); assert.equal(initial.core.population,3000);
   assert.equal(initial.core.army,50); assert.equal(initial.core.ministers.length,11); assert.equal(initial.verification.fullyVerified,false);
   await assert.rejects(()=>beginTrustedAttempt(db,otherActor,{dynastyId:dynasty.id,idempotencyKey:'wrong-owner-begin'},now,random),
     rejects('TRUSTED_DYNASTY_OWNER_REQUIRED'));
@@ -125,6 +125,28 @@ try{
   await db.prepare('DROP TRIGGER reject_trusted_event_fixture').run();
   assert.equal((await resumeTrustedAttempt(db,actor,interrupted.id,undefined,now+22)).sequence,0);
   assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM trusted_event_batches WHERE attempt_id=?').bind(interrupted.id).first<any>()).count,0);
+
+  const peopleDynasty=await createTrustedDynasty(db,actor,{...dynastyInput,clientBindingKey:'people-slot-0001'},now+30,random);
+  const peopleAttempt=await beginTrustedAttempt(db,actor,{dynastyId:peopleDynasty.id,idempotencyKey:'people-begin-0001'},now+31,random);
+  const peopleEvent:TrustedEventInput={eventId:'people-annual-event-0001',sequence:1,
+    rulesVersion:DYNASTY_RANKING_RULES_VERSION,type:'ANNUAL_PERSON_SETTLEMENT',input:{expectedDynastyYear:2},
+    idempotencyKey:'people-annual-operation-0001'};
+  const peopleBatch={attemptId:peopleAttempt.id,idempotencyKey:'people-annual-batch-0001',
+    expectedStateDigest:peopleAttempt.stateDigest,events:[peopleEvent],createCheckpoint:true};
+  const peopleCommitted=await submitTrustedEventBatch(db,actor,peopleBatch,now+32,random);
+  assert.equal(peopleCommitted.rng.length,1);
+  const peopleReplay=await submitTrustedEventBatch(db,actor,peopleBatch,now+33,random);
+  assert.equal(peopleReplay.replayed,true);
+  assert.deepEqual(peopleReplay.rng,peopleCommitted.rng);
+  const peopleState=await resumeTrustedAttempt(db,actor,peopleAttempt.id,peopleCommitted.checkpointId,now+34);
+  assert.equal(peopleState.state.annualPersonSettlements,1);
+  assert.equal(peopleState.state.personAnnualPreparedFor,2);
+  assert.equal(peopleState.state.core.ministers[0].age,49);
+  await assert.rejects(()=>submitTrustedEventBatch(db,actor,{attemptId:peopleAttempt.id,idempotencyKey:'people-forged-child',
+    expectedStateDigest:peopleState.stateDigest,events:[{eventId:'people-forged-child-0001',sequence:2,
+      rulesVersion:DYNASTY_RANKING_RULES_VERSION,type:'CHILD_EDUCATION',input:{childId:'forged-child'},
+      idempotencyKey:'people-forged-child-operation'}]},now+35,random),rejects('INVALID_ROYAL_CHILD'));
+  assert.equal((await resumeTrustedAttempt(db,actor,peopleAttempt.id,undefined,now+36)).sequence,1);
   assert.equal((await db.prepare("SELECT COUNT(*) AS count FROM leaderboard_entries WHERE verification_status='verified'").first<any>()).count,0);
   console.log('Trusted annual core protocol passed: canonical initial state, ownership, fail-closed reducer, RNG binding, CAS rollback, leases, checkpoints and attempt lifetime lock.');
 }finally{await mf.dispose();}

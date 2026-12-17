@@ -567,71 +567,34 @@
 
       // 健康 100 時每年最多 100 體力，隨健康下降線性降低，最低 80。
       // 例：健康 75 → 95；健康 50 → 90；健康 25 → 85。
-      const getMaxEnergy = (health,state=null) => {
-          const numeric = Number(health);
-          const currentHealth = Number.isFinite(numeric) ? Math.max(0, Math.min(100, numeric)) : 100;
-          const consortBonus=state&&typeof scaledSpecialConsortValue==='function'?scaledSpecialConsortValue(state,'xi_shi',4):0;
-          return 80 + Math.round(currentHealth / 5)+consortBonus;
-      };
+      const getMaxEnergy = (health,state=null) => QingPersonRules.calculateMaxEnergy(health,
+          state&&typeof scaledSpecialConsortValue==='function'?scaledSpecialConsortValue(state,'xi_shi',4):0);
 
       // 繼位者的文治＋武力越高，百官對新君越有信心、忠誠損失越少。
       // 文+武=100 → -25；200 → -20；300 → -15；400 → -10；500以上 → -5。
-      const calculateSuccessionLoyaltyLoss = (heir) => {
-          const civil = Math.max(0, Number(heir?.civil) || 0);
-          const military = Math.max(0, Number(heir?.military) || 0);
-          return Math.max(5, Math.min(35, Math.round(30 - (civil + military) / 20)));
-      };
+      const calculateSuccessionLoyaltyLoss = QingPersonRules.calculateSuccessionLoyaltyLoss;
 
       // 30歲以前登基維持健康100；31歲起每增加1歲減少1點，最低50。
-      const calculateSuccessionHealth = heir => Math.max(50, 100 - Math.max(0, Math.round(Number(heir?.age) || 16) - 30));
+      const calculateSuccessionHealth = QingPersonRules.calculateSuccessionHealth;
 
-      const CHILD_TALENTS = {
-          civil:{name:'文治之才',short:'文',course:'civil',civilRatio:.75},
-          military:{name:'武略之才',short:'武',course:'military',civilRatio:.25},
-          balanced:{name:'文武雙全',short:'文武',course:'balanced',civilRatio:.5}
-      };
-      const inferChildEducationTalent = child => {
-          const civil=Number(child?.civil)||0, military=Number(child?.military)||0;
-          if (civil>=military+15) return 'civil';
-          if (military>=civil+15) return 'military';
-          return 'balanced';
-      };
-      const getChildEducationTalent = child => CHILD_TALENTS[child?.educationTalent]
-          ? child.educationTalent : inferChildEducationTalent(child);
-      const childTalentCourse = child => CHILD_TALENTS[getChildEducationTalent(child)].course;
-      const inferMinisterEducationTalent = minister => {
-          const civil=Number(minister?.civil)||0, military=Number(minister?.military)||0;
-          return Math.abs(civil-military)<=15?'balanced':civil>military?'civil':'military';
-      };
+      const CHILD_TALENTS = QingPersonRules.CHILD_TALENTS;
+      const inferChildEducationTalent = QingPersonRules.inferChildEducationTalent;
+      const getChildEducationTalent = QingPersonRules.getChildEducationTalent;
+      const childTalentCourse = QingPersonRules.childTalentCourse;
+      const inferMinisterEducationTalent = QingPersonRules.inferMinisterEducationTalent;
       const ministerEducationTalent = minister => CHILD_TALENTS[minister?.educationTalent]
           ? minister.educationTalent : minister?.specialId && SPECIAL_PERSON_BY_KEY[minister.specialId]
               ? inferMinisterEducationTalent(SPECIAL_PERSON_BY_KEY[minister.specialId])
               : inferMinisterEducationTalent(minister);
       const withMinisterEducationTalent = minister => ({...minister,educationTalent:ministerEducationTalent(minister)});
-      const rollNewChildEducationTalent = (aptitude, random=Math.random) => {
-          const value=Math.max(0,Math.min(100,Number(aptitude)||0));
-          const balancedChance=value<40?.10:value<60?.15:value<80?.20:.30;
-          const roll=random();
-          if (roll<balancedChance) return 'balanced';
-          return roll<balancedChance+(1-balancedChance)/2?'civil':'military';
-      };
+      const rollNewChildEducationTalent = (aptitude,random=Math.random) => QingPersonRules.rollNewChildEducationTalent(aptitude,random);
 
       // 太傅教導：資質與年齡決定總成長，出生時固定的天賦決定文武分配。
-      const rollChildEducation = (child, random = Math.random) => {
-          const age = Math.max(0, Math.floor(Number(child.age) || 0));
-          const aptitude = Math.max(0, Number(child.aptitude) || 0);
-          const ageMultiplier = age <= 3 ? 1.5 : age <= 7 ? 1.25 : age <= 11 ? 1 : 0.65;
-          const total=Math.max(2,Math.round((3+Math.floor(aptitude/20)+Math.floor(random()*6))*ageMultiplier));
-          const talent=getChildEducationTalent(child), meta=CHILD_TALENTS[talent];
-          const civil=Math.round(total*meta.civilRatio);
-          return {civil,military:total-civil,total,focus:meta.name,talent};
-      };
+      const rollChildEducation = (child,random=Math.random) => QingPersonRules.rollChildEducation(child,random);
 
       // 皇子女冊封為官後仍屬皇室子女，不參與「國士無雙」。
       // 舊版存檔沒有 isRoyalChild 欄位，因此也辨識「皇子／公主 」名稱前綴。
-      const isRoyalChildMinister = (minister) => Boolean(
-          minister && (minister.isRoyalChild === true || /^(皇子|公主|宗室|長公主|宗親)\s/.test(String(minister.name || '')))
-      );
+      const isRoyalChildMinister = QingPersonRules.isRoyalChildMinister;
       // v1.1.8：皇子／公主任官後，資質仍以出生時的 childrenList／宗人府資料為準。
       // 舊存檔若曾把文武平均值誤當資質，載入時優先從原皇嗣資料還原。
       const getRoyalChildAptitudeForMinister = (state, minister) => {
@@ -670,17 +633,8 @@
           educationTalent:getChildEducationTalent(child),
           avatar:child.gender==='male'?'🐲':'👸',recruitedYear:state.dynastyYear||state.year,postHistory:[]
       });
-      const peakNonRoyalMinister = (ministers) => (ministers || [])
-          .filter(m => !isRoyalChildMinister(m))
-          .reduce((best, m) => {
-              const score = Number(m.civil || 0) + Number(m.military || 0);
-              return score > best.score ? { name: m.name || '無', score } : best;
-          }, { name: '無', score: 0 });
-      const historicalNonRoyalMinister = (history, current) => {
-          const previous = history?.maxMinister;
-          return previous && !isRoyalChildMinister(previous) && Number(previous.score || 0) >= current.score
-              ? previous : current;
-      };
+      const peakNonRoyalMinister = QingPersonRules.peakNonRoyalMinister;
+      const historicalNonRoyalMinister = QingPersonRules.historicalNonRoyalMinister;
       const leaderboardPeaksOf = (state) => {
           const history = state?.statsHistory || {};
           return {
@@ -1046,25 +1000,7 @@
       };
       const rollMinisterAge = (minimum = 20, maximum = 45) =>
           minimum + Math.floor(Math.random() * (maximum - minimum + 1));
-      const inferMinisterAge = (minister, state) => {
-          if (isRoyalChildMinister(minister)) {
-              const child = (state.childrenList || []).find(c =>
-                  minister.royalChildId != null && String(c.id) === String(minister.royalChildId));
-              if (child && Number.isFinite(Number(child.age))) return Math.max(0, Math.floor(Number(child.age)));
-              const member = (state.royalFamily || []).find(r =>
-                  minister.royalChildId != null && (String(r.childId) === String(minister.royalChildId) ||
-                      String(r.id) === String(minister.royalChildId)));
-              if (member && member.age != null && Number.isFinite(Number(member.age)))
-                  return Math.max(0, Math.floor(Number(member.age)));
-          }
-          const age = Number(minister.age);
-          if (minister.age !== null && minister.age !== undefined && Number.isFinite(age) && age >= 16)
-              return Math.floor(age);
-          const key = String(minister.id ?? '') + '|' + String(minister.name || '');
-          let hash = 2166136261;
-          for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 16777619);
-          return 28 + (hash >>> 0) % 28;
-      };
+      const inferMinisterAge = QingPersonRules.inferMinisterAge;
       const ensureMinisterAges = (state) => ({
           ...state, ministers: (state.ministers || []).map(m => ({...m, age: inferMinisterAge(m, state)}))
       });
