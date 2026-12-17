@@ -130,6 +130,8 @@ Workers 白名單目前只有 `ANNUAL_CORE_SETTLEMENT`。它只接受 `{expected
 
 `workers/src/index.ts` 仍固定 `rankedWrites=false`、`rankedVerification=false`。可信 event service 未掛上公開 POST route；沒有正式排行寫入。
 
+實作提交 `3ad2a5eb5c3974e758f644ea767feeaafc4a3d0c` 的 GitHub Actions run [50030950080](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/50030950080) 全部通過：Linux `verify:all` 1m13s、Windows GAS／SPA／Workers 3m03s、Firebase Emulator 1m16s。本報告最終文件提交的 SHA 與 CI 另以完成回報為準。
+
 ## 10. 已知限制與風險
 
 - Workers 只完成正式初始王朝與初始第一年核心，不是完整年度結算驗證器。
