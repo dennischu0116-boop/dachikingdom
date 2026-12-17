@@ -1,11 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { generateSharedRulesFragment } from './shared-rules-generator.mjs';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(scriptDir, '..');
 const outputDir = path.join(root, 'src', 'generated');
+generateSharedRulesFragment();
 const fragments = [
+  'ClientSharedRules',
   'ClientCore',
   'ClientPolicies',
   'ClientForeignNations',

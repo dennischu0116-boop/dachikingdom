@@ -5,12 +5,14 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { transformSync } from '@babel/core';
 import presetReact from '@babel/preset-react';
+import { generateSharedRulesFragment } from './shared-rules-generator.mjs';
 
 const scriptDir=path.dirname(fileURLToPath(import.meta.url));
 const root=path.resolve(scriptDir,'..');
 const outputDir=path.join(root,'gas_production_deploy');
 const require=createRequire(import.meta.url);
 const read=relative=>fs.readFileSync(path.join(root,relative),'utf8');
+generateSharedRulesFragment();
 
 fs.rmSync(outputDir,{recursive:true,force:true});
 fs.mkdirSync(outputDir,{recursive:true});

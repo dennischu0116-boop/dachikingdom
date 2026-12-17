@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-17T08:35:10.683Z",
+  "generatedAt": "2026-12-17T10:23:40.721Z",
   "environment": "linux/x64 Node v24.22.3",
   "measurements": [
     {
       "dynastyCount": 100,
-      "seedMs": 29.87,
+      "seedMs": 28.36,
       "queryLatencyMs": {
-        "min": 15.808,
-        "median": 20.566,
-        "p95": 31.45
+        "min": 15.35,
+        "median": 17.161,
+        "p95": 23.841
       },
       "databasePayloadBytesEstimate": 11092,
       "indexedQueryReturnedRowsMaximum": 21,
@@ -33,11 +33,11 @@
     },
     {
       "dynastyCount": 1000,
-      "seedMs": 92.91,
+      "seedMs": 131,
       "queryLatencyMs": {
-        "min": 14.157,
-        "median": 17.477,
-        "p95": 22.463
+        "min": 15.05,
+        "median": 17.678,
+        "p95": 22.674
       },
       "databasePayloadBytesEstimate": 111893,
       "indexedQueryReturnedRowsMaximum": 21,
@@ -62,11 +62,11 @@
     },
     {
       "dynastyCount": 10000,
-      "seedMs": 1208.68,
+      "seedMs": 1194.32,
       "queryLatencyMs": {
-        "min": 15.515,
-        "median": 18.048,
-        "p95": 26.836
+        "min": 13.88,
+        "median": 21.195,
+        "p95": 33.709
       },
       "databasePayloadBytesEstimate": 1128894,
       "indexedQueryReturnedRowsMaximum": 21,

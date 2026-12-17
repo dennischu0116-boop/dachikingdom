@@ -4,209 +4,127 @@ import { fileURLToPath } from 'node:url';
 import { Miniflare } from 'miniflare';
 import { ApiError } from '../src/http';
 import { DYNASTY_RANKING_RULES_VERSION } from '../src/ranking-contract';
-import { beginTrustedAttempt, completeTrustedAttempt, createTrustedDynasty, renewTrustedAttempt,
-  resumeTrustedAttempt, submitTrustedEventBatch, type TrustedEventInput } from '../src/trusted-events';
+import { beginTrustedAttempt, completeTrustedAttempt, createTrustedDynasty, deriveTrustedRngReference,
+  renewTrustedAttempt, resumeTrustedAttempt, submitTrustedEventBatch, type TrustedEventInput } from '../src/trusted-events';
 import type { Actor } from '../src/types';
 import { applyAllMigrations } from './helpers';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const mf = new Miniflare({ modules: true, script: 'export default { fetch(){ return new Response("ok") } }',
-  compatibilityDate: '2026-08-06', d1Databases: { DB: 'phase06b2-trusted-events' } });
-const db = await mf.getD1Database('DB');
-await applyAllMigrations(db, root);
-
-const now = 1_800_000_000_000;
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
+const mf=new Miniflare({modules:true,script:'export default {fetch(){return new Response("ok")}}',
+  compatibilityDate:'2026-08-06',d1Databases:{DB:'phase06b3a-trusted-events'}});
+const db=await mf.getD1Database('DB');
+await applyAllMigrations(db,root);
+const now=1_800_000_000_000;
 await db.batch([
-  db.prepare('INSERT INTO leaderboard_rules VALUES (?,?,?,?,NULL)').bind(DYNASTY_RANKING_RULES_VERSION, 'standard', '{}', now),
-  db.prepare('INSERT INTO leaderboard_rules VALUES (?,?,?,?,NULL)').bind(DYNASTY_RANKING_RULES_VERSION, 'challenge', '{}', now),
-  db.prepare('INSERT INTO players VALUES (?,?,?,?)').bind('trusted-player', now, now, 'active'),
-  db.prepare('INSERT INTO players VALUES (?,?,?,?)').bind('other-player', now, now, 'active'),
+  db.prepare('INSERT INTO leaderboard_rules VALUES (?,?,?,?,NULL)').bind(DYNASTY_RANKING_RULES_VERSION,'standard','{}',now),
+  db.prepare('INSERT INTO leaderboard_rules VALUES (?,?,?,?,NULL)').bind(DYNASTY_RANKING_RULES_VERSION,'challenge','{}',now),
+  db.prepare('INSERT INTO players VALUES (?,?,?,?)').bind('trusted-player',now,now,'active'),
+  db.prepare('INSERT INTO players VALUES (?,?,?,?)').bind('other-player',now,now,'active'),
   db.prepare('INSERT INTO player_identities VALUES (?,?,?,?,?,?,?,?)')
-    .bind('trusted-identity', 'trusted-player', 'firebase', 'demo-dachikingdom-spa', 'same-uid', '可信玩家', now, now),
+    .bind('trusted-identity','trusted-player','firebase','demo-dachikingdom-spa','same-uid','可信玩家',now,now),
   db.prepare('INSERT INTO player_identities VALUES (?,?,?,?,?,?,?,?)')
-    .bind('other-project-identity', 'other-player', 'firebase', 'daqingkingdom-spa-test', 'same-uid', '另一專案', now, now)
+    .bind('other-identity','other-player','firebase','daqingkingdom-spa-test','same-uid','隔離玩家',now,now)
 ]);
+const actor:Actor={platform:'firebase',subject:'same-uid',identityNamespace:'demo-dachikingdom-spa',
+  actorKey:'firebase:demo-dachikingdom-spa:same-uid',tokenType:'firebase',authProvider:'google.com',rankedEligible:true};
+const otherActor:Actor={...actor,identityNamespace:'daqingkingdom-spa-test',actorKey:'firebase:daqingkingdom-spa-test:same-uid'};
+const anonymous:Actor={...actor,subject:'anon',actorKey:'firebase:demo-dachikingdom-spa:anon',authProvider:'anonymous',rankedEligible:false};
+const fixture:Actor={platform:'crazygames',subject:'fixture',identityNamespace:'fixture:test',actorKey:'crazygames:fixture:test:fixture',
+  tokenType:'crazygames-fixture',authProvider:'fixture',rankedEligible:false};
+let counter=0;
+const random=(length:number)=>new Uint8Array(length).fill(++counter%251||1);
+const rejects=(code:string)=>(error:unknown)=>error instanceof ApiError&&error.code===code;
+const annualEvent=(sequence=1,suffix='annual'):TrustedEventInput=>({eventId:`event-${suffix}-0001`,sequence,
+  rulesVersion:DYNASTY_RANKING_RULES_VERSION,type:'ANNUAL_CORE_SETTLEMENT',input:{expectedDynastyYear:2},
+  idempotencyKey:`operation-${suffix}-0001`});
+const dynastyInput={clientBindingKey:'local-slot-0001',mode:'standard' as const,dynastyName:'天命',emperorName:'玄燁'};
 
-const actor: Actor = { platform: 'firebase', subject: 'same-uid', identityNamespace: 'demo-dachikingdom-spa',
-  actorKey: 'firebase:demo-dachikingdom-spa:same-uid', tokenType: 'firebase', authProvider: 'google.com', rankedEligible: true };
-const otherProjectActor: Actor = { ...actor, identityNamespace: 'daqingkingdom-spa-test',
-  actorKey: 'firebase:daqingkingdom-spa-test:same-uid' };
-const anonymousActor: Actor = { ...actor, subject: 'anonymous', actorKey: 'firebase:demo-dachikingdom-spa:anonymous',
-  authProvider: 'anonymous', rankedEligible: false };
-const fixtureActor: Actor = { platform: 'crazygames', subject: 'fixture-user', identityNamespace: 'fixture:test',
-  actorKey: 'crazygames:fixture:test:fixture-user', tokenType: 'crazygames-fixture', authProvider: 'fixture', rankedEligible: false };
+try{
+  await assert.rejects(()=>createTrustedDynasty(db,anonymous,dynastyInput,now,random),rejects('TRUSTED_RANKING_IDENTITY_REQUIRED'));
+  await assert.rejects(()=>createTrustedDynasty(db,fixture,{...dynastyInput,clientBindingKey:'fixture-slot'},now,random),rejects('TRUSTED_RANKING_IDENTITY_REQUIRED'));
+  await assert.rejects(()=>createTrustedDynasty(db,actor,{...dynastyInput,dynastyName:'\u0000'},now,random),rejects('TRUSTED_NAMES_REQUIRED'));
 
-let randomCounter = 0;
-const deterministicRandom = (length: number) => {
-  randomCounter += 1;
-  return new Uint8Array(length).fill(randomCounter % 251 || 1);
-};
-const rejectedWith = (code: string) => (error: unknown) => error instanceof ApiError && error.code === code;
-const event = (sequence: number, type: string, input: unknown, suffix = String(sequence)): TrustedEventInput => ({
-  eventId: `event-${suffix.padStart(3, '0')}`, sequence, rulesVersion: DYNASTY_RANKING_RULES_VERSION,
-  type, input, idempotencyKey: `operation-${suffix.padStart(3, '0')}`
-});
+  const dynasty=await createTrustedDynasty(db,actor,dynastyInput,now,random);
+  const replay=await createTrustedDynasty(db,actor,dynastyInput,now,random);
+  assert.equal(replay.id,dynasty.id); assert.equal(replay.created,false);
+  const stored=await db.prepare('SELECT initial_state_json AS state FROM trusted_dynasties WHERE id=?').bind(dynasty.id).first<any>();
+  const initial=JSON.parse(stored.state);
+  assert.equal(initial.schemaVersion,2); assert.equal(initial.core.treasury,3000); assert.equal(initial.core.population,3000);
+  assert.equal(initial.core.army,50); assert.equal(initial.core.ministers.length,11); assert.equal(initial.verification.fullyVerified,false);
+  await assert.rejects(()=>beginTrustedAttempt(db,otherActor,{dynastyId:dynasty.id,idempotencyKey:'wrong-owner-begin'},now,random),
+    rejects('TRUSTED_DYNASTY_OWNER_REQUIRED'));
 
-try {
-  await assert.rejects(() => createTrustedDynasty(db, anonymousActor,
-    { clientBindingKey: 'anonymous-dynasty', mode: 'standard' }, now, deterministicRandom), rejectedWith('TRUSTED_RANKING_IDENTITY_REQUIRED'));
-  await assert.rejects(() => createTrustedDynasty(db, fixtureActor,
-    { clientBindingKey: 'fixture-dynasty', mode: 'standard' }, now, deterministicRandom), rejectedWith('TRUSTED_RANKING_IDENTITY_REQUIRED'));
-
-  const dynasty = await createTrustedDynasty(db, actor,
-    { clientBindingKey: 'local-slot-0001', mode: 'standard' }, now, deterministicRandom);
-  assert.equal(dynasty.created, true);
-  const dynastyReplay = await createTrustedDynasty(db, actor,
-    { clientBindingKey: 'local-slot-0001', mode: 'standard' }, now, deterministicRandom);
-  assert.equal(dynastyReplay.id, dynasty.id); assert.equal(dynastyReplay.created, false);
-  const initialState = await db.prepare('SELECT initial_state_json AS state FROM trusted_dynasties WHERE id=?')
-    .bind(dynasty.id).first<any>();
-  assert.deepEqual(JSON.parse(initialState.state).resources, { treasury: 0, grain: 0, army: 0 });
-  await assert.rejects(() => beginTrustedAttempt(db, otherProjectActor,
-    { dynastyId: dynasty.id, idempotencyKey: 'begin-wrong-project' }, now, deterministicRandom), rejectedWith('TRUSTED_DYNASTY_OWNER_REQUIRED'));
-
-  const [beginOne, beginTwo] = await Promise.all([
-    beginTrustedAttempt(db, actor, { dynastyId: dynasty.id, idempotencyKey: 'begin-attempt-0001' }, now, deterministicRandom),
-    beginTrustedAttempt(db, actor, { dynastyId: dynasty.id, idempotencyKey: 'begin-attempt-0001' }, now, deterministicRandom)
+  const [one,two]=await Promise.all([
+    beginTrustedAttempt(db,actor,{dynastyId:dynasty.id,idempotencyKey:'begin-attempt-0001'},now,random),
+    beginTrustedAttempt(db,actor,{dynastyId:dynasty.id,idempotencyKey:'begin-attempt-0001'},now,random)
   ]);
-  assert.equal(beginOne.id, beginTwo.id); assert.ok(beginOne.replayed !== beginTwo.replayed);
-  const attempt = beginOne;
-  assert.equal(attempt.sequence, 0); assert.equal(attempt.rulesVersion, DYNASTY_RANKING_RULES_VERSION);
-  await assert.rejects(() => beginTrustedAttempt(db, actor,
-    { dynastyId: dynasty.id, idempotencyKey: 'begin-other-device' }, now + 1, deterministicRandom), rejectedWith('TRUSTED_ATTEMPT_ALREADY_ACTIVE'));
+  assert.equal(one.id,two.id); assert.ok(one.replayed!==two.replayed);
+  const attempt=one;
+  await assert.rejects(()=>beginTrustedAttempt(db,actor,{dynastyId:dynasty.id,idempotencyKey:'second-device-begin'},now+1,random),
+    rejects('TRUSTED_ATTEMPT_ALREADY_ACTIVE'));
 
-  await assert.rejects(() => submitTrustedEventBatch(db, actor, {
-    attemptId: attempt.id, idempotencyKey: 'batch-negative-resource', expectedStateDigest: attempt.stateDigest,
-    events: [event(1, 'DEMO_PAY_MAINTENANCE', { cycle: 1 }, 'negative')]
-  }, now + 2, deterministicRandom), rejectedWith('ILLEGAL_RESOURCE_TRANSITION'));
-  assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM trusted_events WHERE attempt_id=?').bind(attempt.id).first<any>()).count, 0);
+  await assert.rejects(()=>submitTrustedEventBatch(db,actor,{attemptId:attempt.id,idempotencyKey:'unsupported-batch',
+    expectedStateDigest:attempt.stateDigest,events:[{...annualEvent(),type:'YEAR_END'}]},now+2,random),rejects('UNSUPPORTED_TRUSTED_EVENT'));
+  await assert.rejects(()=>submitTrustedEventBatch(db,actor,{attemptId:attempt.id,idempotencyKey:'forged-before',
+    expectedStateDigest:'0'.repeat(64),events:[annualEvent()]},now+3,random),rejects('TRUSTED_STATE_CONFLICT'));
 
-  const firstEvents = [
-    event(1, 'DEMO_COLLECT_REVENUE', { cycle: 1 }, 'revenue'),
-    event(2, 'DEMO_CLAIM_MILESTONE', { rewardCode: 'foundation' }, 'reward'),
-    event(3, 'DEMO_RNG_AUDIT', { operation: 'sample' }, 'rng')
-  ];
-  const firstBatch = await submitTrustedEventBatch(db, actor, {
-    attemptId: attempt.id, idempotencyKey: 'batch-first-valid', expectedStateDigest: attempt.stateDigest,
-    events: firstEvents, createCheckpoint: true
-  }, now + 3, deterministicRandom);
-  assert.equal(firstBatch.attempt.sequence, 3); assert.ok(firstBatch.checkpointId);
-  assert.equal(firstBatch.rng.length, 3);
-  const firstReplay = await submitTrustedEventBatch(db, actor, {
-    attemptId: attempt.id, idempotencyKey: 'batch-first-valid', expectedStateDigest: attempt.stateDigest,
-    events: firstEvents, createCheckpoint: true
-  }, now + 4, deterministicRandom);
-  assert.equal(firstReplay.replayed, true);
-  assert.equal(firstReplay.rng[2].reference, firstBatch.rng[2].reference);
-  await assert.rejects(() => submitTrustedEventBatch(db, otherProjectActor, {
-    attemptId: attempt.id, idempotencyKey: 'batch-first-valid', expectedStateDigest: attempt.stateDigest,
-    events: firstEvents, createCheckpoint: true
-  }, now + 4, deterministicRandom), rejectedWith('TRUSTED_DYNASTY_OWNER_REQUIRED'));
-  await assert.rejects(() => submitTrustedEventBatch(db, actor, {
-    attemptId: attempt.id, idempotencyKey: 'batch-first-valid', expectedStateDigest: attempt.stateDigest,
-    events: [event(1, 'DEMO_RNG_AUDIT', { operation: 'sample' }, 'changed')]
-  }, now + 5, deterministicRandom), rejectedWith('IDEMPOTENCY_KEY_REUSED'));
+  const annual=annualEvent();
+  const committed=await submitTrustedEventBatch(db,actor,{attemptId:attempt.id,idempotencyKey:'annual-batch-0001',
+    expectedStateDigest:attempt.stateDigest,events:[annual],createCheckpoint:true},now+4,random);
+  assert.equal(committed.attempt.sequence,1); assert.equal(committed.rng.length,0); assert.ok(committed.checkpointId);
+  const resumed=await resumeTrustedAttempt(db,actor,attempt.id,committed.checkpointId,now+5);
+  assert.equal(resumed.state.core.dynastyYear,2); assert.equal(resumed.state.core.treasury,3205);
+  assert.equal(resumed.state.core.population,3060); assert.equal(resumed.state.annualCoreSettlements,1);
+  assert.equal(resumed.state.verification.fullyVerified,false);
 
-  await assert.rejects(() => submitTrustedEventBatch(db, actor, {
-    attemptId: attempt.id, idempotencyKey: 'batch-sequence-jump', expectedStateDigest: firstBatch.attempt.stateDigest,
-    events: [event(5, 'DEMO_COLLECT_REVENUE', { cycle: 2 }, 'jump')]
-  }, now + 6, deterministicRandom), rejectedWith('TRUSTED_SEQUENCE_CONFLICT'));
-  await assert.rejects(() => submitTrustedEventBatch(db, actor, {
-    attemptId: attempt.id, idempotencyKey: 'batch-sequence-backward', expectedStateDigest: firstBatch.attempt.stateDigest,
-    events: [event(3, 'DEMO_COLLECT_REVENUE', { cycle: 2 }, 'backward')]
-  }, now + 6, deterministicRandom), rejectedWith('TRUSTED_SEQUENCE_CONFLICT'));
-  await assert.rejects(() => submitTrustedEventBatch(db, actor, {
-    attemptId: attempt.id, idempotencyKey: 'batch-client-delta', expectedStateDigest: firstBatch.attempt.stateDigest,
-    events: [event(4, 'DEMO_COLLECT_REVENUE', { cycle: 2, delta: 999999 }, 'delta')]
-  }, now + 7, deterministicRandom), rejectedWith('INVALID_EVENT_INPUT'));
-  await assert.rejects(() => submitTrustedEventBatch(db, actor, {
-    attemptId: attempt.id, idempotencyKey: 'batch-unsupported', expectedStateDigest: firstBatch.attempt.stateDigest,
-    events: [event(4, 'YEAR_END', {}, 'unsupported')]
-  }, now + 8, deterministicRandom), rejectedWith('UNSUPPORTED_TRUSTED_EVENT'));
-  await assert.rejects(() => submitTrustedEventBatch(db, actor, {
-    attemptId: attempt.id, idempotencyKey: 'batch-forged-digest', expectedStateDigest: '0'.repeat(64),
-    events: [event(4, 'DEMO_COLLECT_REVENUE', { cycle: 2 }, 'forged')]
-  }, now + 9, deterministicRandom), rejectedWith('TRUSTED_STATE_CONFLICT'));
-  const forgedAfter = event(4, 'DEMO_COLLECT_REVENUE', { cycle: 2 }, 'forged-after');
-  forgedAfter.expectedAfterDigest = 'f'.repeat(64);
-  await assert.rejects(() => submitTrustedEventBatch(db, actor, {
-    attemptId: attempt.id, idempotencyKey: 'batch-forged-after', expectedStateDigest: firstBatch.attempt.stateDigest,
-    events: [forgedAfter]
-  }, now + 10, deterministicRandom), rejectedWith('CLIENT_STATE_DIGEST_REJECTED'));
-  await assert.rejects(() => submitTrustedEventBatch(db, actor, {
-    attemptId: attempt.id, idempotencyKey: 'batch-duplicate-reward', expectedStateDigest: firstBatch.attempt.stateDigest,
-    events: [event(4, 'DEMO_CLAIM_MILESTONE', { rewardCode: 'foundation' }, 'reward-twice')]
-  }, now + 11, deterministicRandom), rejectedWith('REWARD_ALREADY_CLAIMED'));
-  await assert.rejects(() => submitTrustedEventBatch(db, actor, {
-    attemptId: attempt.id, idempotencyKey: 'batch-duplicate-operation', expectedStateDigest: firstBatch.attempt.stateDigest,
-    events: [event(4, 'DEMO_COLLECT_REVENUE', { cycle: 1 }, 'revenue-twice')]
-  }, now + 12, deterministicRandom), rejectedWith('DUPLICATE_OPERATION'));
+  const sameRng=await deriveTrustedRngReference('01'.repeat(32),attempt.id,2,'ANNUAL_CORE_SETTLEMENT');
+  assert.equal(sameRng,await deriveTrustedRngReference('01'.repeat(32),attempt.id,2,'ANNUAL_CORE_SETTLEMENT'));
+  await assert.rejects(()=>submitTrustedEventBatch(db,actor,{attemptId:attempt.id,idempotencyKey:'annual-batch-0002',
+    expectedStateDigest:resumed.stateDigest,events:[annualEvent(2,'renamed-operation')]},now+6,random),
+    rejects('ANNUAL_DEPENDENCIES_UNVERIFIED'));
+  assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM trusted_events WHERE attempt_id=?').bind(attempt.id).first<any>()).count,1);
 
-  const latestBefore = await resumeTrustedAttempt(db, actor, attempt.id, undefined, now + 13);
-  const initialCheckpoint = await db.prepare('SELECT id FROM trusted_checkpoints WHERE attempt_id=? AND sequence=0')
-    .bind(attempt.id).first<any>();
-  await assert.rejects(() => resumeTrustedAttempt(db, actor, attempt.id, initialCheckpoint.id, now + 13),
-    rejectedWith('TRUSTED_CHECKPOINT_ROLLBACK_BLOCKED'));
-  assert.equal(latestBefore.sequence, 3);
+  const initialCheckpoint=await db.prepare('SELECT id FROM trusted_checkpoints WHERE attempt_id=? AND sequence=0').bind(attempt.id).first<any>();
+  await assert.rejects(()=>resumeTrustedAttempt(db,actor,attempt.id,initialCheckpoint.id,now+7),rejects('TRUSTED_CHECKPOINT_ROLLBACK_BLOCKED'));
+  await db.prepare("UPDATE trusted_checkpoints SET rules_version='foreign-version' WHERE id=?").bind(committed.checkpointId).run();
+  await assert.rejects(()=>resumeTrustedAttempt(db,actor,attempt.id,committed.checkpointId,now+8),rejects('TRUSTED_CHECKPOINT_VERSION_CONFLICT'));
+  await db.prepare('UPDATE trusted_checkpoints SET rules_version=? WHERE id=?').bind(DYNASTY_RANKING_RULES_VERSION,committed.checkpointId).run();
 
-  const partialInvalidEvents = [
-    event(4, 'DEMO_COLLECT_REVENUE', { cycle: 2 }, 'partial-good'),
-    event(5, 'YEAR_END', {}, 'partial-bad')
-  ];
-  await assert.rejects(() => submitTrustedEventBatch(db, actor, {
-    attemptId: attempt.id, idempotencyKey: 'batch-partial-invalid', expectedStateDigest: firstBatch.attempt.stateDigest,
-    events: partialInvalidEvents
-  }, now + 14, deterministicRandom), rejectedWith('UNSUPPORTED_TRUSTED_EVENT'));
-  assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM trusted_events WHERE attempt_id=?').bind(attempt.id).first<any>()).count, 3);
+  await db.prepare('UPDATE trusted_ranked_attempts SET lease_token=?,lease_expires_at=? WHERE id=?')
+    .bind('lease_stale_holder',now+60_000,attempt.id).run();
+  await assert.rejects(()=>renewTrustedAttempt(db,actor,attempt.id,1,now+9),rejects('TRUSTED_ATTEMPT_BUSY'));
+  await db.prepare('UPDATE trusted_ranked_attempts SET lease_expires_at=? WHERE id=?').bind(now+8,attempt.id).run();
+  assert.ok((await renewTrustedAttempt(db,actor,attempt.id,1,now+9)).activeUntil>now+9);
 
-  const parallelInput = { attemptId: attempt.id, idempotencyKey: 'batch-parallel-request',
-    expectedStateDigest: firstBatch.attempt.stateDigest,
-    events: [event(4, 'DEMO_PAY_MAINTENANCE', { cycle: 2 }, 'parallel')], createCheckpoint: true };
-  const settled = await Promise.allSettled([
-    submitTrustedEventBatch(db, actor, parallelInput, now + 15, deterministicRandom),
-    submitTrustedEventBatch(db, actor, parallelInput, now + 15, deterministicRandom)
-  ]);
-  assert.equal(settled.filter(item => item.status === 'fulfilled').length, 1);
-  assert.equal(settled.filter(item => item.status === 'rejected').length, 1);
-  const parallelSuccess = settled.find(item => item.status === 'fulfilled') as PromiseFulfilledResult<any>;
-  const parallelRetry = await submitTrustedEventBatch(db, actor, parallelInput, now + 16, deterministicRandom);
-  assert.equal(parallelRetry.replayed, true); assert.equal(parallelRetry.attempt.stateDigest, parallelSuccess.value.attempt.stateDigest);
+  await assert.rejects(()=>db.batch([
+    db.prepare(`INSERT INTO trusted_commit_guards(attempt_id,lease_token,version,created_at)
+      SELECT id,lease_token,version,? FROM trusted_ranked_attempts WHERE id=? AND version=-1`).bind(now,attempt.id),
+    db.prepare('INSERT INTO trusted_commit_assertions VALUES (?,?,?)').bind(attempt.id,'stale',-1),
+    db.prepare(`INSERT INTO trusted_protocol_audit(id,attempt_id,dynasty_id,actor_key,action,reason_code,metadata_json,created_at)
+      VALUES (?,?,?,?,?,?,?,?)`).bind('must-not-commit',attempt.id,dynasty.id,actor.actorKey,'fixture','BAD','{}',now)
+  ]));
+  assert.equal(await db.prepare("SELECT id FROM trusted_protocol_audit WHERE id='must-not-commit'").first(),null);
 
-  const renewed = await renewTrustedAttempt(db, actor, attempt.id, 4, now + 17);
-  assert.ok(renewed.activeUntil > now + 17);
-  await assert.rejects(() => renewTrustedAttempt(db, actor, attempt.id, 3, now + 18), rejectedWith('TRUSTED_SEQUENCE_CONFLICT'));
-  const resumed = await resumeTrustedAttempt(db, actor, attempt.id, parallelSuccess.value.checkpointId, now + 19);
-  assert.equal(resumed.sequence, 4); assert.equal(resumed.state.resources.treasury, 120);
-  const completed = await completeTrustedAttempt(db, actor, attempt.id, 4, resumed.stateDigest, now + 20);
-  assert.equal(completed.status, 'completed');
-  await assert.rejects(() => submitTrustedEventBatch(db, actor, {
-    attemptId: attempt.id, idempotencyKey: 'batch-after-complete', expectedStateDigest: resumed.stateDigest,
-    events: [event(5, 'DEMO_RNG_AUDIT', { operation: 'sample' }, 'after-complete')]
-  }, now + 21, deterministicRandom), rejectedWith('TRUSTED_ATTEMPT_NOT_ACTIVE'));
+  const completed=await completeTrustedAttempt(db,actor,attempt.id,1,resumed.stateDigest,now+10);
+  assert.equal(completed.status,'completed');
+  await assert.rejects(()=>beginTrustedAttempt(db,actor,{dynastyId:dynasty.id,idempotencyKey:'rebuild-after-complete'},now+11,random),
+    rejects('TRUSTED_ATTEMPT_HISTORY_LOCKED'));
 
-  const challengeDynasty = await createTrustedDynasty(db, actor, { clientBindingKey: 'challenge-slot-01', mode: 'challenge',
-    challengeConfig: { scenario: 'default', difficulty: 1 } }, now, deterministicRandom);
-  assert.ok(challengeDynasty.id.startsWith('td_'));
-  await assert.rejects(() => createTrustedDynasty(db, actor, { clientBindingKey: 'challenge-slot-02', mode: 'challenge',
-    challengeConfig: { scenario: 'client-custom', difficulty: 1 } }, now, deterministicRandom), rejectedWith('UNSUPPORTED_CHALLENGE_CONFIG'));
+  const challengeConfig={recruitment:1,income:2,playerPower:0,enemyPower:0,energyCost:0,corruptionFloor:1,stabilityDrain:1};
+  const challenge=await createTrustedDynasty(db,actor,{clientBindingKey:'challenge-slot-01',mode:'challenge',challengeConfig,
+    dynastyName:'永安',emperorName:'測試帝'},now,random);
+  assert.ok(challenge.id.startsWith('td_'));
+  await assert.rejects(()=>createTrustedDynasty(db,actor,{clientBindingKey:'bad-challenge',mode:'challenge',
+    challengeConfig:{scenario:'demo'},dynastyName:'永安',emperorName:'測試帝'},now,random),rejects('INVALID_CHALLENGE_CONFIG'));
 
-  const interruptedAttempt = await beginTrustedAttempt(db, actor,
-    { dynastyId: challengeDynasty.id, idempotencyKey: 'begin-interruption-test' }, now + 30, deterministicRandom);
+  const interrupted=await beginTrustedAttempt(db,actor,{dynastyId:challenge.id,idempotencyKey:'interrupted-begin'},now+20,random);
   await db.prepare(`CREATE TRIGGER reject_trusted_event_fixture BEFORE INSERT ON trusted_events
-    BEGIN SELECT RAISE(ABORT, 'fixture database interruption'); END`).run();
-  await assert.rejects(() => submitTrustedEventBatch(db, actor, {
-    attemptId: interruptedAttempt.id, idempotencyKey: 'batch-database-interruption',
-    expectedStateDigest: interruptedAttempt.stateDigest,
-    events: [event(1, 'DEMO_COLLECT_REVENUE', { cycle: 1 }, 'interruption')]
-  }, now + 31, deterministicRandom), rejectedWith('DATABASE_UNAVAILABLE'));
+    BEGIN SELECT RAISE(ABORT,'fixture database interruption'); END`).run();
+  await assert.rejects(()=>submitTrustedEventBatch(db,actor,{attemptId:interrupted.id,idempotencyKey:'interrupted-batch',
+    expectedStateDigest:interrupted.stateDigest,events:[annualEvent()]},now+21,random),rejects('DATABASE_UNAVAILABLE'));
   await db.prepare('DROP TRIGGER reject_trusted_event_fixture').run();
-  const interruptedState = await resumeTrustedAttempt(db, actor, interruptedAttempt.id, undefined, now + 32);
-  assert.equal(interruptedState.sequence, 0);
-  assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM trusted_event_batches WHERE attempt_id=?')
-    .bind(interruptedAttempt.id).first<any>()).count, 0);
-
-  assert.equal((await db.prepare("SELECT COUNT(*) AS count FROM leaderboard_entries WHERE verification_status='verified'").first<any>()).count, 0);
-  console.log('Trusted event protocol passed: ownership, isolation, canonical reducer, RNG replay, sequence, checkpoints, concurrency, and fail-closed events.');
-} finally {
-  await mf.dispose();
-}
+  assert.equal((await resumeTrustedAttempt(db,actor,interrupted.id,undefined,now+22)).sequence,0);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM trusted_event_batches WHERE attempt_id=?').bind(interrupted.id).first<any>()).count,0);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS count FROM leaderboard_entries WHERE verification_status='verified'").first<any>()).count,0);
+  console.log('Trusted annual core protocol passed: canonical initial state, ownership, fail-closed reducer, RNG binding, CAS rollback, leases, checkpoints and attempt lifetime lock.');
+}finally{await mf.dispose();}

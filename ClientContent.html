@@ -922,7 +922,10 @@
       const regionForEnemy=enemyOrId=>REGIONAL_CITIES.find(city=>city.id===(typeof enemyOrId==='string'?enemyOrId:enemyOrId?.id));
       const regionNameForEnemy=enemyOrId=>regionForEnemy(enemyOrId)?.name||'未知地區';
       const regionBattleTarget=enemyOrId=>regionForEnemy(enemyOrId)||null;
-      const CAMPAIGN_RULES_VERSION=1;
+      const {CAMPAIGN_RULES_VERSION,DEFAULT_CORRUPTION_RATE,MIN_CORRUPTION_RATE,MAX_CORRUPTION_RATE,
+          normalizeCorruptionRate,calculateAnnualCorruptionCost,normalizeCustomName,
+          createInitialDynastyCore,calculateAnnualDomesticIncome,calculateAnnualExpenses,
+          settleAnnualResourceCore}=QingDynastyRules;
       const SPECIAL_CONSORT_RULES_VERSION=1;
       // v1.5.1 上線前建立的王朝原本只有10國單戰；v1.5.1 曾誤把它們寫成戰役制。
       const CAMPAIGN_RULES_INTRODUCED_AT=1795936543000;
@@ -1605,60 +1608,25 @@
           { id: 'expedition_v2_merit_100k', name: '萬世武功', desc: '累計戰功 100,000', condition: (s) => ['A','B','C'].reduce((sum,mode)=>sum+Number(s.expedition?.warMerit?.[mode]||0),0)>=100000, title: '萬世武功' },
       ];
 
-      const initialMaxMinister = DEFAULT_MINISTERS.reduce((acc, curr) => {
-          const score = curr.civil + curr.military;
-          return score > acc.score ? { name: curr.name, score: score } : acc;
-      }, { name: '無', score: 0 });
-
       // === v1.1.9 統一貪腐率：初始10%，最低5%，最高30% ===
       // 同一數值同時決定年度歲入損耗比例與年度新貪污案件觸發機率。
       // 舊存檔原有數值予以保留，但低於5%的數值一律遷移至5%。
-      const DEFAULT_CORRUPTION_RATE = 0.10;
-      const MIN_CORRUPTION_RATE = 0.05;
-      const MAX_CORRUPTION_RATE = 0.30;
-      const normalizeCorruptionRate = (rawRate, state = null) => {
-          const challengeFloor=state?.gameMode==='challenge'?challengeValue(state,'corruptionFloor')/100:0;
-          const floor=Math.max(MIN_CORRUPTION_RATE,challengeFloor);
-          if (rawRate === undefined || rawRate === null || rawRate === '') return Math.max(DEFAULT_CORRUPTION_RATE,floor);
-          const parsed = Number(rawRate);
-          if (!Number.isFinite(parsed)) return Math.max(DEFAULT_CORRUPTION_RATE,floor);
-          return Math.round(Math.max(floor, Math.min(MAX_CORRUPTION_RATE, parsed)) * 10000) / 10000;
-      };
-      const calculateAnnualCorruptionCost = (annualIncome, rate) => {
-          const numericIncome = Number(annualIncome);
-          const safeIncome = Number.isFinite(numericIncome) ? Math.max(0, numericIncome) : 0;
-          return Math.floor(safeIncome * normalizeCorruptionRate(rate));
-      };
       const formatCorruptionPercentage = rate => `${Math.round(normalizeCorruptionRate(rate) * 10000) / 100}%`;
 
+      const {rulesEngineVersion:INITIAL_RULES_ENGINE_VERSION,...INITIAL_RULES_STATE}=
+          createInitialDynastyCore({mode:'standard',eraName:'天命',playerName:'',requireNames:false});
       const INITIAL_STATE = {
+        ...INITIAL_RULES_STATE,
         gameId: null,
-        gameMode: 'standard',
-        challengeConfig: emptyChallengeConfig(),
-        challengePoints: 0,
-        challengeVersion: 0,
         expedition:createExpeditionState(),
-        year: 1,
-        eraName: '天命', 
-        playerName: '',  
-        treasury: 3000,
-        population: 3000,
-        annualTaxRate: 3,
         nationalPolicies:createNationalPolicies(),
         lastForcedTaxDynastyYear: null,
-        army: 50, 
-        stability: 70,
-        health: 100,
-        energy: 100,
-        age: 16,
-        civil: 60, military: 60, // 帝王進修數值：原始皇帝採用60／60，歷代人物獨立保存
         imperialStudyYear: 1, imperialStudyCount: 0,
         academyRecords: {}, academyAnnualReport: null, academyTuitionVersion:1,
         ministerTrainingRoster: {}, ministerTrainingNextCourses:{}, ministerTrainingLastSettledYear: 1, ministerTrainingAnnualReport: null,
         bulkAppointmentScope: {primeMinister:true,revenueMinister:true,warMinister:true,provinceGovernor:true,provinceMagistrate:true},
         autoAppointmentIdleIds: [],
         pendingRetirementPlan: null, retirementPreparedYear: null, retirementPreparedRolls: null,
-        corruptionRate: DEFAULT_CORRUPTION_RATE,
         corruptionRecords: {},
         corruptionCases: [],
         corruptionGroups: [],
@@ -1673,18 +1641,13 @@
         recruitableSpecialIds: [], // 退休後已故的特殊人才，可再次進入單抽與十連招募池
         pendingRecruitDraw: null,
         
-        ministers: DEFAULT_MINISTERS,
         retiredMinisters: [], // 已告老／離職官員的完整歷史紀錄
         pendingRetirements: [], // v1.1.2：年滿70歲待請旨的官員 ID，可跨存檔保存
-        provinces: DEFAULT_PROVINCES,
-        lostProvinces: [],
-        childrenList: [],
         crownPrinceId: null,
         currentEmperorId: null,
         emperorAvatar: null,
         emperorAvatarAssets: {},
         dynastyId: null,
-        accessionAge: 16,
         royalFamily: [],
         emperorHistory: [],
         // 歷代後宮的完整封存紀錄；不屬於現任皇帝後宮，也不參與生育或費用計算。
@@ -1698,7 +1661,6 @@
         pendingHaremNews: [], pendingConsortCrises: [], pendingConsortIllnesses: [], palaceTruces: [],
         pendingAnnualDraft: null,
         pendingAdventureCandidate: null,
-        inventory: {},
         inventorySchemaVersion: 2,
         imperialRewardMigrationVersion: 2,
         imperialShopYear: null,
@@ -1708,15 +1670,6 @@
         pendingDeathCandidates: [],
         rescuedThisDynastyYear: [],
         rescuedThisDynastyYearValue: 1,
-        dynastyYear: 1,
-        
-        consorts: [
-          { id: 1, name: '富察氏', title: '孝賢', rank: '皇后', affection: 80, bio: '賢良淑德', isSoulmate: false, inColdPalace: false },
-          { id: 2, name: '烏拉那拉氏', title: '', rank: '貴妃', affection: 60, bio: '性格剛烈', isSoulmate: false, inColdPalace: false },
-          { id: 3, name: '高佳氏', title: '慧', rank: '貴妃', affection: 75, bio: '溫婉可人', isSoulmate: false, inColdPalace: false },
-        ],
-
-        centralOfficials: { primeMinister: null, revenueMinister: null, warMinister: null },
         warSetup: { commanderId: null, viceId: null, strategistId: null, targetIndex: 0 },
         defenseSetup: { commanderId: null, viceId: null, strategistId: null },
         enemyDiplomacy: initialEnemyDiplomacy(),
@@ -1734,21 +1687,13 @@
         regionalWarVersion: 2,
         foreignPacifiedIds: [],
         recoveryProgress: {},
-        campaignVersion: CAMPAIGN_RULES_VERSION,
         specialConsortRulesVersion: SPECIAL_CONSORT_RULES_VERSION,
         campaignProgress: {},
         campaignStats: emptyCampaignStats(),
         
-        unlockedTechs: [],
-        techProgress: {}, 
         unlockedAchievements: [],
         activeTitle: '',
         
-        statsHistory: {
-          maxMinister: initialMaxMinister, maxChild: { name: '無', score: 0 },
-          maxTreasury: 1000, maxConsortCount: 3, maxDescendantCount: 0
-        },
-        conqueredEnemies: [],
         incomingInvasion: null,
         
         gameOver: false,

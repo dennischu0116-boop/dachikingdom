@@ -814,6 +814,7 @@ const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
   challengeRank:(state,key)=>Number(state?.challengeConfig?.[key]||0),
   challengeEnemyPowerMultiplier:()=>1,challengePlayerPowerMultiplier:()=>1};
 vm.createContext(campaignRuleContext);
+vm.runInContext(read('ClientSharedRules.html'),campaignRuleContext);
 vm.runInContext(read('ClientForeignNations.html'),campaignRuleContext);
 vm.runInContext(`${policySource}\n${campaignRuleSource}
 globalThis.__campaign={ENEMIES,FOREIGN_NATIONS,REGIONAL_CITIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,normalizeTerritoryState,warEnemyDefeated,cityAfterLoss,recoverProvinceStage,recoveryStageCount,recoveryBattleSetup,battleOutcome,battleCasualtyRange,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,prepareAnnualAffair,diplomacyRelationTier,diplomacyAnnualDecay,positiveDiplomacyGain,normalizeEnemyDiplomacy,enemyInvasionCooldownUntil,enemyInvasionBreakdown,invasionPowerModifier,tributeChanceForRelation,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
@@ -1201,7 +1202,7 @@ const cloudClient=read('AppState.html');
 const switchSource=cloudClient.slice(cloudClient.indexOf('        const applyLoadedCloudSave ='),cloudClient.indexOf('        const loadCloudSlot ='));
 const restoreSource=cloudClient.slice(cloudClient.indexOf('        const restoreCloudBinding='),cloudClient.indexOf('        useEffect(() => {',cloudClient.indexOf('        const restoreCloudBinding=')));
 const coreSource=read('ClientCore.html');
-const identitySource=coreSource.slice(coreSource.indexOf('      const cloudDynastyId'),coreSource.indexOf('      const ANNUAL_TAX_POLICIES'));
+const identitySource=coreSource.slice(coreSource.indexOf('      const cloudDynastyId'),coreSource.indexOf('      const {ANNUAL_TAX_POLICIES'));
 const clientWrites=[];
 let rejectLocalWrite=true;
 const cloudClientContext={
@@ -1770,13 +1771,15 @@ assert(challengeResubmission.ok&&challengeResubmission.removedStandardRecords===
   !leaderboardRows.some(row=>leaderboardContext.rowToObject_(row).gameId===mixedId),
   'challenge resubmission must physically remove the same record from the standard sheet');
 
-assert(read('ClientCore.html').includes("{id:'recruitment',name:'募兵困難'")&&read('ClientCore.html').includes('calculateChallengePoints'), 'challenge rules are missing');
+assert(read('shared/dynasty-rules.mjs').includes("{id:'recruitment',name:'募兵困難'")&&
+  read('shared/dynasty-rules.mjs').includes('calculateChallengePoints'), 'shared challenge rules are missing');
 assert(read('ClientShell.html').includes('fullCanvas.width=256')&&read('ClientShell.html').includes('boardCanvas.width=96'), 'avatar upload resize rules are missing');
 
-const challengeRuleMatch=read('ClientCore.html').match(/      const CHALLENGE_DEBUFFS =[\s\S]*?(?=      const INVENTORY_SCHEMA_VERSION)/);
+const challengeRuleMatch=read('ClientCore.html').match(/      const \{ANNUAL_TAX_POLICIES[\s\S]*?(?=      const INVENTORY_SCHEMA_VERSION)/);
 assert(challengeRuleMatch,'could not isolate challenge rules');
 const challengeContext={globalThis:{},normalizeCorruptionRate:(rate,state)=>Math.max(Number(rate)||.1,(state?.challengeConfig?.corruptionFloor?(.05+state.challengeConfig.corruptionFloor*.05):.05))};
 challengeContext.globalThis=challengeContext;
+vm.runInNewContext(read('ClientSharedRules.html'),challengeContext);
 vm.runInNewContext(`${challengeRuleMatch[0]}\nglobalThis.__challenge={emptyChallengeConfig,normalizeChallengeConfig,calculateChallengePoints,challengeTierOf,normalizeChallengeState,applyChallengeEnergyCost};`,challengeContext);
 const challenge=challengeContext.__challenge;
 const maximumConfig=Object.fromEntries(['recruitment','income','playerPower','enemyPower','energyCost','corruptionFloor','stabilityDrain'].map(id=>[id,3]));

@@ -598,8 +598,8 @@
 
         const createFreshGame = (eraName, playerName, avatarSelection={}) => {
             const gameId = royalNewId('run');
-            const finalEraName = String(eraName||'').trim() || generateRandomEraName();
-            const finalPlayerName = String(playerName||'').trim() || generateRandomEmperorName();
+            const finalEraName = normalizeCustomName(String(eraName||'').trim() || generateRandomEraName(),4);
+            const finalPlayerName = normalizeCustomName(String(playerName||'').trim() || generateRandomEmperorName(),16);
             const base = JSON.parse(JSON.stringify(INITIAL_STATE));
             const challengeConfig=normalizeChallengeConfig(avatarSelection.challengeConfig);
             const gameMode=avatarSelection.gameMode==='challenge'&&calculateChallengePoints(challengeConfig)>0?'challenge':'standard';
@@ -2290,48 +2290,29 @@
             const state = currentState || gameState;
             const benefits=benefitState||state;
             const bonuses = calculateTechBonuses(state);
-            const taxRate = normalizeAnnualTaxRate(state.annualTaxRate);
-            const taxPolicy = getAnnualTaxPolicy(taxRate);
-            let totalCivilBonus = 0,marketCivilBonus=0,reliefCivilBonus=0;
             const relief=normalizeNationalPolicies(state.nationalPolicies).incomeRelief;
             const settlementYear=Number(state.dynastyYear||state.year||1)+1;
-            state.provinces.forEach(p => {
-              const gov = state.ministers.find(m => m.id === p.officials[0]) || { civil: 0 };
-              const weighted=(Number(p.development)||0)*(1+(Number(gov.civil)||0)/200);
-              totalCivilBonus += weighted;
-              if(hasNationalPolicy(state,'tax','border_market')&&Number(p.development)>=60&&ENEMIES.some(enemy=>p.name===enemyTerritoryName(enemy.name)))marketCivilBonus+=weighted;
-              if(Number(relief[String(p.id)]?.year)===settlementYear)reliefCivilBonus+=weighted*Number(relief[String(p.id)].rate||0);
-            });
             const revMinister = state.ministers.find(m => m.id === state.centralOfficials.revenueMinister) || { civil: 0 };
-            const revBonusRate = (revMinister.civil / 500);
-            const baseIncome = 600;
-            const taxableStability = Math.min(100, Math.max(0, Number(state.stability) || 0));
-            const basePopulationTax = Math.floor(state.population * 0.10 * (taxableStability / 100));
-            const populationPolicyLoss=(hasNationalPolicy(state,'morale','benevolent_rule')?.10:0)+
-                (hasNationalPolicy(state,'tax','border_market')?.05:0);
-            const popTax = Math.floor(basePopulationTax * taxPolicy.incomeRate *
-                (1+scaledSpecialConsortPercent(benefits,'yang_yuhuan',5)/100)*(1-populationPolicyLoss));
-            const baseProvIncome = Math.floor(basePopulationTax * (totalCivilBonus / 100) * 0.8);
-            const grossProvIncome = Math.floor(baseProvIncome * (1 + bonuses.localIncomeBonus)*
-                (1+scaledSpecialConsortPercent(benefits,'xiao_qiao',10)/100));
-            const marketBonus=totalCivilBonus?Math.floor(grossProvIncome*marketCivilBonus/totalCivilBonus*.1):0;
-            const reliefLoss=totalCivilBonus?Math.round(grossProvIncome*reliefCivilBonus/totalCivilBonus):0;
-            const annualLocalPenalty=(hasNationalPolicy(state,'morale','disaster_relief')?.05:0)+
-                (hasNationalPolicy(state,'tax','disaster_reserve')?.05:0);
-            const provIncome=Math.max(0,Math.floor((grossProvIncome+marketBonus-reliefLoss)*(1-annualLocalPenalty)));
-            const unchangedIncomeBase = baseIncome + basePopulationTax + provIncome;
-            const ministryIncome = Math.floor(unchangedIncomeBase * revBonusRate);
-            const techIncome = Math.floor(unchangedIncomeBase * bonuses.taxBonus);
-            const subtotal = baseIncome + popTax + provIncome + ministryIncome + techIncome;
-            const xiaoHeBonus = revMinister.specialId==='xiao_he' ? Math.floor(subtotal*.08) : 0;
-            const rawTotal = subtotal + xiaoHeBonus;
-            const challengeReduction=challengeValue(state,'income');
-            const total = Math.floor(rawTotal*(1-challengeReduction/100));
-            const taxed=applyBorderIncomePenalty(applyDisasterIncomePenalty({ base: baseIncome, pop: popTax, basePopulationTax, prov: provIncome, ministry: ministryIncome,
-                tech: techIncome, special: xiaoHeBonus, taxRate, rawTotal,challengeReduction,
-                challengeLoss:rawTotal-total,total },state),state);
-            const tribute=expeditionSubjectTribute(state,settlementYear,total);
-            return {...taxed,domesticIncomeSnapshot:total,subjectPowerMultiplier:tribute.power,
+            const domestic=calculateAnnualDomesticIncome({
+                population:state.population,stability:state.stability,annualTaxRate:state.annualTaxRate,
+                provinces:(state.provinces||[]).map(p=>({development:p.development,
+                    governorCivil:(state.ministers.find(m=>m.id===p.officials[0])||{civil:0}).civil,
+                    marketEligible:hasNationalPolicy(state,'tax','border_market')&&Number(p.development)>=60&&
+                        ENEMIES.some(enemy=>p.name===enemyTerritoryName(enemy.name)),
+                    reliefRate:Number(relief[String(p.id)]?.year)===settlementYear?Number(relief[String(p.id)].rate||0):0})),
+                revenueMinisterCivil:revMinister.civil,revenueMinisterSpecialId:revMinister.specialId,
+                localIncomeBonus:bonuses.localIncomeBonus,taxBonus:bonuses.taxBonus,
+                populationPolicyLoss:(hasNationalPolicy(state,'morale','benevolent_rule')?.10:0)+
+                    (hasNationalPolicy(state,'tax','border_market')?.05:0),
+                localIncomePenalty:(hasNationalPolicy(state,'morale','disaster_relief')?.05:0)+
+                    (hasNationalPolicy(state,'tax','disaster_reserve')?.05:0),
+                yangYuhuanIncomePercent:scaledSpecialConsortPercent(benefits,'yang_yuhuan',5),
+                xiaoQiaoIncomePercent:scaledSpecialConsortPercent(benefits,'xiao_qiao',10),
+                mode:state.gameMode,challengeConfig:state.challengeConfig
+            });
+            const taxed=applyBorderIncomePenalty(applyDisasterIncomePenalty(domestic,state),state);
+            const tribute=expeditionSubjectTribute(state,settlementYear,domestic.total);
+            return {...taxed,domesticIncomeSnapshot:domestic.total,subjectPowerMultiplier:tribute.power,
                 subjectTribute:tribute.total,subjectTributeItems:tribute.items,total:taxed.total+tribute.total};
         };
         const projectedAcademyTuition = state => {
@@ -2362,25 +2343,23 @@
         const calculateAnnualBudget = (currentState,specialState=currentState,academyPaid=null) => {
             const state=currentState||gameState,benefitState=specialState||state;
             const income=calculateYearlyIncome(state,benefitState),bonuses=calculateTechBonuses(state);
-            const baseArmyCost=Math.max(0,Number(state.army)||0)*4;
-            const newArmyExtra=(state.unlockedTechs||[]).includes('new_army')?Math.floor(baseArmyCost*.3):0;
-            const armyPolicySurcharge=hasNationalPolicy(state,'army','border_rotation')?.10:0;
-            const army=Math.floor((baseArmyCost+newArmyExtra)*bonuses.armyMaintenanceMultiplier*
-                (1-scaledSpecialConsortPercent(benefitState,'yu_ji',10)/100)*(1+armyPolicySurcharge));
-            const rawPalace=150+((state.consorts||[]).filter(c=>!c.inColdPalace).length*30)+((state.childrenList||[]).length*20);
-            const palaceDiscount=Math.min(50,scaledSpecialConsortPercent(benefitState,'wei_zifu',15));
-            const yangYuhuanCost=activeSpecialConsort(benefitState,'yang_yuhuan')?100:0;
-            const palace=150+Math.floor((rawPalace-150)*(1-palaceDiscount/100))+yangYuhuanCost;
-            const salary=Math.floor((state.ministers||[]).length*20*
-                (1-scaledSpecialConsortPercent(benefitState,'lu_zhi',15)/100));
-            const corruptionRate=normalizeCorruptionRate(state.corruptionRate,state);
-            const corruption=Math.floor(calculateAnnualCorruptionCost(income.total,corruptionRate)*
-                (1-scaledSpecialConsortPercent(benefitState,'lu_zhi',30)/100));
             const academy=academyPaid||projectedAcademyTuition(state);
-            const expenses={army,palace,salary,corruption,corruptionRate,tech:0,
-                royalAcademy:academy.royal,ministerAcademy:academy.minister,
-                academy:academy.royal+academy.minister,
-                total:army+palace+salary+corruption+academy.royal+academy.minister};
+            const expenses=calculateAnnualExpenses({army:state.army,
+                hasNewArmy:(state.unlockedTechs||[]).includes('new_army'),
+                armyMaintenanceMultiplier:bonuses.armyMaintenanceMultiplier,
+                yuJiDiscountPercent:scaledSpecialConsortPercent(benefitState,'yu_ji',10),
+                armyPolicySurcharge:hasNationalPolicy(state,'army','border_rotation')?.10:0,
+                activeConsortCount:(state.consorts||[]).filter(c=>!c.inColdPalace).length,
+                childCount:(state.childrenList||[]).length,
+                weiZifuDiscountPercent:scaledSpecialConsortPercent(benefitState,'wei_zifu',15),
+                yangYuhuanActive:activeSpecialConsort(benefitState,'yang_yuhuan'),
+                ministerCount:(state.ministers||[]).length,
+                luZhiSalaryDiscountPercent:scaledSpecialConsortPercent(benefitState,'lu_zhi',15),
+                incomeTotal:income.total,corruptionRate:state.corruptionRate,mode:state.gameMode,
+                challengeConfig:state.challengeConfig,
+                luZhiCorruptionDiscountPercent:scaledSpecialConsortPercent(benefitState,'lu_zhi',30),
+                royalAcademy:academy.royal,ministerAcademy:academy.minister});
+            const {army,palace,salary,corruption,baseArmyCost,newArmyExtra,rawPalace,palaceDiscount,yangYuhuanCost}=expenses;
             const net=income.total-expenses.total,projectedTreasury=(Number(state.treasury)||0)+net;
             const expenseItems=[{key:'army',label:'軍隊維持',amount:army},{key:'palace',label:'宮廷用度',amount:palace},
                 {key:'salary',label:'官員俸祿',amount:salary},{key:'corruption',label:'貪腐損耗',amount:corruption},
@@ -2619,25 +2598,30 @@
               newLogsAdd.push(...corruptionAnnual.logs);
               const totalExpenses = annualBudget.expenses.total;
 
-              let newTreasury = gameState.treasury + incomeData.total - totalExpenses;
-              let debtPenalty = newTreasury < 0 ? (5 + Math.floor(Math.abs(newTreasury) / 500)) : 0;
               const annualTaxRate=normalizeAnnualTaxRate(gameState.annualTaxRate);
               const taxPolicy=getAnnualTaxPolicy(annualTaxRate);
-              const challengeStabilityPenalty=challengeValue(gameState,'stabilityDrain');
-              let newStability = gameState.stability + Math.floor(totalMilitaryBonus / 50) - debtPenalty - bonuses.stabilityPenalty +
-                  scaledSpecialConsortValue(gameState,'yang_yuhuan',3)+scaledSpecialConsortValue(gameState,'da_qiao',1)-
-                  scaledSpecialConsortValue(gameState,'lu_zhi',2)+
-                  (allForeignStatesConquered(gameState)?scaledSpecialConsortValue(gameState,'wang_zhaojun',2):0)+taxPolicy.stability-challengeStabilityPenalty;
+              const annualCore=settleAnnualResourceCore({treasury:gameState.treasury,incomeTotal:incomeData.total,
+                  expenseTotal:totalExpenses,stability:gameState.stability,militaryStabilityBonus:totalMilitaryBonus,
+                  techStabilityPenalty:bonuses.stabilityPenalty,
+                  yangYuhuanStability:scaledSpecialConsortValue(gameState,'yang_yuhuan',3),
+                  daQiaoStability:scaledSpecialConsortValue(gameState,'da_qiao',1),
+                  luZhiStability:scaledSpecialConsortValue(gameState,'lu_zhi',2),
+                  foreignConquestStability:allForeignStatesConquered(gameState)?scaledSpecialConsortValue(gameState,'wang_zhaojun',2):0,
+                  annualTaxRate,mode:gameState.gameMode,challengeConfig:gameState.challengeConfig,
+                  population:gameState.population,provinceCount:(gameState.provinces||[]).length,
+                  hasAgriculturalReform:(gameState.unlockedTechs||[]).includes('agricultural_reform'),
+                  daQiaoPopulationPercent:scaledSpecialConsortPercent(gameState,'da_qiao',20),
+                  health:gameState.health,age:gameState.age,energy:gameState.energy});
+              let newTreasury=annualCore.treasury,debtPenalty=annualCore.debtPenalty,newStability=annualCore.stability;
               const yangStability=scaledSpecialConsortValue(gameState,'yang_yuhuan',3);
               if(yangStability)newLogsAdd.push(`【盛世霓裳】楊玉環年度民心+${yangStability}，固定宮廷費+100兩。`);
               if(annualBudget.palaceDiscount)newLogsAdd.push(`【恭儉仁德】衛子夫使后妃與皇嗣宮廷費降低${annualBudget.palaceDiscount}%。`);
-              const populationStart=roundPopulation(gameState.population);
-              const populationBaseGrowthRate=Math.min(3,1+(gameState.provinces||[]).length*.5);
-              const agriculturalGrowthMultiplier=(gameState.unlockedTechs||[]).includes('agricultural_reform')?1.2:1;
-              const populationNaturalGrowthRate=populationBaseGrowthRate*agriculturalGrowthMultiplier*
-                  (1+scaledSpecialConsortPercent(gameState,'da_qiao',20)/100);
-              const populationTotalGrowthRate=populationNaturalGrowthRate+taxPolicy.populationGrowth;
-              let populationEnd=roundPopulation(populationStart*(1+populationTotalGrowthRate/100));
+              const populationStart=annualCore.populationStart;
+              const populationBaseGrowthRate=annualCore.baseGrowthRate;
+              const agriculturalGrowthMultiplier=annualCore.agriculturalGrowthMultiplier;
+              const populationNaturalGrowthRate=annualCore.naturalGrowthRate;
+              const populationTotalGrowthRate=annualCore.totalGrowthRate;
+              let populationEnd=annualCore.population;
               const disasterSettlement=settleDisasterYearlyLoss({...gameState,population:populationEnd,stability:newStability},targetDynastyYear);
               populationEnd=disasterSettlement.state.population;
               newStability=disasterSettlement.state.stability;
@@ -2650,10 +2634,8 @@
               }
               if(borderSettlement.populationLoss||borderSettlement.stabilityLoss)newLogsAdd.push(`【邊境危機】本年造成民心-${borderSettlement.stabilityLoss}點、人口-${formatPopulation(borderSettlement.populationLoss)}萬。`);
               
-              let newHealth = gameState.health;
-              let healthDecay = gameState.age > 50 ? 3 : 1;
-              if (gameState.energy < 10) { healthDecay += 5; addLog("去年操勞過度，龍體受損。"); }
-              newHealth = Math.max(0, newHealth - healthDecay);
+              let newHealth=annualCore.health,healthDecay=annualCore.healthDecay;
+              if (gameState.energy < 10) addLog("去年操勞過度，龍體受損。");
 
               // 宗室自 70 歲起逐年增加自然亡故機率（70歲 2%，每歲+2%，最高80%）。
               // 子女與宗人府使用同一永久 ID，同年只擲一次並同步存檔。

@@ -2,31 +2,32 @@ import { ApiError } from './http';
 import { mapDatabaseError } from './db';
 import { DYNASTY_RANKING_RULES_VERSION } from './ranking-contract';
 import type { Actor } from './types';
+import { DYNASTY_RULES_ENGINE_VERSION, calculateChallengePoints, calculateInitialAnnualCore,
+  createInitialDynastyCore, emptyChallengeConfig, normalizeChallengeConfig as normalizeGameChallengeConfig,
+  normalizeCustomName } from '../../shared/dynasty-rules.mjs';
 
-export const TRUSTED_EVENT_SCHEMA_VERSION = 1 as const;
+export const TRUSTED_EVENT_SCHEMA_VERSION = 2 as const;
 export const MAX_TRUSTED_BATCH_EVENTS = 32;
 export const MAX_TRUSTED_BATCH_BYTES = 49_152;
 export const ATTEMPT_RENEWAL_MS = 6 * 60 * 60 * 1000;
 export const ATTEMPT_MAX_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 const LEASE_MS = 30_000;
-const RESOURCE_LIMIT = 1_000_000_000_000_000;
 const ID_PATTERN = /^[A-Za-z0-9_.:-]{8,128}$/;
 
 export type TrustedMode = 'standard' | 'challenge';
 export type TrustedAttemptStatus = 'active' | 'completed' | 'rejected' | 'expired';
-export type TrustedEventType = 'DEMO_COLLECT_REVENUE' | 'DEMO_PAY_MAINTENANCE' |
-  'DEMO_CLAIM_MILESTONE' | 'DEMO_RNG_AUDIT';
+export type TrustedEventType = 'ANNUAL_CORE_SETTLEMENT';
 
-export interface TrustedCanonicalStateV1 {
-  schemaVersion: 1;
+export interface TrustedCanonicalStateV2 {
+  schemaVersion: 2;
   rulesVersion: string;
+  rulesEngineVersion: string;
   mode: TrustedMode;
-  challengeConfigDigest: string;
-  resources: { treasury: number; grain: number; army: number };
-  availableRewards: string[];
-  claimedRewards: string[];
-  operationCursors: { revenueCycle: number; maintenanceCycle: number };
-  rngOperations: number;
+  challengeConfig: Record<string, number>;
+  challengePoints: number;
+  core: Record<string, any>;
+  annualCoreSettlements: number;
+  verification: { fullyVerified: false; unsupportedDependencies: string[] };
   lastSequence: number;
 }
 
@@ -100,6 +101,10 @@ async function hmacHex(secretHex: string, value: string): Promise<string> {
   return hex(new Uint8Array(await crypto.subtle.sign('HMAC', key, encoded.buffer as ArrayBuffer)));
 }
 
+export async function deriveTrustedRngReference(secretHex:string,attemptId:string,sequence:number,eventType:string):Promise<string>{
+  return hmacHex(secretHex,`qing:event-rng:v2\0${attemptId}\0${sequence}\0${eventType}`);
+}
+
 function assertId(value: string, code: string): void {
   if (!ID_PATTERN.test(value)) throw new ApiError(400, code, '識別碼格式無效');
 }
@@ -118,29 +123,32 @@ async function identityId(db: D1Database, actor: Actor): Promise<string> {
   return identity.id;
 }
 
-function normalizeChallengeConfig(mode: TrustedMode, value: unknown): Record<string, unknown> {
+function normalizeChallengeConfig(mode: TrustedMode, value: unknown): Record<string, number> {
+  const config = normalizeGameChallengeConfig(value);
+  const points = calculateChallengePoints(config);
   if (mode === 'standard') {
-    if (value !== undefined && stableJson(value) !== '{}') throw new ApiError(400, 'CHALLENGE_CONFIG_NOT_ALLOWED', '一般模式不可指定挑戰設定');
-    return {};
+    if (points !== 0) throw new ApiError(400, 'CHALLENGE_CONFIG_NOT_ALLOWED', '一般模式不可指定挑戰設定');
+    return emptyChallengeConfig();
   }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new ApiError(400, 'INVALID_CHALLENGE_CONFIG', '挑戰模式必須指定固定設定');
+  if (!value || typeof value !== 'object' || Array.isArray(value) || points <= 0) {
+    throw new ApiError(400, 'INVALID_CHALLENGE_CONFIG', '挑戰模式必須指定有效的正式挑戰設定');
   }
-  const config = value as Record<string, unknown>;
-  if (Object.keys(config).sort().join(',') !== 'difficulty,scenario' || config.scenario !== 'default' || config.difficulty !== 1) {
-    throw new ApiError(400, 'UNSUPPORTED_CHALLENGE_CONFIG', '此挑戰設定尚未納入可信驗證');
+  const allowed = new Set(Object.keys(config));
+  if (Object.keys(value as Record<string,unknown>).some(key => !allowed.has(key))) {
+    throw new ApiError(400, 'UNSUPPORTED_CHALLENGE_CONFIG', '挑戰設定包含未支援欄位');
   }
-  return { difficulty: 1, scenario: 'default' };
+  return config;
 }
 
-function parseState(value: string): TrustedCanonicalStateV1 {
-  const state = JSON.parse(value) as TrustedCanonicalStateV1;
+function parseState(value: string): TrustedCanonicalStateV2 {
+  const state = JSON.parse(value) as TrustedCanonicalStateV2;
   if (state.schemaVersion !== TRUSTED_EVENT_SCHEMA_VERSION) throw new ApiError(409, 'UNSUPPORTED_STATE_SCHEMA', '可信狀態版本不支援');
+  if (state.rulesEngineVersion !== DYNASTY_RULES_ENGINE_VERSION) throw new ApiError(409, 'TRUSTED_RULES_ENGINE_CONFLICT', '可信規則引擎版本不一致');
   return state;
 }
 
-async function stateDigest(state: TrustedCanonicalStateV1): Promise<string> {
-  return sha256Hex(`qing:canonical-state:v1\0${stableJson(state)}`);
+async function stateDigest(state: TrustedCanonicalStateV2): Promise<string> {
+  return sha256Hex(`qing:canonical-state:v2\0${stableJson(state)}`);
 }
 
 function attemptView(row: AttemptRow): TrustedAttemptView {
@@ -169,6 +177,7 @@ async function assertOwner(db: D1Database, actor: Actor, ownerIdentityId: string
 
 export async function createTrustedDynasty(db: D1Database, actor: Actor, input: {
   clientBindingKey: string; mode: TrustedMode; rulesVersion?: string; challengeConfig?: unknown;
+  dynastyName?: string; emperorName?: string;
 }, now = Date.now(), random: RandomSource = secureRandom): Promise<{ id: string; stateDigest: string; created: boolean }> {
   assertTrustedActor(actor);
   assertId(input.clientBindingKey, 'INVALID_DYNASTY_BINDING_KEY');
@@ -177,12 +186,16 @@ export async function createTrustedDynasty(db: D1Database, actor: Actor, input: 
   if (rulesVersion !== DYNASTY_RANKING_RULES_VERSION) throw new ApiError(400, 'UNSUPPORTED_RULES_VERSION', '排行規則版本不支援');
   const owner = await identityId(db, actor);
   const challengeConfig = normalizeChallengeConfig(input.mode, input.challengeConfig);
-  const challengeConfigDigest = await sha256Hex(`qing:challenge-config:v1\0${stableJson(challengeConfig)}`);
-  const state: TrustedCanonicalStateV1 = {
-    schemaVersion: 1, rulesVersion, mode: input.mode, challengeConfigDigest,
-    resources: { treasury: 0, grain: 0, army: 0 }, availableRewards: ['foundation'],
-    claimedRewards: [], operationCursors: { revenueCycle: 0, maintenanceCycle: 0 },
-    rngOperations: 0, lastSequence: 0
+  const dynastyName=normalizeCustomName(input.dynastyName,4);
+  const emperorName=normalizeCustomName(input.emperorName,16);
+  if (!dynastyName || !emperorName) throw new ApiError(400, 'TRUSTED_NAMES_REQUIRED', '可信王朝必須提供合法年號與皇帝名');
+  const core=createInitialDynastyCore({mode:input.mode,challengeConfig,eraName:dynastyName,playerName:emperorName});
+  const state: TrustedCanonicalStateV2 = {
+    schemaVersion: 2, rulesVersion, rulesEngineVersion:DYNASTY_RULES_ENGINE_VERSION, mode: input.mode,
+    challengeConfig,challengePoints:calculateChallengePoints(challengeConfig),core,annualCoreSettlements:0,
+    verification:{fullyVerified:false,unsupportedDependencies:['minister-aging','consort-aging','academy','corruption-cases',
+      'disasters','border-crises','national-policies','expedition-tribute','palace-events','annual-events','war']},
+    lastSequence: 0
   };
   const digest = await stateDigest(state);
   const existing = await db.prepare(`SELECT id, mode, rules_version AS rulesVersion,
@@ -190,7 +203,8 @@ export async function createTrustedDynasty(db: D1Database, actor: Actor, input: 
     FROM trusted_dynasties WHERE owner_identity_id=? AND client_binding_key=?`)
     .bind(owner, input.clientBindingKey).first<any>();
   if (existing) {
-    if (existing.mode !== input.mode || existing.rulesVersion !== rulesVersion || existing.challengeConfigJson !== stableJson(challengeConfig)) {
+    if (existing.mode !== input.mode || existing.rulesVersion !== rulesVersion || existing.challengeConfigJson !== stableJson(challengeConfig) ||
+        existing.stateDigest !== digest) {
       throw new ApiError(409, 'DYNASTY_BINDING_CONFLICT', '此王朝綁定已使用不同規則建立');
     }
     return { id: existing.id, stateDigest: existing.stateDigest, created: false };
@@ -207,7 +221,8 @@ export async function createTrustedDynasty(db: D1Database, actor: Actor, input: 
       challenge_config_json AS challengeConfigJson,initial_state_digest AS stateDigest FROM trusted_dynasties
       WHERE owner_identity_id=? AND client_binding_key=?`).bind(owner, input.clientBindingKey).first<any>();
     if (replay) {
-      if (replay.mode !== input.mode || replay.rulesVersion !== rulesVersion || replay.challengeConfigJson !== stableJson(challengeConfig)) {
+      if (replay.mode !== input.mode || replay.rulesVersion !== rulesVersion || replay.challengeConfigJson !== stableJson(challengeConfig) ||
+          replay.stateDigest !== digest) {
         throw new ApiError(409, 'DYNASTY_BINDING_CONFLICT', '此王朝綁定已使用不同規則建立');
       }
       return { id: replay.id, stateDigest: replay.stateDigest, created: false };
@@ -236,9 +251,10 @@ export async function beginTrustedAttempt(db: D1Database, actor: Actor, input: {
   }
   await db.prepare(`UPDATE trusted_ranked_attempts SET status='expired',updated_at=?
     WHERE dynasty_id=? AND status='active' AND hard_expires_at<=?`).bind(now, input.dynastyId, now).run();
-  const active = await db.prepare(`SELECT id FROM trusted_ranked_attempts WHERE dynasty_id=? AND status='active'`)
-    .bind(input.dynastyId).first();
-  if (active) throw new ApiError(409, 'TRUSTED_ATTEMPT_ALREADY_ACTIVE', '此王朝已有進行中的可信挑戰');
+  const prior = await db.prepare(`SELECT id,status FROM trusted_ranked_attempts WHERE dynasty_id=? LIMIT 1`)
+    .bind(input.dynastyId).first<{id:string;status:string}>();
+  if (prior) throw new ApiError(409, prior.status==='active'?'TRUSTED_ATTEMPT_ALREADY_ACTIVE':'TRUSTED_ATTEMPT_HISTORY_LOCKED',
+    prior.status==='active'?'此王朝已有進行中的可信挑戰':'此王朝已有可信歷程，不可重建 attempt 以重置亂數或進度');
   const attemptId = `ta_${hex(random(16))}`;
   const checkpointId = `tc_${hex(random(16))}`;
   const secret = hex(random(32));
@@ -268,8 +284,9 @@ export async function beginTrustedAttempt(db: D1Database, actor: Actor, input: {
     const raced = await db.prepare(`SELECT request_hash AS requestHash,attempt_id AS attemptId
       FROM trusted_begin_requests WHERE actor_key=? AND idempotency_key=?`).bind(actor.actorKey, input.idempotencyKey).first<any>();
     if (raced?.requestHash === requestHash) return { ...attemptView(await readAttempt(db, raced.attemptId)), replayed: true };
-    const other = await db.prepare(`SELECT id FROM trusted_ranked_attempts WHERE dynasty_id=? AND status='active'`).bind(input.dynastyId).first();
-    if (other) throw new ApiError(409, 'TRUSTED_ATTEMPT_ALREADY_ACTIVE', '此王朝已有進行中的可信挑戰');
+    const other = await db.prepare(`SELECT id,status FROM trusted_ranked_attempts WHERE dynasty_id=?`).bind(input.dynastyId).first<any>();
+    if (other) throw new ApiError(409, other.status==='active'?'TRUSTED_ATTEMPT_ALREADY_ACTIVE':'TRUSTED_ATTEMPT_HISTORY_LOCKED',
+      other.status==='active'?'此王朝已有進行中的可信挑戰':'此王朝已有可信歷程，不可重建 attempt');
     throw mapDatabaseError(error);
   }
 }
@@ -288,54 +305,26 @@ function integer(value: unknown, minimum: number, maximum: number): number {
   return Number(value);
 }
 
-function applyResource(state: TrustedCanonicalStateV1, key: keyof TrustedCanonicalStateV1['resources'], delta: number): void {
-  const next = state.resources[key] + delta;
-  if (!Number.isSafeInteger(next) || next < 0 || next > RESOURCE_LIMIT) {
-    throw new ApiError(409, 'ILLEGAL_RESOURCE_TRANSITION', '資源狀態轉移不合法');
-  }
-  state.resources[key] = next;
+function copyState(state: TrustedCanonicalStateV2): TrustedCanonicalStateV2 {
+  return JSON.parse(JSON.stringify(state)) as TrustedCanonicalStateV2;
 }
 
-function copyState(state: TrustedCanonicalStateV1): TrustedCanonicalStateV1 {
-  return JSON.parse(JSON.stringify(state)) as TrustedCanonicalStateV1;
-}
-
-function reduceDemonstrationEvent(state: TrustedCanonicalStateV1, event: TrustedEventInput): TrustedCanonicalStateV1 {
+export function reduceTrustedGameEvent(state: TrustedCanonicalStateV2, event: TrustedEventInput): TrustedCanonicalStateV2 {
   const next = copyState(state);
   switch (event.type) {
-    case 'DEMO_COLLECT_REVENUE': {
-      const input = exactObject(event.input, ['cycle']);
-      const cycle = integer(input.cycle, 1, 1_000_000);
-      if (cycle <= next.operationCursors.revenueCycle) throw new ApiError(409, 'DUPLICATE_OPERATION', '此固定收入事件已處理');
-      applyResource(next, 'treasury', 100);
-      applyResource(next, 'grain', 50);
-      next.operationCursors.revenueCycle = cycle;
-      break;
-    }
-    case 'DEMO_PAY_MAINTENANCE': {
-      const input = exactObject(event.input, ['cycle']);
-      const cycle = integer(input.cycle, 1, 1_000_000);
-      if (cycle <= next.operationCursors.maintenanceCycle) throw new ApiError(409, 'DUPLICATE_OPERATION', '此固定支出事件已處理');
-      applyResource(next, 'treasury', -30);
-      next.operationCursors.maintenanceCycle = cycle;
-      break;
-    }
-    case 'DEMO_CLAIM_MILESTONE': {
-      const input = exactObject(event.input, ['rewardCode']);
-      if (input.rewardCode !== 'foundation') throw new ApiError(400, 'UNSUPPORTED_REWARD', '獎勵不在可信白名單');
-      if (!next.availableRewards.includes('foundation') || next.claimedRewards.includes('foundation')) {
-        throw new ApiError(409, 'REWARD_ALREADY_CLAIMED', '獎勵已領取或尚未解鎖');
+    case 'ANNUAL_CORE_SETTLEMENT': {
+      const input=exactObject(event.input,['expectedDynastyYear']);
+      const expectedDynastyYear=integer(input.expectedDynastyYear,2,1_000_000);
+      if (next.annualCoreSettlements !== 0 || Number(next.core.dynastyYear)!==1 || expectedDynastyYear!==2) {
+        throw new ApiError(409,'ANNUAL_DEPENDENCIES_UNVERIFIED','目前只驗證來源固定的初始王朝第一年核心結算');
       }
-      next.availableRewards = next.availableRewards.filter(item => item !== 'foundation');
-      next.claimedRewards.push('foundation');
-      applyResource(next, 'treasury', 50);
-      break;
-    }
-    case 'DEMO_RNG_AUDIT': {
-      const input = exactObject(event.input, ['operation']);
-      if (input.operation !== 'sample') throw new ApiError(400, 'INVALID_EVENT_INPUT', '亂數示範操作無效');
-      if (!Number.isSafeInteger(next.rngOperations + 1)) throw new ApiError(409, 'ILLEGAL_STATE_TRANSITION', '亂數操作計數超出允許範圍');
-      next.rngOperations += 1;
+      const calculated=calculateInitialAnnualCore(next.core);
+      next.core={...next.core,year:2,dynastyYear:2,age:Number(next.core.age)+1,
+        treasury:calculated.resources.treasury,population:calculated.resources.population,
+        stability:calculated.resources.stability,health:calculated.resources.health,
+        statsHistory:{...next.core.statsHistory,maxTreasury:Math.max(Number(next.core.statsHistory?.maxTreasury)||0,
+          calculated.resources.treasury)}};
+      next.annualCoreSettlements=1;
       break;
     }
     default:
@@ -390,7 +379,7 @@ export async function submitTrustedEventBatch(db: D1Database, actor: Actor, inpu
     let state = parseState(attempt.canonicalStateJson);
     let digest = attempt.stateDigest;
     const eventRows: Array<{ event: TrustedEventInput; inputJson: string; inputHash: string; before: string; after: string;
-      rngReference: string; rngSample: number }> = [];
+      rngReference: string|null; rngSample: number|null }> = [];
     for (let index = 0; index < input.events.length; index += 1) {
       const event = input.events[index];
       assertId(event.eventId, 'INVALID_EVENT_ID');
@@ -406,11 +395,12 @@ export async function submitTrustedEventBatch(db: D1Database, actor: Actor, inpu
       if (duplicate) throw new ApiError(409, 'TRUSTED_EVENT_ALREADY_APPLIED', '事件已經套用');
       const inputJson = stableJson(event.input);
       const inputHash = await sha256Hex(inputJson);
-      const rngReference = await hmacHex(attempt.rngSecret,
-        `qing:event-rng:v1\0${attempt.id}\0${event.sequence}\0${event.type}\0${inputHash}\0${event.idempotencyKey}`);
-      const rngSample = Number.parseInt(rngReference.slice(0, 8), 16);
+      // 目前唯一白名單事件是確定性年結核心，不消耗或洩露 RNG；未來隨機事件才會在白名單中取 reference。
+      const usesRng=false;
+      const rngReference = usesRng?await deriveTrustedRngReference(attempt.rngSecret,attempt.id,event.sequence,event.type):null;
+      const rngSample = rngReference?Number.parseInt(rngReference.slice(0,8),16):null;
       const before = digest;
-      state = reduceDemonstrationEvent(state, event);
+      state = reduceTrustedGameEvent(state, event);
       digest = await stateDigest(state);
       if (event.expectedAfterDigest && event.expectedAfterDigest !== digest) {
         throw new ApiError(409, 'CLIENT_STATE_DIGEST_REJECTED', '客戶端提交的後狀態未通過伺服器 reducer');
@@ -426,13 +416,21 @@ export async function submitTrustedEventBatch(db: D1Database, actor: Actor, inpu
     const nextAttempt: TrustedAttemptView = { ...attemptView(attempt), sequence: endSequence,
       stateDigest: digest, activeUntil };
     const response = { attempt: nextAttempt, replayed: false, ...(checkpointId ? { checkpointId } : {}),
-      rng: eventRows.map(row => ({ eventId: row.event.eventId, reference: row.rngReference, sample: row.rngSample })) };
-    const statements: D1PreparedStatement[] = eventRows.map(row => db.prepare(`INSERT INTO trusted_events
+      rng: eventRows.filter(row=>row.rngReference!==null).map(row => ({ eventId: row.event.eventId,
+        reference: row.rngReference as string, sample: row.rngSample as number })) };
+    const statements: D1PreparedStatement[] = [
+      db.prepare(`INSERT INTO trusted_commit_guards(attempt_id,lease_token,version,created_at)
+        SELECT id,lease_token,version,? FROM trusted_ranked_attempts
+        WHERE id=? AND version=? AND lease_token=? AND status='active'`).bind(now,attempt.id,attempt.version,leaseToken),
+      db.prepare(`INSERT INTO trusted_commit_assertions(attempt_id,lease_token,version) VALUES (?,?,?)`)
+        .bind(attempt.id,leaseToken,attempt.version)
+    ];
+    statements.push(...eventRows.map(row => db.prepare(`INSERT INTO trusted_events
       (attempt_id,event_id,sequence,rules_version,event_type,idempotency_key,input_json,input_hash,rng_reference,rng_sample,
       before_digest,after_digest,created_at,prunable_after) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)`)
       .bind(attempt.id, row.event.eventId, row.event.sequence, row.event.rulesVersion, row.event.type,
         row.event.idempotencyKey, row.inputJson, row.inputHash, row.rngReference, row.rngSample,
-        row.before, row.after, now));
+        row.before, row.after, now)));
     statements.push(db.prepare(`INSERT INTO trusted_event_batches
       (attempt_id,idempotency_key,request_hash,start_sequence,end_sequence,event_count,response_json,created_at)
       VALUES (?,?,?,?,?,?,?,?)`).bind(attempt.id, input.idempotencyKey, requestHash, attempt.sequence + 1,
@@ -441,6 +439,11 @@ export async function submitTrustedEventBatch(db: D1Database, actor: Actor, inpu
       (id,attempt_id,dynasty_id,rules_version,sequence,state_json,state_digest,previous_checkpoint_id,created_at)
       VALUES (?,?,?,?,?,?,?,?,?)`).bind(checkpointId, attempt.id, attempt.dynastyId, attempt.rulesVersion,
         endSequence, stableJson(state), digest, previous?.id || null, now));
+    statements.push(db.prepare(`DELETE FROM trusted_commit_assertions WHERE attempt_id=? AND lease_token=? AND version=?`)
+      .bind(attempt.id,leaseToken,attempt.version));
+    statements.push(db.prepare(`DELETE FROM trusted_commit_guards WHERE attempt_id=? AND lease_token=? AND version=?`)
+      .bind(attempt.id,leaseToken,attempt.version));
+    const updateIndex=statements.length;
     statements.push(db.prepare(`UPDATE trusted_ranked_attempts SET sequence=?,checkpoint_sequence=?,canonical_state_json=?,
       state_digest=?,active_until=?,lease_token=NULL,lease_expires_at=0,version=version+1,updated_at=?
       WHERE id=? AND version=? AND lease_token=? AND status='active'`).bind(endSequence,
@@ -451,7 +454,7 @@ export async function submitTrustedEventBatch(db: D1Database, actor: Actor, inpu
       VALUES (?,?,?,?, 'event_batch','ACCEPTED',?,?,?)`).bind(`au_${hex(random(16))}`, attempt.id,
         attempt.dynastyId, actor.actorKey, endSequence, JSON.stringify({ eventCount: input.events.length }), now));
     const results = await db.batch(statements);
-    const updateResult = results[results.length - 2];
+    const updateResult = results[updateIndex];
     if (Number(updateResult.meta.changes || 0) !== 1) throw new ApiError(409, 'TRUSTED_ATTEMPT_CONCURRENT_UPDATE', '可信狀態發生並行更新');
     return response;
   } catch (error) {
@@ -462,14 +465,18 @@ export async function submitTrustedEventBatch(db: D1Database, actor: Actor, inpu
 }
 
 export async function resumeTrustedAttempt(db: D1Database, actor: Actor, attemptId: string,
-  checkpointId?: string, now = Date.now()): Promise<TrustedAttemptView & { state: TrustedCanonicalStateV1; checkpointId: string }> {
+  checkpointId?: string, now = Date.now()): Promise<TrustedAttemptView & { state: TrustedCanonicalStateV2; checkpointId: string }> {
   const attempt = await readAttempt(db, attemptId);
   await assertOwner(db, actor, attempt.ownerIdentityId);
   if (attempt.status !== 'active') throw new ApiError(409, 'TRUSTED_ATTEMPT_NOT_ACTIVE', '可信挑戰目前不可恢復');
   if (attempt.hardExpiresAt <= now) throw new ApiError(409, 'TRUSTED_ATTEMPT_EXPIRED', '可信挑戰已超過最長期限');
-  const latest = await db.prepare(`SELECT id,sequence,state_digest AS stateDigest FROM trusted_checkpoints
+  const latest = await db.prepare(`SELECT id,sequence,rules_version AS rulesVersion,state_digest AS stateDigest FROM trusted_checkpoints
     WHERE attempt_id=? ORDER BY sequence DESC LIMIT 1`).bind(attempt.id).first<any>();
   if (!latest) throw new ApiError(503, 'TRUSTED_CHECKPOINT_UNAVAILABLE', '可信 checkpoint 無法取得');
+  if (latest.rulesVersion!==attempt.rulesVersion || Number(latest.sequence)!==attempt.checkpointSequence ||
+      (Number(latest.sequence)===attempt.sequence&&latest.stateDigest!==attempt.stateDigest)) {
+    throw new ApiError(409,'TRUSTED_CHECKPOINT_VERSION_CONFLICT','checkpoint 與目前 attempt 的規則或狀態不一致');
+  }
   if (checkpointId && checkpointId !== latest.id) throw new ApiError(409, 'TRUSTED_CHECKPOINT_ROLLBACK_BLOCKED', '舊 checkpoint 不可覆蓋最新可信狀態');
   return { ...attemptView(attempt), state: parseState(attempt.canonicalStateJson), checkpointId: latest.id };
 }

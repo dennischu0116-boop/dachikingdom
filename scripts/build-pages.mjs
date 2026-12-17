@@ -6,9 +6,11 @@ import presetReact from '@babel/preset-react';
 import postcss from 'postcss';
 import tailwindcss from 'tailwindcss';
 import { contentPages, renderContentPage } from '../pages/site-content.mjs';
+import { generateSharedRulesFragment } from './shared-rules-generator.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const output = path.join(root, 'dist/pages');
+generateSharedRulesFragment();
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const source = read('Index.html').replace(/<\?!=\s*include\(['"]([^'"]+)['"]\);\s*\?>/g, (_, name) => read(`${name}.html`));
 const application = /<script type="text\/babel">([\s\S]*?)<\/script>/;
