@@ -160,7 +160,7 @@ server dynasty -> active -> checkpoint -> active -> completed
 | `npm run verify:all` | 通過；GAS、SPA、Workers 全部串行驗證 |
 | `git diff --check` | 通過 |
 
-CI 沿用 `.github/workflows/verify-spa-migration.yml`：Linux `verify:all`、Windows GAS／SPA／Workers／case、Linux Firebase Emulator。推送後的 run 與結果在完成回報及本節最終更新記錄。
+CI 沿用 `.github/workflows/verify-spa-migration.yml`：Linux `verify:all`、Windows GAS／SPA／Workers／case、Linux Firebase Emulator。實作提交 `02e505fbedf47824b3651b098aa398babcca3a19` 的 GitHub Actions run [50011785355](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/50011785355) 全部通過：Linux 1m12s、Windows 2m52s、Firebase Emulator 1m23s。本報告的最終文件提交及其 CI 另以完成回報為準。
 
 ## 13. 已知限制與風險
 
