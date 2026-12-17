@@ -5,14 +5,9 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { Miniflare } from 'miniflare';
 import { DYNASTY_RANKING_RULES_VERSION } from '../src/ranking-contract';
+import { applyAllMigrations } from './helpers';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const migration = await fs.readFile(path.join(root, 'workers/migrations/0001_initial.sql'), 'utf8');
-const applyMigration = async (database: D1Database) => {
-  for (const statement of migration.split(/;\s*(?:\n|$)/).map(value => value.trim()).filter(Boolean)) {
-    await database.prepare(statement).run();
-  }
-};
 const scales = [100, 1_000, 10_000];
 const results: any[] = [];
 
@@ -20,7 +15,7 @@ for (const scale of scales) {
   const mf = new Miniflare({ modules: true, script: 'export default { fetch(){ return new Response("ok") } }',
     compatibilityDate: '2026-08-06', d1Databases: { DB: `performance-${scale}` } });
   const db = await mf.getD1Database('DB');
-  await applyMigration(db);
+  await applyAllMigrations(db, root);
   const now = Date.now();
   await db.batch([
     db.prepare(`INSERT INTO leaderboard_rules VALUES (?, ?, ?, ?, NULL)`).bind(DYNASTY_RANKING_RULES_VERSION, 'standard', '{}', now),

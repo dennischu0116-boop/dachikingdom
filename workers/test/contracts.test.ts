@@ -12,15 +12,10 @@ import { BoundedRateLimiter, publicRateKey } from '../src/rate-limit';
 import { calculateChallengeScore, compareRankingRecords, DYNASTY_RANKING_RULES_VERSION,
   isCurrentCampaignEligible, rankingValue } from '../src/ranking-contract';
 import type { Env } from '../src/types';
+import { applyAllMigrations } from './helpers';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const migration = await fs.readFile(path.join(root, 'workers/migrations/0001_initial.sql'), 'utf8');
 const gasRankingSource = await fs.readFile(path.join(root, 'CodeDynastyLeaderboard.js'), 'utf8');
-const applyMigration = async (database: D1Database) => {
-  for (const statement of migration.split(/;\s*(?:\n|$)/).map(value => value.trim()).filter(Boolean)) {
-    await database.prepare(statement).run();
-  }
-};
 
 const base64Url = (value: Uint8Array | string) => Buffer.from(value).toString('base64url');
 const now = Math.floor(Date.now() / 1000);
@@ -69,7 +64,7 @@ const mf = new Miniflare({
 });
 
 const db = await mf.getD1Database('DB');
-await applyMigration(db);
+await applyAllMigrations(db, root);
 const timestamp = Date.now();
 await db.batch([
   db.prepare(`INSERT INTO leaderboard_rules VALUES (?, ?, ?, ?, NULL)`).bind(DYNASTY_RANKING_RULES_VERSION, 'standard', '{}', timestamp),
@@ -109,7 +104,8 @@ try {
   assert.equal(health.status, 200); assert.equal((await health.json() as any).data.database, 'available');
   const capabilities = await call('/api/v1/capabilities');
   const capabilityBody = await capabilities.json() as any;
-  assert.equal(capabilityBody.data.rankedWrites, false); assert.equal(capabilityBody.data.nineMetrics.length, 9);
+  assert.equal(capabilityBody.data.rankedWrites, false); assert.equal(capabilityBody.data.rankedVerification, false);
+  assert.equal(capabilityBody.data.nineMetrics.length, 9);
 
   const firstPage = await call(`/api/v1/leaderboards?mode=standard&metric=TREASURY&rulesVersion=${DYNASTY_RANKING_RULES_VERSION}&limit=20`);
   const firstBody = await firstPage.json() as any;

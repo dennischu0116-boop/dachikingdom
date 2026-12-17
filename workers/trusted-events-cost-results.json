@@ -1,0 +1,69 @@
+{
+  "generatedAt": "2026-12-17T08:35:23.518Z",
+  "environment": "linux/x64 Node v24.22.3",
+  "localMeasurement": {
+    "attempts": 100,
+    "eventsPerAttempt": 8,
+    "checkpointsPerAttempt": 1,
+    "payloadBytes": 576500,
+    "seedMs": 10563.93,
+    "caveat": "Miniflare local D1 payload-column measurement; production network, SQLite page/index overhead and Cloudflare billing telemetry are not measured."
+  },
+  "batchMeasurements": [
+    {
+      "eventCount": 1,
+      "measuredRequestBytes": 342,
+      "theoreticalRowsWrittenWithoutCheckpoint": 4,
+      "theoreticalRowsWrittenWithCheckpoint": 5,
+      "note": "events + batch receipt + attempt CAS update + bounded audit; checkpoint adds one row"
+    },
+    {
+      "eventCount": 8,
+      "measuredRequestBytes": 1490,
+      "theoreticalRowsWrittenWithoutCheckpoint": 11,
+      "theoreticalRowsWrittenWithCheckpoint": 12,
+      "note": "events + batch receipt + attempt CAS update + bounded audit; checkpoint adds one row"
+    },
+    {
+      "eventCount": 32,
+      "measuredRequestBytes": 5472,
+      "theoreticalRowsWrittenWithoutCheckpoint": 35,
+      "theoreticalRowsWrittenWithCheckpoint": 36,
+      "note": "events + batch receipt + attempt CAS update + bounded audit; checkpoint adds one row"
+    }
+  ],
+  "scaleEstimates": [
+    {
+      "dynasties": 100,
+      "projectedPayloadBytes": 576500,
+      "projectedEventsAtEightPerAttempt": 800,
+      "projectionBasis": "linear projection from the measured 100-attempt local fixture; SQLite pages and indexes are excluded"
+    },
+    {
+      "dynasties": 1000,
+      "projectedPayloadBytes": 5765000,
+      "projectedEventsAtEightPerAttempt": 8000,
+      "projectionBasis": "linear projection from the measured 100-attempt local fixture; SQLite pages and indexes are excluded"
+    },
+    {
+      "dynasties": 10000,
+      "projectedPayloadBytes": 57650000,
+      "projectedEventsAtEightPerAttempt": 80000,
+      "projectionBasis": "linear projection from the measured 100-attempt local fixture; SQLite pages and indexes are excluded"
+    }
+  ],
+  "retentionExamples": [
+    {
+      "eventsPerAttempt": 3200,
+      "checkpointEveryEvents": 32,
+      "checkpoints": 100,
+      "note": "theoretical long-running example, not a production retention commitment"
+    },
+    {
+      "eventsPerAttempt": 3200,
+      "checkpointEveryEvents": 128,
+      "checkpoints": 25,
+      "note": "theoretical; larger replay window after the retained checkpoint"
+    }
+  ]
+}
