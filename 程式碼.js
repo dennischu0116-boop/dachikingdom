@@ -90,8 +90,9 @@ function doPost(e) {
       getAnnouncements, listAnnouncementAdmin, canManageAnnouncements, saveAnnouncement, deleteAnnouncement,
       getRewardStatus: qprStatus_, beginRewardAd: qprBegin_
     };
+    const maxArgs = request.method === 'saveCloudGame' ? 9 : 8;
     if (!Object.prototype.hasOwnProperty.call(methods, request.method) ||
-        !Array.isArray(request.args) || request.args.length > 8) {
+        !Array.isArray(request.args) || request.args.length > maxArgs) {
       return output({ ok: false, error: '不支援的遊戲操作。' });
     }
     return output({ ok: true, data: methods[request.method](...request.args) });

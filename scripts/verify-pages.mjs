@@ -163,6 +163,10 @@ assert.match(api('consumeCloudLoginHandoff', pagesAuth.state).data.error, /acces
 assert.deepEqual(api('getLeaderboard', 'run_01', 'challenge', 1).data.args, ['run_01', 'challenge', 1]);
 const write = ['token', 5, '舊檔', { version: 2, gameState: { gameId: 'run_01' } }, 1, 'run_01', 'slot_1', 'request'];
 assert.deepEqual(api('saveCloudGame', ...write).data.args, write);
+const overwrite = [...write, true];
+assert.deepEqual(api('saveCloudGame', ...overwrite).data.args, overwrite);
+assert.equal(api('saveCloudGame', ...overwrite, 'extra').ok, false);
+assert.equal(api('getCloudPublicConfig', ...Array(9).fill(null)).ok, false);
 assert.deepEqual(api('getCloudPublicConfig').data.rewardAds, { enabled: false, adUnit: '' });
 assert.equal(api('beginRewardAd', 'alice').data.ok, false);
 assert.equal(api('getRewardStatus', 'guest').ok, false);
