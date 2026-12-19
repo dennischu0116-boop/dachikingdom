@@ -51,6 +51,21 @@ const adminCall = calls.find(call => call.init.method === 'POST')!;
 assert.equal(new Headers(adminCall.init.headers).get('authorization'),'Bearer fixture-id-token');
 assert.match(new Headers(adminCall.init.headers).get('idempotency-key') || '',/^[0-9a-f-]{36}$/);
 
+const retryKeys:string[]=[]; let loseCreateResponse=true;
+const responseLossFetcher=(async(input:RequestInfo|URL,init:RequestInit={})=>{
+  retryKeys.push(new Headers(init.headers).get('idempotency-key') || '');
+  if(loseCreateResponse){loseCreateResponse=false;throw new Error('response lost after commit');}
+  return Response.json({ok:true,data:{id:'announcement_replayed'},meta:{}},{status:201});
+}) as typeof fetch;
+installGlobalApiBridge({baseUrl:'https://api.example.test',fetcher:responseLossFetcher,getIdToken:async()=>'fixture-id-token'});
+const retryDraft={title:'斷線重送',body:'只可建立一次',status:'draft'};
+await assert.rejects(globalThis.qingGlobalApi.invoke('saveAnnouncement','ignored',retryDraft));
+assert.equal((await globalThis.qingGlobalApi.invoke('saveAnnouncement','ignored',retryDraft) as any).announcement.id,'announcement_replayed');
+assert.equal(retryKeys.length,2);assert.equal(retryKeys[0],retryKeys[1],'manual retry must reuse the pending create idempotency key');
+
+installGlobalApiBridge({ baseUrl:'https://api.example.test', fetcher:fetcher as typeof fetch,
+  getIdToken:async()=>'fixture-id-token' });
+
 api.clearCache(); mode='429'; const before429=calls.length;
 await assert.rejects(api.invoke('getDynastyLeaderboard','standard','TREASURY','','',''), (error:any)=>error.status===429);
 assert.equal(calls.length,before429+1,'429 must not trigger an automatic retry storm');

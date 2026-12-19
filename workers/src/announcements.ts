@@ -1,5 +1,7 @@
 import type { Actor } from './types';
 import { ApiError } from './http';
+import { claimIdempotency, failIdempotency, readIdempotencyReplay } from './db';
+import { sha256Hex, stableJson } from './trusted-events';
 
 type AnnouncementInput = {
   id?: unknown;
@@ -75,22 +77,50 @@ export async function listAdminAnnouncements(db: D1Database, actor: Actor) {
   return result.results;
 }
 
-export async function createAnnouncement(db: D1Database, actor: Actor, raw: unknown) {
+const CREATE_ENDPOINT = '/api/v1/admin/announcements';
+
+export async function createAnnouncementIdempotent(db: D1Database, actor: Actor, key: string, raw: unknown) {
   const adminId = await requireAdmin(db, actor);
   const input = normalizeInput(raw as AnnouncementInput);
+  const requestHash = await sha256Hex(stableJson(input));
+  const claimInput = { actorKey: actor.actorKey, endpoint: CREATE_ENDPOINT, key, requestHash, now: Date.now(), leaseMs: 120_000 };
+  const claim = await claimIdempotency(db, claimInput);
+  if (claim === 'processing') {
+    throw new ApiError(409, 'IDEMPOTENCY_REQUEST_IN_PROGRESS', '相同公告請求仍在處理中，請稍後再確認');
+  }
+  if (claim === 'replay') {
+    const replay = await readIdempotencyReplay(db, claimInput);
+    return { announcement: JSON.parse(replay.responseJson), replayed: true, status: replay.status };
+  }
+
   const now = Date.now();
-  const id = `announcement_${crypto.randomUUID().replace(/-/g, '')}`;
-  await db.batch([
-    db.prepare(`INSERT INTO announcements
-      (id,title,body,status,pinned,starts_at,ends_at,created_at,updated_at,updated_by_identity_id)
-      VALUES (?,?,?,?,?,?,?,?,?,?)`).bind(id, input.title, input.body, input.status, input.pinned,
-      input.startAt, input.endAt, now, now, adminId),
-    db.prepare(`INSERT INTO admin_audit_log
-      (id,actor_identity_id,action,target_type,target_id,reason,metadata_json,created_at)
-      VALUES (?,?,?,?,?,?,?,?)`).bind(crypto.randomUUID(), adminId, 'announcement.create', 'announcement', id,
-      'admin-api', JSON.stringify({ status: input.status, pinned: Boolean(input.pinned) }), now)
-  ]);
-  return { id, ...input, pinned: Boolean(input.pinned), createdAt: now, updatedAt: now };
+  const idDigest = await sha256Hex(`${actor.actorKey}\0${key}`);
+  const id = `announcement_${idDigest.slice(0, 32)}`;
+  const announcement = { id, ...input, pinned: Boolean(input.pinned), createdAt: now, updatedAt: now };
+  try {
+    const results = await db.batch([
+      db.prepare(`INSERT INTO announcements
+        (id,title,body,status,pinned,starts_at,ends_at,created_at,updated_at,updated_by_identity_id)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`).bind(id, input.title, input.body, input.status, input.pinned,
+        input.startAt, input.endAt, now, now, adminId),
+      db.prepare(`INSERT INTO admin_audit_log
+        (id,actor_identity_id,action,target_type,target_id,reason,metadata_json,created_at)
+        VALUES (?,?,?,?,?,?,?,?)`).bind(crypto.randomUUID(), adminId, 'announcement.create', 'announcement', id,
+        'admin-api', JSON.stringify({ status: input.status, pinned: Boolean(input.pinned) }), now),
+      db.prepare(`UPDATE idempotency_requests SET state='completed', response_status=201, response_json=?, failure_code=NULL
+        WHERE actor_key=? AND endpoint=? AND idempotency_key=? AND request_hash=? AND state='processing'`)
+        .bind(JSON.stringify(announcement), actor.actorKey, CREATE_ENDPOINT, key, requestHash)
+    ]);
+    if (Number(results[2]?.meta?.changes || 0) !== 1) {
+      throw new ApiError(409, 'IDEMPOTENCY_COMPLETION_REJECTED', '冪等請求無法完成');
+    }
+    return { announcement, replayed: false, status: 201 };
+  } catch (error) {
+    try {
+      await failIdempotency(db, { ...claimInput, code: error instanceof ApiError ? error.code : 'ANNOUNCEMENT_CREATE_FAILED' });
+    } catch { /* Preserve the original operation error if D1 is unavailable. */ }
+    throw error;
+  }
 }
 
 export async function updateAnnouncement(db: D1Database, actor: Actor, id: string, raw: unknown) {

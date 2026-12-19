@@ -15,6 +15,7 @@ let requestFetch: typeof fetch = (input, init) => fetch(input, init);
 let tokenProvider = async () => globalThis.qingFirebase?.getIdToken?.();
 let requestTimeoutMs = 8_000;
 const cache = new Map<string, { expiresAt: number; value: unknown }>();
+const pendingMutationKeys = new Map<string, string>();
 
 class GlobalApiError extends Error {
   code: string;
@@ -48,6 +49,7 @@ async function request(path: string, options: {
   body?: unknown;
   authenticated?: boolean;
   cacheMs?: number;
+  idempotencyKey?: string;
 } = {}): Promise<{ data: any; meta: any }> {
   if (!configuredBaseUrl) {
     throw new GlobalApiError('GLOBAL_API_NOT_CONFIGURED', '全球排行榜與公告服務尚未設定；遊戲與存檔仍可正常使用。');
@@ -62,7 +64,7 @@ async function request(path: string, options: {
     const headers = new Headers({ accept: 'application/json' });
     if (options.body !== undefined) headers.set('content-type', 'application/json');
     if (options.authenticated) headers.set('authorization', `Bearer ${await firebaseIdToken()}`);
-    if (method !== 'GET') headers.set('idempotency-key', crypto.randomUUID());
+    if (method !== 'GET') headers.set('idempotency-key', options.idempotencyKey || crypto.randomUUID());
     const response = await requestFetch(`${configuredBaseUrl}${path}`, {
       method,
       headers,
@@ -173,9 +175,13 @@ async function invoke(method: string, ...args: any[]) {
   if (method === 'saveAnnouncement') {
     const input = args[1] || args[0] || {};
     const id = String(input.id || '');
+    const fingerprint = id ? '' : `announcement-create:${JSON.stringify(input)}`;
+    const idempotencyKey = fingerprint ? pendingMutationKeys.get(fingerprint) || crypto.randomUUID() : undefined;
+    if (fingerprint) pendingMutationKeys.set(fingerprint, idempotencyKey!);
     const result = await request(id ? `/api/v1/admin/announcements/${encodeURIComponent(id)}` : '/api/v1/admin/announcements', {
-      method: id ? 'PUT' : 'POST', authenticated: true, body: input
+      method: id ? 'PUT' : 'POST', authenticated: true, body: input, idempotencyKey
     });
+    if (fingerprint) pendingMutationKeys.delete(fingerprint);
     return { ok: true, announcement: result.data };
   }
   if (method === 'deleteAnnouncement') {
@@ -198,6 +204,7 @@ export function installGlobalApiBridge(options: {
   if (options.getIdToken) tokenProvider = options.getIdToken;
   if (options.timeoutMs !== undefined) requestTimeoutMs = Math.max(1, Math.min(30_000, Number(options.timeoutMs) || 8_000));
   cache.clear();
+  pendingMutationKeys.clear();
   globalThis.qingGlobalApi = {
     configured: Boolean(configuredBaseUrl),
     baseUrl: configuredBaseUrl,

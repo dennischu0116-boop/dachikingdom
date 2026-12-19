@@ -1,5 +1,5 @@
 import { authenticate } from './auth';
-import { announcementAdminAccess, createAnnouncement, deleteAnnouncement,
+import { announcementAdminAccess, createAnnouncementIdempotent, deleteAnnouncement,
   listAdminAnnouncements, updateAnnouncement } from './announcements';
 import { consumeRateLimit, decodeCursor, mapDatabaseError, readLeaderboard, readMyLeaderboard, validateMetric } from './db';
 import { ApiError, assertRequestSize, corsHeaders, failure, ok, parseLimit, requestId } from './http';
@@ -160,7 +160,11 @@ async function handle(request: Request, env: Env, id: string): Promise<Response>
   if (path === '/api/v1/admin/announcements' && request.method === 'POST') {
     const actor = await authenticate(request, env, true);
     await adminMutationRateLimit(env, actor!);
-    return ok(request, env, id, await createAnnouncement(env.DB, actor!, await request.json()), 201);
+    const key = request.headers.get('idempotency-key') || '';
+    const result = await createAnnouncementIdempotent(env.DB, actor!, key, await request.json());
+    const response = ok(request, env, id, result.announcement, result.status);
+    if (result.replayed) response.headers.set('idempotency-replayed', 'true');
+    return response;
   }
   const adminAnnouncementMatch = path.match(/^\/api\/v1\/admin\/announcements\/([A-Za-z0-9_-]{1,100})$/);
   if (adminAnnouncementMatch && request.method === 'PUT') {

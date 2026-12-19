@@ -3,8 +3,8 @@ main = "src/index.ts"
 compatibility_date = "2026-08-06"
 compatibility_flags = ["nodejs_compat"]
 
-# Phase 06A is local-only. The placeholder database IDs deliberately cannot
-# address a remote D1 database. Never run `wrangler deploy` from this phase.
+# The default and test environments are local-only. Production retains a
+# non-deployable database ID until the owner confirms the remote D1 resource.
 [[d1_databases]]
 binding = "DB"
 database_name = "daqingkingdom-local"
@@ -37,18 +37,18 @@ RANKED_WRITES_ENABLED = "false"
 MOCK_AUTH_ENABLED = "true"
 
 [env.production]
-name = "daqingkingdom-api-production-placeholder"
+name = "daqingkingdom-api"
 
 [[env.production.d1_databases]]
 binding = "DB"
-database_name = "UNCONFIGURED_PRODUCTION_DATABASE"
-database_id = "REMOTE_DATABASE_NOT_CREATED"
+database_name = "daqingkingdom-db"
+database_id = "REPLACE_WITH_CONFIRMED_D1_DATABASE_ID"
 migrations_dir = "migrations"
 
 [env.production.vars]
 APP_ENV = "production"
 API_VERSION = "v1"
-ALLOWED_ORIGINS = "https://REPLACE_WITH_OFFICIAL_ORIGIN.invalid"
-FIREBASE_PROJECT_IDS = "REPLACE_WITH_APPROVED_FIREBASE_PROJECT_ID"
+ALLOWED_ORIGINS = "https://daqingkingdom.pages.dev"
+FIREBASE_PROJECT_IDS = "daqingkingdom-spa"
 RANKED_WRITES_ENABLED = "false"
 MOCK_AUTH_ENABLED = "false"

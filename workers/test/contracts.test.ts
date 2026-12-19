@@ -5,7 +5,8 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { Miniflare } from 'miniflare';
 import { authenticate, resetJwksCacheForTests, verifyCrazyGamesToken, verifyFirebaseIdToken } from '../src/auth';
-import { claimIdempotency, completeIdempotency, consumeRateLimit, failIdempotency, mapDatabaseError } from '../src/db';
+import { claimIdempotency, completeIdempotency, consumeRateLimit, failIdempotency, mapDatabaseError,
+  readIdempotencyReplay } from '../src/db';
 import { ApiError, assertRequestSize } from '../src/http';
 import { convertHistoricalFixtures, mergeHistoricalPeaks } from '../src/history';
 import { BoundedRateLimiter, publicRateKey } from '../src/rate-limit';
@@ -158,12 +159,28 @@ try {
   const adminBearer = await firebaseToken('admin-user');
   const adminCapability = await (await call('/api/v1/admin/announcements/capability', { headers: { authorization: `Bearer ${adminBearer}` } })).json() as any;
   assert.equal(adminCapability.data.allowed, true);
+  const createKey = 'announcement-create-0001';
+  const createBody = JSON.stringify({ title:'安全公告', body:'<script>alert(1)</script> 純文字', status:'published', pinned:true });
   const createdResponse = await call('/api/v1/admin/announcements', { method:'POST',
-    headers:{ authorization:`Bearer ${adminBearer}`, 'content-type':'application/json' },
-    body:JSON.stringify({ title:'安全公告', body:'<script>alert(1)</script> 純文字', status:'published', pinned:true }) });
+    headers:{ authorization:`Bearer ${adminBearer}`, 'content-type':'application/json', 'idempotency-key':createKey },
+    body:createBody });
   assert.equal(createdResponse.status, 201);
   const createdAnnouncement = (await createdResponse.json() as any).data;
   assert.match(createdAnnouncement.id, /^announcement_/);
+  const replayedCreate = await call('/api/v1/admin/announcements', { method:'POST',
+    headers:{ authorization:`Bearer ${adminBearer}`, 'content-type':'application/json', 'idempotency-key':createKey },
+    body:createBody });
+  assert.equal(replayedCreate.status, 201);
+  assert.equal(replayedCreate.headers.get('idempotency-replayed'), 'true');
+  assert.equal((await replayedCreate.json() as any).data.id, createdAnnouncement.id);
+  const duplicateCount = await db.prepare('SELECT COUNT(*) AS count FROM announcements WHERE id = ?')
+    .bind(createdAnnouncement.id).first<any>();
+  assert.equal(Number(duplicateCount?.count), 1);
+  const mismatchedReplay = await call('/api/v1/admin/announcements', { method:'POST',
+    headers:{ authorization:`Bearer ${adminBearer}`, 'content-type':'application/json', 'idempotency-key':createKey },
+    body:JSON.stringify({ title:'不同公告', body:'不得共用冪等鍵', status:'draft' }) });
+  assert.equal(mismatchedReplay.status, 409);
+  assert.equal((await mismatchedReplay.json() as any).error.code, 'IDEMPOTENCY_KEY_REUSED');
   const publicAfterCreate = await (await call('/api/v1/announcements')).json() as any;
   assert.ok(publicAfterCreate.data.some((item: any) => item.id === createdAnnouncement.id && item.body.includes('<script>')),
     '公告 API 應保存純文字，前端以 React text node 安全呈現');
@@ -242,6 +259,7 @@ try {
   assert.ok(parallelClaims.filter(value => value === 'processing').length >= 1);
   await completeIdempotency(db, { ...idempotencyInput, status: 200, responseJson: '{"ok":true}' });
   assert.equal(await claimIdempotency(db, idempotencyInput), 'replay');
+  assert.deepEqual(await readIdempotencyReplay(db, idempotencyInput), { status: 200, responseJson: '{"ok":true}' });
   await assert.rejects(() => claimIdempotency(db, { actorKey: 'actor:test', endpoint: '/submit', key: 'request-0001', requestHash: 'b', now: timestamp }),
     (error: ApiError) => error.code === 'IDEMPOTENCY_KEY_REUSED');
   const retryInput = { actorKey: 'actor:test', endpoint: '/submit', key: 'request-retry', requestHash: 'retry-hash', now: timestamp };

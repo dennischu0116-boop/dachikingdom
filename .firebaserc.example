@@ -1,6 +1,8 @@
 {
   "projects": {
-    "default": "replace-with-your-independent-test-project-id"
+    "default": "demo-dachikingdom-spa",
+    "test": "daqingkingdom-spa-test",
+    "production": "daqingkingdom-spa"
   }
 }
 

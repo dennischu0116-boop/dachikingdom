@@ -115,6 +115,20 @@ export async function completeIdempotency(db: D1Database, input: {
   if (Number(result.meta.changes || 0) !== 1) throw new ApiError(409, 'IDEMPOTENCY_COMPLETION_REJECTED', '冪等請求無法完成');
 }
 
+export async function readIdempotencyReplay(db: D1Database, input: {
+  actorKey: string; endpoint: string; key: string; requestHash: string;
+}): Promise<{ status: number; responseJson: string }> {
+  const row = await db.prepare(`SELECT response_status AS status, response_json AS responseJson
+    FROM idempotency_requests WHERE actor_key=? AND endpoint=? AND idempotency_key=?
+    AND request_hash=? AND state='completed'`)
+    .bind(input.actorKey, input.endpoint, input.key, input.requestHash)
+    .first<{ status: number; responseJson: string }>();
+  if (!row || !Number.isInteger(Number(row.status)) || typeof row.responseJson !== 'string') {
+    throw new ApiError(503, 'IDEMPOTENCY_REPLAY_UNAVAILABLE', '冪等請求結果暫時無法取得');
+  }
+  return { status: Number(row.status), responseJson: row.responseJson };
+}
+
 export async function failIdempotency(db: D1Database, input: {
   actorKey: string; endpoint: string; key: string; requestHash: string; code: string;
 }): Promise<void> {
