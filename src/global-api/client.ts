@@ -205,4 +205,3 @@ export function installGlobalApiBridge(options: {
     clearCache: () => cache.clear()
   };
 }
-

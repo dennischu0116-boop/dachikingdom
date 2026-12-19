@@ -125,4 +125,3 @@ export async function deleteAnnouncement(db: D1Database, actor: Actor, id: strin
   ]);
   return { id, deleted: true };
 }
-
