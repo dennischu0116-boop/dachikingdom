@@ -143,7 +143,7 @@ Workers `readLeaderboard()` 繼續使用 `(mode, metric, rules_version, sort_pri
 | `npm run test:firebase:spark` | 通過；`daqingkingdom-spa-test` Anonymous fixture 建立後刪除、匿名存檔寫入拒絕、公開榜／公告讀取；未接觸 production |
 | `git diff --check` | 通過（交付前最終重跑） |
 
-GitHub Actions 在推送後執行 Linux `verify:all`、Windows GAS／SPA／Workers 與 Firebase Emulator；run ID 與最終狀態於本報告後續提交／交付訊息記錄。
+GitHub Actions [run 50460816712](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/50460816712) 對 `4721a50758c36d6c5c304b56bcd584579760a906` 全部通過：Linux `verify:all` 1m04s、Windows GAS／SPA／Workers 3m00s、Firebase Emulator 1m39s。
 
 ## 7. Phase 07 部署清單
 
