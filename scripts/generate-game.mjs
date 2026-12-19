@@ -40,6 +40,7 @@ import * as ReactDOM from 'react-dom/client';
 import '../base.css';
 import './game.css';
 import { installFirebaseBridge } from '../firebase/bridge';
+import { installGlobalApiBridge } from '../global-api/client';
 
 globalThis.QING_IMAGE_BETA_ASSET_BASE = '/assets/characters/';
 globalThis.QING_AUDIO_ASSET_BASE = '/assets/audio/';
@@ -49,6 +50,7 @@ globalThis.QING_FOREIGN_ASSET_BASE = '/assets/foreign/';
 globalThis.QING_ITEM_ASSET_BASE = '/assets/items/';
 globalThis.QING_PLATFORM_KIND = 'web';
 installFirebaseBridge();
+installGlobalApiBridge();
 `;
 
 const source = fragments.map(name => {

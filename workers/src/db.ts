@@ -53,6 +53,7 @@ export async function readLeaderboard(db: D1Database, input: {
       e.tie_value AS tieValue, e.achieved_at AS achievedAt, e.sort_primary AS sortPrimary,
       e.sort_secondary AS sortSecondary, e.rank_snapshot_version AS rankSnapshotVersion,
       e.verification_status AS verificationStatus, e.rules_version AS rulesVersion,
+      e.source,
       d.id AS dynastyId, d.name AS dynastyName, d.emperor_name AS emperorName,
       d.era_name AS eraName, d.mode
     FROM leaderboard_entries e

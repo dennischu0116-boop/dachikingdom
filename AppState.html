@@ -370,6 +370,7 @@
         const [dynastyRankError,setDynastyRankError]=useState('');
         const [dynastyRankLoading,setDynastyRankLoading]=useState(false);
         const [dynastyRankUpdatedAt,setDynastyRankUpdatedAt]=useState(null);
+        const [dynastyRankNextCursor,setDynastyRankNextCursor]=useState('');
         const [dynastyRankVisibleKey,setDynastyRankVisibleKey]=useState('');
         const dynastyRankViewCacheRef=useRef(new Map());
         const [dynastyRankExpanded,setDynastyRankExpanded]=useState(null);
@@ -1594,25 +1595,26 @@
         const dynastyRankViewKey=(mode,metric,search,dynastyId)=>JSON.stringify([
             mode,metric,String(search||'').trim().toLocaleLowerCase(),dynastyId||''
         ]);
-        const fetchDynastyLeaderboard=(mode=dynastyRankMode,metric=dynastyRankMetric,search=dynastyRankSearch)=>{
+        const fetchDynastyLeaderboard=(mode=dynastyRankMode,metric=dynastyRankMetric,search=dynastyRankSearch,cursor='')=>{
             const requestId=++dynastyRankRequestRef.current;
             const key=dynastyRankViewKey(mode,metric,search,gameState.dynastyId);
             const cached=dynastyRankViewCacheRef.current.get(key);
-            if(cached){
+            if(cached&&!cursor){
                 setDynastyRankRows(cached.data);setDynastyRankMine(cached.mine);
-                setDynastyRankUpdatedAt(cached.updatedAt);setDynastyRankVisibleKey(key);
-            }else setDynastyRankVisibleKey('');
+                setDynastyRankUpdatedAt(cached.updatedAt);setDynastyRankNextCursor(cached.nextCursor||'');setDynastyRankVisibleKey(key);
+            }else if(!cursor)setDynastyRankVisibleKey('');
             setDynastyRankLoading(true);setDynastyRankError('');
-            globalThis.qingPlatform.leaderboard.getDynasty(mode,metric,search,gameState.dynastyId||'').then(result=>{
+            globalThis.qingPlatform.leaderboard.getDynasty(mode,metric,search,gameState.dynastyId||'',cursor).then(result=>{
                 if(requestId!==dynastyRankRequestRef.current)return;
                 if(!result?.ok){setDynastyRankError(result?.error||'排行榜資料無法讀取');}
                 else{
-                    const view={data:result.data||[],mine:result.mine||null,updatedAt:result.updatedAt||Date.now()};
+                    const rows=cursor?[...dynastyRankRows,...(result.data||[])]:result.data||[];
+                    const view={data:rows,mine:result.mine||dynastyRankMine||null,updatedAt:result.updatedAt||Date.now(),nextCursor:result.nextCursor||''};
                     const cache=dynastyRankViewCacheRef.current;
                     cache.delete(key);cache.set(key,view);
                     if(cache.size>16)cache.delete(cache.keys().next().value);
                     setDynastyRankRows(view.data);setDynastyRankMine(view.mine);
-                    setDynastyRankUpdatedAt(view.updatedAt);setDynastyRankVisibleKey(key);
+                    setDynastyRankUpdatedAt(view.updatedAt);setDynastyRankNextCursor(view.nextCursor);setDynastyRankVisibleKey(key);
                 }
                 setDynastyRankLoading(false);
             }).catch(error=>{

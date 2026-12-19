@@ -115,6 +115,7 @@ assert(pagesCalls[0].url === '/api/game' && pagesCalls[0].body.method === 'listC
   'Pages legacy proxy must stay behind qingPlatform instead of leaking into game core');
 
 const webCalls = [];
+const globalCalls = [];
 base.qingFirebase = {
   configured: true,
   loginWithGoogle: async () => ({ ok: true, sessionToken: 'firebase-session', user: { id: 'web-player' } }),
@@ -126,12 +127,33 @@ base.qingFirebase = {
     throw new Error(`unexpected web method ${method}`);
   }
 };
+base.qingGlobalApi = {
+  configured: true,
+  invoke: async (method, ...args) => {
+    globalCalls.push({ method, args });
+    if (method === 'getDynastyLeaderboard') return { ok: true, data: [], mine: null, nextCursor: '' };
+    if (method === 'getDynastyLeaderboardDetails') return { ok: true, record: { dynastyId: args[0] }, history: [] };
+    if (method === 'getAnnouncements') return { ok: true, announcements: [] };
+    throw new Error(`unexpected global method ${method}`);
+  }
+};
 const web = base.createQingWebAdapter();
 assert(web.auth.flow === 'direct' && (await web.auth.login()).sessionToken === 'firebase-session',
   'Web Auth adapter failed');
 await web.save.listCloud();
 await web.leaderboard.getDynasty('standard', 'UNITY', '', '');
+await web.leaderboard.getDynastyDetails('dynasty-test');
 assert(webCalls.some(call => call.method === 'listCloudSaves'), 'Web Save adapter did not use Firebase Bridge');
+assert(globalCalls.some(call => call.method === 'getDynastyLeaderboard') &&
+  globalCalls.some(call => call.method === 'getDynastyLeaderboardDetails'),
+  'Web global leaderboard did not use the Workers/D1 bridge');
+assert(!webCalls.some(call => call.method === 'getDynastyLeaderboard'),
+  'Web global leaderboard must not fall back to Firestore');
+base.qingGlobalApi.invoke = async () => { const error = new Error('全球服務目前請求過多，請稍後再手動重試。'); error.code='HTTP_429'; error.status=429; throw error; };
+const limitedWeb = base.createQingWebAdapter();
+await nodeAssert.rejects(limitedWeb.leaderboard.getDynasty('standard','UNITY','',''), error =>
+  error.code === 'PLATFORM_SERVICE_ERROR' && /請求過多/.test(error.message),
+  'Web global leaderboard must normalize 429 without retrying or blocking local play');
 await nodeAssert.rejects(web.rankVerification.beginAttempt('dynasty', 'a'.repeat(64), 0, 'battle', '{}', 2), error =>
   error.code === 'RANK_VERIFICATION_UNAVAILABLE' && error.supported === false,
   'Web rank verification must not simulate a trusted result');

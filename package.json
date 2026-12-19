@@ -18,7 +18,7 @@
     "build:spa": "npm run generate:spa && npm run prepare:spa-assets && vite build",
     "preview:spa": "vite preview",
     "verify:case": "node scripts/verify-case-collisions.mjs",
-    "test:platform": "node scripts/test-platform-adapters.mjs",
+    "test:platform": "node scripts/test-platform-adapters.mjs && tsx scripts/test-global-api-client.mts",
     "verify:spa": "npm run verify:case && npm run test:platform && node scripts/verify-spa-phase02.mjs && npm run typecheck:spa && npm run build:spa && node scripts/verify-build.mjs",
     "typecheck:workers": "tsc -p workers/tsconfig.json",
     "build:workers": "node scripts/build-workers.mjs",

@@ -119,6 +119,11 @@ async function currentUser({ googleRequired = false } = {}) {
   return user;
 }
 
+async function getIdToken() {
+  const user = await currentUser({ googleRequired: true });
+  return user.getIdToken();
+}
+
 const base64Url = value => btoa(unescape(encodeURIComponent(JSON.stringify(value))))
   .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 async function loginWithEmulatorGoogle(profile: { id?: string; email?: string; name?: string } = {}) {
@@ -859,6 +864,7 @@ export function installFirebaseBridge() {
     disabledReason: configurationReason,
     invoke: (method: string, ...args: unknown[]) => invokeBridgeMethod(method, args),
     loginWithGoogle,
+    getIdToken,
     loginWithEmulatorGoogle: useEmulators ? loginWithEmulatorGoogle : undefined,
     getEmulatorAuthState: useEmulators ? async () => {
       await authReadyPromise;

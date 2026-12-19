@@ -263,9 +263,8 @@
                 ['遠征戰功',`${valueOf(record,'MERIT')}（域外 ${number(record.merit?.A)}／無盡 ${number(record.merit?.B)}／戰役 ${number(record.merit?.C)}${Number(record.merit?.legacyUnsplit||0)>Number(record.merit?.A||0)+Number(record.merit?.B||0)+Number(record.merit?.C||0)?'；部分舊戰功缺少分項':''}）`,null],
                 ...(dynastyRankMode==='challenge'?[['挑戰功勳',`${valueOf(record,'CHALLENGE')}（基礎 ${number(record.challengeResult?.base)} × ${Number(record.challengeResult?.multiplier||1).toFixed(2)}）`,null]]:[])
             ];
-            const toggle=record=>{
+            const loadDynastyAvatar=record=>{
                 const id=record.dynastyId;
-                setDynastyRankExpanded(previous=>previous===id?null:id);
                 if(record.avatarKind!=='custom'||leaderboardAvatarCache[id]||leaderboardAvatarLoading[id])return;
                 setLeaderboardAvatarLoading(previous=>({...previous,[id]:true}));
                 globalThis.qingPlatform.leaderboard.getDynastyAvatar(id).then(result=>{
@@ -276,6 +275,19 @@
                     setLeaderboardAvatarErrors(previous=>({...previous,[id]:error?.message||'頭像無法讀取'}));
                     setLeaderboardAvatarLoading(previous=>({...previous,[id]:false}));
                 });
+            };
+            const toggle=record=>{
+                const id=record.dynastyId;
+                setDynastyRankExpanded(previous=>previous===id?null:id);
+                if(globalThis.qingPlatform?.id==='web'&&!record.detailsLoaded){
+                    globalThis.qingPlatform.leaderboard.getDynastyDetails(id).then(result=>{
+                        if(!result?.ok||!result.record)return;
+                        const detailed={...record,...result.record,detailsLoaded:true};
+                        setDynastyRankRows(previous=>previous.map(item=>item.record.dynastyId===id
+                            ?{...item,record:detailed}:item));
+                        loadDynastyAvatar(detailed);
+                    }).catch(error=>console.warn('王朝詳細資料讀取失敗：',error));
+                }else loadDynastyAvatar(record);
             };
             const avatar=record=>{
                 if(record.dynastyId===gameState.dynastyId)return <EmperorAvatar avatar={gameState.emperorAvatar} assets={gameState.emperorAvatarAssets} label="皇帝頭像" className="w-20 h-20 rounded-lg"/>;
@@ -296,7 +308,8 @@
                             <label className="flex-1 min-w-[180px] text-xs text-stone-600">搜尋王朝或皇帝<input value={dynastyRankSearch} onChange={event=>setDynastyRankSearch(event.target.value)} placeholder="輸入名稱，搜尋全榜" className="block mt-1 w-full rounded border border-stone-300 bg-white p-2 text-sm text-stone-900"/></label>
                             <button onClick={()=>fetchDynastyLeaderboard(dynastyRankMode,dynastyRankMetric,dynastyRankSearch)} className="rounded bg-stone-700 text-white px-3 py-2 text-sm">重新整理</button>
                         </div>
-                        <p className="mt-2 text-xs text-stone-500">只顯示可確認的25關王朝紀錄；經典10關歷史成績仍保留。{dynastyRankSearch?'顯示全榜搜尋結果與原始名次':'顯示前 20 名'}・更新時間 {dynastyRankHasView&&dynastyRankUpdatedAt?new Date(dynastyRankUpdatedAt).toLocaleString('zh-TW'):'尚未讀取'}{dynastyRankLoading&&dynastyRankHasView?'・正在更新…':''}{dynastyRankError&&dynastyRankHasView?`・更新失敗，顯示上次資料：${dynastyRankError}`:''}</p>
+                        <p className="mt-2 text-xs text-stone-500">歷史匯入成績標示為「歷史」，不等同新後端驗證；「已驗證」只代表通過相應規則版本。{dynastyRankSearch?'顯示搜尋結果':'每頁顯示 20 名'}・更新時間 {dynastyRankHasView&&dynastyRankUpdatedAt?new Date(dynastyRankUpdatedAt).toLocaleString('zh-TW'):'尚未讀取'}{dynastyRankLoading&&dynastyRankHasView?'・正在更新…':''}{dynastyRankError&&dynastyRankHasView?`・更新失敗，顯示上次資料：${dynastyRankError}`:''}</p>
+                        {globalThis.qingPlatform?.id==='web'&&<p className="mt-1 rounded border border-amber-300 bg-amber-50 p-2 text-xs font-bold text-amber-950">目前僅開放全球排行榜查詢；成績提交與可信驗證尚未開放，不會把本機或匯入進度標示為已驗證。</p>}
                         {gameState.rankProof?.version===2&&<p className="mt-1 text-xs font-bold text-amber-900">本局戰鬥紀錄：{gameState.rankProof.eligible===false?'歷史分支，不提交新成績':rankedIsOlderLocalProgress(gameState)?'較早進度，待核對':gameState.rankProof.pending?.length?'待核對':'已核對'}。戰鬥不必等待排行同步。</p>}
                     </header>
                     <div className="min-h-0 flex-1 overflow-y-auto p-2 sm:p-4">
@@ -304,10 +317,11 @@
                             <div className="hidden md:grid grid-cols-[72px_minmax(130px,2fr)_minmax(130px,2fr)_minmax(120px,1fr)_120px] gap-2 rounded-t bg-slate-800 text-white p-2 text-sm font-bold"><span>排名</span><span>王朝</span><span>現任皇帝</span><span>成績</span><span>詳細</span></div>
                             {dynastyRankRows.map(({rank,record})=><div key={record.dynastyId} className={`rounded border ${record.dynastyId===gameState.dynastyId?'border-blue-400 bg-blue-50':'border-stone-200 bg-white'}`}>
                                 <div className="grid grid-cols-[48px_minmax(0,1fr)_auto] md:grid-cols-[72px_minmax(130px,2fr)_minmax(130px,2fr)_minmax(120px,1fr)_120px] gap-2 items-center p-2 text-sm">
-                                    <strong className="text-center">{rank<=3?['🥇','🥈','🥉'][rank-1]:rank}</strong><div className="min-w-0"><strong className="block truncate">{record.dynastyName}</strong><small className="text-stone-500 md:hidden">{record.emperorName}・{record.eraName}</small></div><div className="hidden md:block truncate">{record.emperorName}・{record.eraName}</div><strong className="col-start-2 md:col-auto text-amber-900">{valueOf(record,dynastyRankMetric)}</strong><button onClick={()=>toggle(record)} className="col-start-3 row-span-2 md:col-auto md:row-auto rounded bg-stone-200 px-3 py-2 text-xs font-bold">{dynastyRankExpanded===record.dynastyId?'收起':'查看詳情'}</button>
+                                    <strong className="text-center">{rank<=3?['🥇','🥈','🥉'][rank-1]:rank}</strong><div className="min-w-0"><strong className="block truncate">{record.dynastyName}</strong><small className="text-stone-500 md:hidden">{record.emperorName}・{record.eraName}</small><span className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${record.verificationStatus==='verified'?'bg-emerald-100 text-emerald-900':'bg-stone-200 text-stone-700'}`}>{record.verificationStatus==='verified'?'已驗證':'歷史'}</span></div><div className="hidden md:block truncate">{record.emperorName}・{record.eraName}</div><strong className="col-start-2 md:col-auto text-amber-900">{valueOf(record,dynastyRankMetric)}</strong><button onClick={()=>toggle(record)} className="col-start-3 row-span-2 md:col-auto md:row-auto rounded bg-stone-200 px-3 py-2 text-xs font-bold">{dynastyRankExpanded===record.dynastyId?'收起':'查看詳情'}</button>
                                 </div>
-                                {dynastyRankExpanded===record.dynastyId&&<div className="border-t border-amber-200 bg-[#fffdf5] p-3 flex flex-col sm:flex-row gap-3">{avatar(record)}<div className="flex-1 min-w-0"><p className="text-xs text-stone-600 mb-2">王朝 {number(record.dynastyYears)} 年・歷代皇帝：{(record.emperorNames||[]).join('、')||record.emperorName}{dynastyRankMode==='challenge'?`・${challengeTierOf(record.challengePoints).label}・挑戰積分 ${record.challengePoints}`:''}</p><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">{detailItems(record).map(([label,value,creator])=><div key={label} className="rounded border border-amber-200 bg-white px-3 py-2 text-xs"><b>{label}</b><div>{value}</div>{creator&&<div className="text-stone-500">紀錄皇帝：{creator}</div>}</div>)}</div>{record.itemStats?.ruleVersion>0&&<p className="mt-2 text-xs text-stone-600">皇家寶庫：取得 {number(record.itemStats.acquired)} 件、使用 {number(record.itemStats.used)} 件、稀世 {number(record.itemStats.legendary)} 件、異國貢品 {number(record.itemStats.foreignTribute)} 件；永久提升文 {number(record.itemStats.permanentAbility?.civil)}／武 {number(record.itemStats.permanentAbility?.military)}／資質 {number(record.itemStats.permanentAbility?.aptitude)}／生育 {number(record.itemStats.permanentAbility?.fertility)}。</p>}</div></div>}
+                                {dynastyRankExpanded===record.dynastyId&&<div className="border-t border-amber-200 bg-[#fffdf5] p-3 flex flex-col sm:flex-row gap-3">{avatar(record)}<div className="flex-1 min-w-0"><p className="text-xs text-stone-600 mb-2">王朝 {number(record.dynastyYears)} 年・歷代皇帝：{(record.emperorNames||[]).join('、')||record.emperorName}{dynastyRankMode==='challenge'?`・${challengeTierOf(record.challengePoints).label}・挑戰積分 ${record.challengePoints}`:''}</p><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">{detailItems(record).map(([label,value,creator])=><div key={label} className="rounded border border-amber-200 bg-white px-3 py-2 text-xs"><b>{label}</b><div>{value}</div>{creator&&<div className="text-stone-500">紀錄皇帝：{creator}</div>}</div>)}</div>{record.history?.length>0&&<p className="mt-2 text-xs text-stone-600">歷史紀錄：{record.history.map(item=>`${item.metric} ${number(item.scoreValue)}（${item.verificationStatus==='verified'?'已驗證':'歷史'}・${item.rulesVersion}）`).join('；')}</p>}{record.itemStats?.ruleVersion>0&&<p className="mt-2 text-xs text-stone-600">皇家寶庫：取得 {number(record.itemStats.acquired)} 件、使用 {number(record.itemStats.used)} 件、稀世 {number(record.itemStats.legendary)} 件、異國貢品 {number(record.itemStats.foreignTribute)} 件；永久提升文 {number(record.itemStats.permanentAbility?.civil)}／武 {number(record.itemStats.permanentAbility?.military)}／資質 {number(record.itemStats.permanentAbility?.aptitude)}／生育 {number(record.itemStats.permanentAbility?.fertility)}。</p>}</div></div>}
                             </div>)}
+                            {dynastyRankNextCursor&&<div className="pt-3 text-center"><button disabled={dynastyRankLoading} onClick={()=>fetchDynastyLeaderboard(dynastyRankMode,dynastyRankMetric,dynastyRankSearch,dynastyRankNextCursor)} className="min-h-[44px] rounded border border-stone-400 bg-white px-5 py-2 font-bold disabled:opacity-50">{dynastyRankLoading?'載入中…':'載入下一頁'}</button></div>}
                         </div>}
                     </div>
                     <footer className="shrink-0 border-t border-yellow-300 bg-[#fffdf5] p-3 text-sm flex flex-wrap justify-between gap-2"><span>本局王朝：{!usesCampaignRules(gameState)?'經典10關歷史紀錄不列入遊戲榜':!dynastyRankHasView?'讀取中':dynastyRankMine?`第 ${dynastyRankMine.rank} 名`:'尚無此項成績'}</span><strong>{dynastyRankHasView&&dynastyRankMine?valueOf(dynastyRankMine.record,dynastyRankMetric):'—'}</strong></footer>

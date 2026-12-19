@@ -7,7 +7,7 @@ import { Miniflare } from 'miniflare';
 import { authenticate, resetJwksCacheForTests, verifyCrazyGamesToken, verifyFirebaseIdToken } from '../src/auth';
 import { claimIdempotency, completeIdempotency, consumeRateLimit, failIdempotency, mapDatabaseError } from '../src/db';
 import { ApiError, assertRequestSize } from '../src/http';
-import { mergeHistoricalPeaks } from '../src/history';
+import { convertHistoricalFixtures, mergeHistoricalPeaks } from '../src/history';
 import { BoundedRateLimiter, publicRateKey } from '../src/rate-limit';
 import { calculateChallengeScore, compareRankingRecords, DYNASTY_RANKING_RULES_VERSION,
   isCurrentCampaignEligible, rankingValue } from '../src/ranking-contract';
@@ -71,8 +71,11 @@ await db.batch([
   db.prepare(`INSERT INTO leaderboard_rules VALUES (?, ?, ?, ?, NULL)`).bind(DYNASTY_RANKING_RULES_VERSION, 'challenge', '{}', timestamp),
   db.prepare(`INSERT INTO players VALUES (?, ?, ?, ?)`).bind('player-firebase', timestamp, timestamp, 'active'),
   db.prepare(`INSERT INTO players VALUES (?, ?, ?, ?)`).bind('player-crazy', timestamp, timestamp, 'active'),
+  db.prepare(`INSERT INTO players VALUES (?, ?, ?, ?)`).bind('player-admin', timestamp, timestamp, 'active'),
   db.prepare(`INSERT INTO player_identities VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind('identity-firebase', 'player-firebase', 'firebase', 'demo-dachikingdom-spa', 'firebase-user', 'Firebase 玩家', timestamp, timestamp),
-  db.prepare(`INSERT INTO player_identities VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind('identity-crazy', 'player-crazy', 'crazygames', 'fixture:test', 'crazy-user', 'Crazy 玩家', timestamp, timestamp)
+  db.prepare(`INSERT INTO player_identities VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind('identity-crazy', 'player-crazy', 'crazygames', 'fixture:test', 'crazy-user', 'Crazy 玩家', timestamp, timestamp),
+  db.prepare(`INSERT INTO player_identities VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind('identity-admin', 'player-admin', 'firebase', 'demo-dachikingdom-spa', 'admin-user', '公告管理員', timestamp, timestamp),
+  db.prepare(`INSERT INTO admins VALUES (?, ?, ?, ?, NULL)`).bind('identity-admin', 'announcement_admin', 1, timestamp)
 ]);
 
 for (let index = 1; index <= 60; index += 1) {
@@ -105,6 +108,7 @@ try {
   const capabilities = await call('/api/v1/capabilities');
   const capabilityBody = await capabilities.json() as any;
   assert.equal(capabilityBody.data.rankedWrites, false); assert.equal(capabilityBody.data.rankedVerification, false);
+  assert.equal(capabilityBody.data.announcementAdminWrites, true);
   assert.equal(capabilityBody.data.nineMetrics.length, 9);
 
   const firstPage = await call(`/api/v1/leaderboards?mode=standard&metric=TREASURY&rulesVersion=${DYNASTY_RANKING_RULES_VERSION}&limit=20`);
@@ -115,12 +119,21 @@ try {
   const searchBody = await (await call(`/api/v1/leaderboards?mode=standard&metric=TREASURY&rulesVersion=${DYNASTY_RANKING_RULES_VERSION}&search=%E6%B8%AC%E8%A9%A6%E7%8E%8B%E6%9C%9D%201&limit=50`)).json() as any;
   assert.ok(searchBody.data.length > 0); assert.ok(searchBody.data.every((item: any) => String(item.dynastyName).startsWith('測試王朝 1')));
   assert.equal((await call(`/api/v1/leaderboards?mode=standard&metric=CHALLENGE&rulesVersion=${DYNASTY_RANKING_RULES_VERSION}`)).status, 400);
+  const emptyRanking = await (await call(`/api/v1/leaderboards?mode=standard&metric=UNITY&rulesVersion=${DYNASTY_RANKING_RULES_VERSION}`)).json() as any;
+  assert.deepEqual(emptyRanking.data, []);
 
   const dynasty = await (await call('/api/v1/dynasties/dynasty-001')).json() as any;
   assert.equal(dynasty.data.publicDetail.years, 1);
+  assert.equal(dynasty.data.ownerIdentityId, undefined);
+  const history = await (await call('/api/v1/dynasties/dynasty-001/history')).json() as any;
+  assert.equal(history.data[0].metric, 'TREASURY');
+  assert.equal(history.data[0].verificationStatus, 'historical');
+  assert.equal(history.data[0].detailJson, undefined);
   const avatar = await (await call('/api/v1/dynasties/dynasty-001/avatar')).json() as any;
   assert.equal(avatar.data.avatarData, 'fixture-avatar');
-  const announcements = await (await call('/api/v1/announcements')).json() as any;
+  const announcementsResponse = await call('/api/v1/announcements');
+  assert.match(announcementsResponse.headers.get('cache-control') || '', /max-age=60/);
+  const announcements = await announcementsResponse.json() as any;
   assert.deepEqual(announcements.data.map((item: any) => item.id), ['published']);
 
   const firebaseBearer = await firebaseToken('firebase-user');
@@ -134,7 +147,36 @@ try {
   const rejectedWrite = await call('/api/v1/leaderboards/submit', { method: 'POST', headers: { authorization: `Bearer ${firebaseBearer}` }, body: '{}' });
   assert.equal(rejectedWrite.status, 403);
   assert.equal((await rejectedWrite.json() as any).error.code, 'UNVERIFIED_RANK_SUBMISSION_BLOCKED');
-  assert.equal((await call('/api/v1/admin/announcements', { method: 'POST', body: '{}' })).status, 501);
+  assert.equal((await call('/api/v1/admin/announcements', { method: 'POST', body: '{}' })).status, 401);
+  assert.equal((await call('/api/v1/admin/announcements/capability', { headers: { authorization: `Bearer ${firebaseBearer}` } })).status, 200);
+  const deniedCapability = await (await call('/api/v1/admin/announcements/capability', { headers: { authorization: `Bearer ${firebaseBearer}` } })).json() as any;
+  assert.equal(deniedCapability.data.allowed, false);
+  const deniedAdminWrite = await call('/api/v1/admin/announcements', { method: 'POST',
+    headers: { authorization: `Bearer ${firebaseBearer}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ title:'偽造公告', body:'一般玩家不可寫入', status:'published' }) });
+  assert.equal(deniedAdminWrite.status, 403);
+  const adminBearer = await firebaseToken('admin-user');
+  const adminCapability = await (await call('/api/v1/admin/announcements/capability', { headers: { authorization: `Bearer ${adminBearer}` } })).json() as any;
+  assert.equal(adminCapability.data.allowed, true);
+  const createdResponse = await call('/api/v1/admin/announcements', { method:'POST',
+    headers:{ authorization:`Bearer ${adminBearer}`, 'content-type':'application/json' },
+    body:JSON.stringify({ title:'安全公告', body:'<script>alert(1)</script> 純文字', status:'published', pinned:true }) });
+  assert.equal(createdResponse.status, 201);
+  const createdAnnouncement = (await createdResponse.json() as any).data;
+  assert.match(createdAnnouncement.id, /^announcement_/);
+  const publicAfterCreate = await (await call('/api/v1/announcements')).json() as any;
+  assert.ok(publicAfterCreate.data.some((item: any) => item.id === createdAnnouncement.id && item.body.includes('<script>')),
+    '公告 API 應保存純文字，前端以 React text node 安全呈現');
+  const adminList = await (await call('/api/v1/admin/announcements', { headers:{ authorization:`Bearer ${adminBearer}` } })).json() as any;
+  assert.ok(adminList.data.some((item: any) => item.id === createdAnnouncement.id));
+  const updatedResponse = await call(`/api/v1/admin/announcements/${createdAnnouncement.id}`, { method:'PUT',
+    headers:{ authorization:`Bearer ${adminBearer}`, 'content-type':'application/json' },
+    body:JSON.stringify({ title:'更新公告', body:'更新內容', status:'draft', pinned:false }) });
+  assert.equal(updatedResponse.status, 200);
+  assert.equal((await call(`/api/v1/admin/announcements/${createdAnnouncement.id}`, { method:'DELETE',
+    headers:{ authorization:`Bearer ${adminBearer}` } })).status, 200);
+  const auditCount = await db.prepare(`SELECT COUNT(*) AS count FROM admin_audit_log WHERE actor_identity_id='identity-admin'`).first<any>();
+  assert.equal(Number(auditCount?.count), 3);
 
   const authEnv = {
     FIREBASE_PROJECT_IDS: 'demo-dachikingdom-spa', FIREBASE_JWKS_JSON: JSON.stringify({ keys: [publicJwk] }),
@@ -145,6 +187,10 @@ try {
   assert.equal(verifiedFirebase.authProvider, 'google.com'); assert.equal(verifiedFirebase.rankedEligible, true);
   const anonymousBearer = await firebaseToken('anonymous-user', { firebase: { sign_in_provider: 'anonymous' } });
   assert.equal((await verifyFirebaseIdToken(anonymousBearer, authEnv, now)).rankedEligible, false);
+  const anonymousAdmin = await (await call('/api/v1/admin/announcements/capability', { headers:{ authorization:`Bearer ${anonymousBearer}` } })).json() as any;
+  assert.equal(anonymousAdmin.data.allowed, false);
+  const fixtureAdmin = await (await call('/api/v1/admin/announcements/capability', { headers:{ authorization:`Bearer ${crazyBearer}` } })).json() as any;
+  assert.equal(fixtureAdmin.data.allowed, false);
   const sameUidOtherProject = await firebaseToken('firebase-user', { aud: 'daqingkingdom-spa-test', iss: 'https://securetoken.google.com/daqingkingdom-spa-test' });
   const multiProjectEnv = { ...authEnv, FIREBASE_PROJECT_IDS: 'demo-dachikingdom-spa,daqingkingdom-spa-test' };
   assert.notEqual((await verifyFirebaseIdToken(sameUidOtherProject, multiProjectEnv, now)).actorKey, verifiedFirebase.actorKey);
@@ -224,6 +270,21 @@ try {
   assert.equal(peaks.find(item => item.metric === 'TREASURY')?.value, 200);
   assert.equal(peaks.find(item => item.metric === 'UNITY')?.value, 10);
   assert.ok(peaks.every(item => item.verificationStatus === 'historical'));
+  const converted = convertHistoricalFixtures([
+    { source:'gas_legacy',sourceRecordId:'gas-old-1',dynastyKey:'shared-dynasty',rulesVersion:'legacy-v1',achievedAt:1,
+      scores:{ TREASURY:100, UNITY:{value:12,achievedAt:2} } },
+    { source:'gas_dynasty',sourceRecordId:'gas-dynasty-1',dynastyKey:'shared-dynasty',rulesVersion:'legacy-v1',achievedAt:3,
+      scores:{ TREASURY:200 } },
+    { source:'firestore_legacy',sourceRecordId:'fs-old-1',dynastyKey:'shared-dynasty',rulesVersion:'legacy-v1',achievedAt:4,
+      scores:{ UNITY:10 } },
+    { source:'firestore_dynasty',sourceRecordId:'fs-dynasty-1',dynastyKey:'shared-dynasty',rulesVersion:'legacy-v1',achievedAt:5,
+      scores:{ FOREIGN:{value:2,tieValue:8} } }
+  ]);
+  const convertedPeaks = mergeHistoricalPeaks(converted);
+  assert.equal(converted.length, 5);
+  assert.equal(convertedPeaks.find(item => item.metric === 'TREASURY')?.value, 200);
+  assert.equal(convertedPeaks.find(item => item.metric === 'UNITY')?.value, 10);
+  assert.ok(convertedPeaks.every(item => item.verificationStatus === 'historical'));
   const tiePeaks = mergeHistoricalPeaks([
     { source:'gas_legacy',sourceRecordId:'early',dynastyKey:'tie',metric:'TREASURY',rulesVersion:'old',value:100,tieValue:1,achievedAt:1 },
     { source:'gas_dynasty',sourceRecordId:'late',dynastyKey:'tie',metric:'TREASURY',rulesVersion:'old',value:100,tieValue:99,achievedAt:2 }

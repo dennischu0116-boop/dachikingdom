@@ -1591,7 +1591,7 @@ assert(state.includes('...emperorLeaderboardAvatarPayload(saved)'), 'dynasty lea
 assert(state.includes('dynastyRankRequestRef=useRef(0)')&&state.includes('requestId!==dynastyRankRequestRef.current')&&
   state.includes('dynastyRankSubmittedRef.current=signature')&&state.includes('dynastyRankSubmittedRef.current=\'\''),
   'dynasty leaderboard refresh must ignore stale responses and retry failed submissions');
-assert(state.includes('.leaderboard.getDynasty(mode,metric,search,gameState.dynastyId||\'\')')&&
+assert(/\.leaderboard\.getDynasty\(mode,metric,search,gameState\.dynastyId\|\|'',(?:cursor)?\)/.test(state)&&
   !read('AppModals.html').includes('現行區域版')&&!read('AppModals.html').includes('查看舊版紀錄'),
   'dynasty scores must use one ranking interface without version controls');
 assert(!state.includes("qing_leaderboard_migrated_v1")&&!read('程式碼.js').includes('function importExistingLeaderboardScores('),

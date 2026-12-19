@@ -14,6 +14,7 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_STORAGE_BUCKET?: string;
   readonly VITE_FIREBASE_MESSAGING_SENDER_ID?: string;
   readonly VITE_FIREBASE_APP_ID?: string;
+  readonly VITE_GLOBAL_API_BASE_URL?: string;
 }
 
 interface ImportMeta {
@@ -31,6 +32,7 @@ declare global {
     disabledReason: string;
     invoke: (method: string, ...args: unknown[]) => Promise<unknown>;
     loginWithGoogle: () => Promise<unknown>;
+    getIdToken?: () => Promise<string>;
     loginWithEmulatorGoogle?: (profile?: { id?: string; email?: string; name?: string }) => Promise<unknown>;
     getEmulatorAuthState?: () => Promise<unknown>;
     setEmulatorNetworkEnabled?: (enabled: boolean) => Promise<void>;
@@ -44,6 +46,12 @@ declare global {
   var QING_PLATFORM_CONTRACT: unknown;
   var qingPlatform: Record<string, unknown>;
   var qingPlatformCall: (service: string, method: string, ...args: unknown[]) => Promise<unknown>;
+  var qingGlobalApi: {
+    configured: boolean;
+    baseUrl: string;
+    invoke: (method: string, ...args: unknown[]) => Promise<unknown>;
+    clearCache: () => void;
+  };
 }
 
 export {};

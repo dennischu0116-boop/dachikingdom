@@ -18,6 +18,40 @@ export interface HistoricalPeak extends HistoricalCandidate {
   provenance: HistoricalSource[];
 }
 
+export interface HistoricalFixtureRecord {
+  source: HistoricalSource;
+  sourceRecordId: string;
+  dynastyKey: string;
+  rulesVersion: string;
+  achievedAt: number;
+  scores: Partial<Record<LeaderboardMetric, number | { value: number; tieValue?: number; achievedAt?: number }>>;
+}
+
+const HISTORICAL_SOURCES = new Set<HistoricalSource>([
+  'gas_legacy', 'gas_dynasty', 'firestore_legacy', 'firestore_dynasty'
+]);
+
+/** Fixture/staging converter only. It never upgrades imported history to verified. */
+export function convertHistoricalFixtures(records: HistoricalFixtureRecord[]): HistoricalCandidate[] {
+  const candidates: HistoricalCandidate[] = [];
+  for (const record of records) {
+    if (!HISTORICAL_SOURCES.has(record.source) || !record.sourceRecordId || !record.dynastyKey ||
+      !/^[A-Za-z0-9_.-]{1,32}$/.test(record.rulesVersion)) continue;
+    for (const [rawMetric, rawScore] of Object.entries(record.scores || {})) {
+      const metric = rawMetric as LeaderboardMetric;
+      if (!['UNITY','TREASURY','MINISTER','CHILD','REIGN','FOREIGN','ENDLESS','MERIT','CHALLENGE'].includes(metric)) continue;
+      const score = typeof rawScore === 'number' ? { value: rawScore } : rawScore;
+      const value = Number(score?.value);
+      const achievedAt = Number(score?.achievedAt ?? record.achievedAt);
+      if (!Number.isFinite(value) || value < 0 || !Number.isSafeInteger(achievedAt) || achievedAt <= 0) continue;
+      candidates.push({ source: record.source, sourceRecordId: record.sourceRecordId,
+        dynastyKey: record.dynastyKey, metric, rulesVersion: record.rulesVersion, value,
+        tieValue: Number.isFinite(Number(score?.tieValue)) ? Number(score?.tieValue) : 0, achievedAt });
+    }
+  }
+  return candidates;
+}
+
 function isBetter(left: HistoricalCandidate, right: HistoricalCandidate): boolean {
   if (left.value !== right.value) return left.metric === 'UNITY' ? left.value < right.value : left.value > right.value;
   // GAS 只在 FOREIGN 以已完成關卡數作第二排序；其他八項不可套用通用 tieValue。

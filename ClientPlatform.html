@@ -6,7 +6,7 @@
               platform:['supports','describe'],
               auth:['getConfig','login','completeLogin','logout','identity'],
               save:['listCloud','loadCloud','writeCloud','renameCloud','deleteCloud','readLocalRaw','writeLocalRaw','removeLocal','describeLimits'],
-              leaderboard:['get','submit','getAvatar','getDynasty','submitDynasty','getDynastyAvatar','getExpedition'],
+              leaderboard:['get','submit','getAvatar','getDynasty','getDynastyDetails','submitDynasty','getDynastyAvatar','getExpedition'],
               rankVerification:['beginAttempt','syncAttempts','status'],
               announcement:['getPublic','listAdmin','canManage','save','delete'],
               ads:['showInterstitial','showRewarded','claimReward','availability'],
@@ -29,6 +29,7 @@
               submitLeaderboardScore:['leaderboard','submit'],
               getLeaderboardAvatar:['leaderboard','getAvatar'],
               getDynastyLeaderboard:['leaderboard','getDynasty'],
+              getDynastyLeaderboardDetails:['leaderboard','getDynastyDetails'],
               submitDynastyLeaderboardScore:['leaderboard','submitDynasty'],
               getDynastyLeaderboardAvatar:['leaderboard','getDynastyAvatar'],
               getExpeditionLeaderboard:['leaderboard','getExpedition'],
@@ -141,6 +142,12 @@
               error:'官網 SPA 尚未提供可信任的排行挑戰驗證服務。'};
           if(method==='submitLeaderboardScore'||method==='submitDynastyLeaderboardScore')return {ok:false,supported:false,verified:false,
               code:'UNVERIFIED_RANK_SUBMISSION_BLOCKED',error:'官網 SPA 尚未提供可信任的排行驗證，未驗證成績不會提交。'};
+          const globalMethods=new Set(['getDynastyLeaderboard','getDynastyLeaderboardDetails','getDynastyLeaderboardAvatar',
+              'getAnnouncements','listAnnouncementAdmin','canManageAnnouncements','saveAnnouncement','deleteAnnouncement']);
+          if(globalMethods.has(method)){
+              if(!globalThis.qingGlobalApi?.configured)throw new Error('全球排行榜與公告服務尚未設定；遊戲與存檔仍可正常使用。');
+              return globalThis.qingGlobalApi.invoke(method,...args);
+          }
           return bridge.invoke(method,...args);
       };
       const qingOfflineTransport=async(method)=>{
@@ -184,6 +191,7 @@
               renameCloud:(...args)=>adapter.requestLegacy('renameCloudSave',...args),deleteCloud:(...args)=>adapter.requestLegacy('deleteCloudSave',...args)};
           adapter.leaderboard={get:(...args)=>adapter.requestLegacy('getLeaderboard',...args),submit:(...args)=>adapter.requestLegacy('submitLeaderboardScore',...args),
               getAvatar:(...args)=>adapter.requestLegacy('getLeaderboardAvatar',...args),getDynasty:(...args)=>adapter.requestLegacy('getDynastyLeaderboard',...args),
+              getDynastyDetails:(...args)=>adapter.requestLegacy('getDynastyLeaderboardDetails',...args),
               submitDynasty:(...args)=>adapter.requestLegacy('submitDynastyLeaderboardScore',...args),getDynastyAvatar:(...args)=>adapter.requestLegacy('getDynastyLeaderboardAvatar',...args),
               getExpedition:(...args)=>adapter.requestLegacy('getExpeditionLeaderboard',...args)};
           adapter.rankVerification={beginAttempt:(...args)=>adapter.requestLegacy('beginRankedAttempt',...args),
@@ -203,10 +211,11 @@
               announcementRead:true,announcementAdmin:true})});
       const createQingWebAdapter=()=>{
           const enabled=!!globalThis.qingFirebase?.configured;
+          const globalEnabled=!!globalThis.qingGlobalApi?.configured;
           return createQingAdapter({id:'web',label:qingPlatformLabels.web,transport:qingFirebaseTransport,
               directLogin:(...args)=>globalThis.qingFirebase?.loginWithGoogle?.(...args),
-              capabilities:qingCapabilities({auth:enabled,cloudSave:enabled,leaderboardRead:enabled,announcementRead:enabled,
-                  announcementAdmin:enabled,leaderboardSubmit:false,rankVerification:false})});
+              capabilities:qingCapabilities({auth:enabled,cloudSave:enabled,leaderboardRead:globalEnabled,announcementRead:globalEnabled,
+                  announcementAdmin:enabled&&globalEnabled,leaderboardSubmit:false,rankVerification:false})});
       };
       const createQingOfflineAdapter=()=>createQingAdapter({id:'offline',label:qingPlatformLabels.offline,transport:qingOfflineTransport,
           capabilities:qingCapabilities()});
@@ -219,6 +228,8 @@
               const response=responses[method];
               if(typeof response==='function')return response(...args);
               if(response!==undefined)return response;
+              if(globalThis.qingGlobalApi?.configured&&['getDynastyLeaderboard','getDynastyLeaderboardDetails',
+                  'getDynastyLeaderboardAvatar','getAnnouncements'].includes(method))return globalThis.qingGlobalApi.invoke(method,...args);
               return qingOfflineTransport(method,args);
           };
           return createQingAdapter({id:'crazygames-mock',label:qingPlatformLabels['crazygames-mock'],transport,mock:true,

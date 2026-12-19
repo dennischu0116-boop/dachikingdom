@@ -1,6 +1,6 @@
-# 大清帝國 Workers API（Phase 06A，本機限定）
+# 大清帝國 Workers API（Phase 06C，本機驗證）
 
-此模組是官網 SPA 與未來 CrazyGames 共用的排行榜／公告後端基礎。Phase 06A 僅支援本機 Wrangler + D1；設定中的遠端 ID 都是無效占位符，沒有建立或部署任何 Cloudflare 資源。
+此模組是官網 SPA 與未來 CrazyGames 共用的排行榜／公告後端。Phase 06C 已完成唯讀榜、王朝詳情／頭像／歷史及受 JWT／D1 管理員權限保護的公告 CRUD；仍僅使用本機 Wrangler + D1。設定中的遠端 ID 都是無效占位符，沒有建立或部署任何 Cloudflare 資源。
 
 ## 本機啟動
 
@@ -38,17 +38,25 @@ npm run verify:workers
 - `GET /api/v1/leaderboards/me?rulesVersion=`（需要 Firebase 或 CrazyGames 身分）
 - `GET /api/v1/dynasties/:id`
 - `GET /api/v1/dynasties/:id/avatar`
+- `GET /api/v1/dynasties/:id/history`
 - `GET /api/v1/announcements`
+
+公告管理（須通過 JWT，且 D1 `admins` 已啟用）：
+
+- `GET /api/v1/admin/announcements/capability`
+- `GET /api/v1/admin/announcements`
+- `POST /api/v1/admin/announcements`
+- `PUT /api/v1/admin/announcements/:id`
+- `DELETE /api/v1/admin/announcements/:id`
 
 回傳統一採 `{ ok, data, meta }`；錯誤採 `{ ok:false, error:{code,message}, meta }`。`meta` 固定含 `apiVersion`、`requestId`、`generatedAt`，分頁時另含 `nextCursor`。
 
-以下路由只保留契約，Phase 06A 預設拒絕：
+以下排行路由只保留契約，Phase 06C 仍預設拒絕：
 
 - `POST /api/v1/dynasties`
 - `POST /api/v1/ranked-attempts`
 - `POST /api/v1/ranked-attempts/complete`
 - `POST /api/v1/leaderboards/submit`
-- `/api/v1/admin/announcements/*`
 
 ## 身分與安全界線
 
