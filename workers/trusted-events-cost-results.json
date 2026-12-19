@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-19T07:35:10.903Z",
+  "generatedAt": "2026-12-19T07:37:18.100Z",
   "environment": "linux/x64 Node v24.22.3",
   "localMeasurement": {
     "attempts": 100,
     "eventsPerAttempt": 8,
     "checkpointsPerAttempt": 1,
     "payloadBytes": 576500,
-    "seedMs": 10405.36,
+    "seedMs": 10650.58,
     "caveat": "Miniflare local D1 payload-column measurement; production network, SQLite page/index overhead and Cloudflare billing telemetry are not measured."
   },
   "batchMeasurements": [

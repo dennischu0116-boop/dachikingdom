@@ -8,10 +8,11 @@
 - 開始前 `migration/spa`：`db62dad9cc80f28a1ebf6d303bab52b2def3ad53`
 - 開始前相對 `main`：領先 30、落後 0；工作樹乾淨。
 - Phase 06C 程式實作提交：`3947aca`（完整 SHA 可由 `git rev-parse 3947aca` 取得）。
+- 結束前同步：`main` 於本階段期間前進至 `7141b2aa5445e9728182ced74dc2773464c3d4f2`；以 merge commit `ecc1fc0` 納入 Pages 雲端覆蓋第 9 參數修正與對應測試。
 - 最終交付 SHA：本報告提交並推送後以遠端 `migration/spa` HEAD 為準；精確不可自我嵌入的 commit SHA 同時記錄於交付訊息及 GitHub Actions run。
 - 遊戲版本：`v1.7.8`；排行規則版本：`dynasty-v1`。
 
-重新 fetch 後 `main` 沒有新提交，故未合併或修改 `main`。舊 SPA01、GAS 正式入口、`dachikingdom.pages.dev` 廣告網站均未修改或部署。
+開始時重新 fetch，`main` 沒有新提交。結束前再次 fetch 發現兩個 Pages 雲端覆蓋修正提交；因其屬存檔安全／重試修正，依階段性同步政策安全合併。沒有重新處理廣告分支、502／503 或改動廣告版位。舊 SPA01、GAS 正式入口、`dachikingdom.pages.dev` 廣告網站均未修改或部署。
 
 ## 2. 完成內容
 
@@ -120,9 +121,9 @@ Workers `readLeaderboard()` 繼續使用 `(mode, metric, rules_version, sort_pri
 
 | 王朝數 | median | p95 | payload 欄位估計 | 單次索引頁 |
 | ---: | ---: | ---: | ---: | --- |
-| 100 | 19.056 ms | 33.233 ms | 11,092 bytes | 最多 21 entry + 21 PK lookup |
-| 1,000 | 17.306 ms | 19.625 ms | 111,893 bytes | 同上 |
-| 10,000 | 19.704 ms | 24.267 ms | 1,128,894 bytes | 同上 |
+| 100 | 17.655 ms | 24.162 ms | 11,092 bytes | 最多 21 entry + 21 PK lookup |
+| 1,000 | 16.454 ms | 22.323 ms | 111,893 bytes | 同上 |
+| 10,000 | 17.672 ms | 23.742 ms | 1,128,894 bytes | 同上 |
 
 數值來自 `workers/performance-results.json`。網路、edge CPU、SQLite page/index overhead、實際 D1 billed rows 與當期官方免費額度均未實測，不應把上述數字當成正式 SLA 或帳單。
 
