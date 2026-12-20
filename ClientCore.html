@@ -1,7 +1,7 @@
       const { useState, useEffect, useLayoutEffect, useRef } = React;
 
       // 遊戲對外顯示版本，未來更新只需要修改這一處。
-      const APP_VERSION = "v1.7.8";
+      const APP_VERSION = "v1.7.9";
       const QING_CLOUD_BINDING_KEY = 'qing_cloud_active_binding_v1';
       const QING_CLOUD_DRAFT_KEY = 'qing_cloud_new_game_draft';
       const readCloudNewGameDraft = () => {
@@ -100,8 +100,8 @@
       const signedNumber = value => `${Number(value)>0?'+':''}${Number(value)||0}`;
 
       const CHALLENGE_DEBUFFS = [
-          {id:'recruitment',name:'募兵困難',icon:'🪖',points:[1,2,3],values:[15,30,45],unit:'%',description:'募兵實際人數降低'},
-          {id:'income',name:'稅收不振',icon:'🪙',points:[1,2,3],values:[10,20,30],unit:'%',description:'正常年度正向歲入降低'},
+          {id:'recruitment',name:'募兵困難',icon:'🪖',points:[1,2,3],values:[15,30,45],unit:'%',description:'募兵及上朝正向軍力收益降低'},
+          {id:'income',name:'稅收不振',icon:'🪙',points:[1,2,3],values:[10,20,30],unit:'%',description:'正常年度歲入及上朝正向國庫收益降低'},
           {id:'playerPower',name:'軍力受限',icon:'⚔️',points:[2,4,6],values:[10,20,30],unit:'%',description:'攻守戰我軍最終有效戰力降低'},
           {id:'enemyPower',name:'強敵環伺',icon:'👹',points:[2,4,6],values:[10,20,30],unit:'%',description:'攻守戰敵軍最終有效戰力提高'},
           {id:'energyCost',name:'政務繁重',icon:'⚡',points:[1,2,3],values:[10,20,30],unit:'%',description:'所有需要體力的行動消耗提高'},

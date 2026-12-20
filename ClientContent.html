@@ -1,4 +1,10 @@
       const PALACE_RELEASE_NOTES = [
+          {version:'v1.7.9',title:'上朝官員加成與持續邊境危機',details:[
+              '上朝判定加入中央官員支援：財政與民生由戶部尚書文治、軍事由兵部尚書武力、吏治、人才與外交由丞相文治提供每10點能力+1%、最高10%；與皇帝及特殊人物加成合計後仍限制在5%～95%。',
+              '上朝正面國庫、軍力、民心、邦交及科技收益套用對應中央官員加成；挑戰模式的稅收不振同時降低上朝正向國庫收益，募兵困難同時降低上朝正向軍力收益。負面結果與支出不額外放大。',
+              '取消新的一次性邊境掠奪，邦交低於40時若觸發事件一律成為可跨年治理的持續性邊境危機；同一外國同時最多一件，每年最多新增一件，正式入侵仍獨立計算。',
+              '派兵整頓改按受影響人口、敵對嚴重度及未治理比例計算，最低5千軍力並可直接解除；舊存檔尚未裁定的掠奪自動轉成持續危機，不補扣舊案初始損失。'
+          ]},
           {version:'v1.7.8',title:'朝堂展示廣告版位',details:[
               'Cloudflare Pages 遊戲朝堂加入三個 AdSense 展示廣告版位：寬螢幕只載入左右兩側，較窄螢幕只載入朝堂最下方；不在開始畫面、設定、戰爭、事件視窗或獨立內容頁載入廣告。',
               '正式廣告必須同時符合正式 Pages 分支、啟用開關及有效發布商資料才會載入；預覽分支只顯示模擬版位，不向 Google 發出廣告請求。無廣告或載入失敗時版位自動收起，不影響遊戲操作。',
@@ -1362,44 +1368,8 @@
           return type==='general'?drawInventoryItem('GENERAL',tier.weights):
               nationItems.find(item=>item.rarity===type)?.id;
       };
-      const borderRaidChoiceLosses=(state,affair,paid)=>{
-          const def=BORDER_RAID_MAP[affair.type],stored=affair.losses||{},factor=paid?.5:1;
-          const silverEvent=affair.type==='R02'||affair.type==='R03';
-          const scaledSilver=silverEvent?Math.round(def.silver*Math.max(1,(Number(state.population)||0)/3000)):0;
-          const silver=paid?(silverEvent?Math.round(scaledSilver*1.25):150):Math.min(Math.max(0,Number(state.treasury)||0),silverEvent?scaledSilver:Math.max(0,Number(stored.silver)||0));
-          const province=(state.provinces||[]).find(item=>String(item.id)===String(affair.provinceId));
-          return {silver,
-              population:Math.min(Number(state.population)||0,roundPopulation((Number(stored.population)||0)*factor)),
-              stability:Math.min(Number(state.stability)||0,silverEvent?(paid?0:affair.type==='R03'?2:1):Math.round((Number(stored.stability)||0)*factor)),
-              army:Math.min(Number(state.army)||0,Math.round((Number(stored.army)||0)*factor)),
-              development:province?Math.min(Number(province.development)||0,Math.round((Number(stored.development)||0)*factor)):0};
-      };
-      const borderRaidLossSummary=loss=>[
-          loss.silver>0?`銀-${loss.silver}`:null,
-          loss.population>0?`人口-${formatPopulation(loss.population)}萬`:null,
-          loss.stability>0?`民心-${loss.stability}`:null,
-          loss.army>0?`軍力-${loss.army}千`:null,
-          loss.development>0?`發展-${loss.development}`:null
-      ].filter(Boolean).join('、')||'無額外損失';
-      const applyBorderRaidChoice=(state,affair,paid)=>{
-          const def=BORDER_RAID_MAP[affair.type];if(!def)return state;
-          const loss=borderRaidChoiceLosses(state,affair,paid);
-          if(paid&&Number(state.treasury)<loss.silver)return state;
-          const next=completeAnnualAffair({...state,treasury:Math.max(0,(Number(state.treasury)||0)-loss.silver),
-              population:roundPopulation((Number(state.population)||0)-loss.population),stability:Math.max(0,(Number(state.stability)||0)-loss.stability),
-              army:Math.max(0,(Number(state.army)||0)-loss.army),provinces:(state.provinces||[]).map(item=>String(item.id)===String(affair.provinceId)?{...item,development:Math.max(0,(Number(item.development)||0)-loss.development)}:item)},affair.id);
-          return {...next,logsAdd:`【邊境掠奪】${affair.enemyName}${def.title}，${paid?'撥銀善後':'地方自行善後'}；${borderRaidLossSummary(loss)}。`};
-      };
       const annualAffairToEvent=(state,affair)=>{
           if(!affair)return null;
-          if(affair.kind==='border_raid'){
-              const def=BORDER_RAID_MAP[affair.type];if(!def)return null;
-              const paidLoss=borderRaidChoiceLosses(state,affair,true),freeLoss=borderRaidChoiceLosses(state,affair,false);
-              return {id:affair.id,title:`⚠️ ${affair.enemyName}・${def.title}`,description:`${affair.enemyName}襲擾${affair.provinceName||'邊境'}，請裁定善後。未處理前無法進入下一年。`,options:[
-                  {text:`撥銀善後（${borderRaidLossSummary(paidLoss)}）`,disabled:Number(state.treasury)<paidLoss.silver,effect:s=>applyBorderRaidChoice(s,affair,true)},
-                  {text:`地方自行善後（${borderRaidLossSummary(freeLoss)}）`,effect:s=>applyBorderRaidChoice(s,affair,false)}
-              ]};
-          }
           if(affair.kind==='tribute'){
               const relation=normalizeEnemyDiplomacy(state.enemyDiplomacy)[affair.enemyId]?.relation??50;
               const silver=600+Math.max(0,relation-80)*10;
@@ -1762,7 +1732,7 @@
       };
 
       const TUTORIAL_CONTENT = {
-          CHALLENGE: {title:'挑戰模式・負面條件與獨立榜',desc:'開始新遊戲時可選擇挑戰模式，並至少啟用一項條件。每項有三級，登基後永久鎖定，不能在進行中取消或降級。\n\n● 募兵困難：實際募兵數降低15%/30%/45%；銀兩與體力不變，人口依實際入伍人數扣除。\n● 稅收不振：正常年度正向歲入降低10%/20%/30%；事件、物品及強徵稅賦等一次性獲得不受影響。\n● 軍力受限：攻守戰我軍最終有效戰力降低10%/20%/30%。\n● 強敵環伺：攻守戰敵軍最終有效戰力提高10%/20%/30%。\n● 政務繁重：所有原本需要體力的主動行動消耗提高10%/20%/30%，套用科技減免後無條件進位。\n● 貪腐難治：國家貪腐率最低值改為10%/15%/20%，政策與查辦不能降到下限以下。\n● 民心動盪：每年完成其他結算後額外扣除2/4/6點民心。\n\n積分1～4為艱難、5～9為嚴苛、10～16為地獄、17～27為絕境。挑戰局只提交到獨立挑戰榜；功勳榜只收錄已完成統一的挑戰局，先比積分，再比統一年數。既有與缺少挑戰欄位的存檔自動視為一般模式。'},
+          CHALLENGE: {title:'挑戰模式・負面條件與獨立榜',desc:'開始新遊戲時可選擇挑戰模式，並至少啟用一項條件。每項有三級，登基後永久鎖定，不能在進行中取消或降級。\n\n● 募兵困難：實際募兵數及上朝正向軍力收益降低15%/30%/45%；銀兩與體力不變，人口依實際入伍人數扣除。\n● 稅收不振：正常年度正向歲入及上朝正向國庫收益降低10%/20%/30%；物品、戰利品及強徵稅賦等其他一次性獲得不受影響。\n● 軍力受限：攻守戰我軍最終有效戰力降低10%/20%/30%。\n● 強敵環伺：攻守戰敵軍最終有效戰力提高10%/20%/30%。\n● 政務繁重：所有原本需要體力的主動行動消耗提高10%/20%/30%，套用科技減免後無條件進位。\n● 貪腐難治：國家貪腐率最低值改為10%/15%/20%，政策與查辦不能降到下限以下。\n● 民心動盪：每年完成其他結算後額外扣除2/4/6點民心。\n\n積分1～4為艱難、5～9為嚴苛、10～16為地獄、17～27為絕境。挑戰局只提交到獨立挑戰榜；功勳榜只收錄已完成統一的挑戰局，先比積分，再比統一年數。既有與缺少挑戰欄位的存檔自動視為一般模式。'},
           INTRO: { title: "皇上吉祥", desc: "歡迎登基！\n\n🏆 遊戲目標：【征服天下】，消滅所有敵對勢力！\n\n【國庫】0兩以下立即破產\n【民心】歸零則起義；民心可以超過100，但人口稅收最多按100民心計算\n【健康】歸零則先進行還魂或繼位判定\n\n破產、民變、人口耗盡及疆土全失會優先進入結局，不必再處理尚未完成的年度事件。每年會恢復【體力】，但健康越低，體力上限會從100逐漸降至80；養生亦十分重要。王朝累計年份不會因皇帝繼位重置，會持續影響敵國解鎖、敵軍成長與前期戰敗民心保護。\n\n【事件資源保底】所有必須裁決才能繼續的事件，在銀兩或體力不足時都至少保留一個免費選項；0兩選項即使國庫為負數仍可使用。若舊存檔或未來事件資料異常，系統會提供免費暫緩退路並扣民心2點，確保遊戲不會卡死。\n\n【天下王朝排行榜】一般模式八榜、挑戰模式九榜，以王朝為單位，皇位繼承不會重複上榜。排名依據可用下拉選單切換；搜尋整個榜單並保留原始名次，前20名與本局完整名次都可查看。遊戲內只顯示可確認為25關的王朝；經典10關紀錄保留在歷史資料中。版本及挑戰難度不另分榜；只有挑戰功勳使用積分倍率。重新開啟看過的榜單會先顯示暫存結果並在背景更新；更新失敗時仍可查看上次結果。" },
           CLOUD: { title: "Google 登入與五槽雲端存檔", desc: "每個 Google 帳號有 5 個槽位。主畫面及雲端面板標示目前是本機進度、已連結哪個槽位，或原槽位仍待核對。沒有綁定的本機進度可離線遊玩。\n\n● 點選空白槽的「建立新遊戲」，輸入年號與皇帝姓名後再按登基大典。建立成功前可保留原局；可取消，也可重試同一次建立。若槽位已被占用，面板會更新清單並保留已輸入的開局設定。\n● 遊戲中可把尚未綁定的進度存入空白槽。讀取雲端前會要求確認。核對版本並保存本機資料後才切換，失敗時仍保留目前進度。切換前可先從面板下載本機備份。\n● 已綁定的王朝會自動同步，繼位仍沿用同一槽位。版本變更或帳號不符時暫停寫入，請核對原槽位，必要時先下載本機備份。\n● 檔案遺失、損毀或歸屬無法確認的槽位會顯示「需核對」。可重新整理，問題持續時請保留本機備份並聯絡管理員。\n● 健康槽位可改名或刪除，刪除須確認。登出會保留存檔資料。槽位摘要依實際檔案顯示年號、年份、皇帝和進度。" },
           TREASURY: { title:'皇家寶庫・物品與商店', desc:'皇家寶庫共有56種物品，分為健康體力、官員賞賜、妃嬪賞賜、文武培養、特殊救治與異國貢品。寶庫只顯示目前持有的物品；可搜尋名稱及效果，依分類、稀有度及持有數篩選排序，切換清單或卡片。\n\n【使用】\n● 使用物品不耗體力、不限年度次數；可用數量欄、加減按鈕選擇一次使用量，搜尋使用對象時可完整輸入注音；皇帝在清單前方，可依身分或數值排序，也可選多人批次使用。先驗證全部目標及庫存；普通操作直接結算，稀世物品需確認。健康、忠誠、好感上限100，超出部分捨去並在使用前提示；若所有效果均無法生效，則不消耗物品。體力可暫時超過自然恢復額，年度交替仍依健康重設。健康物品依皇帝年齡降低恢復量，顯示一位小數。\n● 書籍可用於皇帝、官員與在世未逐出皇嗣。文武、資質及生育不設遊戲性上限。名師親授帖與慈母金冊各生效五年，可延長，同時生效加算。丹書鐵券永久延後官員退休五年。受孕與下一胎物品在相應時點消耗。草原汗血馬永久提升武力，另在本人實際參戰時提供一次全場戰力加成。\n\n【皇家商店】\n● 每個王朝年度生成16件商品，舊年度庫存及已購記錄不重抽；售價固定，可售常規物品回收售價一半。可選商品批次購買，或在寶庫設定每種物品的數量後批次出售。稀世及異國貢品不可出售。\n\n【取得】\n● 微服私訪有10種物品子事件，年度隨機事件有物品子池；指定成功政務及一般微服事件有額外掉落。一般池不含文武天書、九轉還魂丹及異國限定貢品。\n● 只有已征服藩屬國可觸發珍寶進貢；邦交越高，取得該國限定物品的機率越高。銀兩朝貢依原規則獨立結算。國內首次奪城、域外征服、無盡遠征每十關及指定科技另有一次性物品獎勵。\n\n【九轉還魂】\n● 還魂丹只可在死亡正式確認前救治，不能復活已故人物；皇帝獲救後健康固定30。庫存及效果隨本機與雲端存檔延續。' },
@@ -1971,6 +1941,13 @@
       TUTORIAL_CONTENT.COURT.desc += '\n\n【體力提醒】\n● 上朝呈奏與緊急治理扣除體力後，首次降至20點或10點會提醒。將降至10點以下時會先說明年結健康影響，再由玩家決定是否繼續。';
       TUTORIAL_CONTENT.WAR.desc += '\n【新版十國外交】\n● 朝鮮、大越、阿瑜陀耶、德川、準噶爾、蒙兀兒、俄羅斯、鄂圖曼、英格蘭、法蘭西皆可贈禮與和親。獨立國邦交80以上才有普通隨機進貢機會，每年最多一國。\n● 藩屬國不發動普通入侵，也不參與敵對聯軍；邦交20以下停貢。年度朝貢＝基礎朝貢×國力倍率×邦交比例，國力依正常國內基礎歲入計算，最低倍率1。戶部預算顯示各國明細與停貢原因。';
       TUTORIAL_CONTENT.DIPLOMACY.desc += '\n\n【域外藩屬朝貢】\n● 域外征服最終關勝利後，該國成為藩屬並沿用禮部邦交、贈禮、和親及外交政務。初始邦交50；不參與普通入侵或敵對聯軍。邦交低於20時無朝貢，否則每年按基礎貢額×國力倍率×邦交÷100向下取整。征服當年不提前發放，同一年度只結算一次。';
+      TUTORIAL_CONTENT.COURT.desc = TUTORIAL_CONTENT.COURT.desc
+          .replace('派兵消耗依進度減少的1～5千軍力直接解除','派兵消耗＝向上取整〔（8＋受影響人口÷10）×敵對嚴重度×未治理比例〕，最低5千軍力，可直接解除')
+          .replace(/\n\n【新年告急】[\s\S]*?(?=\n\n【|$)/g,'')
+          + '\n\n【中央官員與挑戰加成】\n● 財政、民生由戶部尚書文治；軍事由兵部尚書武力；吏治、人才與外交由丞相文治提供支援。每10點對應能力使判定與正面收益+1%，最高10%；官職空缺為0%，不倒扣。判定另加皇帝及特殊人物效果，最後限制5%～95%。\n● 稅收不振降低上朝正向國庫收益，募兵困難降低上朝正向軍力收益；支出、失敗懲罰與其他負面數值不放大。政務繁重及貪腐難治沿用既有體力與下限規則。\n\n【新年告急】\n● 新年若產生天災或持續性邊境危機，年度報表關閉後顯示合併通知；初始損失只結算一次。持續危機不阻擋年結，後續到上朝治理。';
+      TUTORIAL_CONTENT.DIPLOMACY.desc = TUTORIAL_CONTENT.DIPLOMACY.desc
+          .replace(/\n\n【邊境掠奪】[\s\S]*?(?=\n\n【|$)/g,'')
+          + '\n\n【持續性邊境危機】\n● 邦交20～39每年8%、10～19為18%、0～9為32%；每年最多新增一件，同一外國已有危機時不再抽取。觸發後直接成為持續案件，不再產生一次性掠奪或阻擋年結，與正式入侵分開計算。\n● B01／B02／B03分別使收入減少3.5%／5%／6%、民心減少2／1／2；邦交低於10時損失乘1.4。新案立即扣一次民心，持續損失從下次年結開始，治理完成前不會自動到期。\n● 派兵需求依受影響人口、敵對嚴重度與未治理比例計算，最低5千並直接解除。舊存檔未裁定掠奪轉為持續危機，不補扣初始損失。';
 
       const generateName = (isBoy, existingNames = []) => {
         const n = isBoy ? ['弘', '永', '綿', '奕', '載', '胤', '福', '玄', '岳'] : ['固倫', '和碩', '榮壽', '莊靜'];
