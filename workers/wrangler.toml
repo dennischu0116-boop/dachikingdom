@@ -2,9 +2,13 @@ name = "daqingkingdom-api-local"
 main = "src/index.ts"
 compatibility_date = "2026-08-06"
 compatibility_flags = ["nodejs_compat"]
+preview_urls = false
 
-# The default and test environments are local-only. Production retains a
-# non-deployable database ID until the owner confirms the remote D1 resource.
+[observability]
+enabled = true
+
+# The default and test environments are local-only. The production binding
+# targets the owner-confirmed Phase 07 D1 resource.
 [[d1_databases]]
 binding = "DB"
 database_name = "daqingkingdom-local"
@@ -42,7 +46,7 @@ name = "daqingkingdom-api"
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "daqingkingdom-db"
-database_id = "REPLACE_WITH_CONFIRMED_D1_DATABASE_ID"
+database_id = "745b1ff3-4a2d-4015-8d5c-a8e0020fc3c4"
 migrations_dir = "migrations"
 
 [env.production.vars]
