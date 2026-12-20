@@ -71,7 +71,7 @@ assert(!court.includes('解甲歸田')&&!court.includes('resettleDisband'),'obso
 assert(war.includes('nationalWarMorale')&&read('ClientContent.html').includes('nationalBattleCasualtyMultiplier(state,options)'),'war relief must affect battle settlement');
 assert(rules.includes("hasNationalPolicy(state,'tax','disaster_reserve')?1.25"),'minister tuition policy wiring missing');
 assert(content.includes('【治國國策】')&&content.includes('平方根邊際遞減'),'manual must describe the new policies and inspector formula');
-assert(modals.includes('國策與地方治理摘要')&&modals.includes('policyDevelopment'),'annual report must show actual policy effects');
+assert(modals.includes('國策與地方治理摘要')&&modals.includes('policyDevelopment')&&app.includes('policyAnnualEffects'),'annual report must show actual policy effects');
 for(const years of [10,20,40,80,100]){
   let treasury=1000,population=70,development=40;
   for(let year=0;year<years;year++){treasury+=100;population*=1.01;development+=2;}

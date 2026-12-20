@@ -2689,6 +2689,23 @@
               const annualBudget = calculateAnnualBudget(tempStateForIncome,gameState,
                   {royal:academy.summary.tuitionPaid,minister:ministerTraining.summary.tuitionPaid});
               const incomeData = annualBudget.income;
+              const activePolicies=normalizeNationalPolicies(gameState.nationalPolicies).active;
+              const armyBaseline=calculateAnnualBudget(withNationalPolicyCandidate(tempStateForIncome,'army','none'),gameState,
+                  {royal:academy.summary.tuitionPaid,minister:ministerTraining.summary.tuitionPaid});
+              const taxBaseline=calculateAnnualBudget(withNationalPolicyCandidate(tempStateForIncome,'tax','none'),gameState,
+                  {royal:academy.summary.tuitionPaid,minister:ministerTraining.summary.tuitionPaid});
+              const policyAnnualEffects=[];
+              if(activePolicies.army!=='none')policyAnnualEffects.push({category:'army',policy:activePolicies.army,
+                  label:NATIONAL_POLICY_OPTIONS.army.find(item=>item.id===activePolicies.army)?.label||activePolicies.army,
+                  metrics:[{label:'年度軍費',before:armyBaseline.expenses.army,after:annualBudget.expenses.army,unit:'兩'}]});
+              if(activePolicies.tax!=='none')policyAnnualEffects.push({category:'tax',policy:activePolicies.tax,
+                  label:NATIONAL_POLICY_OPTIONS.tax.find(item=>item.id===activePolicies.tax)?.label||activePolicies.tax,
+                  metrics:[{label:'人口稅收',before:taxBaseline.income.pop,after:annualBudget.income.pop,unit:'兩'},
+                      {label:'地方上繳',before:taxBaseline.income.prov,after:annualBudget.income.prov,unit:'兩'},
+                      {label:'官員俸祿',before:taxBaseline.expenses.salary,after:annualBudget.expenses.salary,unit:'兩'},
+                      {label:'宮廷用度',before:taxBaseline.expenses.palace,after:annualBudget.expenses.palace,unit:'兩'},
+                      {label:'貪腐損耗',before:taxBaseline.expenses.corruption,after:annualBudget.expenses.corruption,unit:'兩'}]});
+              policyAnnualEffects.forEach(effect=>newLogsAdd.push(`【國策・${effect.label}】${effect.metrics.map(metric=>`${metric.label}${metric.before.toLocaleString()}→${metric.after.toLocaleString()}${metric.unit}`).join('；')}。`));
               const inspectorSummary=nationalInspectorMoraleSummary({...activeAppointments,ministers:newMinisters});
               const developmentPlan=annualBudget.development;
               const developedProvinces=(activeAppointments.provinces||[]).map(province=>{
@@ -2813,8 +2830,8 @@
                       academy:academyExpense,policyDevelopment:developmentPlan.spent,
                       baseCorruptionRate:annualBudget.expenses.baseCorruptionRate,corruptionRate, tech: 0, total: totalExpenses },
                   net: incomeData.total - totalExpenses, academy:academy.summary,
-                  nationalPolicies:{active:{...normalizeNationalPolicies(gameState.nationalPolicies).active},development:developmentPlan,
-                      inspector:inspectorSummary,annualMorale:policyAnnualMorale},
+                  nationalPolicies:{active:{...activePolicies},development:developmentPlan,
+                      inspector:inspectorSummary,annualMorale:policyAnnualMorale,annualEffects:policyAnnualEffects},
                   crisisLosses:{disasterIncome:incomeData.disasterLoss||0,borderIncome:incomeData.borderLoss||0,
                       disasterPopulation:disasterSettlement.populationLoss,borderPopulation:borderSettlement.populationLoss,
                       disasterStability:disasterSettlement.stabilityLoss,borderStability:borderSettlement.stabilityLoss},
