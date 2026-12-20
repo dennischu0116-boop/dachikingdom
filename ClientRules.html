@@ -262,7 +262,8 @@
           const highest=Math.max(safeAcademyAbility(person?.civil),safeAcademyAbility(person?.military));
           const fee=minister?30+.5*highest+Math.pow(Math.max(0,highest-120),2)/80:70+.8*highest;
           return Number.isFinite(fee)?Math.min(Number.MAX_SAFE_INTEGER,
-              Math.max(1,Math.floor(Math.ceil(fee)*(minister?1:1-scaledSpecialConsortPercent(state,'wei_zifu',15)/100)))):Number.MAX_SAFE_INTEGER;
+              Math.max(1,Math.floor(Math.ceil(fee)*(minister&&typeof hasNationalPolicy==='function'&&hasNationalPolicy(state,'tax','disaster_reserve')?1.25:
+                  minister?1:1-scaledSpecialConsortPercent(state,'wei_zifu',15)/100)))):Number.MAX_SAFE_INTEGER;
       };
       const academyFeeNodes=[[120,1],[150,2],[170,4],[200,10],[250,40],[300,150]];
       const academyHighAbilityFeeMultiplier = ability => {
@@ -278,11 +279,12 @@
           const steps=[1,1.5,3,5.5,9],index=Math.max(1,Math.floor(Number(count)||1));
           return index<=5?steps[index-1]:9+3.5*(index-5);
       };
-      const manualAcademyCost = (person,minister=false,count=1) => {
+      const manualAcademyCost = (person,minister=false,count=1,state=null) => {
           const civil=safeAcademyAbility(person?.civil),military=safeAcademyAbility(person?.military);
           const base=(minister?100:30)+(minister?1.5:.6)*(civil+military);
           const price=base*academyHighAbilityFeeMultiplier(Math.max(civil,military))*academyRepeatFeeMultiplier(count);
-          return Number.isFinite(price)?Math.min(Number.MAX_SAFE_INTEGER,Math.ceil(price)):Number.MAX_SAFE_INTEGER;
+          const policyMultiplier=minister&&typeof hasNationalPolicy==='function'&&hasNationalPolicy(state,'tax','disaster_reserve')?1.25:1;
+          return Number.isFinite(price)?Math.min(Number.MAX_SAFE_INTEGER,Math.ceil(price*policyMultiplier)):Number.MAX_SAFE_INTEGER;
       };
       const getAcademyCourseGrowth = (state, courseKey, minister = false, person = null) => {
           const courses = minister ? MINISTER_TRAINING_COURSES : ACADEMY_COURSES;
@@ -347,7 +349,7 @@
               if (!course || Number(minister.age) < 16) return minister;
               nextRoster[id]=courseKey;
               if(!activeIds.has(id)){summary.paused.push(minister.name);return minister;}
-              const tuition=academyTuition(minister,true);
+              const tuition=academyTuition(minister,true,state);
               if(state.academyTuitionVersion===1){
                   if(silver<tuition){summary.paused.push(minister.name);return minister;}
                   silver-=tuition;summary.tuitionPaid+=tuition;

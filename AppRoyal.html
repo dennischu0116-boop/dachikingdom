@@ -2,6 +2,7 @@
           const constructionBaseCost = getConstructionCost();
           const constructionCost = val(constructionBaseCost);
           const appointmentCost = getAppointmentCost();
+          const inspectorSummary=nationalInspectorMoraleSummary(gameState);
           const handleProvAppoint = async (provId, slotIndex, newId) => {
               if (String(gameState.provinces.find(p => String(p.id) === String(provId))?.officials?.[slotIndex]) === String(newId)) return;
               if (newId && (!gameState.ministers.some(m => String(m.id) === String(newId)) || !isMinisterAvailable(newId, false))) {
@@ -39,6 +40,9 @@
               <button onClick={() => setCurrentView('THRONE')} className="screen-page-return font-bold mb-4 text-emerald-800">← 返回</button>
               <h2 className="text-2xl text-center mb-4 font-serif">大清疆域 ({gameState.provinces.length}省)</h2>
               <div className="text-center text-xs text-slate-500 mb-4">* 任命消耗體力 <span className={getCostMultiplier()<1 ? 'text-green-600 font-bold' : ''}>{appointmentCost}</span></div>
+              <div className="mb-4 grid grid-cols-2 gap-2 rounded-xl border border-emerald-300 bg-white p-3 text-center text-xs sm:grid-cols-5" aria-label="全國巡撫年度民心試算">
+                <div>全國城市<b className="block text-lg">{inspectorSummary.provinceCount}</b></div><div>已任巡撫<b className="block text-lg">{inspectorSummary.appointedCount}</b></div><div>巡撫武力總和<b className="block text-lg">{Math.round(inspectorSummary.totalMilitary)}</b></div><div>年度民心<b className="block text-lg text-emerald-700">+{inspectorSummary.morale}</b></div><div className="col-span-2 sm:col-span-1">下一點門檻<b className="block">{inspectorSummary.nextThreshold}</b><small>尚需 {Math.ceil(inspectorSummary.additionalMilitary)} 武力</small></div>
+              </div>
               <VacantPostsBanner kind="province" />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {gameState.provinces.map(p => {

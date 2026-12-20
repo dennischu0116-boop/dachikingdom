@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.7.10', 'package.json must be v1.7.10');
+assert(packageJson.version === '1.7.11', 'package.json must be v1.7.11');
 assert(manifest.version === 'v1.7.3' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.7.3');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.10"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.11"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -647,8 +647,9 @@ assert(battle.battleLossMultiplier('ATTACK','loss',{specialId:'zhao_yun'})===.75
 assert(stateSource.includes("specialId==='wu_qi'?15:specialId==='wei_qing'?8:0")&&stateSource.includes("silverDiscount=specialId==='li_jing'?15:specialId==='wei_qing'?8:0")&&
   warSource.includes('recruitment.baseEnergyCost')&&read('AppRoyal.html').includes('getConstructionSilverCost(gameState,p)'),
   'recruitment or construction skill integration is missing');
-assert(contentSource.includes("const armyBasePowerMultiplier=state=>(state?.unlockedTechs||[]).includes('western_movement')?1.5:1")&&
-  contentSource.includes("const armyDefensePowerMultiplier=state=>armyBasePowerMultiplier(state)*((state?.unlockedTechs||[]).includes('frontier_defense')?1.15:1)")&&
+assert(contentSource.includes("const armyTechnologyPowerMultiplier=state=>(state?.unlockedTechs||[]).includes('western_movement')?1.5:1")&&
+  contentSource.includes('armyTechnologyPowerMultiplier(state)*nationalAttackPowerMultiplier(state)')&&
+  contentSource.includes("armyTechnologyPowerMultiplier(state)*\n          ((state?.unlockedTechs||[]).includes('frontier_defense')?1.15:1)*nationalDefensePowerMultiplier(state)")&&
   read('ClientExpedition.html').includes("kind==='DEFEND'?armyDefensePowerMultiplier(state):armyBasePowerMultiplier(state)")&&
   warSource.includes("kind:'DEFEND'")&&warSource.includes('warBattlePreview(gameState,{troops'),
   'Western Movement or Frontier Defense power integration is missing');
@@ -1867,4 +1868,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.7.10 responsive ads, reliable throne scrolling, dark theme, court officials, persistent border crises, cloud save integrity and Pages content.');
+console.log('Production verification passed: v1.7.11 national policy rebalance, shared previews, inspector diminishing returns, save compatibility, responsive ads and cloud integrity.');

@@ -263,7 +263,7 @@
           const rolls=Array.isArray(randomRolls)?randomRolls:[Math.random(),Math.random()];let drawIndex=0;
           const outcome=battleOutcome(quote.winRate,()=>rolls[drawIndex++]??1);
           const won=outcome.kind==='win',damage=Math.min(quote.deployment.troops,Math.floor(quote.deployment.troops*outcome.casualty*
-              battleLossMultiplier('ATTACK',outcome.kind,quote.vice)*(quote.stage.isBoss&&quote.country.bossKind==='casualty'?1+quote.country.bossRate:1)));
+              battleLossMultiplier('ATTACK',outcome.kind,quote.vice,normalized)*(quote.stage.isBoss&&quote.country.bossKind==='casualty'?1+quote.country.bossRate:1)));
           const previous=expedition.A.countries[countryId],completed=won&&quote.stage.isBoss;
           const reward=won?EXPEDITION_BALANCE.A[quote.stage.kind]:null;
           const finalBonus=completed?EXPEDITION_BALANCE.A.completion[countryId]:null;
@@ -383,7 +383,7 @@
           const randoms=Array.isArray(rolls)?rolls:[Math.random(),Math.random(),Math.random()];let rollIndex=0;
           const outcome=battleOutcome(quote.winRate,()=>randoms[rollIndex++]??1),won=outcome.kind==='win';
           const damage=Math.min(quote.deployment.troops,Math.floor(quote.deployment.troops*outcome.casualty*
-              battleLossMultiplier('ATTACK',outcome.kind,quote.vice)*(quote.enemy.kind==='boss'&&quote.country.bossKind==='casualty'?1+quote.country.bossRate:1)));
+              battleLossMultiplier('ATTACK',outcome.kind,quote.vice,normalized)*(quote.enemy.kind==='boss'&&quote.country.bossKind==='casualty'?1+quote.country.bossRate:1)));
           const reward=won?EXPEDITION_BALANCE.B[quote.enemy.kind]:null;
           const multiplier=Math.min(2,1+.1*Math.floor((quote.enemy.stage-1)/50));
           const milestone=won&&quote.enemy.stage%EXPEDITION_BALANCE.B.milestone.interval===0&&
