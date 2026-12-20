@@ -2863,18 +2863,12 @@
                   addLog(`【緊急政務】${disasterGeneration.disaster.severity}${def.title}發生，初始損失已立即生效。`);
               }
               const beforeNewBorder=nextState;
-              const borderGeneration=prepareAnnualBorderRaid(nextState,nextState.dynastyYear);
+              const borderGeneration=prepareAnnualBorderCrisis(nextState,nextState.dynastyYear);
               nextState=borderGeneration.state;
-              if(borderGeneration.affair){
-                  nextState={...nextState,pendingAnnualAffairs:[...(nextState.pendingAnnualAffairs||[]),borderGeneration.affair]};
-                  const affair=borderGeneration.affair;
-                  newYearAlertItems.push({id:affair.id,title:`邊境騷擾・${affair.enemyName}${BORDER_RAID_MAP[affair.type].title}`,detail:`${affair.provinceName?`地點：${affair.provinceName}。`:''}尚未裁定善後，損失會在選擇處理方式時結算。`});
-                  addLog(`【邊境掠奪】${affair.enemyName}${BORDER_RAID_MAP[affair.type].title}，待皇上裁定善後。`);
-              }
               if(borderGeneration.crisis){
                   const crisis=borderGeneration.crisis,enemyName=enemyById(crisis.enemyId)?.name||'外敵';
                   const lostStability=Math.max(0,Number(beforeNewBorder.stability)-Number(nextState.stability));
-                  newYearAlertItems.push({id:crisis.id,title:`邊境危機・${enemyName}${BORDER_CRISIS_MAP[crisis.type].title}`,detail:`初始損失已生效：民心-${lostStability}點。持續損失從下次年結開始，可於上朝治理。`});
+                  newYearAlertItems.push({id:crisis.id,title:`持續性邊境危機・${enemyName}${BORDER_CRISIS_MAP[crisis.type].title}`,detail:`初始損失已生效：民心-${lostStability}點。持續損失從下次年結開始，可於上朝治理。`});
                   addLog(`【邊境危機】${enemyName}${BORDER_CRISIS_MAP[crisis.type].title}，民心-${lostStability}點；持續損失將於下次年結開始。`);
               }
               nextState={...nextState,pendingNewYearAlert:newYearAlertItems.length?{year:nextState.dynastyYear,items:newYearAlertItems}:null};

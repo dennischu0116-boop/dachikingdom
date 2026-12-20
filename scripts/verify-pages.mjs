@@ -46,6 +46,8 @@ assert.ok(gameJs.includes('qing-throne-side-ads'));
 assert.ok(gameJs.includes('throne-bottom'));
 assert.ok(gameJs.includes('(min-width: 1824px)'));
 assert.ok(read('Styles.html').includes('@media(min-width:1824px)'));
+assert.ok(read('Styles.html').includes(':root[data-palace-text-scale="100"] .qing-throne-side-ads'));
+assert.ok(read('Styles.html').includes(':root[data-palace-text-scale="100"] .qing-adsense-bottom { display:none; }'));
 assert.ok(read('Styles.html').includes('left:calc(50% - 896px)'));
 assert.ok(read('Styles.html').includes('right:calc(50% - 896px)'));
 const contentPageSlugs = ['about', 'guide', 'campaign', 'cloud-save', 'faq', 'contact', 'terms', 'privacy'];
