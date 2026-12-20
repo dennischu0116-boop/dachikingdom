@@ -285,6 +285,7 @@
               root.dataset.palaceTheme=preferences.theme==='system'?(systemDark?'dark':'paper'):preferences.theme;
               root.dataset.palaceLayout=preferences.layout;
               root.dataset.palaceMotion=reduceMotion?'reduced':'system';
+              root.dataset.palaceTextScale=String(preferences.textScale);
               root.style.setProperty('--palace-text-scale',String(preferences.textScale/100));
           },[preferences.theme,preferences.layout,preferences.textScale,reduceMotion,systemDark]);
           return {preferences,change,reduceMotion,play:name=>{if(!latest.current.audioPaused)engine.current?.play(name);}};

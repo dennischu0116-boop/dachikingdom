@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.7.9', 'package.json must be v1.7.9');
+assert(packageJson.version === '1.7.10', 'package.json must be v1.7.10');
 assert(manifest.version === 'v1.7.3' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.7.3');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.9"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.10"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -32,7 +32,19 @@ assert(read('scripts/build-beta-preview.mjs').includes('window.QING_FOREIGN_ASSE
   read('.github/workflows/deploy-character-pages.yml').includes('cp assets/foreign/*.webp _site/assets/foreign/'),
   'foreign nation artwork must be served in preview and published alongside the game assets');
 assert(!read('AppWarAndMain.html').includes("bg-[url('https://"), 'external background URLs must not be embedded in JSX utility classes');
-assert(read('AppWarAndMain.html').includes('className="game-main-surface ') && read('Styles.html').includes('.game-main-surface {'), 'main background must use the GAS-safe CSS class');
+assert(read('AppWarAndMain.html').includes('game-main-surface flex-1') && read('Styles.html').includes('.game-main-surface {'), 'main background must use the GAS-safe CSS class');
+assert(read('ClientPreferences.html').includes('root.dataset.palaceTextScale=String(preferences.textScale)')&&
+  read('Styles.html').includes(':root[data-palace-text-scale="100"] .qing-throne-side-ads')&&
+  read('Styles.html').includes(':root[data-palace-text-scale="100"] .qing-adsense-bottom { display:none; }'),
+  'font scaling must switch wide side ads to the in-flow bottom placement');
+assert(read('AppWarAndMain.html').includes("currentView === 'THRONE'?'game-main-throne-scroll':''")&&
+  read('Styles.html').includes('#root .game-main-surface.game-main-throne-scroll { overflow-x:hidden; overflow-y:auto')&&
+  read('Styles.html').includes('.throne-columns { grid-template-columns:repeat(3,minmax(0,1fr)); min-height:100%; height:auto; overflow:visible; }'),
+  'throne view must keep a single reliable desktop scroll owner');
+assert(read('Styles.html').includes('--palace-dark-page:#080a0d')&&
+  read('Styles.html').includes(':root[data-palace-theme="dark"] #root .game-app-shell')&&
+  read('Styles.html').includes(':root[data-palace-theme="dark"] #root :is(input:not([type="range"]'),
+  'complete graphite dark theme overrides are missing');
 assert(read('AppWarAndMain.html').includes("onClick={()=>setShowCloudPanel(true)}") && read('AppWarAndMain.html').includes("cloudSessionChecking?'雲端核對中…':currentSaveLocation")&&read('AppWarAndMain.html').includes('cloudSyncUi.label'), 'in-game cloud slot button or sync status is missing');
 assert(read('AppWarAndMain.html').includes('appBooting&&<AppLoadingScreen message={appBootStatus}/>') && !read('AppWarAndMain.html').includes('appBooting||cloudSessionChecking'), 'cloud session checks must not trigger the full-screen loader');
 assert(read('AppWarAndMain.html').includes("cloudSessionChecking?'雲端核對中…'"), 'cloud session check needs a non-blocking status indicator');
@@ -377,7 +389,8 @@ assert(startStyles.includes('@media(min-width:1280px)')&&
 assert(warSource.includes('className="throne-columns grid gap-4 p-3 md:p-4"')&&
   warSource.includes('throne-column throne-column-actions')&&
   startStyles.includes('.throne-columns { grid-template-columns:repeat(2,minmax(0,1fr)); }')&&
-  startStyles.includes('.throne-columns { grid-template-columns:repeat(3,minmax(0,1fr)); height:100%; overflow-y:auto; scrollbar-gutter:stable; }')&&
+  startStyles.includes('#root .game-main-surface.game-main-throne-scroll { overflow-x:hidden; overflow-y:auto;')&&
+  startStyles.includes('.throne-columns { grid-template-columns:repeat(3,minmax(0,1fr)); min-height:100%; height:auto; overflow:visible; }')&&
   startStyles.includes('.throne-log-panel { height:clamp(260px,42dvh,520px); min-height:260px; flex:1 1 260px; overflow:hidden; }')&&
   startStyles.includes('align-content:start')&&startStyles.includes('.throne-summary-actions button { display:inline-flex; min-height:40px; align-items:center; }')&&
   warSource.includes('throne-summary-actions col-span-full')&&warSource.includes('<ThroneNotificationsPanel />')&&
@@ -1854,4 +1867,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.7.9 court officials, challenge rewards, persistent border crises, AdSense layout, expedition, city scenes, historical rankings, cloud save integrity, Pages content, character and audio assets.');
+console.log('Production verification passed: v1.7.10 responsive ads, reliable throne scrolling, dark theme, court officials, persistent border crises, cloud save integrity and Pages content.');

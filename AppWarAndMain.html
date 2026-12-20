@@ -1040,7 +1040,7 @@
           </div>
         )}
 
-        <main className="game-main-surface flex-1 relative bg-amber-50 border-4 border-double border-stone-300 rounded-xl shadow-xl overflow-hidden" data-reward-frame={currentView === 'THRONE' && reward.unlocked ? true : undefined}>
+        <main className={`game-main-surface flex-1 relative bg-amber-50 border-4 border-double border-stone-300 rounded-xl shadow-xl overflow-hidden ${currentView === 'THRONE'?'game-main-throne-scroll':''}`} data-reward-frame={currentView === 'THRONE' && reward.unlocked ? true : undefined}>
            {currentView === 'THRONE' && (
              <div className="throne-columns grid gap-4 p-3 md:p-4">
                 <ThroneNotificationsPanel />
