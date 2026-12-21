@@ -18,8 +18,8 @@ Repository：`dennischu0116-boop/dachikingdom`
 | --- | --- |
 | 開始前 `origin/main` | `15ff6a01ec02021784bcfa31450cbbf51ca3a6c8`（v1.7.10） |
 | 開始前 `origin/migration/spa` | `2ae912b54eaa148b1b734825dbca6ac270dc274d` |
-| Fetch 後相對 main | 領先 40、落後 0；沒有需要同步的新 main commit |
-| 最終 SHA | 提交完成後填入交付訊息；避免報告自我引用 |
+| Fetch 後相對 main | 開始時領先 40、落後 0；沒有需要同步的新 main commit |
+| Phase 08 實作 SHA | `d6d94c676e550a368458bfff9ac1a71b48217cbd` |
 | 遠端部署 | 無；沒有建立 Portal 專案、Game ID 或修改 production 設定 |
 
 Phase 07 官網、GAS、舊 Pages、Workers、D1 與 Firebase production 均未更動。`rankedWrites=false`、`rankedVerification=false` 維持關閉。
@@ -124,7 +124,7 @@ Phase 07 官網、GAS、舊 Pages、Workers、D1 與 Firebase production 均未�
 | `npm run build:pages && npm run verify:pages` | 通過；舊 Pages／AdSense guard 未受影響 |
 | `npm run test:crazygames:browser` | 通過；桌面、手機與 iframe |
 | `git diff --check` | 通過 |
-| Linux／Windows／Emulator GitHub Actions | 推送後記錄 |
+| Linux／Windows／Emulator GitHub Actions | 通過；[Run 50784198434](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/50784198434)，Linux 1m15s、Windows 3m40s、Emulator 1m7s |
 
 瀏覽器 smoke 使用隔離 SDK stub，沒有偽裝成真實 CrazyGames 登入、Data cloud sync 或廣告測試結果。
 
