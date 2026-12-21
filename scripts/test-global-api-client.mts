@@ -51,6 +51,11 @@ const adminCall = calls.find(call => call.init.method === 'POST')!;
 assert.equal(new Headers(adminCall.init.headers).get('authorization'),'Bearer fixture-id-token');
 assert.match(new Headers(adminCall.init.headers).get('idempotency-key') || '',/^[0-9a-f-]{36}$/);
 
+installGlobalApiBridge({baseUrl:'https://api.example.test',fetcher:fetcher as typeof fetch,
+  getAuthToken:async()=>'fresh-crazygames-token',authScheme:'CrazyGames'});
+await globalThis.qingGlobalApi.invoke('canManageAnnouncements');
+assert.equal(new Headers(calls.at(-1)!.init.headers).get('authorization'),'CrazyGames fresh-crazygames-token');
+
 const retryKeys:string[]=[]; let loseCreateResponse=true;
 const responseLossFetcher=(async(input:RequestInfo|URL,init:RequestInit={})=>{
   retryKeys.push(new Headers(init.headers).get('idempotency-key') || '');

@@ -649,7 +649,7 @@
             </section>}
             {announcementAccess==='error'&&<p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-900">公告管理權限檢查失敗：{announcementAdminError}。請確認登入狀態及正式版部署。</p>}
             {announcementAccess==='denied'&&<p className="rounded border border-stone-200 bg-white p-3 text-sm text-stone-700">目前登入的帳號{cloudUser?.email?`（${cloudUser.email}）`:''}沒有公告管理權限。請使用已授權的管理帳號登入。</p>}
-            {announcementAccess==='signed_out'&&<div className="rounded border border-stone-200 bg-white p-3 text-sm text-stone-700">如需管理公告，請先在遊戲內登入已授權的 Google 帳號。<button onClick={()=>{setShowAnnouncementCenter(false);setShowCloudPanel(true);}} className="ml-2 rounded bg-sky-800 px-3 py-1 font-bold text-white">前往登入</button></div>}
+            {announcementAccess==='signed_out'&&<div className="rounded border border-stone-200 bg-white p-3 text-sm text-stone-700">如需管理公告，請先在官網登入已授權的管理員帳號。<button onClick={()=>{setShowAnnouncementCenter(false);setShowCloudPanel(true);}} className="ml-2 rounded bg-sky-800 px-3 py-1 font-bold text-white">前往登入</button></div>}
           </div>
         </div>
       </div>}
@@ -901,7 +901,7 @@
       {appBooting&&<AppLoadingScreen message={appBootStatus}/>}
       {qingRewardAdsEnabled && reward.confirming && currentView === 'THRONE' && !isTransitioning && <QingRewardConsent reward={reward} />}
       {blockingLoadMessage&&<AppLoadingScreen message={blockingLoadMessage}/>}
-      {(!isGameStarted||pendingCloudNewGameSlot) && <StartScreen onStart={handleStartGame} onSettings={()=>setShowSystemSettings(true)} onHelp={()=>{setManualTab('PALACE');setShowGameManual(true);}} onUpdates={()=>setShowReleaseNotes(true)} onAnnouncements={openAnnouncementCenter} announcementCount={announcementUnreadCount} onCloud={()=>setShowCloudPanel(true)} cloudStatus={cloudUser?'管理雲端存檔':'Google 登入／雲端存檔'} pendingCloudSlot={pendingCloudNewGameSlot} replacingCloudSlot={!!pendingCloudReplace} onCancelCloud={cancelCloudNewGame} cloudBusy={!!cloudOperation} cloudDraft={pendingCloudReplace?null:cloudDraftRef.current} cloudOperation={cloudOperation} audioMuted={preferences.muted} onToggleAudio={togglePalaceAudio} />}
+      {(!isGameStarted||pendingCloudNewGameSlot) && <StartScreen onStart={handleStartGame} onSettings={()=>setShowSystemSettings(true)} onHelp={()=>{setManualTab('PALACE');setShowGameManual(true);}} onUpdates={()=>setShowReleaseNotes(true)} onAnnouncements={openAnnouncementCenter} announcementCount={announcementUnreadCount} onCloud={()=>setShowCloudPanel(true)} cloudStatus={cloudUser?'管理雲端存檔':`${cloudProviderName} 登入／雲端存檔`} pendingCloudSlot={pendingCloudNewGameSlot} replacingCloudSlot={!!pendingCloudReplace} onCancelCloud={cancelCloudNewGame} cloudBusy={!!cloudOperation} cloudDraft={pendingCloudReplace?null:cloudDraftRef.current} cloudOperation={cloudOperation} audioMuted={preferences.muted} onToggleAudio={togglePalaceAudio} />}
       {isGameStarted&&!appBooting&&!blockingLoadMessage&&!pendingCloudNewGameSlot&&!cloudSessionChecking&&(gameState.openingCinematicPending||replayOpeningCinematic)&&<OpeningCinematic onComplete={completeOpeningCinematic} reduceMotion={reduceMotion} replay={replayOpeningCinematic}/>}
       {activeTutorial && <TutorialModal />}
       {isTransitioning && <TransitionScreen />}

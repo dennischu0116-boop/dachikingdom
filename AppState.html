@@ -1,4 +1,7 @@
       function App() {
+        const isCrazyGamesPlatform=globalThis.qingPlatform?.id==='crazygames';
+        const cloudProviderName=isCrazyGamesPlatform?'CrazyGames':'Google';
+        const cloudPlayerLabel=isCrazyGamesPlatform?'CrazyGames 玩家':'Google 玩家';
         // 初始化時先載入舊存檔，避免首次 render 用預設值覆蓋存檔。
         const [initialSave] = useState(readAutoSave);
         const [unknownExpeditionSave] = useState(expeditionUnknownLocalSave);
@@ -52,7 +55,13 @@
         const [replayOpeningCinematic,setReplayOpeningCinematic]=useState(false);
         const scene=!isGameStarted||pendingCloudNewGameSlot||gameState.openingCinematicPending||replayOpeningCinematic?'title':['WAR','DEFEND','EXPEDITION'].includes(currentView)?'war':'court';
         const [rewardAudioPaused, setRewardAudioPaused] = useState(false);
-        const {preferences,change:changePreferences,reduceMotion,play:playPalaceCue}=usePlayerPreferences(scene,rewardAudioPaused);
+        const [platformAudioPaused,setPlatformAudioPaused]=useState(false);
+        useEffect(()=>{
+            const handler=event=>setPlatformAudioPaused(!!event.detail?.paused);
+            window.addEventListener('qing-platform-audio',handler);
+            return()=>window.removeEventListener('qing-platform-audio',handler);
+        },[]);
+        const {preferences,change:changePreferences,reduceMotion,play:playPalaceCue}=usePlayerPreferences(scene,rewardAudioPaused||platformAudioPaused);
         const completeOpeningCinematic=()=>{
             setReplayOpeningCinematic(false);
             setGameState(previous=>previous.openingCinematicPending?{...previous,openingCinematicPending:false}:previous);
@@ -382,6 +391,14 @@
 
         // Google OAuth2 授權碼登入與五槽雲端存檔；Session Token 僅保存在目前分頁。
         const [showCloudPanel, setShowCloudPanel] = useState(false);
+        const platformMenuPaused=showSystemSettings||showReleaseNotes||showAnnouncementCenter||showGameManual||showLeaderboard||showCloudPanel;
+        useEffect(()=>{
+            if(!isGameStarted||gameState.gameOver)return;
+            const lifecycle=globalThis.qingPlatform?.lifecycle;if(!lifecycle)return;
+            const state=lifecycle.snapshot().state;
+            if(platformMenuPaused&&state==='running')lifecycle.pause({source:'menu'});
+            else if(!platformMenuPaused&&state==='paused'&&!document.hidden)lifecycle.resume({source:'menu'});
+        },[platformMenuPaused,isGameStarted,gameState.gameOver]);
         const [recoverySummary,setRecoverySummary]=useState([]);
         useEffect(()=>{if(showCloudPanel){listRecoverySaves().then(records=>{
             setRecoverySummary(records.flatMap(record=>{
@@ -877,22 +894,22 @@
             const directLogin=platformAuth?.flow==='direct';
             const popup=directLogin||sameTab||platformAuth?.flow!=='handoff'?null:window.open('about:blank','qing_google_login','popup,width=520,height=720');
             setCloudBusy(true);
-            setCloudStatus('正在建立 Google 授權…');
+            setCloudStatus(`正在建立 ${cloudProviderName} 授權…`);
             try{
                 if(directLogin){
                     setCloudStatus(`正在開啟${globalThis.qingPlatform.label}登入…`);
                     const handoff=await platformAuth.login();
                     if(!handoff?.sessionToken)throw new Error(`${globalThis.qingPlatform.label}未回傳有效登入狀態。`);
-                    setBlockingLoadMessage('Google 帳號已授權，正在載入雲端槽位…');
+                    setBlockingLoadMessage(`${cloudProviderName} 帳號已授權，正在載入雲端槽位…`);
                     const slotsResult=await refreshCloudSlots(handoff.sessionToken);
                     if(!slotsResult)throw new Error('雲端登入狀態已變更，請重新登入。');
                     setCloudToken(handoff.sessionToken);setCloudUser(slotsResult.user||handoff.user||null);
                     setCloudLoginState('');setCloudAuthUrl('');
                     try{sessionStorage.setItem('qing_cloud_session',handoff.sessionToken);sessionStorage.removeItem('qing_cloud_oauth_state');}catch(error){}
                     const restored=restoreCloudBinding(slotsResult,handoff.sessionToken);
-                    if(!restored)setCloudStatus(`已登入：${slotsResult.user?.name||handoff.user?.name||'Google 玩家'}`);
+                    if(!restored)setCloudStatus(`已登入：${slotsResult.user?.name||handoff.user?.name||cloudPlayerLabel}`);
                     setShowCloudPanel(!restored||cloudSyncBlockedRef.current);
-                    showMessage('Google 帳號登入成功','success');
+                    showMessage(`${cloudProviderName} 帳號登入成功`,'success');
                     return;
                 }
                 const result=await platformAuth.login(sameTab?'same_tab':'popup');
@@ -920,17 +937,17 @@
             try{
                 const handoff=await globalThis.qingPlatform.auth.completeLogin(state);
                 if(handoff?.pending)return 'pending';
-                setBlockingLoadMessage('Google 帳號已授權，正在載入雲端槽位…');
+                setBlockingLoadMessage(`${cloudProviderName} 帳號已授權，正在載入雲端槽位…`);
                 const result=await refreshCloudSlots(handoff.sessionToken);
                 if(!result)throw new Error('雲端登入狀態已變更，請重新登入。');
                 setCloudToken(handoff.sessionToken);setCloudUser(result.user||null);setCloudLoginState('');setCloudAuthUrl('');
                 try{sessionStorage.setItem('qing_cloud_session',handoff.sessionToken);sessionStorage.removeItem('qing_cloud_oauth_state');}catch(error){}
                 const restored=restoreCloudBinding(result,handoff.sessionToken);
-                if(!restored)setCloudStatus(`已登入：${result.user?.name||'Google 玩家'}`);
+                if(!restored)setCloudStatus(`已登入：${result.user?.name||cloudPlayerLabel}`);
                 setShowCloudPanel(!restored||cloudSyncBlockedRef.current);
                 if(cloudLoginPopupRef.current&&!cloudLoginPopupRef.current.closed)cloudLoginPopupRef.current.close();
                 cloudLoginPopupRef.current=null;
-                showMessage('Google 帳號登入成功','success');
+                showMessage(`${cloudProviderName} 帳號登入成功`,'success');
                 return 'success';
             }catch(error){
                 setCloudLoginState('');setCloudAuthUrl('');setCloudStatus('Google 登入未完成');
@@ -2166,7 +2183,7 @@
                 saveCloudDraft(null);setTechnologyCompletion(null);setShowRestartConfirm(false);setShowSystemSettings(false);setIsGameStarted(false);
                 return;
             }
-            try { if(expeditionUnknownLocalSave())throw new Error('較新版本存檔不得刪除');localStorage.removeItem(QING_SAVE_KEY); } catch (err) { console.warn(err); }
+            try { if(expeditionUnknownLocalSave())throw new Error('較新版本存檔不得刪除');qingRemoveLocalSave(); } catch (err) { console.warn(err); }
             setBetaPortraitAssignments({});
             setShowRestartConfirm(false);
             setShowSystemSettings(false);

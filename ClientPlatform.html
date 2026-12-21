@@ -54,7 +54,7 @@
       }
       const qingPlatformError=(adapter,service,method,code,message,details={})=>
           new QingPlatformError(code,message,{platform:adapter?.id||'unknown',service,method,...details});
-      const qingPlatformLabels={gas:'GAS 正式網站',web:'官網 SPA',offline:'離線模式','crazygames-mock':'CrazyGames Mock'};
+      const qingPlatformLabels={gas:'GAS 正式網站',web:'官網 SPA',offline:'離線模式',crazygames:'CrazyGames','crazygames-mock':'CrazyGames Mock'};
       const qingUnsupportedMessage=(id,feature)=>`${qingPlatformLabels[id]||id}尚未支援${feature}。`;
       const qingPlatformStorage=()=>{
           try{return globalThis.localStorage||null;}catch(error){return null;}
@@ -118,6 +118,7 @@
               }
           };
       };
+      /* QING_GAS_TRANSPORT_START: CrazyGames 專用產物會移除此段實作。 */
       const qingGasMethodNames=new Set(Object.keys(QING_PLATFORM_CONTRACT.legacyMethods));
       const qingPagesTransport=async(method,args)=>{
           if(!qingGasMethodNames.has(method))throw new Error(`Pages 相容服務不支援方法：${method}`);
@@ -135,6 +136,7 @@
               .withFailureHandler(error=>reject(new Error(error?.message||String(error||'GAS 服務連線失敗'))));
           try{runner[method](...args);}catch(error){reject(error);}
       });
+      /* QING_GAS_TRANSPORT_END */
       const qingFirebaseTransport=async(method,args)=>{
           const bridge=globalThis.qingFirebase;
           if(!bridge?.invoke)throw new Error('Firebase Bridge 尚未初始化。');
@@ -150,6 +152,20 @@
           }
           return bridge.invoke(method,...args);
       };
+      const qingCrazyGamesTransport=async(method,args)=>{
+          const bridge=globalThis.qingCrazyGames;
+          if(!bridge?.invoke)throw new Error('CrazyGames Bridge 尚未初始化。');
+          if(method==='beginRankedAttempt'||method==='submitLeaderboardScore'||method==='submitDynastyLeaderboardScore')
+              return {ok:false,supported:false,verified:false,code:'RANK_VERIFICATION_UNAVAILABLE',
+                  error:'CrazyGames 尚未提供可信任的排行驗證，未驗證成績不會提交。'};
+          if(['getDynastyLeaderboard','getDynastyLeaderboardDetails','getDynastyLeaderboardAvatar','getAnnouncements'].includes(method)){
+              if(!globalThis.qingGlobalApi?.configured)throw new Error('全球排行榜與公告服務尚未設定；遊戲與存檔仍可正常使用。');
+              return globalThis.qingGlobalApi.invoke(method,...args);
+          }
+          if(['listAnnouncementAdmin','canManageAnnouncements','saveAnnouncement','deleteAnnouncement'].includes(method))
+              return {ok:false,supported:false,code:'PLATFORM_UNSUPPORTED',error:'CrazyGames 玩家端不提供公告管理功能。'};
+          return bridge.invoke(method,...args);
+      };
       const qingOfflineTransport=async(method)=>{
           if(method==='getCloudPublicConfig')return {ok:true,enabled:false,oauthReady:false,maxSlots:0,provider:'offline',environment:'offline',
               disabledReason:'目前為離線模式，外部服務未啟用。'};
@@ -161,7 +177,7 @@
           return {ok:false,supported:false,verified:false,code:method==='beginRankedAttempt'?'RANK_VERIFICATION_UNAVAILABLE':'PLATFORM_UNSUPPORTED',
               error:method==='beginRankedAttempt'?'離線模式無法取得可信任的排行驗證；可繼續遊玩，但新成績不具排行資格。':qingUnsupportedMessage('offline','此項外部服務')};
       };
-      const createQingAdapter=({id,label,capabilities,transport,directLogin=null,mock=false,ads=null})=>{
+      const createQingAdapter=({id,label,capabilities,transport,directLogin=null,mock=false,ads=null,localSaveApi=null})=>{
           const adapter={id,label,contractVersion:QING_PLATFORM_CONTRACT.version,isMock:!!mock,
               capabilities:Object.freeze({...capabilities}),lifecycle:createQingLifecycle(),assets:createQingAssets()};
           adapter.supports=feature=>!!adapter.capabilities[feature];
@@ -186,7 +202,7 @@
               logout:(...args)=>adapter.requestLegacy('logoutCloudSession',...args),
               identity:()=>id==='offline'?{kind:'guest',authenticated:false,platform:id}:null
           };
-          adapter.save={...qingLocalSaveApi(),listCloud:(...args)=>adapter.requestLegacy('listCloudSaves',...args),
+          adapter.save={...(localSaveApi||qingLocalSaveApi()),listCloud:(...args)=>adapter.requestLegacy('listCloudSaves',...args),
               loadCloud:(...args)=>adapter.requestLegacy('loadCloudSave',...args),writeCloud:(...args)=>adapter.requestLegacy('saveCloudGame',...args),
               renameCloud:(...args)=>adapter.requestLegacy('renameCloudSave',...args),deleteCloud:(...args)=>adapter.requestLegacy('deleteCloudSave',...args)};
           adapter.leaderboard={get:(...args)=>adapter.requestLegacy('getLeaderboard',...args),submit:(...args)=>adapter.requestLegacy('submitLeaderboardScore',...args),
@@ -219,6 +235,21 @@
       };
       const createQingOfflineAdapter=()=>createQingAdapter({id:'offline',label:qingPlatformLabels.offline,transport:qingOfflineTransport,
           capabilities:qingCapabilities()});
+      const createQingCrazyGamesAdapter=()=>{
+          const bridge=globalThis.qingCrazyGames;
+          const enabled=!!bridge?.configured;
+          const globalEnabled=!!globalThis.qingGlobalApi?.configured;
+          const adapter=createQingAdapter({id:'crazygames',label:qingPlatformLabels.crazygames,transport:qingCrazyGamesTransport,
+              directLogin:()=>bridge?.login(),localSaveApi:bridge?.localSave,ads:bridge?.ads,
+              capabilities:qingCapabilities({auth:enabled,cloudSave:enabled,leaderboardRead:globalEnabled,
+                  announcementRead:globalEnabled,leaderboardSubmit:false,rankVerification:false,
+                  adsInterstitial:!!bridge?.ads?.availability?.().interstitial,adsRewarded:!!bridge?.ads?.availability?.().rewarded})});
+          adapter.lifecycle.on('start',detail=>bridge?.gameplayStart?.(detail));
+          adapter.lifecycle.on('resume',detail=>{if(detail?.source!=='visibility')bridge?.gameplayStart?.(detail);});
+          adapter.lifecycle.on('pause',detail=>{if(detail?.source!=='visibility')bridge?.gameplayStop?.(detail);});
+          adapter.lifecycle.on('end',detail=>bridge?.gameplayStop?.(detail));
+          return adapter;
+      };
       const createQingCrazyGamesMockAdapter=(config=globalThis.QING_CRAZYGAMES_MOCK||{})=>{
           const responses=config.responses||{};
           const transport=async(method,args)=>{
@@ -237,7 +268,7 @@
               ads:createCrazyGamesMockAds(config.ads||{}),capabilities:qingCapabilities({auth:true,
                   adsInterstitial:true,adsRewarded:true,leaderboardRead:!!responses.getDynastyLeaderboard,announcementRead:!!responses.getAnnouncements})});
       };
-      const qingPlatformFactories={gas:createQingGasAdapter,web:createQingWebAdapter,offline:createQingOfflineAdapter,
+      const qingPlatformFactories={gas:createQingGasAdapter,web:createQingWebAdapter,offline:createQingOfflineAdapter,crazygames:createQingCrazyGamesAdapter,
           'crazygames-mock':createQingCrazyGamesMockAdapter};
       const qingDetectedPlatform=()=>{
           const requested=String(globalThis.QING_PLATFORM_KIND||'');
@@ -261,6 +292,7 @@
       globalThis.createQingGasAdapter=createQingGasAdapter;
       globalThis.createQingWebAdapter=createQingWebAdapter;
       globalThis.createQingOfflineAdapter=createQingOfflineAdapter;
+      globalThis.createQingCrazyGamesAdapter=createQingCrazyGamesAdapter;
       globalThis.createQingCrazyGamesMockAdapter=createQingCrazyGamesMockAdapter;
       globalThis.installQingPlatform=installQingPlatform;
       globalThis.qingPlatformCall=qingPlatformCall;

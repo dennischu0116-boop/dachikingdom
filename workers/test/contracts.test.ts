@@ -25,6 +25,8 @@ const keyPair = await crypto.subtle.generateKey({
 }, true, ['sign', 'verify']);
 const publicJwk = await crypto.subtle.exportKey('jwk', keyPair.publicKey);
 publicJwk.kid = 'fixture-key'; publicJwk.alg = 'RS256'; publicJwk.use = 'sig';
+const publicSpki = Buffer.from(await crypto.subtle.exportKey('spki', keyPair.publicKey));
+const publicPem = `-----BEGIN PUBLIC KEY-----\n${publicSpki.toString('base64').match(/.{1,64}/g)?.join('\n')}\n-----END PUBLIC KEY-----`;
 
 async function firebaseToken(subject: string, overrides: Record<string, unknown> = {}, signingKey = keyPair.privateKey) {
   const header = base64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'fixture-key' }));
@@ -43,10 +45,10 @@ async function crazyToken(subject: string, secret: string) {
   return `${data}:${base64Url(new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(data))))}`;
 }
 
-async function officialCrazyToken(subject: string, gameId: string) {
-  const header = base64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'fixture-key' }));
-  const payload = base64Url(JSON.stringify({ userId: subject, gameId, username: 'FixtureUser', exp: now + 3600 }));
-  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', keyPair.privateKey, new TextEncoder().encode(`${header}.${payload}`));
+async function officialCrazyToken(subject: string, gameId: string, overrides: Record<string, unknown> = {}, signingKey = keyPair.privateKey) {
+  const header = base64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const payload = base64Url(JSON.stringify({ userId: subject, gameId, username: 'FixtureUser', exp: now + 3600, iat: now - 1, ...overrides }));
+  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', signingKey, new TextEncoder().encode(`${header}.${payload}`));
   return `${header}.${payload}.${base64Url(new Uint8Array(signature))}`;
 }
 
@@ -248,10 +250,35 @@ try {
   await assert.rejects(() => authenticate(new Request('http://local', { headers: { authorization: 'CrazyGames placeholder.jwt.token' } }),
     authEnv), (error: ApiError) => error.code === 'CRAZYGAMES_AUTH_NOT_CONFIGURED');
   const officialCrazy = await officialCrazyToken('official-crazy-user', 'fixture-game-id');
-  const crazyEnv = { ...authEnv, CRAZYGAMES_GAME_ID: 'fixture-game-id', CRAZYGAMES_JWKS_JSON: JSON.stringify({ keys: [publicJwk] }) };
+  const crazyEnv = { ...authEnv, CRAZYGAMES_GAME_ID: 'fixture-game-id', CRAZYGAMES_JWKS_JSON: undefined,
+    CRAZYGAMES_PUBLIC_KEY_JSON: JSON.stringify({ publicKey: publicPem }) };
   assert.equal((await verifyCrazyGamesToken(officialCrazy, crazyEnv)).subject, 'official-crazy-user');
   await assert.rejects(() => verifyCrazyGamesToken(officialCrazy, { ...crazyEnv, CRAZYGAMES_GAME_ID: 'another-game' }),
     (error: ApiError) => error.code === 'INVALID_CRAZYGAMES_GAME');
+  const invalidCrazyIssuedAt = await officialCrazyToken('official-crazy-user', 'fixture-game-id', { iat: 'invalid' });
+  await assert.rejects(() => verifyCrazyGamesToken(invalidCrazyIssuedAt, crazyEnv),
+    (error: ApiError) => error.code === 'INVALID_CRAZYGAMES_ISSUED_AT');
+  await assert.rejects(() => verifyCrazyGamesToken(officialCrazy, { ...crazyEnv, APP_ENV: 'production' }),
+    (error: ApiError) => error.code === 'TEST_PUBLIC_KEY_FORBIDDEN');
+  resetJwksCacheForTests(); let crazyKeyFetches = 0;
+  const crazyKeyFetcher = (async(url: string) => {
+    crazyKeyFetches += 1;
+    assert.equal(url, 'https://sdk.crazygames.com/publicKey.json');
+    return Response.json({ publicKey: publicPem });
+  }) as typeof fetch;
+  const remoteCrazyEnv = { ...crazyEnv, CRAZYGAMES_PUBLIC_KEY_JSON: undefined, APP_ENV: 'production' as const };
+  await verifyCrazyGamesToken(officialCrazy, remoteCrazyEnv, crazyKeyFetcher);
+  await verifyCrazyGamesToken(officialCrazy, remoteCrazyEnv, crazyKeyFetcher);
+  assert.equal(crazyKeyFetches, 1);
+  const rotatedKeys = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048,
+    publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const rotatedSpki = Buffer.from(await crypto.subtle.exportKey('spki', rotatedKeys.publicKey));
+  const rotatedPem = `-----BEGIN PUBLIC KEY-----\n${rotatedSpki.toString('base64').match(/.{1,64}/g)?.join('\n')}\n-----END PUBLIC KEY-----`;
+  const rotatedToken = await officialCrazyToken('rotated-user', 'fixture-game-id', {}, rotatedKeys.privateKey);
+  resetJwksCacheForTests(); let rotationFetches = 0;
+  const rotationFetcher = (async() => Response.json({ publicKey: ++rotationFetches === 1 ? publicPem : rotatedPem })) as typeof fetch;
+  assert.equal((await verifyCrazyGamesToken(rotatedToken, remoteCrazyEnv, rotationFetcher)).subject, 'rotated-user');
+  assert.equal(rotationFetches, 2, 'CrazyGames key rotation must force one bounded refresh after signature failure');
 
   const idempotencyInput = { actorKey: 'actor:test', endpoint: '/submit', key: 'request-0001', requestHash: 'a', now: timestamp };
   const parallelClaims = await Promise.all(Array.from({ length: 8 }, () => claimIdempotency(db, idempotencyInput)));

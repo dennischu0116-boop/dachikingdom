@@ -13,6 +13,7 @@ function validatedBaseUrl(rawValue: unknown, development: boolean): string {
 let configuredBaseUrl = validatedBaseUrl(import.meta.env?.VITE_GLOBAL_API_BASE_URL, Boolean(import.meta.env?.DEV));
 let requestFetch: typeof fetch = (input, init) => fetch(input, init);
 let tokenProvider = async () => globalThis.qingFirebase?.getIdToken?.();
+let authScheme: 'Bearer' | 'CrazyGames' = 'Bearer';
 let requestTimeoutMs = 8_000;
 const cache = new Map<string, { expiresAt: number; value: unknown }>();
 const pendingMutationKeys = new Map<string, string>();
@@ -38,9 +39,9 @@ function apiUnavailableMessage(status: number): string {
   return '全球服務暫時無法連線；不影響遊玩與存檔。';
 }
 
-async function firebaseIdToken(): Promise<string> {
+async function authenticatedToken(): Promise<string> {
   const token = await tokenProvider();
-  if (!token) throw new GlobalApiError('AUTH_REQUIRED', '請先登入已授權的 Google 帳號。', 401);
+  if (!token) throw new GlobalApiError('AUTH_REQUIRED', '請先登入目前平台的玩家帳號。', 401);
   return token;
 }
 
@@ -63,7 +64,7 @@ async function request(path: string, options: {
   try {
     const headers = new Headers({ accept: 'application/json' });
     if (options.body !== undefined) headers.set('content-type', 'application/json');
-    if (options.authenticated) headers.set('authorization', `Bearer ${await firebaseIdToken()}`);
+    if (options.authenticated) headers.set('authorization', `${authScheme} ${await authenticatedToken()}`);
     if (method !== 'GET') headers.set('idempotency-key', options.idempotencyKey || crypto.randomUUID());
     const response = await requestFetch(`${configuredBaseUrl}${path}`, {
       method,
@@ -197,11 +198,16 @@ export function installGlobalApiBridge(options: {
   development?: boolean;
   fetcher?: typeof fetch;
   getIdToken?: () => Promise<string | undefined>;
+  getAuthToken?: () => Promise<string | undefined>;
+  authScheme?: 'Bearer' | 'CrazyGames';
   timeoutMs?: number;
 } = {}) {
   if (options.baseUrl !== undefined) configuredBaseUrl = validatedBaseUrl(options.baseUrl, Boolean(options.development));
   if (options.fetcher) requestFetch = options.fetcher;
-  if (options.getIdToken) tokenProvider = options.getIdToken;
+  if (options.getAuthToken) tokenProvider = options.getAuthToken;
+  else if (options.getIdToken) tokenProvider = options.getIdToken;
+  if (options.authScheme) authScheme = options.authScheme;
+  else if (options.getIdToken) authScheme = 'Bearer';
   if (options.timeoutMs !== undefined) requestTimeoutMs = Math.max(1, Math.min(30_000, Number(options.timeoutMs) || 8_000));
   cache.clear();
   pendingMutationKeys.clear();

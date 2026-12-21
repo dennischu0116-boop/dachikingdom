@@ -14,6 +14,7 @@ export interface Env {
   FIREBASE_JWKS_JSON?: string;
   CRAZYGAMES_GAME_ID?: string;
   CRAZYGAMES_JWKS_JSON?: string;
+  CRAZYGAMES_PUBLIC_KEY_JSON?: string;
 }
 
 export interface Actor {

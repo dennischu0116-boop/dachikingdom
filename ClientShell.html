@@ -338,6 +338,15 @@
 
       // 自動存檔：同步寫入同一瀏覽器的 localStorage，不依賴 Google Drive。
       const QING_SAVE_KEY = 'qing_saveData';
+      const qingReadLocalSave=(key=QING_SAVE_KEY)=>globalThis.qingPlatform?.save?.readLocalRaw?.(key)??localStorage.getItem(key);
+      const qingWriteLocalSave=(text,key=QING_SAVE_KEY)=>{
+          if(globalThis.qingPlatform?.save?.writeLocalRaw)return globalThis.qingPlatform.save.writeLocalRaw(key,text);
+          localStorage.setItem(key,text);return {ok:true};
+      };
+      const qingRemoveLocalSave=(key=QING_SAVE_KEY)=>{
+          if(globalThis.qingPlatform?.save?.removeLocal)return globalThis.qingPlatform.save.removeLocal(key);
+          localStorage.removeItem(key);return {ok:true};
+      };
       // 切換王朝前另存目前完整網頁存檔；不修改既有自動存檔格式或雲端槽位。
       const QING_RECOVERY_KEY = 'qing_save_recovery_v175';
       const recoveryDatabase=()=>new Promise((resolve,reject)=>{
@@ -368,14 +377,15 @@
       };
       const readRecoverySave=async()=> (await listRecoverySaves())[0]||null;
       const preserveLocalBeforeSwitch=async currentPayload=>{
-          const text=currentPayload?JSON.stringify(currentPayload):localStorage.getItem(QING_SAVE_KEY);
+          const text=currentPayload?JSON.stringify(currentPayload):(typeof qingReadLocalSave==='function'?qingReadLocalSave():localStorage.getItem(QING_SAVE_KEY));
           if(!text)throw new Error('目前網頁進度沒有可核對的本機存檔，已停止切換。');
           const parsed=JSON.parse(text);
           if(!normalizeLoadedGame(parsed))throw new Error('目前網頁存檔無法驗證，已停止切換以保護原檔。');
           try{
               if(currentPayload){
                   writeLocalGameSave(text);
-                  if(localStorage.getItem(QING_SAVE_KEY)!==text)throw new Error('本機存檔回讀不符。');
+                  const savedText=typeof qingReadLocalSave==='function'?qingReadLocalSave():localStorage.getItem(QING_SAVE_KEY);
+                  if(savedText!==text)throw new Error('本機存檔回讀不符。');
               }
               const state=normalizeLoadedGame(parsed).gameState;
               const record={id:`${state.dynastyId||'dynasty_'+state.gameId}:${state.gameId}`,savedAt:Date.now(),payload:text};
@@ -393,12 +403,12 @@
           return true;
       };
       const expeditionUnknownLocalSave=()=>{
-          try{const text=localStorage.getItem(QING_SAVE_KEY);return !!text&&expeditionHasUnsupportedVersion(JSON.parse(text)?.gameState);}
+          try{const text=qingReadLocalSave();return !!text&&expeditionHasUnsupportedVersion(JSON.parse(text)?.gameState);}
           catch(error){return false;}
       };
       const writeLocalGameSave=(text)=>{
           if(expeditionUnknownLocalSave())throw new Error('本機存檔含較新版本的遠征資料，請以支援該版本的遊戲開啟；原檔未覆寫。');
-          localStorage.setItem(QING_SAVE_KEY,text);
+          qingWriteLocalSave(text);
       };
       const cleanGameStateForSave = (state) => {
           const { logsAdd: _unused, ...rest } = normalizeTerritoryState(state);

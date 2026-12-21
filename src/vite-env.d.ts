@@ -15,6 +15,7 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_MESSAGING_SENDER_ID?: string;
   readonly VITE_FIREBASE_APP_ID?: string;
   readonly VITE_GLOBAL_API_BASE_URL?: string;
+  readonly VITE_CRAZYGAMES_ADS_TEST_ENABLED?: string;
 }
 
 interface ImportMeta {
@@ -42,7 +43,7 @@ declare global {
       run: unknown;
     };
   };
-  var QING_PLATFORM_KIND: 'gas' | 'web' | 'offline' | 'crazygames-mock';
+  var QING_PLATFORM_KIND: 'gas' | 'web' | 'offline' | 'crazygames' | 'crazygames-mock';
   var QING_PLATFORM_CONTRACT: unknown;
   var qingPlatform: Record<string, unknown>;
   var qingPlatformCall: (service: string, method: string, ...args: unknown[]) => Promise<unknown>;
@@ -51,6 +52,19 @@ declare global {
     baseUrl: string;
     invoke: (method: string, ...args: unknown[]) => Promise<unknown>;
     clearCache: () => void;
+  };
+  var CrazyGames: { SDK: any } | undefined;
+  var qingCrazyGames: {
+    configured: boolean;
+    environment: string;
+    invoke: (method: string, ...args: unknown[]) => Promise<any>;
+    login: () => Promise<any>;
+    getUserToken: () => Promise<string>;
+    localSave: Record<string, any>;
+    gameplayStart: () => void;
+    gameplayStop: () => void;
+    ads: Record<string, any>;
+    dispose: () => void;
   };
 }
 

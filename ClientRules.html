@@ -1050,7 +1050,7 @@
       };
       const readAutoSave = () => {
           try {
-              const text = localStorage.getItem(QING_SAVE_KEY);
+              const text = typeof qingReadLocalSave==='function' ? qingReadLocalSave() : localStorage.getItem(QING_SAVE_KEY);
               if (!text) return null;
               const raw=JSON.parse(text), saved=normalizeLoadedGame(raw);
               if (!saved) return null;

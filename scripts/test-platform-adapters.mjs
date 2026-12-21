@@ -195,9 +195,42 @@ const failedReward = await failedAdMock.ads.showRewarded('failure-test');
 assert(failedReward.status === 'failed' && !failedReward.rewardGranted,
   'Mock rewarded failure must not grant a reward');
 
+const crazyCalls=[];
+const crazyContext=platformContext({
+  QING_PLATFORM_KIND:'crazygames',
+  qingCrazyGames:{configured:true,localSave:{
+    readLocalRaw:key=>key==='save'?'fixture':null,writeLocalRaw:()=>({ok:true}),removeLocal:()=>({ok:true}),
+    describeLimits:()=>({cloudSlots:5,maxBytes:1048576})
+  },login:async()=>({ok:true,sessionToken:'crazygames-session',user:{id:'cg-player'}}),
+  invoke:async(method,...args)=>{crazyCalls.push({method,args});
+    if(method==='getCloudPublicConfig')return {ok:true,enabled:true,oauthReady:true,maxSlots:5,logoutSupported:false};
+    if(method==='listCloudSaves')return {ok:true,slots:[]};
+    throw new Error(`unexpected CrazyGames method ${method}`);},
+  ads:{availability:()=>({interstitial:false,rewarded:false,provider:'crazygames'}),
+    showInterstitial:async()=>({status:'unavailable'}),showRewarded:async()=>({status:'unavailable'}),claimReward:()=>({claimed:false})},
+  gameplayStart:detail=>crazyCalls.push({method:'gameplayStart',args:[detail]}),
+  gameplayStop:detail=>crazyCalls.push({method:'gameplayStop',args:[detail]})},
+  qingGlobalApi:{configured:true,invoke:async(method)=>{
+    if(method==='getDynastyLeaderboard')return {ok:true,data:[],mine:null};
+    if(method==='getAnnouncements')return {ok:true,announcements:[]};
+    throw new Error(`unexpected global method ${method}`);
+  }}
+});
+const crazy=crazyContext.qingPlatform;
+assert(crazy.id==='crazygames'&&!crazy.isMock,'Production CrazyGames adapter was not selected');
+assert(crazy.auth.flow==='direct'&&(await crazy.auth.login()).sessionToken==='crazygames-session','CrazyGames direct auth failed');
+assert(crazy.save.readLocalRaw('save')==='fixture','CrazyGames Data SDK local save adapter was not used');
+await crazy.save.listCloud('crazygames-session');
+await crazy.leaderboard.getDynasty('standard','UNITY','','');
+crazy.lifecycle.start({gameId:'cg-game'});crazy.lifecycle.pause({source:'menu'});crazy.lifecycle.resume({source:'menu'});crazy.lifecycle.end({reason:'done'});
+assert(crazyCalls.filter(call=>call.method==='gameplayStart').length===2&&crazyCalls.filter(call=>call.method==='gameplayStop').length===2,
+  'CrazyGames gameplay lifecycle was not forwarded');
+await nodeAssert.rejects(crazy.leaderboard.submitDynasty({dynastyId:'cg'}),error=>
+  error.code==='RANK_VERIFICATION_UNAVAILABLE','CrazyGames formal adapter must keep ranked writes closed');
+
 base.QING_IMAGE_BETA_ASSET_BASE = '/assets/characters/';
 assert(base.createQingOfflineAdapter().assets.resolve('images', 'thumbs/test.webp') === '/assets/characters/thumbs/test.webp',
   'Assets adapter resolution failed');
 nodeAssert.throws(() => offline.assets.resolve('images', '../secret'), /上層目錄/, 'Assets adapter accepted traversal');
 
-console.log('Platform contract and GAS, Web, Offline, CrazyGames Mock adapters verified.');
+console.log('Platform contract and GAS, Web, Offline, CrazyGames production/Mock adapters verified.');

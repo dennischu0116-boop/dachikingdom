@@ -38,6 +38,8 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run verify:emulator
+      - run: npm run build:crazygames
+      - run: npm run test:crazygames:browser
 
   verify-windows:
     runs-on: windows-latest
@@ -52,4 +54,5 @@ jobs:
       - run: npm run verify:case
       - run: npm run build:gas-production
       - run: npm run verify:spa
+      - run: npm run verify:crazygames
       - run: npm run verify:workers

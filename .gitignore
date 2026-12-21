@@ -5,6 +5,7 @@
 # Dependencies and generated output.
 node_modules/
 dist/
+dist-crazygames/
 build/
 coverage/
 .beta-preview/
