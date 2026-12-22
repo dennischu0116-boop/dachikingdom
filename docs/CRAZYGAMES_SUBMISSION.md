@@ -15,6 +15,8 @@
 - 廣告要求：<https://docs.crazygames.com/requirements/ads/>
 - CrazyGames App／行動環境：<https://docs.crazygames.com/resources/crazygames-app/>
 - 玩家 JWT 官方公開金鑰：<https://sdk.crazygames.com/publicKey.json>
+- 英文／內容／iframe 要求：<https://docs.crazygames.com/requirements/gameplay/>
+- 封面及影片要求：<https://docs.crazygames.com/requirements/game-covers/>
 
 送審前應再開啟以上官方頁面核對；Portal 畫面及素材尺寸若更新，以當日 Portal 顯示為準。
 
@@ -45,24 +47,26 @@ npm run dev:crazygames -- --host 127.0.0.1
 ## 3. 建立 Portal 專案（需要專案擁有者操作）
 
 1. 登入 CrazyGames Developer Portal。
-2. 建立新的 HTML5 遊戲，名稱填《大清帝國》；不要覆蓋官網、GAS 或既有 Pages 專案。
+2. 建立新的 HTML5 遊戲，英文名稱暫填 `The Qing Empire`；不要覆蓋官網、GAS 或既有 Pages 專案。若 Portal 顯示品牌衝突，先停止並回報，不自行改名。
 3. 選擇／啟用 `Progress Save`，讓 Data SDK 可同步登入玩家進度。
 4. 取得 Portal 核發的正式 Game ID，先保存於密碼管理工具或部署環境；不要貼入 Git、報告、Issue 或聊天紀錄。
 5. 上傳由 `dist-crazygames/` 產生的 ZIP。
-6. 依 Portal 當下要求填入遊戲名稱、繁體中文說明、分類、語言、操作方式、手機支援、橫幅／縮圖／宣傳圖及隱私資訊。
+6. 依 Portal 當下要求填入英文遊戲名稱與說明、分類、語言、操作方式、手機支援、橫幅／縮圖／宣傳圖及隱私資訊；可另外提供繁中資料。
 7. 只建立預覽／草稿，不按正式提交審核；Phase 08 驗收後另取得使用者確認。
 
 ### Portal 欄位草稿
 
-- 遊戲名稱：`大清帝國`
+- 遊戲名稱：`The Qing Empire`
 - 類型建議：策略／模擬（最終依 Portal 可選分類）
-- 主要語言：繁體中文
-- 操作：滑鼠、觸控；不依賴鍵盤
-- 短說明：`治理大清王朝，任命官員、經營國庫、培育皇室，平定戰亂並遠征天下。`
-- 長說明：`《大清帝國》是一款繁體中文王朝經營模擬遊戲。玩家需處理年度收支、政務、人物與皇室，發展科技及國策，面對天災、宮廷危機與邊疆戰事，並透過跨域征服與遠征建立自己的王朝歷史。支援訪客遊玩、五槽帳號進度、下載及匯入備份。全球排行榜目前唯讀，未驗證成績不會被標示為可信成績。`
+- 顯示名稱（繁中）：`大清帝國`
+- 主要語言：英文；另支援繁體中文
+- 操作：Mouse or touchscreen; no keyboard required.
+- 短說明：`Rule a Qing dynasty, appoint officials, manage the treasury, raise the imperial family, and lead your realm through war and expeditions.`
+- 長說明：`The Qing Empire is a dynasty management strategy game. Balance annual income and expenses, resolve state affairs, appoint and train officials, manage the imperial family, develop technologies and national policies, and face disasters, palace crises, border conflicts, wars, and overseas expeditions. Guests can play without signing in, while CrazyGames accounts can use five progress slots. Download and import backups remain available. Global leaderboards are currently read-only, and unverified results are never presented as verified scores.`
 - 付費／內購：無
 - 正式廣告：Phase 08 未啟用
 - 外部登入：只使用 CrazyGames 官方帳號提示；不顯示 Firebase 登入
+- 語言：自動讀取 CrazyGames SDK locale；無支援時英文，玩家手動選擇優先
 
 ### 可重用素材清單
 
@@ -112,7 +116,7 @@ CrazyGames 與 Firebase 使用不同身分 namespace。Workers 必須驗證官�
 
 在 Portal 預覽環境逐項記錄實際結果：
 
-1. 桌面 Chrome／Edge與手機預覽載入，沒有橫向溢出，安全區域可操作。
+1. 桌面 Chrome／Edge與手機預覽載入，沒有橫向溢出，安全區域可操作；英文與繁中都走完主要流程。
 2. 訪客開始遊戲、年度結算、本機自動存檔、下載與匯入。
 3. 使用 CrazyGames 官方登入提示登入；重新整理後仍為相同帳戶與五槽。
 4. 五槽新增、讀取、覆蓋、改名、刪除及版本衝突。
@@ -122,19 +126,23 @@ CrazyGames 與 Firebase 使用不同身分 namespace。Workers 必須驗證官�
 8. `gameplayStart`／`gameplayStop` 在 Portal SDK debugger／事件紀錄中的順序。
 9. Firebase 登入入口、GAS transport、AdSense、正式廣告與 rewarded reward 均未出現在 CrazyGames build。
 10. Game ID 不符、過期／偽造 JWT、Mock token 均被 Workers 拒絕。
+11. SDK locale 為英文、繁中及未支援語言時，分別顯示英文／繁中／英文；手動切換、重新整理及存檔內容保持。
+12. `muteAudio` 初始值與設定變更都能立即靜音，遊戲內音訊開關不能繞過平台靜音。
 
 上述真實 Portal、真實 Game ID 與第二帳戶測試目前均未執行，不得以本機 Mock 結果替代。
 
 ## 8. 技術容量檢查
 
-目前本機 production build 實測：
+Phase 08 i18n 補充前的本機 production build 實測：
 
 - 輸出檔案：639 個（官方上限 1,500）。
 - 解壓後總量：54.11 MiB（官方上限 250 MB）。
 - 初始 JS／CSS：1.36 MiB（不含之後依操作載入的遊戲素材）。
 - 完整 `.spa-public` 素材約 55 MiB。
 
-官方要求初始下載不超過 50 MB，手機首頁建議不超過 20 MB。現有程式碼初始 bundle 低於此值，但正式 CDN、Portal 包裝與實際首次素材請求仍須在 Portal Preview 的 Network 面板重測；本機數字不能當成正式網路效能。
+加入雙語 catalog 後的 v1.7.11 本機 production build 實測為 639 檔、55.10 MiB（57,776,390 bytes）；初始 HTML／JS／CSS 約 2.36 MiB（gzip 約 0.84 MiB）。官方要求初始下載不超過 50 MB，手機首頁建議不超過 20 MB。正式 CDN、Portal 包裝與實際首次素材請求仍須在 Portal Preview 的 Network 面板重測；本機數字不能當成正式網路效能。
+
+可上傳 ZIP：`/workspace/phase08-artifacts/daqingkingdom-crazygames-v1.7.11-phase08-i18n.zip`（55,958,609 bytes；SHA-256 `d0fb5cbb3ad6c85c72173f4b91214937fdb9c2772017f41d3849bbabe7a23364`）。已確認 `index.html` 位於 ZIP 根目錄。
 
 ## 9. 回復與停止點
 

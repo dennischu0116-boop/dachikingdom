@@ -1,14 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { transformSync } from '@babel/core';
 import { generateSharedRulesFragment } from './shared-rules-generator.mjs';
+import { generateI18nFragment } from './i18n-runtime-generator.mjs';
+import i18nDisplayPlugin from './i18n-babel-plugin.mjs';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(scriptDir, '..');
 const outputDir = path.join(root, 'src', 'generated');
 generateSharedRulesFragment();
+generateI18nFragment();
 const fragments = [
   'ClientSharedRules',
+  'ClientI18n',
   'ClientCore',
   'ClientPolicies',
   'ClientForeignNations',
@@ -84,15 +89,21 @@ const fragmentSource = name => {
   return `\n/* ===== ${name}.html ===== */\n${fs.readFileSync(filename, 'utf8')}\n`;
 };
 const source = fragments.map(fragmentSource).join('');
+const translateDisplayLayer = value => transformSync(value, {
+  plugins: [i18nDisplayPlugin],
+  parserOpts: { plugins: ['jsx', 'typescript'] },
+  generatorOpts: { retainLines: true },
+  babelrc: false, configFile: false, sourceType: 'module'
+}).code;
 
 fs.mkdirSync(outputDir, { recursive: true });
-fs.writeFileSync(path.join(outputDir, 'Game.tsx'), prelude + source);
+fs.writeFileSync(path.join(outputDir, 'Game.tsx'), translateDisplayLayer(prelude + source));
 const crazyGamesSource = fragments.filter(name => name !== 'ClientRewardAds').map(fragmentSource).join('').replace(
   /\/\* QING_GAS_TRANSPORT_START:[\s\S]*?\/\* QING_GAS_TRANSPORT_END \*\//,
   `const qingGasMethodNames=new Set();\nconst qingGasTransport=async()=>{throw new Error('CrazyGames 產物未包含 GAS transport。');};`
 );
 if (crazyGamesSource.includes('google.script.run')) throw new Error('CrazyGames source still contains GAS transport');
-fs.writeFileSync(path.join(outputDir, 'CrazyGamesGame.tsx'), crazyGamesPrelude + crazyGamesSource);
+fs.writeFileSync(path.join(outputDir, 'CrazyGamesGame.tsx'), translateDisplayLayer(crazyGamesPrelude + crazyGamesSource));
 fs.copyFileSync(path.join(root, 'Styles.html'), path.join(outputDir, 'game.css'));
 const crazyGamesCss = fs.readFileSync(path.join(root, 'Styles.html'), 'utf8').replaceAll(
   'url("https://www.transparenttextures.com/patterns/cream-paper.png")',

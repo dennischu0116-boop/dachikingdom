@@ -44,6 +44,7 @@ declare global {
     };
   };
   var QING_PLATFORM_KIND: 'gas' | 'web' | 'offline' | 'crazygames' | 'crazygames-mock';
+  var QING_PLATFORM_LOCALE: string;
   var QING_PLATFORM_CONTRACT: unknown;
   var qingPlatform: Record<string, unknown>;
   var qingPlatformCall: (service: string, method: string, ...args: unknown[]) => Promise<unknown>;
@@ -57,12 +58,15 @@ declare global {
   var qingCrazyGames: {
     configured: boolean;
     environment: string;
+    locale: string;
+    offlineMode: boolean;
     invoke: (method: string, ...args: unknown[]) => Promise<any>;
     login: () => Promise<any>;
     getUserToken: () => Promise<string>;
     localSave: Record<string, any>;
     gameplayStart: () => void;
     gameplayStop: () => void;
+    loadingStop: () => void;
     ads: Record<string, any>;
     dispose: () => void;
   };

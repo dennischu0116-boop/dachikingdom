@@ -34,7 +34,7 @@
               return ()=>{detach();window.removeEventListener('keydown',keydown);};
           },[staticForMotion]);
           return <div className="fixed inset-0 z-[250] flex flex-col items-center justify-center bg-[#101112] px-3 py-5 text-amber-50" role="dialog" aria-modal="true" aria-label="奉天承運・開局動畫">
-              <div className="w-full max-w-6xl flex justify-end mb-3" style={{paddingTop:'env(safe-area-inset-top)'}}>
+              <div className="w-full max-w-6xl flex justify-end mb-3" style={{paddingTop:'var(--safe-area-inset-top, env(safe-area-inset-top))'}}>
                   <button onClick={finish} className="rounded-lg border border-amber-300 bg-stone-900 px-5 py-3 text-base font-bold text-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-200">跳過動畫</button>
               </div>
               <div className="opening-storyboard-stage relative aspect-video w-full max-w-6xl overflow-hidden bg-[#15191B] shadow-2xl" style={{maxHeight:'calc(100dvh - 12rem)',backgroundImage:`url(${OPENING_CINEMATIC_POSTER})`,backgroundSize:'contain',backgroundRepeat:'no-repeat',backgroundPosition:'center'}}>
@@ -52,7 +52,7 @@
                       {scene===4&&!staticForMotion&&!frameFailed&&<span className="opening-title-gleam absolute inset-y-0 w-1/4"/>}
                   </div>}
               </div>
-              <div className="flex min-h-24 w-full max-w-6xl flex-col items-center justify-center gap-3 px-2 py-3 text-center" style={{paddingBottom:'env(safe-area-inset-bottom)'}}>
+              <div className="flex min-h-24 w-full max-w-6xl flex-col items-center justify-center gap-3 px-2 py-3 text-center" style={{paddingBottom:'var(--safe-area-inset-bottom, env(safe-area-inset-bottom))'}}>
                   <p key={scene} className="opening-storyboard-caption font-serif text-xl leading-8 text-amber-100 sm:text-3xl" aria-live="polite">{staticForMotion?'目前使用減少動態效果；可自行選擇播放開局動畫。':frameFailed?`第${scene+1}幕圖片暫時無法顯示，可繼續觀看或進入遊戲。`:scene<4?OPENING_CINEMATIC_LINES[scene]:''}</p>
                   {staticForMotion?<div className="flex flex-wrap justify-center gap-3"><button onClick={()=>setForcePlay(true)} className="rounded-lg bg-amber-600 px-8 py-3 text-lg font-bold text-white focus:outline-none focus:ring-2 focus:ring-amber-200">播放動畫</button><button onClick={finish} className="rounded-lg border border-amber-300 px-8 py-3 text-lg font-bold text-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-200">進入遊戲</button></div>:frameFailed?<button onClick={finish} className="rounded-lg bg-amber-600 px-8 py-3 text-lg font-bold text-white focus:outline-none focus:ring-2 focus:ring-amber-200">進入遊戲</button>:<p className="text-xs text-stone-400">可隨時跳過・動畫不影響遊戲進度</p>}
               </div>

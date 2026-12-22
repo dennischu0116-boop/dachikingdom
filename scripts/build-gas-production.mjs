@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { transformSync } from '@babel/core';
 import presetReact from '@babel/preset-react';
 import { generateSharedRulesFragment } from './shared-rules-generator.mjs';
+import { generateI18nFragment } from './i18n-runtime-generator.mjs';
+import i18nDisplayPlugin from './i18n-babel-plugin.mjs';
 
 const scriptDir=path.dirname(fileURLToPath(import.meta.url));
 const root=path.resolve(scriptDir,'..');
@@ -13,6 +15,7 @@ const outputDir=path.join(root,'gas_production_deploy');
 const require=createRequire(import.meta.url);
 const read=relative=>fs.readFileSync(path.join(root,relative),'utf8');
 generateSharedRulesFragment();
+generateI18nFragment();
 
 fs.rmSync(outputDir,{recursive:true,force:true});
 fs.mkdirSync(outputDir,{recursive:true});
@@ -29,6 +32,7 @@ const babelScript=html.match(/<script type="text\/babel">([\s\S]*?)<\/script>/);
 if(!babelScript)throw new Error('Could not find the JSX application script');
 const compiled=transformSync(babelScript[1],{
   presets:[[presetReact,{runtime:'classic'}]],
+  plugins:[i18nDisplayPlugin],
   babelrc:false,
   configFile:false,
   comments:false,
@@ -52,7 +56,9 @@ const css=fs.readFileSync(cssPath,'utf8');
 html=html
   .replace(/\s*<script src="https:\/\/unpkg\.com\/@babel\/standalone@7\.28\.5\/babel\.min\.js"><\/script>/,'')
   .replace('<script src="https://cdn.tailwindcss.com"></script>',`<style id="qing-production-tailwind">${css}</style>`)
-  .replace(babelScript[0],`<script data-qing-production-app>${compiled}</script>`);
+  // Use a replacer function so `$&` and similar sequences in compiled source are
+  // treated as JavaScript text rather than String.replace substitution tokens.
+  .replace(babelScript[0],()=>`<script data-qing-production-app>${compiled}</script>`);
 
 for(const filename of ['程式碼.js','CodeSave.js','CodeDynastyLeaderboard.js','CodeBattleLedger.js','appsscript.json']){
   fs.copyFileSync(path.join(root,filename),path.join(outputDir,filename));

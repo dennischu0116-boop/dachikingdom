@@ -16,13 +16,23 @@ type CrazyGamesSdk = {
   environment?: 'local' | 'crazygames' | 'disabled' | string;
   data?: CrazyGamesData;
   user?: {
+    systemInfo?: { locale?: string; applicationType?: string };
     getUser: () => Promise<CrazyGamesUser>;
     showAuthPrompt: () => Promise<CrazyGamesUser>;
     getUserToken: () => Promise<string>;
     addAuthListener?: (listener: (user: CrazyGamesUser) => void) => void;
     removeAuthListener?: (listener: (user: CrazyGamesUser) => void) => void;
   };
-  game?: { gameplayStart: () => void; gameplayStop: () => void };
+  game?: {
+    gameplayStart: () => void;
+    gameplayStop: () => void;
+    loadingStart?: () => void;
+    loadingStop?: () => void;
+    isOfflineMode?: boolean;
+    settings?: { muteAudio?: boolean; disableChat?: boolean };
+    addSettingsChangeListener?: (listener: (settings: { muteAudio?: boolean; disableChat?: boolean }) => void) => void;
+    removeSettingsChangeListener?: (listener: (settings: { muteAudio?: boolean; disableChat?: boolean }) => void) => void;
+  };
   ad?: { requestAd: (kind: 'midgame' | 'rewarded', callbacks: Record<string, () => void>) => void };
 };
 
@@ -115,6 +125,8 @@ export async function installCrazyGamesBridge(options: { adsTestEnabled?: boolea
   let sdk: CrazyGamesSdk | null = globalThis.CrazyGames?.SDK || null;
   let initialized = false;
   let gameplayRunning = false;
+  let adPaused = false;
+  let platformMuted = false;
   let currentUser: CrazyGamesUser = null;
   const claimedRewards = new Set<string>();
   const pendingRewards = new Set<string>();
@@ -123,6 +135,8 @@ export async function installCrazyGamesBridge(options: { adsTestEnabled?: boolea
     if (!sdk?.init) throw new Error('SDK unavailable');
     await sdk.init();
     initialized = sdk.environment !== 'disabled';
+    platformMuted = initialized && sdk.game?.settings?.muteAudio === true;
+    if (initialized) sdk.game?.loadingStart?.();
     currentUser = initialized && sdk.user ? await sdk.user.getUser().catch(() => null) : null;
   } catch (error) {
     console.warn('CrazyGames SDK 未啟用，改用瀏覽器本機離線存檔。', error);
@@ -293,16 +307,19 @@ export async function installCrazyGamesBridge(options: { adsTestEnabled?: boolea
       adStarted: () => {
         resumeAfterAd = gameplayRunning;
         gameplayRunning = false;
+        adPaused = true;
         sdk?.game?.gameplayStop();
         globalThis.dispatchEvent(new CustomEvent('qing-platform-audio', { detail: { paused: true, source: 'crazygames-ad' } }));
       },
       adError: () => {
-        globalThis.dispatchEvent(new CustomEvent('qing-platform-audio', { detail: { paused: false, source: 'crazygames-ad' } }));
+        adPaused = false;
+        globalThis.dispatchEvent(new CustomEvent('qing-platform-audio', { detail: { paused: platformMuted, source: 'crazygames-ad' } }));
         if (resumeAfterAd) { sdk?.game?.gameplayStart(); gameplayRunning = true; }
         finish({ ok: false, status: 'failed', provider: 'crazygames', rewardGranted: false, error: 'CrazyGames 測試廣告播放失敗。' });
       },
       adFinished: () => {
-        globalThis.dispatchEvent(new CustomEvent('qing-platform-audio', { detail: { paused: false, source: 'crazygames-ad' } }));
+        adPaused = false;
+        globalThis.dispatchEvent(new CustomEvent('qing-platform-audio', { detail: { paused: platformMuted, source: 'crazygames-ad' } }));
         if (resumeAfterAd) { sdk?.game?.gameplayStart(); gameplayRunning = true; }
         if (kind === 'rewarded') {
           const claimId = randomId('crazygames-reward');
@@ -321,10 +338,22 @@ export async function installCrazyGamesBridge(options: { adsTestEnabled?: boolea
     if (before && !user) console.info('CrazyGames 帳號已由平台登出；重新整理後將回到訪客模式。');
   };
   sdk?.user?.addAuthListener?.(authListener);
+  const settingsListener = (settings: { muteAudio?: boolean }) => {
+    platformMuted = settings.muteAudio === true;
+    globalThis.dispatchEvent(new CustomEvent('qing-platform-audio', {
+      detail: { paused: platformMuted || adPaused, source: 'crazygames-settings' }
+    }));
+  };
+  sdk?.game?.addSettingsChangeListener?.(settingsListener);
+  if (platformMuted) settingsListener({ muteAudio: true });
+
+  const locale = initialized ? String(sdk?.user?.systemInfo?.locale || '') : '';
 
   globalThis.qingCrazyGames = {
     configured: initialized,
     environment: sdk?.environment || 'disabled',
+    locale,
+    offlineMode: Boolean(initialized && sdk?.game?.isOfflineMode),
     invoke,
     login,
     getUserToken: async () => (await tokenIdentity()).token,
@@ -338,6 +367,7 @@ export async function installCrazyGamesBridge(options: { adsTestEnabled?: boolea
     },
     gameplayStart: () => { if (initialized && !gameplayRunning) { sdk?.game?.gameplayStart(); gameplayRunning = true; } },
     gameplayStop: () => { if (initialized && gameplayRunning) { sdk?.game?.gameplayStop(); gameplayRunning = false; } },
+    loadingStop: () => { if (initialized) sdk?.game?.loadingStop?.(); },
     ads: {
       availability: () => ({ interstitial: Boolean(options.adsTestEnabled && sdk?.environment === 'local' && sdk?.ad),
         rewarded: Boolean(options.adsTestEnabled && sdk?.environment === 'local' && sdk?.ad), provider: 'crazygames', testOnly: true }),
@@ -349,7 +379,10 @@ export async function installCrazyGamesBridge(options: { adsTestEnabled?: boolea
         claimedRewards.add(claimId); return { ok: true, claimed: true, duplicate: false };
       }
     },
-    dispose: () => sdk?.user?.removeAuthListener?.(authListener)
+    dispose: () => {
+      sdk?.user?.removeAuthListener?.(authListener);
+      sdk?.game?.removeSettingsChangeListener?.(settingsListener);
+    }
   };
   return globalThis.qingCrazyGames;
 }

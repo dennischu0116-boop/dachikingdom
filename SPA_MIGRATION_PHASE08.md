@@ -6,7 +6,7 @@ Repository：`dennischu0116-boop/dachikingdom`
 
 開發分支：`migration/spa`
 
-遊戲版本：v1.7.10
+遊戲版本：v1.7.11
 
 排行榜規則版本：`dynasty-v1`
 
@@ -154,3 +154,78 @@ Firebase CLI 顯示 Java 25 未來相容警告，但目前 Emulator 正常完成
 程式、專用 build、Mock／browser smoke、安全邊界與操作文件已具備 **Portal 草稿上傳與 Preview 驗收條件**。尚不具備正式提交審核條件，原因是 Game ID、production CORS、真實 Portal 身分／Data SDK 測試、提交素材與人工驗收尚未完成。
 
 Phase 08 完成後停止，不自行部署、不提交審核、不進入 Phase 09。
+
+## 12. Phase 08 補充：共用國際化與上架合規
+
+本補充工作沿用既有 Adapter、Firebase／Workers 契約及 CrazyGames 專用建置，沒有建立英文版分支，也沒有變更玩法、公式、存檔格式或遠端服務。
+
+### 12.1 共用 i18n 架構
+
+- `shared/i18n/catalog.json` 是 GAS、Pages、SPA、CrazyGames 共用的 `zh-TW`／`en` catalog；`shared/i18n/overrides.json` 保存人工核定的核心詞彙。
+- `scripts/i18n-runtime-generator.mjs` 產生 `ClientI18n.html`；GAS production builder 與 SPA generator 都使用同一產物，不需手動維護兩份公式或 UI。
+- `scripts/i18n-babel-plugin.mjs` 將 JSX 靜態文字、動態句型及可及性屬性接入顯示層；長篇教學支援分段翻譯，動態參數以 `{{n}}` 驗證。
+- 官網、GAS 與舊 Pages 自動模式預設繁中；CrazyGames 讀取 `SDK.user.systemInfo.locale`，不支援的 locale 回退英文。玩家手動選擇優先並保存於本機偏好。
+- 語言切換只改顯示層；瀏覽器測試確認 `qing_saveData` 不變。五槽 payload、人物／物品 ID、排行榜規則及玩家自訂名稱均未改寫。
+
+### 12.2 翻譯覆蓋與品質界線
+
+| 項目 | 結果 |
+| --- | --- |
+| catalog 訊息 | 7,295 |
+| 支援語系 | `zh-TW`、`en` |
+| 缺少英文 | 0 |
+| 過期訊息 | 0 |
+| 動態參數不一致 | 0 |
+| 核心術語 | 已由 `overrides.json` 鎖定；見 `docs/I18N_GLOSSARY.md` |
+| 英文母語／敘事校對 | **尚未完成；阻擋正式送審，不阻擋 Portal 草稿與 Preview** |
+
+初始英文草稿以隔離的本機模型產生；模型、套件及翻譯快取都不在 repository，也不進入 runtime 或 ZIP。自動驗證只能證明結構完整、英文欄位存在、參數一致及建置可用，不能證明所有策略術語、歷史人名、教學與敏感敘事自然正確。正式提交前必須由具繁中／英文能力的人員完整遊玩校對；不得把本階段結果描述為母語審稿通過。
+
+### 12.3 CrazyGames SDK 與 UI 合規補強
+
+- Adapter 讀取 `systemInfo.locale`／`applicationType`／`isOfflineMode`，串接 `loadingStart`／`loadingStop` 及平台設定 change listener。
+- `game.settings.muteAudio` 優先於玩家音訊偏好；平台靜音與廣告暫停狀態分開保存，不能由遊戲內開關繞過。
+- CrazyGames App 安全區域使用 SDK `--safe-area-inset-*`，並以瀏覽器 `env(safe-area-inset-*)` 作 fallback。
+- offline mode 不嘗試共用 API；排行榜／公告失效仍不阻止普通遊玩與本機存檔。
+- 專用 build 繼續排除 Firebase 登入、GAS transport、AdSense 與正式廣告。`rankedWrites=false`、`rankedVerification=false` 未改動。
+
+### 12.4 本機介面與容量實測
+
+| 項目 | 結果 |
+| --- | --- |
+| 桌面／iframe 尺寸 | 1365×768、1216×684、907×510、800×450 通過 |
+| 手機尺寸 | 390×844 通過 |
+| 英文初始流程漢字殘留 | 0（玩家自訂文字屬合理排除） |
+| 水平溢位 | 0 |
+| 語言切換後存檔 | 未改寫 |
+| 本機 load event | 147 ms（loopback fixture，非正式 CDN） |
+| 瀏覽器 transfer | 943,942 bytes（loopback fixture） |
+| CrazyGames build | 639 檔、57,776,390 bytes（55.10 MiB） |
+| 初始 HTML／JS／CSS | 約 2.36 MiB；gzip 約 0.84 MiB |
+
+容量低於官方 250 MB／1,500 檔案與初始 50 MB門檻，也低於手機首頁 20 MB 建議值；Portal CDN、真實 SDK 及裝置網路仍待 Preview 實測。
+
+### 12.5 合規結論與正式送審阻擋
+
+詳細矩陣見 `docs/CRAZYGAMES_COMPLIANCE.md`。程式已具備 Portal 草稿／Preview 條件，但以下仍阻擋正式送審：
+
+1. 完整英文母語人工遊玩與生育、流產、處決、暗殺、宮鬥、戰爭等 PEGI 12 敏感敘事審閱。
+2. Portal 真實 iframe、CrazyGames App、安全區域、軟鍵盤與 SDK debugger 驗收。
+3. 正式 Game ID、實際 iframe origin、Workers 精確 CORS，以及真實登入／五槽／跨帳號／跨裝置／1 MB 邊界測試。
+4. Portal 當日要求的封面、直式／方形素材、截圖及影片。
+5. `The Qing Empire` 品牌／重名確認。
+
+本補充未建立 Portal 專案、未部署、未啟用廣告或付費服務、未修改 production Workers／Firebase，也未提交正式審核。完成後停止等待使用者驗收，不自行進入 Phase 09。
+
+### 12.6 最終產物與回歸結果
+
+- 上傳 ZIP：`/workspace/phase08-artifacts/daqingkingdom-crazygames-v1.7.11-phase08-i18n.zip`
+- ZIP 大小：55,958,609 bytes；SHA-256：`d0fb5cbb3ad6c85c72173f4b91214937fdb9c2772017f41d3849bbabe7a23364`
+- `index.html` 已確認位於 ZIP 根目錄；ZIP 未包含 source、Firebase 設定、GAS transport、AdSense、翻譯模型或快取。
+- `npm run verify:all`：通過（GAS、SPA、CrazyGames、Workers、共用規則、安全與效能 fixture）。
+- `npm run verify:emulator`：通過（Rules、模擬登入／恢復、五槽、隔離、舊存檔、年度結算、公告、離線、桌面／手機）。
+- `npm run build:pages && npm run verify:pages`：通過；舊 Pages／AdSense guard 與 proxy isolation 未受影響。
+- `npm run test:crazygames:browser`：通過（五種桌面／手機尺寸與 iframe；英文初始流程、手動切換、存檔不變、安全區域、外部來源限制）。
+- `git diff --check`：通過。
+
+測試過程另修正 GAS builder 的 replacement-token 問題：compiled i18n runtime 內的 `$&` 現在以 replacer function 安全嵌入，不再誤插原始 Babel script。GAS production 單檔實測 2,760,247 bytes，維持 4 MB 有界回歸守門且確認不含 browser Babel／Tailwind compiler。

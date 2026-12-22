@@ -1004,7 +1004,7 @@
          <div className="game-topbar-inner mx-auto flex flex-wrap justify-between items-center gap-2">
             <div className="game-topbar-primary flex min-w-0 flex-wrap items-center gap-2 font-serif text-lg">
                <EmperorAvatar avatar={gameState.emperorAvatar} assets={gameState.emperorAvatarAssets} label={`${gameState.playerName||'皇帝'}頭像`} className="w-10 h-10 rounded-full border-2 border-amber-400 shrink-0" />
-               <span className="bg-red-800 px-2 rounded border border-yellow-600">{gameState.eraName}{gameState.year}年</span>
+               <span className="bg-red-800 px-2 rounded border border-yellow-600">{qingDisplay(gameState.eraName)}{gameState.year}年</span>
                <span className="text-sm opacity-80">{gameState.age}歲</span>
                {gameState.gameMode==='challenge'&&<span className={`text-[11px] border rounded px-2 py-1 font-bold whitespace-nowrap ${challengeTierOf(gameState.challengePoints).color}`} title={challengeSummary(gameState).join('\n')}>🔥 {challengeTierOf(gameState.challengePoints).label}・{gameState.challengePoints}分</span>}
                <button onClick={()=>setShowReleaseNotes(true)} className="text-[11px] text-amber-200 underline whitespace-nowrap" title="查看更新說明">{APP_VERSION} 更新</button>

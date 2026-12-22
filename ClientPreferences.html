@@ -1,6 +1,6 @@
       const PREFERENCES_KEY = 'qing_player_preferences_v1';
       const DEFAULT_PREFERENCES = Object.freeze({
-          theme:'paper', textScale:100, layout:'auto', motion:'system', cityImageSize:'large',
+          language:'auto', theme:'paper', textScale:100, layout:'auto', motion:'system', cityImageSize:'large',
           muted:true, music:true, effects:true, musicVolume:30, effectsVolume:45,
           report:'popup', school:'popup', rescueGroups:{}, rescuePeople:{},
           shopNoticeEnabled:false,shopNoticeItems:['ginseng']
@@ -14,6 +14,7 @@
       const normalizePreferences = value => {
           const input=value&&typeof value==='object'?value:{};
           return {
+              language:['auto','zh-TW','en'].includes(input.language)?input.language:'auto',
               theme:['paper','dark','system'].includes(input.theme)?input.theme:'paper',
               textScale:[100,115,130].includes(input.textScale)?input.textScale:100,
               layout:input.layout==='single'?'single':'auto', motion:input.motion==='reduced'?'reduced':'system',
@@ -235,10 +236,12 @@
           const change=patch=>{
               const next=normalizePreferences({...latest.current.preferences,...patch});
               latest.current={...latest.current,preferences:next};
+              if(next.language!==preferences.language)globalThis.qingI18n?.setPreference?.(next.language);
               setPreferences(next);
               if(next.muted)sync();else unlock();
           };
           useEffect(()=>{
+              globalThis.qingI18n?.setPreference?.(preferences.language);
               try{localStorage.setItem(PREFERENCES_KEY,JSON.stringify(preferences));}catch(error){}
               if(audioPaused||preferences.muted||!preferences.effects||!preferences.effectsVolume)sync();else prepare();
           },[preferences,scene,audioPaused]);
@@ -316,6 +319,7 @@
               <span className="flex shrink-0 items-center gap-2"><span className="text-xs font-bold text-stone-700">{checked?'跳窗':offLabel}</span><input type="checkbox" checked={checked} onChange={event=>onChange(event.target.checked)} className="h-5 w-5 accent-red-900" aria-label={label}/></span>
           </label>;
           if(section==='display')return <section className="space-y-3 text-sm" aria-label="顯示設定">
+              <PreferenceSelect label="語言" value={preferences.language} options={[[ 'auto','自動（依平台）'],['zh-TW','繁體中文'],['en','英文']]} onChange={language=>setPreferences({language})}/>
               <PreferenceSelect label="外觀" value={preferences.theme} options={[[ 'paper','宣紙淺色'],['dark','宮廷深色'],['system','跟隨系統']]} onChange={theme=>setPreferences({theme})}/>
               <PreferenceSelect label="文字大小" value={preferences.textScale} options={[[100,'標準 100%'],[115,'放大 115%'],[130,'特大 130%']]} onChange={value=>setPreferences({textScale:Number(value)})}/>
               <PreferenceSelect label="朝堂版面" value={preferences.layout} options={[[ 'auto','自動排列'],['single','單欄閱讀']]} onChange={layout=>setPreferences({layout})}/>
