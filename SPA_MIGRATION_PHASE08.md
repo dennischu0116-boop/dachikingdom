@@ -253,6 +253,7 @@ Phase 08 完成後停止，不自行部署、不提交審核、不進入 Phase 0
 | `npm run build:pages && npm run verify:pages` | 通過；既有 Pages／AdSense guard 未受影響 |
 | `npm run test:crazygames:browser` | 通過；桌面、手機與 iframe；本機 load event 552 ms、transfer 954,788 bytes |
 | `git diff --check` | 通過 |
+| GitHub Actions | [Run 51001820362](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/51001820362) 全部通過；Linux 2m11s、Windows 4m28s、Firebase Emulator／CrazyGames browser 2m48s |
 
 ### 13.2 上傳產物與停止點
 
@@ -261,5 +262,6 @@ Phase 08 完成後停止，不自行部署、不提交審核、不進入 Phase 0
 - ZIP 大小：55,969,593 bytes；SHA-256：`6362ecf684b9c0559446e6dc51bebe6f707df8e4637352b794d24a2802609988`
 - `index.html` 已確認位於 ZIP 根目錄。
 - `rankedWrites=false`、`rankedVerification=false` 維持關閉。
+- 英文修正實作提交：`3e775e037203d101f8fb393dfb70c2f9d860ff11`。
 - 尚待 Developer Portal 草稿、Game ID／iframe origin、真實平台登入與 Data SDK、跨裝置、容量、lifecycle、素材及完整英文／分級人工驗收。
 - 本次未修改 `main`、未部署網站／Workers／Firebase、未啟用廣告或付費服務，也未提交 CrazyGames 審核或進入 Phase 09。
