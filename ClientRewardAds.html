@@ -1,10 +1,10 @@
       let qingRewardGpt;
       const QING_REWARD_TEST_UNIT = '/22639388115/rewarded_web_example';
       const QING_REWARD_TEST_KEY = 'qing_reward_test_throne_frame';
-      const qingDisplayAdPreviewMode = qingPagesGame && globalThis.QING_DISPLAY_AD_PREVIEW_MODE === true;
+      const qingDisplayAdPreviewMode = qingWebContentSite && globalThis.QING_DISPLAY_AD_PREVIEW_MODE === true;
       const qingRewardAdsEnabled = false;
       const qingRewardTestMode = qingRewardAdsEnabled && qingPagesGame && globalThis.QING_REWARD_AD_TEST_MODE === true;
-      const qingAdsenseLive = qingPagesGame && globalThis.QING_ADSENSE_LIVE === true;
+      const qingAdsenseLive = qingWebContentSite && globalThis.QING_ADSENSE_LIVE === true;
       const qingAdsensePublisherId = qingAdsenseLive ? String(globalThis.QING_ADSENSE_PUBLISHER_ID || '') : '';
       const qingAdsenseSlots = globalThis.QING_ADSENSE_SLOTS || {};
 

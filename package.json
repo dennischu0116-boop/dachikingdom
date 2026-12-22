@@ -1,7 +1,7 @@
 {
   "name": "dachikingdom-tools",
   "private": true,
-  "version": "1.7.13",
+  "version": "1.7.14",
   "type": "module",
   "scripts": {
     "build:pages": "node scripts/build-pages.mjs",
@@ -17,7 +17,7 @@
     "dev:spa": "npm run generate:spa && npm run prepare:spa-assets && vite",
     "dev:spa:test": "npm run generate:spa && npm run prepare:spa-assets && vite --mode test",
     "typecheck:spa": "npm run generate:spa && tsc --noEmit",
-    "build:spa": "npm run generate:spa && npm run prepare:spa-assets && vite build",
+    "build:spa": "npm run generate:spa && npm run prepare:spa-assets && vite build && node scripts/build-spa-site.mjs",
     "preview:spa": "vite preview",
     "dev:crazygames": "npm run generate:spa && npm run prepare:spa-assets && vite --config vite.crazygames.config.ts",
     "typecheck:crazygames": "npm run generate:spa && tsc --noEmit",
@@ -27,7 +27,9 @@
     "verify:crazygames": "npm run verify:i18n && npm run typecheck:crazygames && npm run test:crazygames && npm run build:crazygames && node scripts/verify-crazygames-build.mjs",
     "verify:case": "node scripts/verify-case-collisions.mjs",
     "test:platform": "node scripts/test-platform-adapters.mjs && tsx scripts/test-global-api-client.mts",
-    "verify:spa": "npm run verify:case && npm run test:platform && node scripts/verify-spa-phase02.mjs && npm run typecheck:spa && npm run build:spa && node scripts/verify-build.mjs",
+    "test:spa:ads": "tsx scripts/test-spa-ads.mts",
+    "verify:spa:site": "node scripts/verify-spa-site.mjs",
+    "verify:spa": "npm run verify:case && npm run test:platform && npm run test:spa:ads && node scripts/verify-spa-phase02.mjs && npm run typecheck:spa && npm run build:spa && node scripts/verify-build.mjs && npm run verify:spa:site",
     "typecheck:workers": "tsc -p workers/tsconfig.json",
     "build:workers": "node scripts/build-workers.mjs",
     "dev:workers": "wrangler dev --config workers/wrangler.toml --local",

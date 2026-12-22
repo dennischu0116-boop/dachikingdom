@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-22T08:21:05.224Z",
+  "generatedAt": "2026-12-22T14:01:08.168Z",
   "messages": [
     {
       "id": "msg_23fe0dd3738ce3a6",
@@ -19188,6 +19188,15 @@
       ]
     },
     {
+      "id": "msg_7fb02bf07113162d",
+      "zhTW": "只有 production 建置、有效發布商編號、明確 LIVE 開關及精確正式網域全部符合時才載入 Google AdSense。",
+      "en": "Google AdSense loads only when the production build, a valid publisher ID, an explicit LIVE switch, and the exact production hostname all match.",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
       "id": "msg_962ec37776fcd5c2",
       "zhTW": "只有不同城市同時受襲才進入多線分兵。",
       "en": "It is only when different cities are attacked that they enter the multi-line army.",
@@ -36725,6 +36734,15 @@
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_0c33ccd38243cc54",
+      "zhTW": "版位預覽（不載入 Google 廣告）",
+      "en": "Ad placement preview (no Google ads are loaded)",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -55060,6 +55078,15 @@
       ]
     },
     {
+      "id": "msg_423401cb261c80f4",
+      "zhTW": "新版 SPA 官網沿用朝堂左右及底部三個響應式展示廣告版位；寬螢幕顯示雙側版位，較窄畫面改用底部版位，無填充或載入失敗時自動收合。",
+      "en": "The new SPA site reuses three responsive display-ad placements around the throne screen: both side rails on wide displays and the bottom placement on narrower displays. Empty or failed placements collapse automatically.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_d3a2d1a275d9090a",
       "zhTW": "新版25關戰役制的一般邦交每年下降2、有效和親下降1；",
       "en": "(b) The new 25th edition, the general state contract system, is reduced by 2 per year, by 1 per year, and by 1 per year;",
@@ -55588,6 +55615,15 @@
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_dc4d3d82106b4b8d",
+      "zhTW": "新增繁體中文與英文的介紹、玩法、戰役、雲端存檔、常見問題、聯絡、條款及隱私頁，並提供 ads.txt、網站驗證、中英文 sitemap 與同意管理部署指引。",
+      "en": "Added Traditional Chinese and English pages for the game overview, guide, campaign rules, cloud saves, FAQ, contact, terms, and privacy, plus ads.txt, site verification, a bilingual sitemap, and consent-management deployment guidance.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -57455,6 +57491,15 @@
       ]
     },
     {
+      "id": "msg_8120174810f9020b",
+      "zhTW": "預覽模式只顯示版位，不發出廣告請求。",
+      "en": "Preview mode shows placement placeholders without making ad requests.",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
       "id": "msg_3fbc1704a7abe3ec",
       "zhTW": "頒旨研議改制",
       "en": "It's a plan to reform the system.",
@@ -59212,6 +59257,24 @@
       "en": "Advertising test mode",
       "locations": [
         "src/generated/Game.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_3edb73466348488e",
+      "zhTW": "廣告預設關閉；",
+      "en": "Ads are disabled by default;",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_e65472d2177938a5",
+      "zhTW": "廣告預設關閉；只有 production 建置、有效發布商編號、明確 LIVE 開關及精確正式網域全部符合時才載入 Google AdSense。預覽模式只顯示版位，不發出廣告請求。",
+      "en": "Ads are disabled by default. Google AdSense loads only when the production build, a valid publisher ID, an explicit LIVE switch, and the exact production hostname all match. Preview mode shows placement placeholders without making ad requests.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -66834,6 +66897,15 @@
       ]
     },
     {
+      "id": "msg_0f97fb090c4badb7",
+      "zhTW": "CrazyGames 專用建置仍不包含 AdSense，GAS 維持無廣告，獎勵式廣告與正式排行寫入仍停用；本版不修改玩法、平衡或存檔格式。",
+      "en": "The CrazyGames build still excludes AdSense, GAS remains ad-free, and rewarded ads and production leaderboard writes remain disabled. This release does not change gameplay, balance, or save formats.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_f0c68617845380b6",
       "zhTW": "CrazyGames 帳號已由平台登出；重新整理後將回到訪客模式。",
       "en": "The platform has signed out the CrazyGames account. Refreshing will return the game to guest mode.",
@@ -67280,6 +67352,15 @@
       ]
     },
     {
+      "id": "msg_4df93bcc5ee29539",
+      "zhTW": "SPA 官網 AdSense 上線準備",
+      "en": "SPA AdSense Launch Preparation",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_43d30d6a1d044eb1",
       "zhTW": "v1.3.1舊存檔登入後若只有一個相同遊戲編號的槽位，會自動補上綁定；",
       "en": "v1.3.1 automatically binds an old file if it is entered with only one slot with the same game number;",
@@ -67295,15 +67376,6 @@
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
-      ]
-    },
-    {
-      "id": "msg_3ae6bc5aaa08d810",
-      "zhTW": "v1.7.8 版位預覽（不載入 Google 廣告）",
-      "en": "v1.7.8 Layout Preview (no Google ad loaded)",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
       ]
     }
   ]

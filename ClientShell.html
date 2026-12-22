@@ -1,4 +1,5 @@
       const qingPagesGame = globalThis.QING_PAGES_GAME === true;
+      const qingWebContentSite = qingPagesGame || globalThis.QING_WEB_CONTENT_SITE === true;
       const qingCloudGasOnce = (method, ...args) => new Promise((resolve, reject) => {
           if (!globalThis.qingPlatform?.requestLegacy) {
               reject(new Error('目前平台服務尚未初始化。'));
@@ -94,7 +95,7 @@
           ['/about','遊戲介紹'],['/guide','玩法指南'],['/campaign','戰役規則'],['/cloud-save','雲端存檔'],
           ['/faq','常見問題'],['/contact','聯絡方式'],['/terms','服務條款'],['/privacy','隱私權政策']
       ];
-      const QingSiteContentNav = () => qingPagesGame ? <nav aria-label="網站內容導覽" className="start-site-content-nav">
+      const QingSiteContentNav = () => qingWebContentSite ? <nav aria-label="網站內容導覽" className="start-site-content-nav">
           <b>網站內容</b>
           <div>{QING_SITE_CONTENT_LINKS.map(([href,label])=><a key={href} href={href} target="_blank" rel="noopener">{label}</a>)}</div>
       </nav> : null;
@@ -194,10 +195,10 @@
                   <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
                       {activeSettingsTab!=='saves'&&<PlayerPreferenceControls preferences={preferences} setPreferences={setPreferences} gameState={preferenceGame} section={activeSettingsTab}/>}
                       {activeSettingsTab==='display'&&crazyGames&&isGameStarted&&<section className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-stone-800"><h4 className="font-bold text-red-950">快速入門</h4><p className="mt-1 text-xs text-stone-600">重新查看資源、上朝政務與進入下一年的三步操作提示。</p><button type="button" onClick={onReplayQuickTutorial} className="mt-3 w-full rounded bg-amber-700 px-3 py-2 font-bold text-white">重新查看快速入門</button></section>}
-                      {activeSettingsTab==='display'&&qingPagesGame&&<section className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-stone-800">
+                      {activeSettingsTab==='display'&&qingWebContentSite&&<section className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-stone-800">
                           <h4 className="font-bold text-red-950">廣告與隱私</h4>
                           <p className="mt-1">一般展示廣告不影響遊戲結果，也不提供遊戲獎勵。獎勵式廣告目前未啟用。</p>
-                          <p className="mt-2 text-xs text-stone-600">目前狀態：{qingDisplayAdPreviewMode?'v1.7.8 版位預覽（不載入 Google 廣告）':qingAdsenseLive?'AdSense 展示廣告已啟用':'展示廣告未啟用'}</p>
+                          <p className="mt-2 text-xs text-stone-600">目前狀態：{qingDisplayAdPreviewMode?'版位預覽（不載入 Google 廣告）':qingAdsenseLive?'AdSense 展示廣告已啟用':'展示廣告未啟用'}</p>
                           <a href="/privacy" target="_blank" rel="noopener" className="mt-2 inline-block font-bold text-red-900 underline">查看隱私權政策</a>
                       </section>}
                       {activeSettingsTab==='saves'&&<div className="space-y-4">

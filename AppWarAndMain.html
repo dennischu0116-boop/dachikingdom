@@ -1025,7 +1025,7 @@
          </div>
       </div>
 
-      {qingPagesGame && (qingDisplayAdPreviewMode || qingAdsenseLive) && currentView === 'THRONE' && !isTransitioning && !recruitReveal && !consortVisitTransition &&
+      {qingWebContentSite && (qingDisplayAdPreviewMode || qingAdsenseLive) && currentView === 'THRONE' && !isTransitioning && !recruitReveal && !consortVisitTransition &&
           <div className="qing-throne-side-ads" aria-label="朝堂雙側廣告版位">
               <div className="qing-throne-side-ad qing-throne-side-ad-left"><QingDisplayAd placement="throne-left" /></div>
               <div className="qing-throne-side-ad qing-throne-side-ad-right"><QingDisplayAd placement="throne-right" /></div>
@@ -1155,7 +1155,7 @@
                       <div ref={logScrollRef} data-scroll-key="throne-log" onScroll={event=>{const element=event.currentTarget;logWasAtBottomRef.current=element.scrollHeight-element.scrollTop-element.clientHeight<12;}} className="flex-1 text-sm space-y-1 font-serif overflow-y-auto">{(logExpanded ? logs : logs.slice(-100)).map((log, i) => <div key={`${logExpanded?'all':'recent'}-${i}`} className="border-b border-dashed border-gray-100 pb-1">{log}</div>)}<div /></div>
                    </div>
                 </div>
-                {qingPagesGame && (qingDisplayAdPreviewMode || qingAdsenseLive) && !isTransitioning && !recruitReveal && !consortVisitTransition &&
+                {qingWebContentSite && (qingDisplayAdPreviewMode || qingAdsenseLive) && !isTransitioning && !recruitReveal && !consortVisitTransition &&
                     <QingDisplayAd placement="throne-bottom" />}
                 {qingRewardAdsEnabled && qingPagesGame && (reward.testMode || cloudConfig.rewardAds?.enabled || reward.unlocked) && !isTransitioning &&
                     !recruitReveal && !consortVisitTransition && <QingRewardPanel reward={reward} loggedIn={!!cloudUser} />}

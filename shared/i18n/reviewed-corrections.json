@@ -558,5 +558,14 @@
   "雲端槽位已變更，請重新整理。": "The cloud slot has changed. Please refresh.",
   "CONFLICT：雲端版本已變更，請重新整理。": "CONFLICT: The cloud version has changed. Please refresh.",
   "❤️ 民心: {{0}}點": "❤️ Public Support: {{0}}",
-  "💗 民心": "💗 Public Support"
+  "💗 民心": "💗 Public Support",
+  "只有 production 建置、有效發布商編號、明確 LIVE 開關及精確正式網域全部符合時才載入 Google AdSense。": "Google AdSense loads only when the production build, a valid publisher ID, an explicit LIVE switch, and the exact production hostname all match.",
+  "版位預覽（不載入 Google 廣告）": "Ad placement preview (no Google ads are loaded)",
+  "新版 SPA 官網沿用朝堂左右及底部三個響應式展示廣告版位；寬螢幕顯示雙側版位，較窄畫面改用底部版位，無填充或載入失敗時自動收合。": "The new SPA site reuses three responsive display-ad placements around the throne screen: both side rails on wide displays and the bottom placement on narrower displays. Empty or failed placements collapse automatically.",
+  "新增繁體中文與英文的介紹、玩法、戰役、雲端存檔、常見問題、聯絡、條款及隱私頁，並提供 ads.txt、網站驗證、中英文 sitemap 與同意管理部署指引。": "Added Traditional Chinese and English pages for the game overview, guide, campaign rules, cloud saves, FAQ, contact, terms, and privacy, plus ads.txt, site verification, a bilingual sitemap, and consent-management deployment guidance.",
+  "預覽模式只顯示版位，不發出廣告請求。": "Preview mode shows placement placeholders without making ad requests.",
+  "廣告預設關閉；": "Ads are disabled by default;",
+  "廣告預設關閉；只有 production 建置、有效發布商編號、明確 LIVE 開關及精確正式網域全部符合時才載入 Google AdSense。預覽模式只顯示版位，不發出廣告請求。": "Ads are disabled by default. Google AdSense loads only when the production build, a valid publisher ID, an explicit LIVE switch, and the exact production hostname all match. Preview mode shows placement placeholders without making ad requests.",
+  "CrazyGames 專用建置仍不包含 AdSense，GAS 維持無廣告，獎勵式廣告與正式排行寫入仍停用；本版不修改玩法、平衡或存檔格式。": "The CrazyGames build still excludes AdSense, GAS remains ad-free, and rewarded ads and production leaderboard writes remain disabled. This release does not change gameplay, balance, or save formats.",
+  "SPA 官網 AdSense 上線準備": "SPA AdSense Launch Preparation"
 }

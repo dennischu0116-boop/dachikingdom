@@ -16,6 +16,10 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_APP_ID?: string;
   readonly VITE_GLOBAL_API_BASE_URL?: string;
   readonly VITE_CRAZYGAMES_ADS_TEST_ENABLED?: string;
+  readonly VITE_ADSENSE_PUBLISHER_ID?: string;
+  readonly VITE_ADSENSE_LIVE?: string;
+  readonly VITE_ADSENSE_PREVIEW_MODE?: string;
+  readonly VITE_ADSENSE_ALLOWED_HOSTS?: string;
 }
 
 interface ImportMeta {
@@ -44,6 +48,11 @@ declare global {
     };
   };
   var QING_PLATFORM_KIND: 'gas' | 'web' | 'offline' | 'crazygames' | 'crazygames-mock';
+  var QING_WEB_CONTENT_SITE: boolean;
+  var QING_DISPLAY_AD_PREVIEW_MODE: boolean;
+  var QING_ADSENSE_LIVE: boolean;
+  var QING_ADSENSE_PUBLISHER_ID: string;
+  var QING_ADSENSE_SLOTS: Readonly<Record<string, string>>;
   var QING_PLATFORM_LOCALE: string;
   var QING_PLATFORM_CONTRACT: unknown;
   var qingPlatform: Record<string, unknown>;

@@ -165,6 +165,16 @@ try {
     const diagnostic = await page.evaluate(() => ({ text:document.body.innerText.slice(0, 3000), html:document.body.innerHTML.slice(0, 1000) }));
     throw new Error(`SPA start screen did not render: ${JSON.stringify({ browserErrors, diagnostic })}`, { cause:error });
   }
+  const ads = await page.evaluate(() => ({
+    contentSite: globalThis.QING_WEB_CONTENT_SITE,
+    live: globalThis.QING_ADSENSE_LIVE,
+    preview: globalThis.QING_DISPLAY_AD_PREVIEW_MODE,
+    scriptCount: document.querySelectorAll('script[data-qing-adsense]').length
+  }));
+  assert(ads.contentSite === true && ads.live === false && ads.preview === false && ads.scriptCount === 0,
+    `Default SPA build must expose public navigation without loading AdSense: ${JSON.stringify(ads)}`);
+  assert(await page.getByRole('navigation', { name: '網站內容導覽' }).count() === 1,
+    'SPA public-content navigation was not rendered');
   const bridge = await page.evaluate(() => ({
     configured: globalThis.qingFirebase?.configured,
     environment: globalThis.qingFirebase?.environment,
