@@ -219,6 +219,8 @@ Phase 08 完成後停止，不自行部署、不提交審核、不進入 Phase 0
 
 ### 12.6 最終產物與回歸結果
 
+- Phase 08 i18n／合規實作 SHA：`cdf580fea980907623212b57f715fc516ba41e9d`
+- GitHub Actions：[Run 50957930830](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/50957930830) 全部通過；Linux 2m12s、Windows 4m44s、Firebase Emulator／CrazyGames browser 3m37s。
 - 上傳 ZIP：`/workspace/phase08-artifacts/daqingkingdom-crazygames-v1.7.11-phase08-i18n.zip`
 - ZIP 大小：55,958,609 bytes；SHA-256：`d0fb5cbb3ad6c85c72173f4b91214937fdb9c2772017f41d3849bbabe7a23364`
 - `index.html` 已確認位於 ZIP 根目錄；ZIP 未包含 source、Firebase 設定、GAS transport、AdSense、翻譯模型或快取。
