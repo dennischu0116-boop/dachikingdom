@@ -1,8 +1,8 @@
 # 《大清帝國》繁中／英文詞彙表
 
-更新日期：2026-12-21（Asia/Taipei）
+更新日期：2026-12-22（Asia/Taipei）
 
-英文品牌暫定為 **The Qing Empire**。本表是 GAS、Pages、SPA、CrazyGames 共用翻譯的規範；實際顯示值由 `shared/i18n/catalog.json` 提供，人工核定覆寫放在 `shared/i18n/overrides.json`。
+英文品牌暫定為 **The Qing Empire**。本表是 GAS、Pages、SPA、CrazyGames 共用翻譯的規範；實際顯示值由 `shared/i18n/catalog.json` 提供，核心詞彙放在 `shared/i18n/overrides.json`，具上下文的人工句子修正放在 `shared/i18n/reviewed-corrections.json`。
 
 | 繁體中文 | 英文 | 備註 |
 | --- | --- | --- |
@@ -25,7 +25,7 @@
 | 健康 | Health | 人物狀態 |
 | 體力 | Energy | 皇帝行動資源 |
 | 國庫 | Treasury | 銀兩資源與排行榜名稱 |
-| 銀兩 | Silver | 保留底層數值與單位 |
+| 銀兩／兩 | Taels / taels | 清代貨幣重量單位；保留底層數值與單位 |
 | 民心 | Public Support | 不翻成 popularity |
 | 軍力 | Military Strength | 不翻成 force |
 | 人口 | Population | 資源 |
@@ -38,6 +38,9 @@
 | 天災 | Natural Disaster | 年度事件 |
 | 邊疆危機 | Border Crisis | 持續事件 |
 | 宮鬥 | Palace Intrigue | 內容分級需人工審閱 |
+| 冷宮 | Cold Palace | 不使用 Cold House |
+| 入朝／在朝 | Enter court service / Serving at court | 不翻成 enter North Korea 或其他現代國名 |
+| 朝鮮 | Joseon | 遊戲時代國名，不使用 DPRK 或 North Korea |
 | 天下統一 | Unification | `UNITY` 排行 |
 | 在位年數 | Reign Length | `REIGN`，歷代皇帝最長在位 |
 | 跨域征服 | Foreign Conquests | `FOREIGN` 排行 |

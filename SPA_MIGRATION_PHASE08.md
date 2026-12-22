@@ -171,15 +171,16 @@ Phase 08 完成後停止，不自行部署、不提交審核、不進入 Phase 0
 
 | 項目 | 結果 |
 | --- | --- |
-| catalog 訊息 | 7,295 |
+| catalog 訊息 | 7,300（v1.7.12） |
 | 支援語系 | `zh-TW`、`en` |
 | 缺少英文 | 0 |
 | 過期訊息 | 0 |
 | 動態參數不一致 | 0 |
 | 核心術語 | 已由 `overrides.json` 鎖定；見 `docs/I18N_GLOSSARY.md` |
-| 英文母語／敘事校對 | **尚未完成；阻擋正式送審，不阻擋 Portal 草稿與 Preview** |
+| 人工修正 | `reviewed-corrections.json` 共 511 筆；新手教學、核心操作、官員、科技、皇室／宮廷、戰爭、外交及遠征長文已重譯 |
+| 英文母語／完整遊玩校對 | **尚未完成；阻擋正式送審，不阻擋 Portal 草稿與 Preview** |
 
-初始英文草稿以隔離的本機模型產生；模型、套件及翻譯快取都不在 repository，也不進入 runtime 或 ZIP。自動驗證只能證明結構完整、英文欄位存在、參數一致及建置可用，不能證明所有策略術語、歷史人名、教學與敏感敘事自然正確。正式提交前必須由具繁中／英文能力的人員完整遊玩校對；不得把本階段結果描述為母語審稿通過。
+初始英文草稿以隔離的本機模型產生；模型、套件及翻譯快取都不在 repository，也不進入 runtime 或 ZIP。v1.7.12 針對已知錯譯完成三輪掃描與人工修正，移除 DPRK、錯置人名、機器翻譯殘句、音效符號及異常縮短內容，並新增 CI 防線。自動驗證與核心流程修正仍不能證明所有支線敘事自然正確；正式提交前必須在 Portal Preview 完整遊玩校對。
 
 ### 12.3 CrazyGames SDK 與 UI 合規補強
 
@@ -231,3 +232,34 @@ Phase 08 完成後停止，不自行部署、不提交審核、不進入 Phase 0
 - `git diff --check`：通過。
 
 測試過程另修正 GAS builder 的 replacement-token 問題：compiled i18n runtime 內的 `$&` 現在以 replacer function 安全嵌入，不再誤插原始 Babel script。GAS production 單檔實測 2,760,247 bytes，維持 4 MB 有界回歸守門且確認不含 browser Babel／Tailwind compiler。
+
+## 13. v1.7.12 英文品質修正補充（2026-12-22）
+
+本次依 Portal 上架前人工查核修正英文，不重新開發 SDK、帳號、存檔或後端功能，也沒有部署或送審。
+
+- 遊戲版本更新為 `v1.7.12`；繁中正式來源、玩法、數值、機率、排行榜公式與存檔格式均未變更。
+- `shared/i18n/reviewed-corrections.json` 收錄 511 筆人工審閱修正；catalog 共 7,300 筆，缺少英文、過期項目與動態參數差異皆為 0。
+- 已人工重譯登基教學、核心資源規則、官員／書院、科技、皇室／宮廷、戰爭、外交、遠征及排行榜說明；歷史人物採一致拼音，朝鮮使用 `Joseon`，銀兩使用 `taels`。
+- 已移除查出的模型殘句、錯置現代國名／人名、錯誤音效符號及異常縮短長文；CI 新增對已知殘句、文治／武力／萬等上下文錯譯、未預期第一人稱、符號與長文比例的 fail-closed 檢查。
+- 自動檢查結果：7,300 筆中已知 artifact 0、異常縮短長文 0。這不等同完整英文母語審稿；Portal Preview 的全程英文與敏感內容人工驗收仍為送審前必要項目。
+
+### 13.1 回歸結果
+
+| 驗證 | 結果 |
+| --- | --- |
+| `npm run verify:i18n` | 通過；7,300 筆、missing 0、stale 0 |
+| `npm run verify:all` | 通過；GAS、SPA、CrazyGames、Workers 與共用規則 |
+| `npm run verify:emulator` | 通過；Rules、登入 fixture、五槽、隔離、公告、離線與桌面／手機 |
+| `npm run build:pages && npm run verify:pages` | 通過；既有 Pages／AdSense guard 未受影響 |
+| `npm run test:crazygames:browser` | 通過；桌面、手機與 iframe；本機 load event 552 ms、transfer 954,788 bytes |
+| `git diff --check` | 通過 |
+
+### 13.2 上傳產物與停止點
+
+- CrazyGames build：639 個實體檔案、55.12 MiB；初始 JS／CSS 約 2.38 MiB。
+- ZIP：`/workspace/phase08-artifacts/daqingkingdom-crazygames-v1.7.12-phase08-i18n-fix.zip`
+- ZIP 大小：55,969,593 bytes；SHA-256：`6362ecf684b9c0559446e6dc51bebe6f707df8e4637352b794d24a2802609988`
+- `index.html` 已確認位於 ZIP 根目錄。
+- `rankedWrites=false`、`rankedVerification=false` 維持關閉。
+- 尚待 Developer Portal 草稿、Game ID／iframe origin、真實平台登入與 Data SDK、跨裝置、容量、lifecycle、素材及完整英文／分級人工驗收。
+- 本次未修改 `main`、未部署網站／Workers／Firebase、未啟用廣告或付費服務，也未提交 CrazyGames 審核或進入 Phase 09。

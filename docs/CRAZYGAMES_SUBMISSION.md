@@ -1,6 +1,6 @@
 # 《大清帝國》CrazyGames Developer Portal 上架指南
 
-更新日期：2026-12-21（Asia/Taipei）
+更新日期：2026-12-22（Asia/Taipei）
 
 本文件只供 Phase 08 上架準備。尚未建立 Developer Portal 遊戲、尚未取得正式 Game ID，也尚未提交審核或啟用正式廣告。
 
@@ -140,9 +140,9 @@ Phase 08 i18n 補充前的本機 production build 實測：
 - 初始 JS／CSS：1.36 MiB（不含之後依操作載入的遊戲素材）。
 - 完整 `.spa-public` 素材約 55 MiB。
 
-加入雙語 catalog 後的 v1.7.11 本機 production build 實測為 639 檔、55.10 MiB（57,776,390 bytes）；初始 HTML／JS／CSS 約 2.36 MiB（gzip 約 0.84 MiB）。官方要求初始下載不超過 50 MB，手機首頁建議不超過 20 MB。正式 CDN、Portal 包裝與實際首次素材請求仍須在 Portal Preview 的 Network 面板重測；本機數字不能當成正式網路效能。
+加入雙語 catalog 後的 v1.7.12 本機 production build 為 639 個實體檔案、55.12 MiB（57,797,458 bytes，含目錄配置）；初始 JS／CSS 約 2.38 MiB。本機瀏覽器 smoke 的 transfer 為 954,788 bytes。正式 CDN、Portal 包裝與實際首次素材請求仍須在 Portal Preview 的 Network 面板重測，本機數字不能當成正式網路效能。
 
-可上傳 ZIP：`/workspace/phase08-artifacts/daqingkingdom-crazygames-v1.7.11-phase08-i18n.zip`（55,958,609 bytes；SHA-256 `d0fb5cbb3ad6c85c72173f4b91214937fdb9c2772017f41d3849bbabe7a23364`）。已確認 `index.html` 位於 ZIP 根目錄。
+可上傳 ZIP：`/workspace/phase08-artifacts/daqingkingdom-crazygames-v1.7.12-phase08-i18n-fix.zip`（55,969,593 bytes；SHA-256 `6362ecf684b9c0559446e6dc51bebe6f707df8e4637352b794d24a2802609988`）。已確認 `index.html` 位於 ZIP 根目錄；ZIP 不包含 Firebase 設定、GAS transport、AdSense、翻譯模型或快取。
 
 ## 9. 回復與停止點
 
