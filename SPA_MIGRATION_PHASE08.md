@@ -305,7 +305,7 @@ Phase 08 完成後停止，不自行部署、不提交審核、不進入 Phase 0
 | `npm run test:crazygames:browser` | 通過；五種 viewport、iframe、首次英文、SDK locale、自動／繁中切換、快速入門完整流程；本機 load event 77 ms、transfer 912,940 bytes |
 | `node scripts/verify-crazygames-build.mjs` | 通過；639 檔、55.13 MiB、初始 JS／CSS 2.38 MiB；不含 Firebase bootstrap 或 GAS transport |
 | `git diff --check` | 通過 |
-| GitHub Actions | 待本次推送後填入 |
+| GitHub Actions | [Run 51012310230](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/51012310230) 全部通過；Linux 1m38s、Windows 5m01s、Firebase Emulator／CrazyGames browser 1m53s |
 
 本機 load／transfer 僅代表 loopback fixture，不是 Portal CDN 或玩家網路數據。
 
@@ -318,6 +318,7 @@ Phase 08 完成後停止，不自行部署、不提交審核、不進入 Phase 0
 
 ### 14.6 停止點
 
+- v1.7.13 實作提交：`3805453392a44ead70caf41218ecbc6ddd97a36b`。
 - 尚待 Portal Preview 的桌面 20 秒、真機手機、第一分鐘非開發者測試、完整英文母語校對及 PEGI 12 人工確認。
 - Game ID、實際 iframe origin、Workers CORS、真實登入／跨裝置 Data SDK 等仍依原流程，未經使用者確認不部署。
 - `rankedWrites=false`、`rankedVerification=false` 維持關閉。
