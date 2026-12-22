@@ -586,8 +586,33 @@
             setGameState(previous => withLeaderboardPeaks(previous));
         }, [gameState.treasury, gameState.consorts?.length, gameState.childrenList?.length]);
         
-        const [activeTutorial, setActiveTutorial] = useState('INTRO'); 
+        const [activeTutorial, setActiveTutorial] = useState(isCrazyGamesPlatform?null:'INTRO');
         const [viewedTutorials, setViewedTutorials] = useState([]);
+        const QING_CRAZYGAMES_QUICK_TUTORIAL_KEY='qing_crazygames_quick_tutorial_v1';
+        const [crazyGamesQuickTutorialPending,setCrazyGamesQuickTutorialPending]=useState(()=>{
+            if(!isCrazyGamesPlatform)return false;
+            try{return localStorage.getItem(QING_CRAZYGAMES_QUICK_TUTORIAL_KEY)!=='complete';}
+            catch(error){return true;}
+        });
+        const [crazyGamesQuickTutorialStep,setCrazyGamesQuickTutorialStep]=useState(null);
+        const completeCrazyGamesQuickTutorial=()=>{
+            try{localStorage.setItem(QING_CRAZYGAMES_QUICK_TUTORIAL_KEY,'complete');}catch(error){}
+            setCrazyGamesQuickTutorialPending(false);setCrazyGamesQuickTutorialStep(null);
+        };
+        const replayCrazyGamesQuickTutorial=()=>{
+            if(!isCrazyGamesPlatform)return;
+            setShowSystemSettings(false);setCurrentView('THRONE');
+            setCrazyGamesQuickTutorialPending(true);setCrazyGamesQuickTutorialStep(0);
+        };
+        const openFullGuideFromQuickTutorial=()=>{
+            completeCrazyGamesQuickTutorial();setManualTab('INTRO');setShowGameManual(true);
+        };
+        useEffect(()=>{
+            if(!isCrazyGamesPlatform||!crazyGamesQuickTutorialPending||!isGameStarted||gameState.gameOver||
+                gameState.openingCinematicPending||replayOpeningCinematic||crazyGamesQuickTutorialStep!==null)return;
+            setCurrentView('THRONE');setCrazyGamesQuickTutorialStep(0);
+        },[isCrazyGamesPlatform,crazyGamesQuickTutorialPending,isGameStarted,gameState.gameOver,
+            gameState.openingCinematicPending,replayOpeningCinematic,crazyGamesQuickTutorialStep]);
 
         const namingQueue=gameState.pendingBabyNames||[];
         const birthNaming=namingQueue[0]||null;

@@ -265,3 +265,60 @@ Phase 08 完成後停止，不自行部署、不提交審核、不進入 Phase 0
 - 英文修正實作提交：`3e775e037203d101f8fb393dfb70c2f9d860ff11`。
 - 尚待 Developer Portal 草稿、Game ID／iframe origin、真實平台登入與 Data SDK、跨裝置、容量、lifecycle、素材及完整英文／分級人工驗收。
 - 本次未修改 `main`、未部署網站／Workers／Firebase、未啟用廣告或付費服務，也未提交 CrazyGames 審核或進入 Phase 09。
+
+## 14. v1.7.13 送審前必要修正（2026-12-22）
+
+本次依 Developer Portal 實際檢查集中修正預設英文、第一分鐘操作引導及仍可能誤導核心操作的英文，不重新開發 SDK、後端、帳號或存檔架構。
+
+### 14.1 語言啟動政策
+
+- CrazyGames 從未設定語言的首次啟動固定使用英文；以 `zh-TW` SDK fixture 驗證也不會在首畫面自動切成繁中。
+- 玩家明確選擇繁中或英文後保留該偏好；玩家主動選擇「自動（依平台）」後才使用 `SDK.user.systemInfo.locale`，不支援的 locale 回退英文。
+- 此政策同時保留 Portal 的「預設英文」要求與官方 Gameplay Requirements 的 locale 支援。正式 Portal QA 是否接受此解讀仍列人工確認，不以本機測試冒充通過。
+- GAS、舊 Pages 與官網 SPA 的既有預設語言未改；語言切換不改寫 `qing_saveData`、五槽 payload 或王朝識別資料。
+
+官方查核來源：[Gameplay requirements](https://docs.crazygames.com/requirements/gameplay/)、[SDK user system info](https://docs.crazygames.com/sdk/user/)、[Quality guidelines／Onboarding](https://docs.crazygames.com/requirements/quality/)。
+
+### 14.2 三步快速入門
+
+- CrazyGames 首次進入王朝時顯示三步 coachmark：「查看資源 → 上朝政務 → 結束本年」。
+- 直接高亮既有資源列、上朝按鈕及年結按鈕，不新增大量說明視窗、不強迫選擇政務結果，也不核發獎勵。
+- 玩家可完成或跳過；系統設定提供「重新查看快速入門」。完成狀態只使用 `qing_crazygames_quick_tutorial_v1` 本機介面偏好，不加入王朝／雲端存檔格式。
+- 原本完整 How to Play 保留。非 CrazyGames 平台沿用原教學流程。
+- 自動測試涵蓋三步順序、高亮目標、完成、跳過、重播及重新整理後不重複顯示；非開發者一分鐘理解度仍須在 Portal Preview 人工驗收。
+
+### 14.3 英文與 PEGI 12
+
+- catalog 增至 7,319 筆，missing 0、stale 0；人工審閱 correction 增至 560 筆。
+- 補正 CrazyGames 帳號／五槽／token、核心資源、雲端重新整理、鰲拜 `Oboi`、西施 `Xi Shi` 等仍會誤導操作或人物辨識的英文。
+- CI 新增拒絕 `This post is part of`、`Five Tray`、`login cane`、`Come on. Come on`、`Western applied` 等已知翻譯殘句。
+- `docs/CRAZYGAMES_COMPLIANCE.md` 已整理生育／懷孕、流產、處決／賜死、暗殺／自盡、宮鬥及戰爭六類 PEGI 12 人工確認項目。本次沒有刪除、弱化或改寫玩法與敘事。
+
+### 14.4 本機驗證
+
+| 驗證 | 結果 |
+| --- | --- |
+| `npm run verify:i18n` | 通過；7,319 筆、missing 0、stale 0 |
+| `npm run verify:all` | 通過；GAS v1.7.13、SPA、CrazyGames、Workers、共用規則、安全及效能 fixture |
+| `npm run build:pages && npm run verify:pages` | 通過；舊 Pages、AdSense guards、proxy isolation 未受影響 |
+| `npm run verify:emulator` | 通過；Rules、登入 fixture、五槽、隔離、公告、離線及桌面／手機 |
+| `npm run test:crazygames:browser` | 通過；五種 viewport、iframe、首次英文、SDK locale、自動／繁中切換、快速入門完整流程；本機 load event 77 ms、transfer 912,940 bytes |
+| `node scripts/verify-crazygames-build.mjs` | 通過；639 檔、55.13 MiB、初始 JS／CSS 2.38 MiB；不含 Firebase bootstrap 或 GAS transport |
+| `git diff --check` | 通過 |
+| GitHub Actions | 待本次推送後填入 |
+
+本機 load／transfer 僅代表 loopback fixture，不是 Portal CDN 或玩家網路數據。
+
+### 14.5 CrazyGames 上傳產物
+
+- ZIP：`/workspace/phase08-artifacts/daqingkingdom-crazygames-v1.7.13-pre-submit.zip`
+- 大小：55,972,703 bytes。
+- SHA-256：`e92ecad09960272328915783da5d714194ffb0c7b2fc0650d8d688f7016efb73`。
+- `index.html` 已確認位於 ZIP 根目錄；ZIP 未包含 Firebase 設定、GAS transport、AdSense、翻譯模型、測試憑證或正式廣告。
+
+### 14.6 停止點
+
+- 尚待 Portal Preview 的桌面 20 秒、真機手機、第一分鐘非開發者測試、完整英文母語校對及 PEGI 12 人工確認。
+- Game ID、實際 iframe origin、Workers CORS、真實登入／跨裝置 Data SDK 等仍依原流程，未經使用者確認不部署。
+- `rankedWrites=false`、`rankedVerification=false` 維持關閉。
+- 本次未修改 `main`、未部署 SPA／Workers／Firebase、未啟用廣告或付費服務、未提交 CrazyGames 審核，也未進入 Phase 09。

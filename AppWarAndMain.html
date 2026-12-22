@@ -904,6 +904,7 @@
       {(!isGameStarted||pendingCloudNewGameSlot) && <StartScreen onStart={handleStartGame} onSettings={()=>setShowSystemSettings(true)} onHelp={()=>{setManualTab('PALACE');setShowGameManual(true);}} onUpdates={()=>setShowReleaseNotes(true)} onAnnouncements={openAnnouncementCenter} announcementCount={announcementUnreadCount} onCloud={()=>setShowCloudPanel(true)} cloudStatus={cloudUser?'管理雲端存檔':`${cloudProviderName} 登入／雲端存檔`} pendingCloudSlot={pendingCloudNewGameSlot} replacingCloudSlot={!!pendingCloudReplace} onCancelCloud={cancelCloudNewGame} cloudBusy={!!cloudOperation} cloudDraft={pendingCloudReplace?null:cloudDraftRef.current} cloudOperation={cloudOperation} audioMuted={preferences.muted} onToggleAudio={togglePalaceAudio} />}
       {isGameStarted&&!appBooting&&!blockingLoadMessage&&!pendingCloudNewGameSlot&&!cloudSessionChecking&&(gameState.openingCinematicPending||replayOpeningCinematic)&&<OpeningCinematic onComplete={completeOpeningCinematic} reduceMotion={reduceMotion} replay={replayOpeningCinematic}/>}
       {activeTutorial && <TutorialModal />}
+      {crazyGamesQuickTutorialStep!==null&&<CrazyGamesQuickTutorial />}
       {isTransitioning && <TransitionScreen />}
       {consortVisitTransition && <ConsortVisitTransition />}
       {specialConsortReveal && <SpecialConsortRevealModal />}
@@ -941,7 +942,8 @@
           onExport={handleExportSave} onDownload={handleDownloadBackup} onImport={()=>{setShowSystemSettings(false);setShowImportModal(true);}}
           onRestart={restartGame} onReplayOpening={()=>{setShowSystemSettings(false);setReplayOpeningCinematic(true);}} onAvatarChange={handleEmperorAvatarChange} emperorAvatar={gameState.emperorAvatar}
           emperorAvatarAssets={gameState.emperorAvatarAssets} autoSaveStatus={autoSaveStatus} isGameStarted={isGameStarted}
-          preferences={preferences} setPreferences={changePreferences} preferenceGame={gameState} gameState={gameState} />}
+          preferences={preferences} setPreferences={changePreferences} preferenceGame={gameState} gameState={gameState} crazyGames={isCrazyGamesPlatform}
+          onReplayQuickTutorial={replayCrazyGamesQuickTutorial} />}
       {betaConsortDetailId!=null&&(()=>{
           const person=(gameState.consorts||[]).find(c=>String(c.id)===String(betaConsortDetailId));
           if(!person)return null;
@@ -1010,7 +1012,7 @@
                <button onClick={()=>setShowReleaseNotes(true)} className="text-[11px] text-amber-200 underline whitespace-nowrap" title="查看更新說明">{APP_VERSION} 更新</button>
                <button onClick={openAnnouncementCenter} className="relative text-[11px] bg-amber-800 rounded px-2 py-1 whitespace-nowrap" title="查看遊戲公告">📣 公告{announcementUnreadCount>0&&<span className="ml-1 rounded-full bg-red-600 px-1.5 py-0.5">{announcementUnreadCount}</span>}</button>
                <button onClick={()=>{setManualTab('PALACE');setShowGameManual(true);}} className="text-[11px] bg-amber-800 rounded px-2 py-1 whitespace-nowrap">❓ 玩法</button>
-               <button onClick={()=>setShowSystemSettings(true)} className="text-[11px] bg-stone-700 rounded px-2 py-1 whitespace-nowrap">⚙ 系統設定</button>
+               <button data-testid="game-settings" onClick={()=>setShowSystemSettings(true)} className="text-[11px] bg-stone-700 rounded px-2 py-1 whitespace-nowrap">⚙ 系統設定</button>
                <button onClick={togglePalaceAudio} aria-pressed={!preferences.muted} className="text-[11px] bg-stone-700 rounded px-2 py-1 whitespace-nowrap">{preferences.muted?'🔇 開啟音訊':'🔊 靜音'}</button>
                <button onClick={()=>setShowCloudPanel(true)} aria-busy={cloudSessionChecking} className={`text-[11px] bg-sky-700 rounded px-2 py-1 whitespace-nowrap ${cloudSessionChecking?'animate-pulse':''}`}>☁ {cloudSessionChecking?'雲端核對中…':currentSaveLocation}・{cloudSyncUi.label}</button>
                {(gameState.pendingPalaceEvent||gameState.pendingAnnualDraft||getPendingRetirementMinisters(gameState).length>0) && !['THRONE','MEMORIAL','DEFEND'].includes(currentView) && <button onClick={()=>setCurrentView('THRONE')} className="bg-red-700 text-xs font-bold px-2 py-1 rounded">⚠️ 待決宮廷事件</button>}
@@ -1031,7 +1033,7 @@
 
       <div className="game-content-shell flex-1 mx-auto w-full p-2 md:p-4 flex flex-col">
         {['THRONE','COURT','MEMORIAL'].includes(currentView) && (
-          <div className="throne-resource-grid grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2 mb-4 text-xs md:text-sm">
+          <div data-cg-tutorial-target="resources" className={`throne-resource-grid grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2 mb-4 text-xs md:text-sm rounded ${crazyGamesQuickTutorialStep===0?'ring-4 ring-amber-400':''}`}>
             <div className="bg-yellow-50 p-2 rounded border border-yellow-200 flex items-center gap-2 overflow-hidden" title={`國庫 ${Number(gameState.treasury||0).toLocaleString()}兩`}><Coins/> <span className="min-w-0 font-bold break-words">國庫 {Number(gameState.treasury||0).toLocaleString()}兩</span></div>
             <div className="bg-violet-50 p-2 rounded border border-violet-200 flex items-center gap-2 overflow-hidden" title={`人口 ${formatPopulation(gameState.population)}萬`}><span>👥</span><span className="min-w-0 font-bold break-words">人口 {formatPopulation(gameState.population)}萬</span></div>
             <div className="bg-red-50 p-2 rounded border border-red-200 flex items-center gap-2 overflow-hidden" title={`民心 ${gameState.stability}點`}><span>❤️</span><span className="min-w-0 font-bold break-words">民心 {gameState.stability}點</span></div>
@@ -1136,11 +1138,11 @@
 
                 <div className="throne-column throne-column-actions">
                    <div className="compact-actions">
-                       <button onClick={handleCourt} className="w-full py-2.5 px-2 bg-amber-700 text-white rounded font-bold text-sm shadow hover:bg-amber-600"><Crown/> 上朝政務 <span className="text-xs">（瀏覽免費）</span></button>
+                       <button data-cg-tutorial-target="court" onClick={handleCourt} className={`w-full py-2.5 px-2 bg-amber-700 text-white rounded font-bold text-sm shadow hover:bg-amber-600 ${crazyGamesQuickTutorialStep===1?'ring-4 ring-amber-300':''}`}><Crown/> 上朝政務 <span className="text-xs">（瀏覽免費）</span></button>
                       <button onClick={handleAdventure} className="w-full py-2.5 px-2 bg-teal-700 text-white rounded font-bold text-sm shadow hover:bg-teal-600"><Compass/> 微服私訪 <span className="text-xs">（體-{val(Math.max(1,15-scaledSpecialConsortValue(gameState,'xi_shi',4)))}）</span></button>
                    </div>
-                   <button onClick={nextYear} disabled={!!gameState.pendingRetirementPlan || getPendingRetirementMinisters(gameState).length>0}
-                     className="w-full py-3 bg-red-900 text-white rounded font-bold text-xl shadow hover:bg-red-800 flex items-center justify-center gap-2 disabled:opacity-50"><RefreshCw/> {getPendingRetirementMinisters(gameState).length?'請先裁決老臣告老':'結束本年'}</button>
+                   <button data-cg-tutorial-target="end-year" onClick={nextYear} disabled={!!gameState.pendingRetirementPlan || getPendingRetirementMinisters(gameState).length>0}
+                     className={`w-full py-3 bg-red-900 text-white rounded font-bold text-xl shadow hover:bg-red-800 flex items-center justify-center gap-2 disabled:opacity-50 ${crazyGamesQuickTutorialStep===2?'ring-4 ring-amber-300':''}`}><RefreshCw/> {getPendingRetirementMinisters(gameState).length?'請先裁決老臣告老':'結束本年'}</button>
                    <div className="compact-actions">
                        <button onClick={()=>fetchLeaderboard(gameState.gameMode==='challenge'?'challenge':'standard',campaignRulesVersionOf(gameState))} className="flex-1 py-2 bg-blue-800 text-white rounded font-bold flex items-center justify-center gap-1 hover:bg-blue-700 text-sm shadow"><BarChart2/> 排行榜</button>
                        <button onClick={() => setShowAchievements(true)} className="flex-1 py-2 bg-yellow-600 text-white rounded font-bold text-sm flex items-center justify-center gap-1 hover:bg-yellow-500 shadow"><Medal/> 成就 ({gameState.unlockedAchievements?.length || 0})</button>

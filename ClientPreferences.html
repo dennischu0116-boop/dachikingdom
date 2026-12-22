@@ -241,7 +241,6 @@
               if(next.muted)sync();else unlock();
           };
           useEffect(()=>{
-              globalThis.qingI18n?.setPreference?.(preferences.language);
               try{localStorage.setItem(PREFERENCES_KEY,JSON.stringify(preferences));}catch(error){}
               if(audioPaused||preferences.muted||!preferences.effects||!preferences.effectsVolume)sync();else prepare();
           },[preferences,scene,audioPaused]);

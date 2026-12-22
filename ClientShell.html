@@ -119,7 +119,7 @@
                           <button onClick={onUpdates} className="bg-amber-600/60 text-white text-sm px-3 py-2 rounded">📜 更新說明</button>
                           <button onClick={onAnnouncements} className="relative bg-amber-700 text-white text-sm px-3 py-2 rounded">📣 遊戲公告{announcementCount>0&&<span className="ml-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px]">{announcementCount}</span>}</button>
                           <button onClick={onHelp} className="bg-amber-600/60 text-white text-sm px-3 py-2 rounded">❓ 玩法說明</button>
-                          <button onClick={onSettings} className="bg-stone-700 text-white text-sm px-3 py-2 rounded">⚙ 系統設定／存檔</button>
+                          <button data-testid="start-settings" onClick={onSettings} className="bg-stone-700 text-white text-sm px-3 py-2 rounded">⚙ 系統設定／存檔</button>
                           <button onClick={onCloud} className="bg-blue-700 text-white text-sm px-3 py-2 rounded">☁️ {cloudStatus || 'Google 登入／雲端存檔'}</button>
                           <button onClick={onToggleAudio} aria-pressed={!audioMuted} className="bg-stone-700 text-white text-sm px-3 py-2 rounded">{audioMuted?'🔇 開啟音訊':'🔊 靜音'}</button>
                       </div>
@@ -171,7 +171,7 @@
                         </div>
                       </fieldset>
                       </div>
-                      <div className="start-screen-actions"><button disabled={cloudBusy||(gameMode==='challenge'&&challengePoints<=0)} onClick={() => onStart(era,name,{avatar,assets:avatarAssets,gameMode,challengeConfig,campaignVersion:CAMPAIGN_RULES_VERSION})} className="w-full bg-yellow-600 text-white py-3 rounded font-bold text-lg shadow-lg hover:bg-yellow-500 transition-transform hover:scale-[1.01] disabled:opacity-40 disabled:cursor-not-allowed">{cloudBusy?cloudOperation:pendingCloudSlot?(replacingCloudSlot?'登基並覆蓋原槽位':cloudDraft?'重試建立雲端存檔':gameMode==='challenge'?`開始${challengeTier.label}挑戰（建立雲端新遊戲）`:'登基大典（建立雲端新遊戲）'):gameMode==='challenge'?(challengePoints?`開始${challengeTier.label}挑戰（${challengePoints}分）`:'請先選擇至少一項挑戰條件'):'登基大典（開始新遊戲）'}</button>
+                      <div className="start-screen-actions"><button data-testid="start-game" disabled={cloudBusy||(gameMode==='challenge'&&challengePoints<=0)} onClick={() => onStart(era,name,{avatar,assets:avatarAssets,gameMode,challengeConfig,campaignVersion:CAMPAIGN_RULES_VERSION})} className="w-full bg-yellow-600 text-white py-3 rounded font-bold text-lg shadow-lg hover:bg-yellow-500 transition-transform hover:scale-[1.01] disabled:opacity-40 disabled:cursor-not-allowed">{cloudBusy?cloudOperation:pendingCloudSlot?(replacingCloudSlot?'登基並覆蓋原槽位':cloudDraft?'重試建立雲端存檔':gameMode==='challenge'?`開始${challengeTier.label}挑戰（建立雲端新遊戲）`:'登基大典（建立雲端新遊戲）'):gameMode==='challenge'?(challengePoints?`開始${challengeTier.label}挑戰（${challengePoints}分）`:'請先選擇至少一項挑戰條件'):'登基大典（開始新遊戲）'}</button>
                       {pendingCloudSlot&&<button type="button" disabled={cloudBusy} onClick={onCancelCloud} className="mt-2 w-full rounded border border-amber-500 px-3 py-2 text-sm disabled:opacity-50">{replacingCloudSlot?'保留原結局並取消':'取消建立'}</button>}</div>
                       <QingSiteContentNav />
                   </div>
@@ -179,7 +179,7 @@
           );
       };
 
-      const SystemSettingsModal = ({ onClose, onSave, onLoad, onExport, onDownload, onImport, onRestart, onReplayOpening, onAvatarChange, emperorAvatar, emperorAvatarAssets, autoSaveStatus, isGameStarted, preferences, setPreferences, preferenceGame, gameState }) => {
+      const SystemSettingsModal = ({ onClose, onSave, onLoad, onExport, onDownload, onImport, onRestart, onReplayOpening, onReplayQuickTutorial, crazyGames, onAvatarChange, emperorAvatar, emperorAvatarAssets, autoSaveStatus, isGameStarted, preferences, setPreferences, preferenceGame, gameState }) => {
           const [activeSettingsTab,setActiveSettingsTab]=useState('display');
           const tabs=[['display','顯示'],['audio','音訊'],['notices','通知'],['saves','存檔與遊戲']];
           return <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 p-2 sm:p-4 animate-in fade-in" role="dialog" aria-modal="true" aria-label="系統設定">
@@ -193,6 +193,7 @@
                   </div>
                   <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
                       {activeSettingsTab!=='saves'&&<PlayerPreferenceControls preferences={preferences} setPreferences={setPreferences} gameState={preferenceGame} section={activeSettingsTab}/>}
+                      {activeSettingsTab==='display'&&crazyGames&&isGameStarted&&<section className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-stone-800"><h4 className="font-bold text-red-950">快速入門</h4><p className="mt-1 text-xs text-stone-600">重新查看資源、上朝政務與進入下一年的三步操作提示。</p><button type="button" onClick={onReplayQuickTutorial} className="mt-3 w-full rounded bg-amber-700 px-3 py-2 font-bold text-white">重新查看快速入門</button></section>}
                       {activeSettingsTab==='display'&&qingPagesGame&&<section className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-stone-800">
                           <h4 className="font-bold text-red-950">廣告與隱私</h4>
                           <p className="mt-1">一般展示廣告不影響遊戲結果，也不提供遊戲獎勵。獎勵式廣告目前未啟用。</p>

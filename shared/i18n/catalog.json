@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-22T07:28:20.794Z",
+  "generatedAt": "2026-12-22T08:21:05.224Z",
   "messages": [
     {
       "id": "msg_23fe0dd3738ce3a6",
@@ -10349,7 +10349,7 @@
     {
       "id": "msg_499f5dc4009e768c",
       "zhTW": "❤️ 民心: {{0}}點",
-      "en": "• People's hearts:{{0}}Points",
+      "en": "❤️ Public Support: {{0}}",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -10866,7 +10866,7 @@
     {
       "id": "msg_8e75233784505521",
       "zhTW": "💗 民心",
-      "en": "People's hearts and minds",
+      "en": "💗 Public Support",
       "locations": [
         "src/generated/Game.tsx:jsx",
         "src/generated/CrazyGamesGame.tsx:jsx"
@@ -13372,6 +13372,15 @@
       ]
     },
     {
+      "id": "msg_acfc4e74a650e7df",
+      "zhTW": "下一步",
+      "en": "Next",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_34ec09a22a56c2d5",
       "zhTW": "下一胎皇嗣資質+15",
       "en": "Next child's + 15.",
@@ -15256,7 +15265,7 @@
     {
       "id": "msg_6f7e9ec6e45f21aa",
       "zhTW": "不在開始畫面、設定、戰爭、事件視窗或獨立內容頁載入廣告。",
-      "en": "This post is part of our special coverage Global Voices 2011.",
+      "en": "Ads do not load on the start screen, in Settings, during battles, in event dialogs, or on standalone content pages.",
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
@@ -21408,6 +21417,15 @@
       "id": "msg_9d6075817e805d99",
       "zhTW": "本版不修改收入、支出、稅率、貪腐、戰爭或人物數值公式，也不改變存檔格式；既有存檔、系統偏好、朝堂單欄設定與音量設定均原樣相容。",
       "en": "This edition does not modify the income, expenditure, tax rate, corruption, war or character numeric formula, nor does it change the file format; it is compatible with existing files, system preferences, stand-alone settings and audio sets.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_9a93d66be811e47b",
+      "zhTW": "本版不修改玩法、平衡、機率、排行榜公式或存檔格式，也不啟用廣告或正式排行寫入。",
+      "en": "This release does not change gameplay, balance, probabilities, leaderboard formulas, or the save format, and it does not enable ads or production leaderboard writes.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -30214,7 +30232,7 @@
     {
       "id": "msg_b992e451b1bf861a",
       "zhTW": "完成最後學年後退休：{{0}}",
-      "en": "This post is part of our special coverage Global Development 2011.{{0}}",
+      "en": "Retiring after the final academic year: {{0}}",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -30272,6 +30290,15 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_74e295b316095bb3",
+      "zhTW": "完整玩法說明",
+      "en": "Full How to Play Guide",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
     {
@@ -30341,6 +30368,26 @@
       "id": "msg_8b3c39016eaa84fe",
       "zhTW": "廷杖御史（全體官員忠誠-10）",
       "en": "Scepter history (all officers loyal - 10)",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_5a3633854c839eb8",
+      "zhTW": "快速入門",
+      "en": "Quick Start",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_0c6767acc67c6ac3",
+      "zhTW": "快速入門 {{0}}/3",
+      "en": "Quick Start {{0}}/3",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -36551,7 +36598,7 @@
     {
       "id": "msg_7fd1b8ca7c3015be",
       "zhTW": "沿用現有開場配樂、靜音與音量設定。",
-      "en": "This post is part of our special coverage Global Voices 2011.",
+      "en": "The existing title music, mute setting, and volume settings remain in use.",
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
@@ -38755,7 +38802,7 @@
     {
       "id": "msg_f79cca0a95148756",
       "zhTW": "指定成功政務及一般微服事件有額外掉落。",
-      "en": "This post is part of our special coverage Global Voices 2011.",
+      "en": "Specified successful court affairs and ordinary incognito-tour events can grant additional item drops.",
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
@@ -38800,7 +38847,7 @@
     {
       "id": "msg_5cbc6bf4e655f4cf",
       "zhTW": "指定舊微服事件及藩屬進貢成功結果新增20%合理物品掉落。",
-      "en": "This post is part of our special coverage Global Development 2011.",
+      "en": "Specified legacy incognito-tour events and successful subject-state tributes gain a 20% chance to drop an appropriate item.",
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
@@ -38810,6 +38857,15 @@
       "id": "msg_57ed818bdf69c4fd",
       "zhTW": "指導部分將士",
       "en": "Guide the generals.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_cd8704c92c4c94e6",
+      "zhTW": "按「上朝政務」查看本年度奏摺。瀏覽免費，而且不必在教學中選擇任何結果。",
+      "en": "Select Court Affairs to review this year's memorials. Browsing is free, and this tutorial never forces you to choose an outcome.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -42795,6 +42851,24 @@
       ]
     },
     {
+      "id": "msg_eb2e3935a966375b",
+      "zhTW": "重新查看快速入門",
+      "en": "Replay Quick Start",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_1ddbd457bd533010",
+      "zhTW": "重新查看資源、上朝政務與進入下一年的三步操作提示。",
+      "en": "Replay the three-step guide to resources, Court Affairs, and advancing to the next year.",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
       "id": "msg_d945e87d19ef1ebb",
       "zhTW": "重新登基",
       "en": "Re-enlistment.",
@@ -43489,7 +43563,7 @@
     {
       "id": "msg_a52b3137bd51322c",
       "zhTW": "個別設定優先於身分類別；角色改名或皇帝繼位後仍依永久身分辨識。",
-      "en": "This post is part of our special coverage of the World Summit on Sustainable Development (Habitat II) and of the World Summit for Social Development (Habitat II).",
+      "en": "Per-character settings override category settings. Permanent identities remain valid after renaming or imperial succession.",
       "locations": [
         "src/generated/Game.tsx:jsx",
         "src/generated/CrazyGamesGame.tsx:jsx"
@@ -48171,7 +48245,7 @@
     {
       "id": "msg_0cc6beca6abaaf43",
       "zhTW": "接上既有 Google OAuth2 授權碼登入與短效交接／Session Token 流程；",
-      "en": "This post is part of our special coverage Global Voices 2011.",
+      "en": "Connects to the existing Google OAuth 2.0 authorization-code login and short-lived handoff/session-token flow;",
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
@@ -49046,6 +49120,33 @@
       ]
     },
     {
+      "id": "msg_ef714c30693f9b4a",
+      "zhTW": "第一步：先看資源",
+      "en": "Step 1: Check Your Resources",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_dd0083c2d52821e4",
+      "zhTW": "第二步：上朝處理政務",
+      "en": "Step 2: Handle Court Affairs",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_bdca0b3a44fc621c",
+      "zhTW": "第三步：進入下一年",
+      "en": "Step 3: Advance to the Next Year",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_ee0d6e3834403178",
       "zhTW": "第三國占領後必須攻打實際占領者，勝利收復原本土地ID，不會建立重複領土。",
       "en": "The third occupation must be followed by an attack on the de facto occupants, a victory to recover the original land, ID, and no re-establishment of the territory.",
@@ -49213,6 +49314,15 @@
       "id": "msg_dc5d67c8c47f744d",
       "zhTW": "處理未盡如意",
       "en": "It wasn't done well.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_8ed5834f5f7c9383",
+      "zhTW": "處理好想做的事情後，按「結束本年」進行年度結算並開始下一年。",
+      "en": "After taking any actions you want, select End Year to resolve the annual settlement and begin the next year.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -49954,6 +50064,15 @@
       "id": "msg_f30f0117ca41c7ed",
       "zhTW": "頂端工具與健康／體力資訊在空間不足時會分行；國庫、人口、民心、軍力與省份依寬度顯示五、三或兩欄，長數字不再被省略。",
       "en": "The top tools and health/physical information are separated when space is insufficient; banks, people, hearts, military strengths and provinces show five, three or two columns by width, and long numbers are no longer omitted.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_8f30c5d620383437",
+      "zhTW": "頂端會顯示國庫、民心、健康與體力。國庫或民心耗盡都可能結束王朝。",
+      "en": "The top bar shows your Treasury, Public Support, Health, and Energy. Running out of Treasury funds or Public Support can end the dynasty.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -52989,6 +53108,15 @@
       ]
     },
     {
+      "id": "msg_f761326fd660a98a",
+      "zhTW": "開始治理",
+      "en": "Start Ruling",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_6e7ba690d7866da5",
       "zhTW": "開始頁與系統設定共用同一個雲端存檔面板；槽位顯示皇帝、年號、年份、更新時間、國庫、官員、后妃、後代、統一狀態及遊戲編號。",
       "en": "Start page and system settings share the same cloud file panel; slots show the Emperor, year, year, update time, treasury, officials, wives, descendants, uniform status and game numbers.",
@@ -53738,7 +53866,7 @@
     {
       "id": "msg_3460f1e8012d29e0",
       "zhTW": "雲端槽位已變更，請重新整理。",
-      "en": "The cloud slot has been changed, please rearrange.",
+      "en": "The cloud slot has changed. Please refresh.",
       "locations": [
         "src/firebase/bridge.ts:string"
       ]
@@ -56214,6 +56342,15 @@
       ]
     },
     {
+      "id": "msg_b6ce525ec3986738",
+      "zhTW": "補正 CrazyGames 帳號、雲端槽位、核心資源及歷史人物等仍可能誤導操作的英文，並整理 PEGI 12 敏感內容供人工送審確認。",
+      "en": "Corrected remaining English text that could mislead players about CrazyGames accounts, cloud slots, core resources, or historical figures, and documented PEGI 12-sensitive content for manual review.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_324f8f8914c98fd7",
       "zhTW": "補交完成後顯示「已核對」。",
       "en": "After missing records are submitted, the status changes to Verified.",
@@ -56688,6 +56825,15 @@
       ]
     },
     {
+      "id": "msg_796df920e0b6cf89",
+      "zhTW": "跳過教學",
+      "en": "Skip Tutorial",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
       "id": "msg_8717b32c40a584f7",
       "zhTW": "較早或無法核實的分支仍可遊玩，但新成績不提交公開排行榜。",
       "en": "The early or unverifiable branches can still play, but the new grades are not submitted to public rankings.",
@@ -57077,7 +57223,7 @@
     {
       "id": "msg_8e7bf5c992fae415",
       "zhTW": "遊戲載入失敗，請重新整理頁面。",
-      "en": "Game load failed, please rearrange the page.",
+      "en": "The game failed to load. Please refresh the page.",
       "locations": [
         "Index.html:static"
       ]
@@ -58429,7 +58575,7 @@
     {
       "id": "msg_49f02c9df9cca539",
       "zhTW": "遠征頁加入十國專屬時代風格插畫，呈現各地景觀與人物形象；插畫人物為示意，並非歷史肖像。",
-      "en": "This post is part of our special coverage Global Voices Online, which is part of our special coverage of the world's indigenous peoples, and is part of our special coverage of the world.",
+      "en": "The expedition screen adds period-inspired illustrations for all ten nations, showing local scenery and representative figures. The people depicted are illustrative, not historical portraits.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -62475,7 +62621,7 @@
     {
       "id": "msg_4abe5252915b1fab",
       "zhTW": "蕭何「國士無雙」加成: {{0}}兩",
-      "en": "This post is part of our special coverage Global Voices 2011.{{0}}taels.",
+      "en": "Xiao He's Peerless Statesman bonus: {{0}} taels",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -66071,7 +66217,7 @@
     {
       "id": "msg_a4f2244bcae5348d",
       "zhTW": "鰲拜",
-      "en": "Bye.",
+      "en": "Oboi",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -66125,7 +66271,7 @@
     {
       "id": "msg_755b8e03ddba0962",
       "zhTW": "顯示「待核對」時可繼續遊玩；",
-      "en": "This post is part of our special coverage Global Voices 2011.",
+      "en": "You may continue playing while a slot is marked Needs Review;",
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
@@ -66230,7 +66376,7 @@
     {
       "id": "msg_74c7804b16d855a0",
       "zhTW": "體力上限隨健康下降；西施技能可提高年度上限",
-      "en": "The upper limit of strength declines with health; Western applied skill increases the upper limit of the year",
+      "en": "Maximum Energy falls with Health; Xi Shi's ability can raise the annual maximum",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -66290,7 +66436,7 @@
     {
       "id": "msg_3a90b14b0d22a213",
       "zhTW": "體力不足，需要{{0}}點體力",
-      "en": "We're not strong enough. We need it.{{0}}Come on. Come on.",
+      "en": "Insufficient Energy. {{0}} Energy is required.",
       "locations": [
         "src/generated/Game.tsx:template",
         "src/generated/Game.tsx:template",
@@ -66576,7 +66722,7 @@
     {
       "id": "msg_dc18d3e082de784e",
       "zhTW": "CONFLICT：雲端版本已變更，請重新整理。",
-      "en": "CONFLICT: The cloud version has been changed, please rearrange.",
+      "en": "CONFLICT: The cloud version has changed. Please refresh.",
       "locations": [
         "src/firebase/bridge.ts:string",
         "src/firebase/bridge.ts:string"
@@ -66618,7 +66764,7 @@
     {
       "id": "msg_9879fd7e8cb936f6",
       "zhTW": "CrazyGames 尚未提供可信任的排行驗證，未驗證成績不會提交。",
-      "en": "CrazyGames has yet to provide a trusted check-up, and the results will not be submitted without certification.",
+      "en": "Trusted leaderboard verification is not yet available on CrazyGames. Unverified scores are not submitted.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -66655,7 +66801,7 @@
     {
       "id": "msg_cd85f0455ab2c8ab",
       "zhTW": "CrazyGames 玩家身分無效。",
-      "en": "CrazyGames is invalid.",
+      "en": "The CrazyGames player identity is invalid.",
       "locations": [
         "src/crazygames/bridge.ts:string"
       ]
@@ -66670,9 +66816,27 @@
       ]
     },
     {
+      "id": "msg_522c469aea2e6660",
+      "zhTW": "CrazyGames 英文預設與三步快速入門",
+      "en": "CrazyGames English Default and Three-Step Quick Start",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_5ce1085d045af348",
+      "zhTW": "CrazyGames 首次遊玩預設顯示英文；玩家明確選擇繁體中文、英文或依平台語言後會保留偏好。GAS、Pages 與 SPA 官網的原有預設語言不變。",
+      "en": "CrazyGames now starts in English for first-time players. An explicit choice of Traditional Chinese, English, or platform locale is remembered. The existing defaults for GAS, Pages, and the official SPA remain unchanged.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_f0c68617845380b6",
       "zhTW": "CrazyGames 帳號已由平台登出；重新整理後將回到訪客模式。",
-      "en": "The CrazyGames account has been posted on the platform; it will be rearranged and returned to visitor mode.",
+      "en": "The platform has signed out the CrazyGames account. Refreshing will return the game to guest mode.",
       "locations": [
         "src/crazygames/bridge.ts:string"
       ]
@@ -66688,7 +66852,7 @@
     {
       "id": "msg_e5da18fa5a14de3e",
       "zhTW": "CrazyGames 帳號服務目前無法使用，可繼續以訪客模式遊玩。",
-      "en": "The CrazyGames account service is currently unavailable and can continue to travel in visitor mode.",
+      "en": "The CrazyGames account service is currently unavailable. You can continue playing as a guest.",
       "locations": [
         "src/crazygames/bridge.ts:string",
         "src/crazygames/bridge.ts:string"
@@ -66697,7 +66861,7 @@
     {
       "id": "msg_5eadaa05c65181d0",
       "zhTW": "CrazyGames 帳號與五槽進度",
-      "en": "CrazyGames Account & Five Tray Progress",
+      "en": "CrazyGames Account and Five Save Slots",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -66715,7 +66879,7 @@
     {
       "id": "msg_8917c83975134e77",
       "zhTW": "CrazyGames 帳號與官網 Firebase 帳號彼此獨立，不會自動連結或同步。登入玩家可透過 CrazyGames Data SDK 使用 5 個槽位；訪客仍可本機遊玩、下載與匯入存檔。\n\n● 登入只會在玩家按下登入按鈕後開啟 CrazyGames 官方提示，不會強制登入。\n● 帳號切換與登出由 CrazyGames 平台頁面管理；短效身分權杖不會寫入存檔或瀏覽器儲存。\n● 每個槽位保留 revision 與 slot identity 衝突保護；遇到版本衝突時會停止覆寫並要求重新讀取。\n● CrazyGames Data SDK 總容量上限為 1 MB。接近上限時會保留原檔並提示先下載備份或清理槽位，不會自動刪減五槽或改變存檔格式。\n● 下載、Base64／URL-safe／JSON 匯入及本機復原仍保留；匯入資料不會因此取得可信排行榜資格。",
-      "en": "The CrazyGames account is separate from the official Firebase account and is not automatically connected or synchronized. The login player can use 5 slots through the CrazyGames Data SDK; visitors can still travel, download and import files. • The login only opens the CrazyGames official alert after the player presses the button. • The account switch and logout from the CrazyGames platform page is managed; the short-acting stick will not be stored through the storage file or browser; • each slot will remain in its own game, download and import file. Revision and slotity will be protected; in case of a break-in, it will stop overwriting and require re-reading. • CrazyGames Data SDK has a full capacity limit of 1 MB; the short-act sticker will not write the original archive or browse file.",
+      "en": "CrazyGames accounts are separate from official-site Firebase accounts and are never linked or synchronized automatically. Signed-in players can use five slots through the CrazyGames Data SDK; guests can still play locally and download or import saves.\n\n● The official CrazyGames sign-in prompt opens only after the player selects Sign In; sign-in is never mandatory.\n● Account switching and sign-out are managed by the CrazyGames platform. Short-lived identity tokens are never written to save data or browser storage.\n● Every slot retains revision and slot-identity conflict protection. A version conflict stops the overwrite and requires the latest slot to be read again.\n● CrazyGames Data SDK storage is limited to 1 MB in total. Near the limit, the original save is preserved and the player is asked to download a backup or clear an unneeded slot; the game never removes slots or changes the save format automatically.\n● Downloads, Base64/URL-safe/JSON imports, and local recovery remain available. Imported data does not gain trusted leaderboard eligibility.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -66732,7 +66896,7 @@
     {
       "id": "msg_a6120be6b7d5cfa5",
       "zhTW": "CrazyGames 測試廣告播放失敗。",
-      "en": "The CrazyGames test failed to play the ad.",
+      "en": "The CrazyGames test ad could not be played.",
       "locations": [
         "src/crazygames/bridge.ts:string"
       ]
@@ -66756,9 +66920,18 @@
     {
       "id": "msg_8d93c79c2ab02b6e",
       "zhTW": "CrazyGames 登入權杖格式無效，請重新登入。",
-      "en": "CrazyGames login cane format is invalid. Please re-enter.",
+      "en": "The CrazyGames login token is invalid. Please sign in again.",
       "locations": [
         "src/crazygames/bridge.ts:string"
+      ]
+    },
+    {
+      "id": "msg_31294cdddb417a97",
+      "zhTW": "CrazyGames 新玩家可依三步提示認識資源、上朝處理政務及進入下一年；提示可跳過，亦可從系統設定重新查看，完整玩法說明仍保留。",
+      "en": "A three-step quick start shows new CrazyGames players how to read resources, open Court Affairs, and advance to the next year. It can be skipped or replayed from Settings, while the full How to Play guide remains available.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -66789,7 +66962,7 @@
     {
       "id": "msg_4dec5011d07c58d6",
       "zhTW": "CrazyGames Mock 不提供正式排行驗證，未驗證成績不會提交。",
-      "en": "CrazyGames Mock does not provide a formal check-up and does not submit a report without a check-up.",
+      "en": "The CrazyGames Mock does not provide production leaderboard verification. Unverified scores are not submitted.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -66822,7 +66995,7 @@
     {
       "id": "msg_11d875c266287257",
       "zhTW": "Firebase 未設定；目前使用離線模式與本機存檔。",
-      "en": "Firebase is not set; is currently using offline mode and local memory files.",
+      "en": "Firebase is not configured. Offline mode and local saves remain available.",
       "locations": [
         "src/firebase/bridge.ts:string"
       ]
@@ -67039,7 +67212,7 @@
     {
       "id": "msg_6b87c85c8525ce41",
       "zhTW": "Google 登入與五槽雲端存檔",
-      "en": "Google Login and Five Curve Cloud Files",
+      "en": "Google Sign-In and Five Cloud Save Slots",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -67057,7 +67230,7 @@
     {
       "id": "msg_ef7645c3dd640b50",
       "zhTW": "Google授權成功後，登入視窗會自動關閉，原遊戲分頁自動輪詢一次性交接結果並更新帳號與五個雲端槽位，不再需要按「完成Google登入」。",
-      "en": "After Google's authorization is successful, the login window will be closed automatically, the original game tab will automatically consult the results of a sexual intercourse and update the account and five cloud slots without having to press \" Finish Google Login \".",
+      "en": "After Google authorization succeeds, the sign-in window closes automatically. The original game tab retrieves the one-time handoff result and refreshes the account and five cloud slots; there is no longer a Finish Google Sign-In button.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"

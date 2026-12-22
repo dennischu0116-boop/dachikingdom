@@ -15,10 +15,11 @@ export function generateI18nFragment() {
       const QING_I18N_EN=Object.freeze(${JSON.stringify(entries)});
       const QING_I18N_STORAGE_KEY='qing_language_v1';
       const qingNormalizeLocale=value=>{const locale=String(value||'').toLowerCase();return locale.startsWith('zh')?'zh-TW':locale.startsWith('en')?'en':'';};
-      const qingReadLanguagePreference=()=>{try{const direct=localStorage.getItem(QING_I18N_STORAGE_KEY);if(direct)return direct;const preferences=JSON.parse(localStorage.getItem('qing_player_preferences_v1')||'null');return preferences?.language||'auto';}catch(error){return 'auto';}};
+      const qingReadLanguagePreference=()=>{try{const direct=localStorage.getItem(QING_I18N_STORAGE_KEY);if(direct)return {value:direct,explicit:true};const preferences=JSON.parse(localStorage.getItem('qing_player_preferences_v1')||'null');const value=preferences?.language||'auto';return {value,explicit:value!=='auto'};}catch(error){return {value:'auto',explicit:false};}};
       const qingAutomaticLocale=()=>qingNormalizeLocale(globalThis.QING_PLATFORM_LOCALE)||(globalThis.QING_PLATFORM_KIND==='crazygames'?'en':'zh-TW');
-      let qingLanguagePreference=qingReadLanguagePreference();
-      let qingCurrentLocale=qingLanguagePreference==='auto'?qingAutomaticLocale():(qingNormalizeLocale(qingLanguagePreference)||qingAutomaticLocale());
+      const qingInitialLanguage=qingReadLanguagePreference();
+      let qingLanguagePreference=qingInitialLanguage.value;
+      let qingCurrentLocale=qingLanguagePreference==='auto'?(globalThis.QING_PLATFORM_KIND==='crazygames'&&!qingInitialLanguage.explicit?'en':qingAutomaticLocale()):(qingNormalizeLocale(qingLanguagePreference)||qingAutomaticLocale());
       const qingEscapePattern=value=>value.replace(/[.*+?^\${}()|[\\]\\\\]/g,'\\\\$&');
       const qingMessagePatterns=Object.entries(QING_I18N_EN).filter(([source])=>/\\{\\{\\d+\\}\\}/.test(source)).sort((left,right)=>right[0].replace(/\\{\\{\\d+\\}\\}/g,'').length-left[0].replace(/\\{\\{\\d+\\}\\}/g,'').length).map(([source,target])=>{const names=[];const expression='^'+qingEscapePattern(source).replace(/\\\\\\{\\\\\\{(\\d+)\\\\\\}\\\\\\}/g,(_,name)=>{names.push(name);return '([\\\\s\\\\S]*?)';})+'$';return {source,target,names,regex:new RegExp(expression)};});
       const qingCompoundMessages=Object.entries(QING_I18N_EN).filter(([source])=>source.length>=4&&!/\\{\\{\\d+\\}\\}/.test(source)).sort((left,right)=>right[0].length-left[0].length);

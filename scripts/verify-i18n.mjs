@@ -8,7 +8,7 @@ const messages = catalog.messages || [];
 const fail = message => { throw new Error(message); };
 const placeholders = value => [...String(value).matchAll(/\{\{(\d+)\}\}/g)].map(match => match[1]).sort().join(',');
 const ids = new Set(), zh = new Set();
-const obviousTranslationArtifacts = /I don.t know|It.s all right|It.s not a good idea|I.m sorry|\bDPRK\b|\bMin-soo\b|Cold House|Back House|Takeshi|High-capacity text|Photo by|Flickr|Libya Protests|Syria Protests|_Other Organiser|Chuckles|Applause|Christmas|body--|silver--|-{10,}|_{4,}/i;
+const obviousTranslationArtifacts = /I don.t know|It.s all right|It.s not a good idea|I.m sorry|\bDPRK\b|\bMin-soo\b|Cold House|Back House|Takeshi|High-capacity text|Photo by|Flickr|Libya Protests|Syria Protests|_Other Organiser|Chuckles|Applause|Christmas|This post is part of|Five Tray|login cane|Come on\. Come on|Western applied|body--|silver--|-{10,}|_{4,}/i;
 const unsupportedFirstPerson = /\b(?:I(?:'m| am| don.t| can.t| have| think| will))\b/i;
 
 for (const message of messages) {
