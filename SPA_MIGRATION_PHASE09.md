@@ -9,7 +9,8 @@
 - 查核時 `origin/main`：`15ff6a01ec02021784bcfa31450cbbf51ca3a6c8`。
 - `migration/spa` 已包含 main，領先 49、落後 0；main 沒有新增需同步的提交。
 - 開發版本：v1.7.14。
-- 最終提交與 GitHub Actions：完成推送後補記。
+- Phase 09 實作提交：`6a4d6c5305131771b15e83ce17cc22130895b419`。
+- GitHub Actions：[51077951892](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/51077951892) 全部通過（Linux、Windows、Firebase Emulator／CrazyGames browser）。
 
 ## 2. 完成內容
 
@@ -58,6 +59,7 @@
 | `npm run verify:phase07:env` | 通過：正式 Firebase／API 設定完整且 Emulator 關閉；未輸出實際值 |
 | AdSense ownership fixture | 通過：虛構 publisher 產生 meta／ads.txt，`LIVE=false` 時無 Google script |
 | `git diff --check` | 通過 |
+| GitHub Actions 51077951892 | 通過：Linux 2m03s、Windows 4m52s、Emulator 2m05s |
 
 部署前 ZIP（尚未上傳）：`/workspace/phase09-artifacts/daqingkingdom-spa-v1.7.14-adsense-pre-review.zip`，57,953,703 bytes，SHA-256 `a1b352e9c8e8ee355c9bb32e3332b3f95a45a261abd2b3e7e71443b255f161bc`。此產物維持 AdSense 關閉，未包含 `ads.txt`；填入 publisher ID 後必須重新建置才可用於網站所有權驗證。
 
