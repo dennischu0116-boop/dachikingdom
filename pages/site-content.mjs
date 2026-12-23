@@ -2,6 +2,7 @@ const SITE_NAME = '大清帝國模擬器';
 
 export const siteLinks = [
   ['about', '遊戲介紹'],
+  ['about#official-trailer', '宣傳影片'],
   ['guide', '玩法指南'],
   ['campaign', '戰役規則'],
   ['cloud-save', '雲端存檔'],
@@ -16,6 +17,10 @@ export const contentPages = [
     slug: 'about', title: '遊戲介紹',
     description: '認識大清帝國模擬器的原創策略玩法、遊戲目標、開發原則與免費網頁版特色。',
     lead: '這是一款以朝堂治理、官員任命、人口經濟與天下征伐為核心的免費原創網頁策略遊戲。玩家建立自己的年號與皇帝，在有限體力和資源下延續王朝。',
+    trailer: {
+      videoId: 'I1d5cLRETC4',
+      title: '《大清帝國模擬器》官方宣傳影片'
+    },
     sections: [
       ['你在遊戲中扮演什麼角色', [
         '玩家不是操作單一戰鬥角色，而是負責整個王朝的長期決策。每一年都要在國庫、人口、民心、軍力、健康與體力之間取捨。稅率過高能快速增加收入，卻可能損害人口與民心；過度募兵可以提升戰力，也會減少可生產與納稅的人口。',
@@ -168,6 +173,38 @@ export const contentPages = [
 
 const navHtml = siteLinks.map(([slug, label]) => `<a href="/${slug}">${label}</a>`).join('');
 
+const renderTrailer = trailer => trailer ? `<section id="official-trailer" class="trailer-section" aria-labelledby="trailer-title">
+        <p class="eyebrow">官方影片</p>
+        <h2 id="trailer-title">${trailer.title}</h2>
+        <p>點擊下方封面後才會載入 YouTube 播放器；進入頁面時不會下載影片。</p>
+        <div class="trailer-player" data-video-id="${trailer.videoId}">
+          <button class="trailer-load" type="button" aria-label="載入並觀看${trailer.title}">
+            <span class="trailer-mark" aria-hidden="true">▶</span>
+            <span><strong>觀看官方宣傳影片</strong><small>點擊後載入 YouTube</small></span>
+          </button>
+        </div>
+        <p class="trailer-fallback"><a href="https://youtu.be/${trailer.videoId}" target="_blank" rel="noopener noreferrer">在 YouTube 開啟影片</a></p>
+      </section>` : '';
+
+const renderTrailerScript = trailer => trailer ? `<script>
+  (() => {
+    const host = document.querySelector('.trailer-player[data-video-id]');
+    const button = host?.querySelector('.trailer-load');
+    if (!host || !button) return;
+    button.addEventListener('click', () => {
+      const videoId = host.dataset.videoId;
+      if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return;
+      const frame = document.createElement('iframe');
+      frame.title = ${JSON.stringify(trailer.title)};
+      frame.src = 'https://www.youtube-nocookie.com/embed/' + videoId + '?rel=0';
+      frame.allow = 'accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      frame.allowFullscreen = true;
+      host.replaceChildren(frame);
+    }, { once: true });
+  })();
+</script>` : '';
+
 export const renderContentPage = (page, publisherId = '') => `<!doctype html>
 <html lang="zh-Hant">
 <head>
@@ -186,10 +223,12 @@ export const renderContentPage = (page, publisherId = '') => `<!doctype html>
       <p class="eyebrow">${SITE_NAME}</p>
       <h1>${page.title}</h1>
       <p class="lead">${page.lead}</p>
+      ${renderTrailer(page.trailer)}
       ${page.sections.map(([heading, paragraphs]) => `<section><h2>${heading}</h2>${paragraphs.map(text => `<p>${text}</p>`).join('')}</section>`).join('')}
     </article>
     <aside class="related"><h2>繼續了解遊戲</h2>${navHtml}</aside>
   </main>
   <footer><p>大清帝國模擬器・版本 v1.7.8</p><p>本頁不放送廣告，內容可在未登入狀態下閱讀。</p></footer>
+  ${renderTrailerScript(page.trailer)}
 </body>
 </html>`;

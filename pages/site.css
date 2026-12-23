@@ -17,6 +17,19 @@ h1 { margin: .15rem 0 1rem; color: #6f1515; font: 800 clamp(2rem, 5vw, 3rem)/1.2
 section { margin-top: 2rem; }
 h2 { color: #7f1d1d; font: 750 1.35rem/1.35 serif; }
 p { margin: .75rem 0; }
+.trailer-section { scroll-margin-top: 1rem; padding: 1.25rem; border: 1px solid #d6b76f; border-radius: .8rem; background: linear-gradient(145deg, #fff8dc, #f5ead0); }
+.trailer-section h2 { margin: .25rem 0 .5rem; }
+.trailer-player { position: relative; width: 100%; margin-top: 1rem; overflow: hidden; border: 2px solid #b7791f; border-radius: .8rem; aspect-ratio: 16 / 9; background: radial-gradient(circle at 50% 30%, #8f2d24 0, #4b1716 42%, #1c1412 100%); box-shadow: 0 .6rem 1.5rem #3f1d1429; }
+.trailer-player::before { position: absolute; inset: 8% 6%; border: 1px solid #f6d58a66; border-radius: 50% 50% 12% 12%; content: ""; pointer-events: none; }
+.trailer-load { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 1rem; width: 100%; border: 0; color: #fff7d6; background: transparent; cursor: pointer; font: inherit; text-align: left; }
+.trailer-load:hover, .trailer-load:focus-visible { background: #00000026; }
+.trailer-load:focus-visible { outline: 4px solid #fbbf24; outline-offset: -6px; }
+.trailer-load strong, .trailer-load small { display: block; }
+.trailer-load strong { font: 800 clamp(1.2rem, 4vw, 2rem)/1.25 serif; }
+.trailer-load small { margin-top: .35rem; color: #f5d99b; }
+.trailer-mark { display: grid; width: clamp(3.5rem, 10vw, 5rem); aspect-ratio: 1; place-items: center; padding-left: .25rem; border: 2px solid #fff0bd; border-radius: 999px; background: #991b1b; box-shadow: 0 .3rem 1rem #0008; font-size: clamp(1.5rem, 5vw, 2.4rem); }
+.trailer-player iframe { display: block; width: 100%; height: 100%; border: 0; }
+.trailer-fallback { margin-bottom: 0; text-align: center; }
 .related { position: sticky; top: 1rem; padding: 1rem; }
 .related h2 { margin-top: 0; }
 .related a { display: block; padding: .45rem .25rem; border-bottom: 1px solid #eee2ca; }
@@ -26,4 +39,6 @@ footer p { margin: .2rem; }
   .site-header { align-items: flex-start; }
   main { grid-template-columns: 1fr; margin-top: 1rem; }
   .related { position: static; }
+  .trailer-section { padding: 1rem; }
+  .trailer-load { flex-direction: column; gap: .65rem; text-align: center; }
 }
