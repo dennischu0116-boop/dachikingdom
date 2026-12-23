@@ -12,6 +12,8 @@
 - 目前開發版本：v1.7.15。
 - Phase 09 實作提交：`6a4d6c5305131771b15e83ce17cc22130895b419`。
 - GitHub Actions：[51077951892](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/51077951892) 全部通過（Linux、Windows、Firebase Emulator／CrazyGames browser）。
+- v1.7.15 多頁面版位提交：`2dc24fe740384a3820b0ff6a8474e64eee2035b4`。
+- v1.7.15 GitHub Actions：[51385652177](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/51385652177) 全部通過（Linux 1m35s、Windows 3m49s、Firebase Emulator／CrazyGames browser 2m26s）。
 
 ## 2. 完成內容
 
@@ -64,6 +66,7 @@
 | AdSense ownership fixture | 通過：虛構 publisher 產生 meta／ads.txt，`LIVE=false` 時無 Google script |
 | `git diff --check` | 通過 |
 | GitHub Actions 51077951892 | 通過：Linux 2m03s、Windows 4m52s、Emulator 2m05s |
+| GitHub Actions 51385652177 | 通過：v1.7.15 Linux 1m35s、Windows 3m49s、Emulator／CrazyGames browser 2m26s |
 
 實際部署 ZIP：`/workspace/phase09-artifacts/daqingkingdom-spa-v1.7.14-adsense-verification.zip`，57,954,592 bytes，SHA-256 `430cc804b7e7edfee47d5fa8207f08b39651c0c35f42ef94d41a96f258bfdc87`。使用者已透過 Direct Upload 部署至 `https://daqingkingdom.pages.dev`；公開首頁版本、`ads.txt` 及中英文隱私頁均已查核。建置包含公開 publisher 驗證資料，但 `VITE_ADSENSE_LIVE=false`，未載入正式展示廣告。
 
