@@ -68,7 +68,14 @@ for (const slug of contentPageSlugs) {
   assert.doesNotMatch(content, /adsbygoogle|securepubads\.g\.doubleclick\.net/);
 }
 assert.match(read('dist/pages/privacy.html'), /通過 Google AdSense 網站審查/);
+const aboutPage = read('dist/pages/about.html');
+assert.match(aboutPage, /id="official-trailer"/);
+assert.match(aboutPage, /data-video-id="I1d5cLRETC4"/);
+assert.match(aboutPage, /youtube-nocookie\.com\/embed\//);
+assert.match(aboutPage, /在 YouTube 開啟影片/);
+assert.doesNotMatch(aboutPage, /<iframe/);
 assert.ok(gameJs.includes('start-site-content-nav'));
+assert.ok(gameJs.includes('/about#official-trailer'));
 assert.ok(!read('ClientShell.html').includes('<QingDisplayAdPreview placement="start"'));
 assert.deepEqual(JSON.parse(read('dist/pages/_routes.json')).include, ['/api/game']);
 if (publisherId) {

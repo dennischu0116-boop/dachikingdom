@@ -61,6 +61,11 @@ assert(read('AppState.html').includes('const bootRequiresCloudCheck=!!initialClo
   'guest boot bypass or staged cloud-loading status is missing');
 const shellSource=read('ClientShell.html');
 const startStyles=read('Styles.html');
+assert(shellSource.includes("['/about#official-trailer','宣傳影片']")&&
+  read('pages/site-content.mjs').includes("videoId: 'I1d5cLRETC4'")&&
+  read('pages/site-content.mjs').includes('www.youtube-nocookie.com/embed/')&&
+  read('pages/site.css').includes('.trailer-player {'),
+  'official trailer must remain Pages-only, responsive, and click-to-load');
 assert(shellSource.includes('start-screen-layout')&&shellSource.includes('start-screen-profile')&&shellSource.includes('start-screen-actions'), 'responsive start screen structure is missing');
 assert(startStyles.includes('grid-template-columns:minmax(0,1.15fr) minmax(340px,.85fr)')&&startStyles.includes('.start-screen-profile .emperor-avatar-options { grid-template-columns:repeat(2'), 'desktop start screen columns or 2x2 avatar grid are missing');
 assert(startStyles.includes('@media(max-width:1023px)')&&startStyles.includes('.start-screen-layout { grid-template-columns:1fr; }')&&startStyles.includes('@media(max-width:639px)'), 'tablet or mobile start screen fallback is missing');
