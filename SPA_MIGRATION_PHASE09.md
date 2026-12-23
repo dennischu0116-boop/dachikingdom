@@ -1,6 +1,6 @@
 # SPA 遷移 Phase 09：官網廣告整合
 
-狀態：程式與部署準備完成；正式部署及 AdSense 送審均未執行。
+狀態：v1.7.14 AdSense 驗證版已部署並送交網站審查；v1.7.15 多頁面桌面雙側版位已完成程式整合，尚未部署，正式廣告仍關閉。
 
 ## 1. 分支與同步基準
 
@@ -8,7 +8,8 @@
 - 開始基準：`95c8bb85c0017a0cc29a62388000bf4aeaa9fe57`。
 - 查核時 `origin/main`：`15ff6a01ec02021784bcfa31450cbbf51ca3a6c8`。
 - `migration/spa` 已包含 main，領先 49、落後 0；main 沒有新增需同步的提交。
-- 開發版本：v1.7.14。
+- 已部署驗證版本：v1.7.14。
+- 目前開發版本：v1.7.15。
 - Phase 09 實作提交：`6a4d6c5305131771b15e83ce17cc22130895b419`。
 - GitHub Actions：[51077951892](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/51077951892) 全部通過（Linux、Windows、Firebase Emulator／CrazyGames browser）。
 
@@ -27,6 +28,7 @@
 | CrazyGames 隔離 | 通過 | 專用入口未匯入 SPA ads module，既有 build verifier 禁止 AdSense |
 | GAS 隔離 | 通過 | GAS 不設定 `QING_WEB_CONTENT_SITE`，維持無廣告 |
 | 獎勵廣告 | 通過 | `qingRewardAdsEnabled=false`，未啟用或新增獎勵 |
+| 多頁面桌面雙側版位 | 通過（程式） | v1.7.15 將原左右版位安全重用於朝堂、天下征伐、邊疆防守、遠征、管理疆域、中央與百官、上書房、後宮及科技研發 |
 
 ## 3. SPA 專屬架構
 
@@ -34,7 +36,9 @@
 
 預設 `VITE_ADSENSE_LIVE=false`。`VITE_ADSENSE_ALLOWED_HOSTS` 使用 exact match，`preview.daqingkingdom.pages.dev` 及惡意後綴不會繼承正式站資格。Publisher ID 只在 live 條件完整時傳入遊戲 runtime；所有權驗證的公開 meta／ads.txt 由建置後處理產生。
 
-內容頁不載入 AdSense。遊戲頁也只在朝堂穩定畫面顯示版位，不在開始設定、系統設定、戰爭、動畫或事件視窗載入。
+內容頁不載入 AdSense。v1.7.15 的遊戲頁只在九個明確允許的主要畫面重用左右版位；廣告保持在遊戲主體外側，不插入人物卡、戰鬥選項或操作按鈕。只有視窗寬度至少 1824px 且文字比例為 100% 才顯示雙側版位；手機、平板、窄螢幕、彈窗、轉場及結果揭曉期間隱藏。朝堂既有較窄畫面底部版位維持原規則，其他頁面不新增底部廣告。
+
+九個允許畫面為：`THRONE`、`WAR`、`DEFEND`、`EXPEDITION`、`PROVINCES`、`MINISTERS`、`SCHOOL`、`HAREM`、`WORKS`。所有畫面沿用 `throne-left=8246994281` 與 `throne-right=8352779377`，未建立新廣告單元；朝堂底部仍沿用 `1787371029`。未填充、逾時或載入失敗均會收合。
 
 ## 4. AdSense 規範查核
 
@@ -61,16 +65,15 @@
 | `git diff --check` | 通過 |
 | GitHub Actions 51077951892 | 通過：Linux 2m03s、Windows 4m52s、Emulator 2m05s |
 
-部署前 ZIP（尚未上傳）：`/workspace/phase09-artifacts/daqingkingdom-spa-v1.7.14-adsense-pre-review.zip`，57,953,703 bytes，SHA-256 `a1b352e9c8e8ee355c9bb32e3332b3f95a45a261abd2b3e7e71443b255f161bc`。此產物維持 AdSense 關閉，未包含 `ads.txt`；填入 publisher ID 後必須重新建置才可用於網站所有權驗證。
+實際部署 ZIP：`/workspace/phase09-artifacts/daqingkingdom-spa-v1.7.14-adsense-verification.zip`，57,954,592 bytes，SHA-256 `430cc804b7e7edfee47d5fa8207f08b39651c0c35f42ef94d41a96f258bfdc87`。使用者已透過 Direct Upload 部署至 `https://daqingkingdom.pages.dev`；公開首頁版本、`ads.txt` 及中英文隱私頁均已查核。建置包含公開 publisher 驗證資料，但 `VITE_ADSENSE_LIVE=false`，未載入正式展示廣告。
 
 ## 6. 尚未執行與人工事項
 
-- 尚未部署 v1.7.14；正式站仍維持既有版本，必須另行取得確認。
-- 尚未在 AdSense 新增或送審 `daqingkingdom.pages.dev`。
-- 尚未填入或輸出實際 publisher ID。
+- v1.7.14 已部署；使用者已於 2026-12-24 在 AdSense 新增 `daqingkingdom.pages.dev`、完成所有權驗證並送出網站審查。
+- v1.7.15 尚未部署；推送程式碼及 CI 通過不代表可更新正式站，仍需另行取得部署確認。
 - 尚未在 AdSense 啟用 Google 認證 CMP；應由帳戶擁有者在申請流程操作。
 - 尚未用真實廣告回應人工確認 filled／unfilled、桌面雙側與手機底部版位。
-- 審核通過前 `VITE_ADSENSE_LIVE` 必須維持 false。
+- 審核通過且另行確認前 `VITE_ADSENSE_LIVE` 必須維持 false；目前沒有 AdSense／DoubleClick 正式請求。
 
 ## 7. 提前合併 main 評估
 
@@ -80,4 +83,4 @@
 
 ## 8. 結論
 
-Phase 09 的程式與申請準備具備完成條件；正式部署、AdSense 網站審核及 live ads 啟用仍是三個分開、需使用者確認的操作。本階段沒有修改玩法、平衡、排行公式、存檔格式、正式服務或玩家資料。
+Phase 09 的驗證版部署與網站審查申請已完成；Google 審查結果、CMP 設定、v1.7.15 部署及 live ads 啟用仍是彼此分開、需使用者確認的操作。v1.7.15 只擴大既有桌面左右版位的安全顯示範圍，沒有修改玩法、平衡、排行公式、存檔格式、正式服務或玩家資料。

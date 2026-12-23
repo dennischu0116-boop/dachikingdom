@@ -23,12 +23,12 @@
           return wide;
       };
 
-      const QingDisplayAdPreview = ({ placement, dark = false }) => {
+      const QingDisplayAdPreview = ({ placement, dark = false, contextLabel = '' }) => {
           if (!qingDisplayAdPreviewMode) return null;
           const rail = placement === 'throne-left' || placement === 'throne-right';
-          const placementLabel = placement === 'start' ? '開始畫面' :
-              placement === 'throne-left' ? '朝堂左側' :
-              placement === 'throne-right' ? '朝堂右側' : '朝堂底部';
+          const sideLabel = placement === 'throne-left' ? '左側' : placement === 'throne-right' ? '右側' : '';
+          const placementLabel = contextLabel && rail ? `${contextLabel}${sideLabel}` : placement === 'start' ? '開始畫面' :
+              placement === 'throne-left' ? '朝堂左側' : placement === 'throne-right' ? '朝堂右側' : '朝堂底部';
           return <aside aria-label={`${placementLabel}廣告版位預覽`}
               className={`qing-ad-preview ${rail?'qing-ad-preview-rail':'qing-ad-preview-bottom col-span-full mt-4 w-full'} rounded-lg border border-dashed p-3 text-left ${dark
                   ? 'border-amber-300/60 bg-stone-950/55 text-amber-50'
@@ -47,7 +47,7 @@
               </div>
           </aside>;
       };
-      const QingAdsenseUnit = ({ placement }) => {
+      const QingAdsenseUnit = ({ placement, contextLabel = '' }) => {
           const elementRef = useRef(null);
           const [status, setStatus] = useState('pending');
           const slot = String(qingAdsenseSlots[placement] || '');
@@ -71,20 +71,21 @@
           }, [placement, slot]);
           if (!qingAdsenseLive || !qingAdsensePublisherId || !/^\d{10}$/.test(slot) || status === 'unfilled') return null;
           const rail = placement === 'throne-left' || placement === 'throne-right';
-          return <aside aria-label="廣告" className={`qing-adsense-unit ${rail?'qing-adsense-rail':'qing-adsense-bottom'}`}
-              data-ad-placement={placement} data-ad-state={status}>
+          const sideLabel = placement === 'throne-left' ? '左側' : placement === 'throne-right' ? '右側' : '';
+          return <aside aria-label={contextLabel&&rail?`${contextLabel}${sideLabel}廣告`:'廣告'} className={`qing-adsense-unit ${rail?'qing-adsense-rail':'qing-adsense-bottom'}`}
+              data-ad-placement={placement} data-ad-context={contextLabel||undefined} data-ad-state={status}>
               <span className="qing-ad-disclosure">廣告</span>
               <ins ref={elementRef} className="adsbygoogle" style={{display:'block'}}
                   data-ad-client={qingAdsensePublisherId} data-ad-slot={slot}
                   data-ad-format="auto" data-full-width-responsive="true"></ins>
           </aside>;
       };
-      const QingDisplayAd = ({ placement, dark = false }) => {
+      const QingDisplayAd = ({ placement, dark = false, contextLabel = '' }) => {
           const wide = useQingWideAdViewport();
           const rail = placement === 'throne-left' || placement === 'throne-right';
           if ((rail && !wide) || (!rail && wide)) return null;
-          if (qingDisplayAdPreviewMode) return <QingDisplayAdPreview placement={placement} dark={dark}/>;
-          return <QingAdsenseUnit placement={placement}/>;
+          if (qingDisplayAdPreviewMode) return <QingDisplayAdPreview placement={placement} dark={dark} contextLabel={contextLabel}/>;
+          return <QingAdsenseUnit placement={placement} contextLabel={contextLabel}/>;
       };
       const qingLoadRewardGpt = () => {
           if (!qingRewardGpt) {

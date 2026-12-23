@@ -24,4 +24,8 @@ const game = fs.readdirSync(path.join(dist, 'assets')).filter(name => name.endsW
 assert(game.includes('QING_WEB_CONTENT_SITE'), 'SPA content-site flag was not bundled');
 assert(game.includes('daqingkingdom.pages.dev'), 'SPA production host allowlist was not bundled');
 assert(game.includes('throne-left') && game.includes('throne-right') && game.includes('throne-bottom'), 'three display ad slots were not bundled');
+for (const view of ['THRONE','WAR','DEFEND','EXPEDITION','PROVINCES','MINISTERS','SCHOOL','HAREM','WORKS']) {
+  assert(game.includes(`${view}:`), `${view} side-ad route was not bundled`);
+}
+assert(game.includes('data-ad-view') && game.includes('data-ad-context'), 'context-aware side-ad safeguards were not bundled');
 console.log('SPA public content and AdSense build verification passed.');

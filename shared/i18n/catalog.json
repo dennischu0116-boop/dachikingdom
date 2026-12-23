@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-22T14:01:08.168Z",
+  "generatedAt": "2026-12-23T16:41:54.994Z",
   "messages": [
     {
       "id": "msg_23fe0dd3738ce3a6",
@@ -1628,6 +1628,14 @@
       ]
     },
     {
+      "id": "msg_23e47b0a7dcd38e0",
+      "zhTW": "{{0}}{{1}}廣告",
+      "en": "{{0}} {{1}} ad",
+      "locations": [
+        "src/generated/Game.tsx:template"
+      ]
+    },
+    {
       "id": "msg_216dfc6ef1f8b40a",
       "zhTW": "{{0}}{{1}}點",
       "en": "{{0}}{{1}}Points",
@@ -2686,6 +2694,15 @@
         "src/generated/Game.tsx:template",
         "src/generated/Game.tsx:template",
         "src/generated/CrazyGamesGame.tsx:template",
+        "src/generated/CrazyGamesGame.tsx:template"
+      ]
+    },
+    {
+      "id": "msg_2f7fccde562d0a01",
+      "zhTW": "{{0}}雙側廣告版位",
+      "en": "{{0}} side ad placements",
+      "locations": [
+        "src/generated/Game.tsx:template",
         "src/generated/CrazyGamesGame.tsx:template"
       ]
     },
@@ -12961,7 +12978,9 @@
       "en": "Go to the study.",
       "locations": [
         "src/generated/Game.tsx:jsx",
-        "src/generated/CrazyGamesGame.tsx:jsx"
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -15558,6 +15577,8 @@
       "en": "Central and 100 officials",
       "locations": [
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
@@ -16524,6 +16545,15 @@
       "id": "msg_02fdf0b796641bef",
       "zhTW": "天下王朝排行榜縮減試算表讀取欄位，查榜不再等待成績寫入鎖；重開或切回看過的榜單時先顯示暫存結果，並標示背景更新狀態。排名與分數計算不變。",
       "en": "The list is not locked until the results are written; the provisional results are displayed when reopening or retrieving the list and the background update status is marked. The rankings and scores are counted as the same.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_bffd05563e688428",
+      "zhTW": "天下征伐",
+      "en": "Imperial Conquest",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -19716,6 +19746,15 @@
       ]
     },
     {
+      "id": "msg_3a9de46de01753fb",
+      "zhTW": "右側",
+      "en": "Right",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string"
+      ]
+    },
+    {
       "id": "msg_754a9d5828d502f1",
       "zhTW": "四",
       "en": "Four.",
@@ -20209,6 +20248,15 @@
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_33adb100c38694ed",
+      "zhTW": "左側",
+      "en": "Left",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string"
       ]
     },
     {
@@ -21471,6 +21519,15 @@
       "id": "msg_327ce4ef46d1bcb0",
       "zhTW": "本版不修改貪腐率、調查成功率、裁決效果或雲端存檔格式；既有本機、備份與雲端存檔可直接沿用。",
       "en": "The current version does not modify corruption rates, survey success rates, adjudicative effects or cloud file formats; existing machines, backups and cloud files can be followed directly.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_24f542dd95385469",
+      "zhTW": "本版不啟用正式廣告、不新增獎勵式廣告，也不修改玩法、平衡、排行榜、存檔格式；GAS 與 CrazyGames 仍不載入 AdSense。",
+      "en": "This release does not enable live ads or add rewarded ads, and it does not change gameplay, balance, leaderboards, or save formats. GAS and CrazyGames builds still exclude AdSense.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -26195,6 +26252,15 @@
       "id": "msg_d431efa2d4f82fd0",
       "zhTW": "多多益善",
       "en": "More than good.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_6a871771ebf7017d",
+      "zhTW": "多頁面桌面雙側廣告",
+      "en": "Desktop Side Ads Across More Screens",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -36605,6 +36671,15 @@
       ]
     },
     {
+      "id": "msg_0a94b06e86db69e3",
+      "zhTW": "沿用原有左右廣告單元，未填充、逾時或載入失敗會自動收合；朝堂較窄畫面的底部版位維持原規則。",
+      "en": "The existing left and right ad units are reused. Unfilled, timed-out, or failed placements collapse automatically, while the throne room keeps its existing bottom placement on narrower layouts.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_7fd1b8ca7c3015be",
       "zhTW": "沿用現有開場配樂、靜音與音量設定。",
       "en": "The existing title music, mute setting, and volume settings remain in use.",
@@ -38657,6 +38732,15 @@
       "id": "msg_b0199b423bb2f67d",
       "zhTW": "後宮新增不同宮鬥事件文案與御前選項，重要的救治、調查與裁決結果須確認；翻牌未懷孕不再跳出提示，妃嬪好感危機先呈奏。",
       "en": "An important remedy, investigation and decision need to be confirmed; a reversal of the pregnancy is no longer a sign, and the princess feels a sense of danger first.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_dccaf890ee190493",
+      "zhTW": "後宮管理",
+      "en": "Inner Court",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -41435,6 +41519,15 @@
       "id": "msg_0b9ba231ad84f311",
       "zhTW": "科技依王朝累計年份開放，皇帝繼位不會重算。17項科技全部沒有前置科技；達到年份後可自由選擇。每次手動研究最多增加20%，最後不足20%時依剩餘進度比例計算銀兩與體力，進度最多100%，完成後永久生效。\n\n【研究修正】\n● 王安石任中央官員：研究銀兩-15%。\n● 諸葛亮任丞相：研究體力-10%。\n● 軍機處：研究及其他主動行動體力-20%。\n● 挑戰模式的政務繁重最後計入；每項修正只套用一次。\n\n【財政經濟】\n● 攤丁入畝（第3年）：正常年度基礎歲入+20%，不影響事件與戰利品。\n● 商稅改革（第10年）：地方上繳+10%，地方建設銀兩-10%。\n● 漕運整頓（第15年）：地方上繳+20%；旱災、蝗災處理率+10點，人口損失-25%。\n\n【民生建設】\n● 常平倉（第3年）：所有天災民心損失-20%，地方處理率+5點。\n● 河工水利（第5年）：建設基礎發展+25%；水旱災處理率+10點，發展、人口、民心損失-30%。\n● 農政改良（第12年）：正常年度自然人口成長量+20%，不放大事件或戰爭人口變化。\n● 鐵路建設（第27年）：建設基礎發展翻倍，可與河工水利疊加；范仲淹額外+1最後計入。\n\n【軍事國防】\n● 邊防整備（第5年）：防守基礎戰力+15%，影響入侵評估與實際防守，不提高主動出征。\n● 屯田制度（第8年）：年度軍隊維持費-20%，在編練新軍加費後計算。\n● 洋務運動（第20年）：攻守與戰役基礎戰力+50%，每年民心-2。\n● 編練新軍（第23年）：募兵+50%，年度軍費+30%。\n\n【行政吏治】\n● 監察制度（第6年）：貪腐調查率+10點，簡查、徹查、追查同黨體力-20%，不改變證據與裁決。\n● 軍機處（第10年）：所有原本需要體力的主動行動體力-20%，只套用一次。\n● 考成法（第12年）：年結後貪腐率-0.5點，受貪腐率下限限制。\n\n【文教外交】\n● 科舉革新（第5年）：單抽與十連銀兩-10%；新招募一般人才資質+5，最高100，不影響特殊人才及保底。\n● 同文館（第7年）：贈禮邦交+25%，年度衰退少1點，可與王昭君疊加。\n● 新式學堂（第20年）：皇嗣與百官皇家書院年度成長+20%並四捨五入，不新增手動訓練。\n\n上朝的人才與科技奏摺會要求玩家自行選擇符合年份的未完成科技，不會自動改投其他項目。革新先驅成就需完成全部17項科技；舊存檔已解鎖的成就不會撤銷。",
       "en": "Technologies unlock by cumulative dynasty year and do not reset on succession. None of the 17 technologies has a prerequisite; once its year is reached, it may be chosen freely. Each manual research action adds at most 20%. When less than 20% remains, tael and Energy costs scale to the remaining progress. Progress is capped at 100%, and completed technologies remain active permanently.\n\n[Research Modifiers]\n● Wang Anshi serving as a central official: research cost -15% taels.\n● Zhuge Liang serving as Chancellor: research Energy cost -10%.\n● Grand Council: Energy cost of research and other active actions -20%.\n● Challenge Mode's Burdensome Government modifier is applied last. Each modifier applies only once.\n\n[Finance and Economy]\n● Tax Reform (Year 3): normal annual base revenue +20%; events and spoils are unaffected.\n● Commercial Tax Reform (Year 10): regional remittances +10%; regional construction cost -10%.\n● Grain Transport Reform (Year 15): regional remittances +20%; drought and locust response +10 points; Population loss -25%.\n\n[Public Works]\n● Ever-Normal Granaries (Year 3): Public Support losses from all disasters -20%; regional response +5 points.\n● River and Irrigation Works (Year 5): base construction Development +25%; flood and drought response +10 points; Development, Population, and Public Support losses -30%.\n● Agricultural Reform (Year 12): normal annual natural Population growth +20%; event and war Population changes are not amplified.\n● Railways (Year 27): doubles base construction Development and stacks with River and Irrigation Works; Fan Zhongyan's additional +1 is applied last.\n\n[Military and Defense]\n● Frontier Defense (Year 5): base defensive strength +15%, affecting invasion estimates and actual defense but not offensive campaigns.\n● Military Farms (Year 8): annual army maintenance -20%, calculated after the New Army surcharge.\n● Self-Strengthening Movement (Year 20): base strength in offense, defense, and campaigns +50%; annual Public Support -2.\n● New Army Training (Year 23): recruitment +50%; annual military expense +30%.\n\n[Administration]\n● Censorate (Year 6): corruption investigation +10 points; Energy cost of preliminary, full, and accomplice investigations -20%; evidence and judgments are unchanged.\n● Grand Council (Year 10): Energy cost of every active action that normally costs Energy -20%, applied only once.\n● Performance Assessment (Year 12): corruption -0.5 points after annual settlement, subject to the mode's minimum.\n\n[Education and Diplomacy]\n● Examination Reform (Year 5): single and ten-draw costs -10%; newly recruited regular candidates gain +5 Aptitude, capped at 100. Special talents and guarantee progress are unaffected.\n● School of Combined Learning (Year 7): Relations gained from gifts +25%; annual decay reduced by 1, stacking with Wang Zhaojun.\n● Modern Schools (Year 20): annual growth at both Royal Academies +20%, rounded per value; no new manual training is added.\n\nTalent and technology memorials at court require the player to select an unfinished technology whose year requirement is met; they never redirect automatically. The Pioneer of Reform achievement requires all 17 technologies. Achievements already unlocked in old saves remain unlocked.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_28df1b4b6b7b64dc",
+      "zhTW": "科技研發",
+      "en": "Technology Research",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -51190,6 +51283,15 @@
       ]
     },
     {
+      "id": "msg_a82cac127f818e34",
+      "zhTW": "朝堂",
+      "en": "Imperial Court",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_b52194b7dca433ce",
       "zhTW": "朝堂入口會分別顯示待調查與待裁決件數。",
       "en": "The lobby entrance will show the number of items to be investigated and decided.",
@@ -51312,15 +51414,6 @@
       "locations": [
         "src/generated/Game.tsx:template",
         "src/generated/CrazyGamesGame.tsx:template"
-      ]
-    },
-    {
-      "id": "msg_a2c9a4e296111120",
-      "zhTW": "朝堂雙側廣告版位",
-      "en": "Two-side lobby ads.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -57978,6 +58071,15 @@
       ]
     },
     {
+      "id": "msg_a37cf3e6c8edce1f",
+      "zhTW": "管理疆域",
+      "en": "Territory Management",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_c07e8d4340c751df",
       "zhTW": "管理疆域 (建設/官員)",
       "en": "Manage borders (construction/official)",
@@ -58587,6 +58689,15 @@
         "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_f46ba45a55ac136d",
+      "zhTW": "遠征系統",
+      "en": "Expeditions",
+      "locations": [
+        "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
@@ -59241,6 +59352,15 @@
       "en": "Advertisements are closed. If you have completed your observations, you can re-enter the query.",
       "locations": [
         "src/generated/Game.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_2dd24c977a788bf7",
+      "zhTW": "廣告保持在遊戲主體外側，不插入人物卡、戰鬥選項或操作按鈕；手機、平板、窄螢幕及彈窗、轉場、結果揭曉期間均隱藏。",
+      "en": "Ads stay outside the main game surface and are never inserted among character cards, battle choices, or action buttons. They remain hidden on phones, tablets, narrow screens, dialogs, transitions, and result reveals.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -65558,6 +65678,15 @@
       ]
     },
     {
+      "id": "msg_aedae7e1115699ea",
+      "zhTW": "邊疆防守",
+      "en": "Border Defense",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_9c3bfe2b998a2d96",
       "zhTW": "邊疆防守、告老和繼位等裁決仍須處理。",
       "en": "The decisions on border defence, old age and succession still have to be dealt with.",
@@ -67355,6 +67484,15 @@
       "id": "msg_4df93bcc5ee29539",
       "zhTW": "SPA 官網 AdSense 上線準備",
       "en": "SPA AdSense Launch Preparation",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_913301e6bd73b372",
+      "zhTW": "SPA 官網在朝堂、天下征伐、邊疆防守、遠征、管理疆域、中央與百官、上書房、後宮及科技研發頁面共用桌面雙側展示廣告；只有螢幕與字體比例提供足夠安全空間時顯示。",
+      "en": "On the SPA site, the throne room, conquest, border defense, expeditions, territory management, central officials, imperial school, harem, and technology screens share the desktop side-rail display ads. They appear only when the screen and text scale leave enough safe space.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"

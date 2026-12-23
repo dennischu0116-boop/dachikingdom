@@ -1,3 +1,7 @@
+        const qingSideAdViewLabels=Object.freeze({
+          THRONE:'朝堂',WAR:'天下征伐',DEFEND:'邊疆防守',EXPEDITION:'遠征系統',PROVINCES:'管理疆域',
+          MINISTERS:'中央與百官',SCHOOL:'上書房',HAREM:'後宮管理',WORKS:'科技研發'
+        });
         const WarResultPanel=({event})=>{
           const result=event.warResult,presentation=warResultPresentation(result.key,result.kind);
           const finish=()=>{
@@ -513,6 +517,13 @@
   const announcementIsRead=item=>Number(announcementRead.items?.[String(item.id)]||0)>=Number(item.updatedAt||0)||Number(item.updatedAt||0)<=Number(announcementRead.seenAt||0);
   const announcementUnreadCount=announcementItems.filter(item=>!announcementIsRead(item)).length;
   const announcementDateInput=timestamp=>{if(!Number(timestamp))return '';const date=new Date(Number(timestamp)-new Date().getTimezoneOffset()*60000);return date.toISOString().slice(0,16);};
+  const qingSideAdContextLabel=qingSideAdViewLabels[currentView]||'';
+  const qingSideAdBlocked=!!(isTransitioning||consortVisitTransition||specialConsortReveal||recruitReveal||examResult||yearReport||
+      technologyCompletion||imperialEdict||activeTutorial||crazyGamesQuickTutorialStep!==null||showReleaseNotes||showAnnouncementCenter||
+      showGameManual||academyBatchOpen||showBeautyRegistry||activeConsort||notifications.length||gameState.pendingPalaceEvent||
+      gameState.pendingAnnualDraft||gameState.pendingNewYearAlert?.items?.length||deathEvent||retireEvent||gameState.pendingRetirementPlan||
+      showVictoryModal||showHeirSelection||showLeaderboard||showAchievements||showImportModal||showSystemSettings||betaConsortDetailId!=null||
+      showCloudPanel||showRestartConfirm||gameDialog||blockingLoadMessage||appBooting||Boolean(cloudSessionChecking));
 
   return (
     <div onScrollCapture={rememberScrollPosition} className="game-app-shell min-h-screen bg-[#fdfbf7] text-gray-800 font-sans selection:bg-red-200 flex flex-col relative">
@@ -1025,10 +1036,10 @@
          </div>
       </div>
 
-      {qingWebContentSite && (qingDisplayAdPreviewMode || qingAdsenseLive) && currentView === 'THRONE' && !isTransitioning && !recruitReveal && !consortVisitTransition &&
-          <div className="qing-throne-side-ads" aria-label="朝堂雙側廣告版位">
-              <div className="qing-throne-side-ad qing-throne-side-ad-left"><QingDisplayAd placement="throne-left" /></div>
-              <div className="qing-throne-side-ad qing-throne-side-ad-right"><QingDisplayAd placement="throne-right" /></div>
+      {qingWebContentSite && (qingDisplayAdPreviewMode || qingAdsenseLive) && qingSideAdContextLabel && !qingSideAdBlocked &&
+          <div className="qing-throne-side-ads" data-ad-view={currentView} aria-label={`${qingSideAdContextLabel}雙側廣告版位`}>
+              <div className="qing-throne-side-ad qing-throne-side-ad-left"><QingDisplayAd placement="throne-left" contextLabel={qingSideAdContextLabel} /></div>
+              <div className="qing-throne-side-ad qing-throne-side-ad-right"><QingDisplayAd placement="throne-right" contextLabel={qingSideAdContextLabel} /></div>
           </div>}
 
       <div className="game-content-shell flex-1 mx-auto w-full p-2 md:p-4 flex flex-col">

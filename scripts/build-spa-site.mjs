@@ -12,7 +12,7 @@ const live = env.VITE_ADSENSE_LIVE === 'true';
 const preview = env.VITE_ADSENSE_PREVIEW_MODE === 'true';
 const allowedHosts = String(env.VITE_ADSENSE_ALLOWED_HOSTS || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean);
 const origin = 'https://daqingkingdom.pages.dev';
-const version = 'v1.7.14';
+const version = 'v1.7.15';
 
 if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('Build the SPA with Vite before generating public site files.');
 if (publisherId && !/^ca-pub-\d{16}$/.test(publisherId)) throw new Error('VITE_ADSENSE_PUBLISHER_ID must be a public ca-pub- ID.');
