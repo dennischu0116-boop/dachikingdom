@@ -506,6 +506,7 @@
                                   <span>官員俸祿: {Number(yearReport.expense.salary||0).toLocaleString()}兩</span>
                                   <span>皇家書院學費: {Number(yearReport.expense.royalAcademy||0).toLocaleString()}兩</span>
                                   <span>官員書院學費: {Number(yearReport.expense.ministerAcademy||0).toLocaleString()}兩</span>
+                                  {Number(yearReport.expense.policyDevelopment)>0&&<span className="text-amber-800">經略州郡開發: {Number(yearReport.expense.policyDevelopment).toLocaleString()}兩</span>}
                                   <span className="text-red-600 font-bold" title="貪腐改按本年度歲入計算，不與累積國庫掛鉤">貪腐損耗: {Number(yearReport.expense.corruption||0).toLocaleString()}兩（歲入 × {formatCorruptionPercentage(yearReport.expense.corruptionRate)}）</span>
                                   {yearReport.expense.tech > 0 && <span className="text-orange-600">新軍維護: {Number(yearReport.expense.tech||0).toLocaleString()}兩</span>}
                               </div>
@@ -513,6 +514,14 @@
                           <div className="text-center py-2 bg-stone-100 rounded font-bold text-lg">
                               盈餘: <span className={yearReport.net >= 0 ? "text-green-600" : "text-red-600"}>{yearReport.net >= 0 ? "+" : ""}{Number(yearReport.net||0).toLocaleString()}兩</span>
                           </div>
+                          {yearReport.nationalPolicies&&<div className="rounded border border-amber-300 bg-amber-50 p-3 text-xs space-y-1">
+                            <b className="text-sm text-amber-950">📜 國策與地方治理摘要</b>
+                            <p>本年國策：{NATIONAL_POLICY_CATEGORIES.map(category=>NATIONAL_POLICY_OPTIONS[category.id].find(option=>option.id===yearReport.nationalPolicies.active?.[category.id])?.label||'沿用現制').join('／')}</p>
+                            <p>巡撫 {yearReport.nationalPolicies.inspector?.appointedCount||0}/{yearReport.nationalPolicies.inspector?.provinceCount||0} 城・武力總和 {Math.round(Number(yearReport.nationalPolicies.inspector?.totalMilitary)||0)}・年度民心 +{Number(yearReport.nationalPolicies.inspector?.morale)||0}</p>
+                            {yearReport.nationalPolicies.development?.enabled&&<p>經略州郡：開發 {yearReport.nationalPolicies.development.fundedCount} 城、發展 +{yearReport.nationalPolicies.development.totalGain}、支出 {Number(yearReport.nationalPolicies.development.spent||0).toLocaleString()}兩{yearReport.nationalPolicies.development.unfundedCount?`；${yearReport.nationalPolicies.development.unfundedCount}城資金不足`:''}</p>}
+                            <p>原始貪腐率 {formatCorruptionPercentage(yearReport.expense.baseCorruptionRate)}・本年有效貪腐率 {formatCorruptionPercentage(yearReport.expense.corruptionRate)}</p>
+                            {(yearReport.nationalPolicies.annualEffects||[]).map(effect=><p key={`${effect.category}-${effect.policy}`}><b>【{effect.label}】</b>{effect.metrics.map(metric=>`${metric.label} ${Number(metric.before||0).toLocaleString()}→${Number(metric.after||0).toLocaleString()}${metric.unit}`).join('；')}</p>)}
+                          </div>}
                           {yearReport.taxPolicy&&<div className={`rounded border p-3 text-xs space-y-1 ${yearReport.taxPolicy.rate>=8?'bg-red-50 border-red-300':yearReport.taxPolicy.rate>=6?'bg-amber-50 border-amber-300':'bg-yellow-50 border-yellow-200'}`}>
                             <b className="text-sm">🧾 年度稅制：{yearReport.taxPolicy.rate}成{yearReport.taxPolicy.rate>=6?'（苛稅）':''}</b>
                             <p>人口稅收 {Number(yearReport.income.pop||0).toLocaleString()}兩（原三成稅基 {Number(yearReport.income.basePopulationTax||0).toLocaleString()}兩）</p>

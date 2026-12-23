@@ -92,7 +92,7 @@
           const winRate=active.troops>0&&active.food>0&&active.morale>0?
               Math.min(95,Math.max(0,Math.round(ourPower/(enemyPower*1.8)*100)+emperorPolicyBonus(state,'military')+
                   (commander?.specialId==='guan_yu'?5:0)+(strategist?.specialId==='zhang_liang'?5:0))):0;
-          const cost=Math.ceil(battle.silver*(country.traitKind==='silver'?1+country.traitRate:1));
+          const cost=nationalBattleCost(state,Math.ceil(battle.silver*(country.traitKind==='silver'?1+country.traitRate:1)));
           return {active,node,country,commander,vice,strategist,cost,foodCost:battle.food,ourPower,enemyPower,winRate,
               horseHolderId:horseHolder?.id||null,
               canFight:expeditionCCanMarch(state,active)&&active.troops>0&&active.food>0&&active.morale>0&&active.warChest>=cost};
@@ -156,7 +156,7 @@
           const randoms=Array.isArray(rolls)?rolls:[Math.random(),Math.random()];let index=0;
           const outcome=battleOutcome(quote.winRate,()=>randoms[index++]??1),won=outcome.kind==='win';
           const damage=Math.min(active.troops,Math.floor(active.troops*outcome.casualty*
-              battleLossMultiplier('ATTACK',outcome.kind,quote.vice)*(quote.node.kind==='boss'&&quote.country.bossKind==='casualty'?1+quote.country.bossRate:1)));
+              battleLossMultiplier('ATTACK',outcome.kind,quote.vice,normalized)*(quote.node.kind==='boss'&&quote.country.bossKind==='casualty'?1+quote.country.bossRate:1)));
           const injured=Math.min(damage,Math.floor(damage*EXPEDITION_BALANCE.C.injuredFraction));
           const food=expeditionCClamp(active.food-quote.foodCost);
           const morale=expeditionCClamp(active.morale+(won?(quote.node.kind==='ordinary'?5:10):outcome.kind==='draw'?-5:-15)-

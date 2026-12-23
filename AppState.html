@@ -126,8 +126,7 @@
         const [courtTab,setCourtTab]=useState('affairs');
         const [policyCategory,setPolicyCategory]=useState('land');
         const [policyDraft,setPolicyDraft]=useState(null);
-        const [disbandProvinceId,setDisbandProvinceId]=useState('');
-        const [resettleDisband,setResettleDisband]=useState(false);
+        const [policyPreviewProvinceId,setPolicyPreviewProvinceId]=useState('');
         const [logs, setLogs] = useState(initialSave ? initialSave.logs : []);
         const logScrollRef = useRef(null);
         const logWasAtBottomRef = useRef(true);
@@ -2215,8 +2214,8 @@
             const grandCouncilActive=(state.unlockedTechs||[]).includes('grand_council');
             const undiscountedSilver=technology?technology.totalSilver*gain/100:0;
             const undiscountedEnergy=technology?technology.totalEnergy*gain/100:0;
-            const silver=gain?specialConsortReducedCost(state,undiscountedSilver*(wangAnshiActive?.85:1),
-                [['li_qingzhao',10],['ban_zhao',10]]):0;
+            const silver=gain?Math.round(specialConsortReducedCost(state,undiscountedSilver*(wangAnshiActive?.85:1),
+                [['li_qingzhao',10],['ban_zhao',10]])*(hasNationalPolicy(state,'tax','disaster_reserve')?.8:1)):0;
             const energyBeforeChallenge=gain?specialConsortReducedCost(state,
                 undiscountedEnergy*(zhugeLiangActive?.9:1)*(grandCouncilActive?.8:1),
                 [['li_qingzhao',10],['ban_zhao',10]]):0;
@@ -2259,15 +2258,18 @@
                 diplomacyDecayReduction: techs.includes('translation_school') ? 1 : 0,
             };
         };
-        const getConstructionDevelopmentGain = (state,province) => {
+        const getBaseConstructionDevelopmentGain = (state,province) => {
             const bonuses=calculateTechBonuses(state);
             const governor=(state.ministers||[]).find(m=>String(m.id)===String(province?.officials?.[0]));
-            const policy=nationalPolicy(state,'land');
-            return Math.max(1,Math.round(5*bonuses.devBonus*bonuses.constructionBonus)+(governor?.specialId==='fan_zhongyan'?1:0)+
-                (policy==='rapid_build'?2:policy==='frugal_build'?-1:0));
+            return Math.max(1,Math.round(5*bonuses.devBonus*bonuses.constructionBonus)+(governor?.specialId==='fan_zhongyan'?1:0));
         };
-        const getRecruitSilverCost=(state,count=1)=>specialConsortReducedCost(state,
-            (count===10?3000:300)*((state?.unlockedTechs||[]).includes('imperial_exam_reform')?.9:1),[['wu_zetian',20]]);
+        const getConstructionDevelopmentGain = (state,province) => {
+            const base=getBaseConstructionDevelopmentGain(state,province),policy=nationalPolicy(state,'land');
+            return Math.max(1,Math.round(base*(policy==='rapid_build'?1.6:policy==='frugal_build'?.8:1)));
+        };
+        const getRecruitSilverCost=(state,count=1)=>Math.ceil(specialConsortReducedCost(state,
+            (count===10?3000:300)*((state?.unlockedTechs||[]).includes('imperial_exam_reform')?.9:1),[['wu_zetian',20]])*
+            (hasNationalPolicy(state,'tax','disaster_reserve')?1.3:1));
 
         const calculateYearlyIncome = (currentState,benefitState=currentState) => {
             const state = currentState || gameState;
@@ -2282,7 +2284,7 @@
               const gov = state.ministers.find(m => m.id === p.officials[0]) || { civil: 0 };
               const weighted=(Number(p.development)||0)*(1+(Number(gov.civil)||0)/200);
               totalCivilBonus += weighted;
-              if(hasNationalPolicy(state,'tax','border_market')&&Number(p.development)>=60&&ENEMIES.some(enemy=>p.name===enemyTerritoryName(enemy.name)))marketCivilBonus+=weighted;
+              if(hasNationalPolicy(state,'tax','border_market')&&Number(p.development)>=60)marketCivilBonus+=weighted;
               if(Number(relief[String(p.id)]?.year)===settlementYear)reliefCivilBonus+=weighted*Number(relief[String(p.id)].rate||0);
             });
             const revMinister = state.ministers.find(m => m.id === state.centralOfficials.revenueMinister) || { civil: 0 };
@@ -2290,8 +2292,8 @@
             const baseIncome = 600;
             const taxableStability = Math.min(100, Math.max(0, Number(state.stability) || 0));
             const basePopulationTax = Math.floor(state.population * 0.10 * (taxableStability / 100));
-            const populationPolicyLoss=(hasNationalPolicy(state,'morale','benevolent_rule')?.10:0)+
-                (hasNationalPolicy(state,'tax','border_market')?.05:0);
+            const populationPolicyLoss=(nationalBenevolentActive(state)?.15:0)+
+                (hasNationalPolicy(state,'tax','border_market')?.10:0);
             const popTax = Math.floor(basePopulationTax * taxPolicy.incomeRate *
                 (1+scaledSpecialConsortPercent(benefits,'yang_yuhuan',5)/100)*(1-populationPolicyLoss));
             const baseProvIncome = Math.floor(basePopulationTax * (totalCivilBonus / 100) * 0.8);
@@ -2299,8 +2301,7 @@
                 (1+scaledSpecialConsortPercent(benefits,'xiao_qiao',10)/100));
             const marketBonus=totalCivilBonus?Math.floor(grossProvIncome*marketCivilBonus/totalCivilBonus*.1):0;
             const reliefLoss=totalCivilBonus?Math.round(grossProvIncome*reliefCivilBonus/totalCivilBonus):0;
-            const annualLocalPenalty=(hasNationalPolicy(state,'morale','disaster_relief')?.05:0)+
-                (hasNationalPolicy(state,'tax','disaster_reserve')?.05:0);
+            const annualLocalPenalty=hasNationalPolicy(state,'morale','disaster_relief')?.05:0;
             const provIncome=Math.max(0,Math.floor((grossProvIncome+marketBonus-reliefLoss)*(1-annualLocalPenalty)));
             const unchangedIncomeBase = baseIncome + basePopulationTax + provIncome;
             const ministryIncome = Math.floor(unchangedIncomeBase * revBonusRate);
@@ -2336,7 +2337,7 @@
             const activeTrainingIds=new Set(Object.keys(state.ministerTrainingRoster||{}).slice(0,ministerTrainingCapacity(state)));
             (state.ministers||[]).forEach(person=>{
                 if(!activeTrainingIds.has(String(person.id)))return;
-                const fee=academyTuition(person,true);
+                const fee=academyTuition(person,true,state);
                 if(silver>=fee){silver-=fee;minister+=fee;}
             });
             return {royal,minister};
@@ -2347,29 +2348,39 @@
             const income=calculateYearlyIncome(state,benefitState),bonuses=calculateTechBonuses(state);
             const baseArmyCost=Math.max(0,Number(state.army)||0)*4;
             const newArmyExtra=(state.unlockedTechs||[]).includes('new_army')?Math.floor(baseArmyCost*.3):0;
-            const armyPolicySurcharge=hasNationalPolicy(state,'army','border_rotation')?.10:0;
             const army=Math.floor((baseArmyCost+newArmyExtra)*bonuses.armyMaintenanceMultiplier*
-                (1-scaledSpecialConsortPercent(benefitState,'yu_ji',10)/100)*(1+armyPolicySurcharge));
+                (1-scaledSpecialConsortPercent(benefitState,'yu_ji',10)/100)*nationalArmyMaintenanceMultiplier(state));
             const rawPalace=150+((state.consorts||[]).filter(c=>!c.inColdPalace).length*30)+((state.childrenList||[]).length*20);
             const palaceDiscount=Math.min(50,scaledSpecialConsortPercent(benefitState,'wei_zifu',15));
             const yangYuhuanCost=activeSpecialConsort(benefitState,'yang_yuhuan')?100:0;
-            const palace=150+Math.floor((rawPalace-150)*(1-palaceDiscount/100))+yangYuhuanCost;
-            const salary=Math.floor((state.ministers||[]).length*20*
+            const basePalace=150+Math.floor((rawPalace-150)*(1-palaceDiscount/100))+yangYuhuanCost;
+            const palace=Math.floor(basePalace*(hasNationalPolicy(state,'tax','disaster_reserve')?.6:1));
+            const baseSalary=Math.floor((state.ministers||[]).length*20*
                 (1-scaledSpecialConsortPercent(benefitState,'lu_zhi',15)/100));
-            const corruptionRate=normalizeCorruptionRate(state.corruptionRate,state);
+            const salary=Math.floor(baseSalary*(hasNationalPolicy(state,'tax','new_land_relief')?1.25:
+                hasNationalPolicy(state,'tax','disaster_reserve')?.6:1));
+            const baseCorruptionRate=normalizeCorruptionRate(state.corruptionRate,state);
+            const corruptionRate=hasNationalPolicy(state,'tax','border_market')?
+                normalizeCorruptionRate(baseCorruptionRate+.03,state):baseCorruptionRate;
+            const corruptionLossMultiplier=hasNationalPolicy(state,'tax','new_land_relief')?.6:1;
             const corruption=Math.floor(calculateAnnualCorruptionCost(income.total,corruptionRate)*
-                (1-scaledSpecialConsortPercent(benefitState,'lu_zhi',30)/100));
+                (1-scaledSpecialConsortPercent(benefitState,'lu_zhi',30)/100)*corruptionLossMultiplier);
             const academy=academyPaid||projectedAcademyTuition(state);
-            const expenses={army,palace,salary,corruption,corruptionRate,tech:0,
+            const coreExpenses=army+palace+salary+corruption+academy.royal+academy.minister;
+            const coreNet=income.total-coreExpenses,treasuryBeforeDevelopment=(Number(state.treasury)||0)+coreNet;
+            const development=nationalDevelopmentPlan(state,province=>({baseGain:getBaseConstructionDevelopmentGain(state,province),
+                baseCost:getBaseConstructionSilverCost(state,province).actual}),treasuryBeforeDevelopment);
+            const policyDevelopment=development.spent;
+            const expenses={army,palace,salary,corruption,baseCorruptionRate,corruptionRate,corruptionLossMultiplier,tech:0,
                 royalAcademy:academy.royal,ministerAcademy:academy.minister,
                 academy:academy.royal+academy.minister,
-                total:army+palace+salary+corruption+academy.royal+academy.minister};
+                policyDevelopment,total:coreExpenses+policyDevelopment};
             const net=income.total-expenses.total,projectedTreasury=(Number(state.treasury)||0)+net;
             const expenseItems=[{key:'army',label:'軍隊維持',amount:army},{key:'palace',label:'宮廷用度',amount:palace},
                 {key:'salary',label:'官員俸祿',amount:salary},{key:'corruption',label:'貪腐損耗',amount:corruption},
-                {key:'academy',label:'書院學費',amount:expenses.academy}];
+                {key:'academy',label:'書院學費',amount:expenses.academy},{key:'policyDevelopment',label:'經略州郡',amount:policyDevelopment}];
             const largestExpense=expenseItems.reduce((largest,item)=>item.amount>largest.amount?item:largest,{key:'none',label:'無',amount:0});
-            return {income,expenses,net,projectedTreasury,baseArmyCost,newArmyExtra,rawPalace,palaceDiscount,yangYuhuanCost,expenseItems,largestExpense,
+            return {income,expenses,net,projectedTreasury,baseArmyCost,newArmyExtra,rawPalace,basePalace,baseSalary,palaceDiscount,yangYuhuanCost,development,expenseItems,largestExpense,
                 largestExpenseShare:expenses.total>0?Math.round(largestExpense.amount/expenses.total*100):0};
         };
         const calculateTaxAmount = () => improvePositive(Math.floor(calculateYearlyIncome({...gameState,annualTaxRate:3}).rawTotal / 3),gameState,'civil');
@@ -2383,8 +2394,7 @@
             const amountBonus=(specialId==='wu_qi'?15:specialId==='wei_qing'?8:0)+
                 scaledSpecialConsortPercent(state,'hua_mulan',30);
             const requestedBase=improvePositive(Math.round((base+ministerBonus)*techMultiplier),state,'military');
-            const requested=Math.floor(requestedBase*(1+amountBonus/100)*
-                (hasNationalPolicy(state,'army','rapid_recruit')?1.25:1));
+            const requested=Math.floor(requestedBase*(1+amountBonus/100)*nationalRecruitmentMultiplier(state));
             const standardActual=Math.max(0,Math.min(requested,Math.floor(population*10)));
             const challengeReduction=challengeValue(state,'recruitment');
             const actual=Math.floor(standardActual*(1-challengeReduction/100));
@@ -2395,13 +2405,111 @@
             return {base,ministerBonus,requestedBase,amountBonus,requested,standardActual,challengeReduction,actual,
                 populationCost:roundPopulation(actual/10),silverDiscount,silverCost,baseEnergyCost,specialId};
         };
-        const getConstructionSilverCost=(state,province)=>{
+        const getBaseConstructionSilverCost=(state,province)=>{
             const base=150+(Number(province?.development)||0)*3;
             const revenueSpecial=appointedSpecialId(state,'revenueMinister');
             const governor=(state?.ministers||[]).find(m=>String(m.id)===String(province?.officials?.[0]));
             const discount=Math.min(60,((state?.unlockedTechs||[]).includes('commercial_tax_reform')?10:0)+(revenueSpecial==='xiao_he'?5:0)+(governor?.specialId==='fan_zhongyan'?5:0));
-            const policy=nationalPolicy(state,'land'),policyMultiplier=policy==='rapid_build'?1.25:policy==='frugal_build'?.75:1;
-            return {base,discount,actual:Math.round(specialConsortReducedCost(state,base*(1-discount/100),[['xiao_qiao',10]])*policyMultiplier)};
+            return {base,discount,actual:Math.round(specialConsortReducedCost(state,base*(1-discount/100),[['xiao_qiao',10]]))};
+        };
+        const getConstructionSilverCost=(state,province)=>{
+            const quote=getBaseConstructionSilverCost(state,province),policy=nationalPolicy(state,'land');
+            return {...quote,actual:Math.max(0,Math.round(quote.actual*(policy==='rapid_build'?1.3:policy==='frugal_build'?.6:1)))};
+        };
+        const withNationalPolicyCandidate=(state,category,choice)=>{
+            const policies=normalizeNationalPolicies(state?.nationalPolicies);
+            return {...state,nationalPolicies:{...policies,active:{...policies.active,[category]:choice||'none'}}};
+        };
+        const policyPreviewRows=(state,category,choice,provinceId='')=>{
+            const candidate=withNationalPolicyCandidate(state,category,choice);
+            const beforeBudget=calculateAnnualBudget(state),afterBudget=calculateAnnualBudget(candidate);
+            const province=(state.provinces||[]).find(item=>String(item.id)===String(provinceId))||(state.provinces||[])[0]||{id:'none',name:'無城市',development:0};
+            const beforeProvince=(state.provinces||[]).find(item=>String(item.id)===String(province.id))||province;
+            const afterProvince=(candidate.provinces||[]).find(item=>String(item.id)===String(province.id))||province;
+            const row=(label,before,after,better='higher',unit='')=>({label,before:Number(before)||0,after:Number(after)||0,
+                difference:(Number(after)||0)-(Number(before)||0),better,unit});
+            if(category==='land'){
+                const beforeGain=getConstructionDevelopmentGain(state,beforeProvince),afterGain=getConstructionDevelopmentGain(candidate,afterProvince);
+                const beforeCost=getConstructionSilverCost(state,beforeProvince).actual,afterCost=getConstructionSilverCost(candidate,afterProvince).actual;
+                const beforeEnergy=getConstructionCost(),afterEnergy=beforeEnergy;
+                const rows=[row(`${province.name}目前發展`,province.development,province.development,'higher','點'),
+                    row('建設後發展',Number(province.development||0)+beforeGain,Number(province.development||0)+afterGain,'higher','點'),
+                    row('單次建設發展',beforeGain,afterGain,'higher','點'),row('單次建設銀兩',beforeCost,afterCost,'lower','兩'),
+                    row('單次建設體力',beforeEnergy,afterEnergy,'lower','點'),
+                    row('每點發展銀兩',beforeCost/beforeGain,afterCost/afterGain,'lower','兩'),
+                    row('每點發展體力',beforeEnergy/beforeGain,afterEnergy/afterGain,'lower','點')];
+                if(choice==='war_rebuild')rows.push(row('年度自動開發城市',beforeBudget.development.fundedCount,afterBudget.development.fundedCount,'higher','城'),
+                    row('年度自動增加發展',beforeBudget.development.totalGain,afterBudget.development.totalGain,'higher','點'),
+                    row('年度自動開發費',beforeBudget.development.spent,afterBudget.development.spent,'lower','兩'),
+                    row('資金不足城市',beforeBudget.development.unfundedCount,afterBudget.development.unfundedCount,'lower','城'));
+                return {candidate,province,rows,beforeBudget,afterBudget};
+            }
+            if(category==='army'){
+                const beforeRecruit=calculateRecruitment(state),afterRecruit=calculateRecruitment(candidate);
+                const army=Math.max(0,Number(state.army)||0),morale=Math.max(0,Number(state.stability)||0);
+                return {candidate,province,rows:[row('單次實得募兵',beforeRecruit.actual,afterRecruit.actual,'higher','千'),
+                    row('單次募兵銀兩',beforeRecruit.silverCost,afterRecruit.silverCost,'lower','兩'),
+                    row('單次募兵體力',applyChallengeEnergyCost(beforeRecruit.baseEnergyCost,state),applyChallengeEnergyCost(afterRecruit.baseEnergyCost,candidate),'lower','點'),
+                    row('人口消耗',beforeRecruit.populationCost,afterRecruit.populationCost,'lower','萬'),
+                    row('募兵後民心',morale-(hasNationalPolicy(state,'army','rapid_recruit')?3:0),morale-(hasNationalPolicy(candidate,'army','rapid_recruit')?3:0),'higher','點'),
+                    row('募兵後總兵力',army+beforeRecruit.actual,army+afterRecruit.actual,'higher','千'),
+                    row('進攻有效戰力',army*armyBasePowerMultiplier(state),army*armyBasePowerMultiplier(candidate),'higher',''),
+                    row('防守有效戰力',army*armyDefensePowerMultiplier(state),army*armyDefensePowerMultiplier(candidate),'higher',''),
+                    row('年度軍費',beforeBudget.expenses.army,afterBudget.expenses.army,'lower','兩'),
+                    row('每千募兵成本',beforeRecruit.actual?beforeRecruit.silverCost/beforeRecruit.actual:0,afterRecruit.actual?afterRecruit.silverCost/afterRecruit.actual:0,'lower','兩')],beforeBudget,afterBudget};
+            }
+            if(category==='morale'){
+                const inspector=nationalInspectorMoraleSummary(state),tax=getAnnualTaxPolicy(state.annualTaxRate);
+                const baseGrowth=Math.min(3,1+(state.provinces||[]).length*.5),agriculture=(state.unlockedTechs||[]).includes('agricultural_reform')?1.2:1;
+                const growth=s=>baseGrowth*agriculture*(1+scaledSpecialConsortPercent(s,'da_qiao',20)/100)*nationalNaturalGrowthMultiplier(s);
+                const end=s=>roundPopulation((Number(s.population)||0)*(1+(growth(s)+tax.populationGrowth)/100));
+                return {candidate,province,rows:[row('目前民心',state.stability,candidate.stability,'higher','點'),
+                    row('巡撫年度民心',inspector.morale,inspector.morale,'higher','點'),
+                    row('國策年度民心',nationalAnnualMorale(state),nationalAnnualMorale(candidate),'higher','點'),
+                    row('預估年度結算民心',Math.min(100,Number(state.stability||0)+inspector.morale+nationalAnnualMorale(state)+tax.stability),Math.min(100,Number(state.stability||0)+inspector.morale+nationalAnnualMorale(candidate)+tax.stability),'higher','點'),
+                    row('自然人口成長率',growth(state),growth(candidate),'higher','%'),row('預估人口成長量',end(state)-Number(state.population||0),end(candidate)-Number(state.population||0),'higher','萬'),
+                    row('人口稅收',beforeBudget.income.pop,afterBudget.income.pop,'higher','兩'),row('地方上繳',beforeBudget.income.prov,afterBudget.income.prov,'higher','兩'),
+                    row('示範戰敗民心（原始-20）',nationalWarMorale(state,-20,'loss'),nationalWarMorale(candidate,-20,'loss'),'higher','點'),
+                    row('示範戰損（原始100）',100*nationalBattleCasualtyMultiplier(state),100*nationalBattleCasualtyMultiplier(candidate),'lower','千'),
+                    row('示範戰費（原始500）',nationalBattleCost(state,500),nationalBattleCost(candidate,500),'lower','兩'),
+                    row('示範天災民心損失（原始10）',nationalDisasterMorale(state,10),nationalDisasterMorale(candidate,10),'lower','點'),
+                    row('示範天災人口損失（原始10）',nationalDisasterPopulation(state,10),nationalDisasterPopulation(candidate,10),'lower','萬')],beforeBudget,afterBudget};
+            }
+            const firstMinister=(state.ministers||[])[0],tech=TECHNOLOGY_MAP[selectedTechnologyId]||Object.values(TECHNOLOGY_MAP)[0];
+            const beforeTech=getTechnologyResearchQuote(state,tech),afterTech=getTechnologyResearchQuote(candidate,tech);
+            return {candidate,province,rows:[row('基礎收入',beforeBudget.income.base,afterBudget.income.base,'higher','兩'),row('人口稅收',beforeBudget.income.pop,afterBudget.income.pop,'higher','兩'),
+                row('地方上繳',beforeBudget.income.prov,afterBudget.income.prov,'higher','兩'),row('戶部額外收入',beforeBudget.income.ministry,afterBudget.income.ministry,'higher','兩'),
+                row('科技額外收入',beforeBudget.income.tech,afterBudget.income.tech,'higher','兩'),row('特殊人物收入',beforeBudget.income.special,afterBudget.income.special,'higher','兩'),
+                row('年度總收入',beforeBudget.income.total,afterBudget.income.total,'higher','兩'),row('年度軍費',beforeBudget.expenses.army,afterBudget.expenses.army,'lower','兩'),
+                row('官員俸祿',beforeBudget.expenses.salary,afterBudget.expenses.salary,'lower','兩'),row('宮廷用度',beforeBudget.expenses.palace,afterBudget.expenses.palace,'lower','兩'),
+                row('貪腐損耗',beforeBudget.expenses.corruption,afterBudget.expenses.corruption,'lower','兩'),row('書院學費',beforeBudget.expenses.academy,afterBudget.expenses.academy,'lower','兩'),
+                row('年度總支出',beforeBudget.expenses.total,afterBudget.expenses.total,'lower','兩'),row('年度淨收支',beforeBudget.net,afterBudget.net,'higher','兩'),
+                row('結算後國庫',beforeBudget.projectedTreasury,afterBudget.projectedTreasury,'higher','兩'),
+                row('原始貪腐率',beforeBudget.expenses.baseCorruptionRate*100,afterBudget.expenses.baseCorruptionRate*100,'lower','%'),
+                row('有效貪腐率',beforeBudget.expenses.corruptionRate*100,afterBudget.expenses.corruptionRate*100,'lower','%'),
+                row('單次科舉費',getRecruitSilverCost(state,1),getRecruitSilverCost(candidate,1),'lower','兩'),row('十連科舉費',getRecruitSilverCost(state,10),getRecruitSilverCost(candidate,10),'lower','兩'),
+                row(`${tech?.name||'選定科技'}研發費`,beforeTech.silver,afterTech.silver,'lower','兩'),
+                row(`${firstMinister?.name||'官員'}單次培訓`,firstMinister?manualAcademyCost(firstMinister,true,ministerManualCount(firstMinister)+1,state):0,firstMinister?manualAcademyCost(firstMinister,true,ministerManualCount(firstMinister)+1,candidate):0,'lower','兩')],beforeBudget,afterBudget};
+        };
+        const projectNationalPolicy=(state,category,choice,years)=>{
+            let simulated=withNationalPolicyCandidate(state,category,choice),treasury=Number(state.treasury)||0;
+            const fixedAnnualNet=calculateAnnualBudget(simulated).net;
+            const startPopulation=Number(state.population)||0,startDevelopment=(state.provinces||[]).reduce((sum,p)=>sum+(Number(p.development)||0),0);
+            for(let index=0;index<years;index++){
+                simulated={...simulated,treasury};
+                const budget=calculateAnnualBudget(simulated);treasury+=budget.net;
+                const provinces=(simulated.provinces||[]).map(province=>{
+                    const plan=budget.development.provinces.find(item=>String(item.id)===String(province.id));
+                    return plan?.funded?{...province,development:Number(province.development||0)+plan.developmentGain}:province;
+                });
+                const baseGrowth=Math.min(3,1+provinces.length*.5),agriculture=(simulated.unlockedTechs||[]).includes('agricultural_reform')?1.2:1;
+                const natural=baseGrowth*agriculture*(1+scaledSpecialConsortPercent(simulated,'da_qiao',20)/100)*nationalNaturalGrowthMultiplier(simulated);
+                const population=roundPopulation((Number(simulated.population)||0)*(1+(natural+getAnnualTaxPolicy(simulated.annualTaxRate).populationGrowth)/100));
+                simulated={...simulated,treasury,population,provinces,dynastyYear:Number(simulated.dynastyYear||simulated.year||1)+1};
+            }
+            return {years,treasury,population:simulated.population,development:(simulated.provinces||[]).reduce((sum,p)=>sum+(Number(p.development)||0),0),
+                fixedTreasuryChange:fixedAnnualNet*years,treasuryChange:treasury-(Number(state.treasury)||0),populationChange:Number(simulated.population||0)-startPopulation,
+                developmentChange:(simulated.provinces||[]).reduce((sum,p)=>sum+(Number(p.development)||0),0)-startDevelopment};
         };
 
         const checkAchievements = (state) => {
@@ -2581,20 +2689,40 @@
               const annualBudget = calculateAnnualBudget(tempStateForIncome,gameState,
                   {royal:academy.summary.tuitionPaid,minister:ministerTraining.summary.tuitionPaid});
               const incomeData = annualBudget.income;
-              
-              let totalMilitaryBonus = 0;
-              activeAppointments.provinces.forEach(p => {
-                   const insp = newMinisters.find(m => m.id === p.officials[1]) || { military: 0 };
-                   totalMilitaryBonus += insp.military / 2;
+              const activePolicies=normalizeNationalPolicies(gameState.nationalPolicies).active;
+              const armyBaseline=calculateAnnualBudget(withNationalPolicyCandidate(tempStateForIncome,'army','none'),gameState,
+                  {royal:academy.summary.tuitionPaid,minister:ministerTraining.summary.tuitionPaid});
+              const taxBaseline=calculateAnnualBudget(withNationalPolicyCandidate(tempStateForIncome,'tax','none'),gameState,
+                  {royal:academy.summary.tuitionPaid,minister:ministerTraining.summary.tuitionPaid});
+              const policyAnnualEffects=[];
+              if(activePolicies.army!=='none')policyAnnualEffects.push({category:'army',policy:activePolicies.army,
+                  label:NATIONAL_POLICY_OPTIONS.army.find(item=>item.id===activePolicies.army)?.label||activePolicies.army,
+                  metrics:[{label:'年度軍費',before:armyBaseline.expenses.army,after:annualBudget.expenses.army,unit:'兩'}]});
+              if(activePolicies.tax!=='none')policyAnnualEffects.push({category:'tax',policy:activePolicies.tax,
+                  label:NATIONAL_POLICY_OPTIONS.tax.find(item=>item.id===activePolicies.tax)?.label||activePolicies.tax,
+                  metrics:[{label:'人口稅收',before:taxBaseline.income.pop,after:annualBudget.income.pop,unit:'兩'},
+                      {label:'地方上繳',before:taxBaseline.income.prov,after:annualBudget.income.prov,unit:'兩'},
+                      {label:'官員俸祿',before:taxBaseline.expenses.salary,after:annualBudget.expenses.salary,unit:'兩'},
+                      {label:'宮廷用度',before:taxBaseline.expenses.palace,after:annualBudget.expenses.palace,unit:'兩'},
+                      {label:'貪腐損耗',before:taxBaseline.expenses.corruption,after:annualBudget.expenses.corruption,unit:'兩'}]});
+              policyAnnualEffects.forEach(effect=>newLogsAdd.push(`【國策・${effect.label}】${effect.metrics.map(metric=>`${metric.label}${metric.before.toLocaleString()}→${metric.after.toLocaleString()}${metric.unit}`).join('；')}。`));
+              const inspectorSummary=nationalInspectorMoraleSummary({...activeAppointments,ministers:newMinisters});
+              const developmentPlan=annualBudget.development;
+              const developedProvinces=(activeAppointments.provinces||[]).map(province=>{
+                  const plan=developmentPlan.provinces.find(item=>String(item.id)===String(province.id));
+                  return plan?.funded?{...province,development:Number(province.development||0)+plan.developmentGain}:province;
               });
+              if(developmentPlan.enabled)newLogsAdd.push(`【國策・經略州郡】本年度開發${developmentPlan.fundedCount}城，總發展+${developmentPlan.totalGain}，支出銀${developmentPlan.spent.toLocaleString()}兩${developmentPlan.unfundedCount?`；${developmentPlan.unfundedCount}城因資金不足未開發`:''}。`);
+              newLogsAdd.push(`【地方治理】全國${inspectorSummary.provinceCount}城、已任命巡撫${inspectorSummary.appointedCount}名，巡撫武力總和${Math.round(inspectorSummary.totalMilitary)}，年度民心+${inspectorSummary.morale}。`);
 
               const armyCost=annualBudget.expenses.army,palaceCost=annualBudget.expenses.palace,salaryCost=annualBudget.expenses.salary;
               // 貪腐是本年度稅收漏損，不隨歷年積蓄放大；零貪腐率必須確實不扣款。
-              const corruptionRate = normalizeCorruptionRate(gameState.corruptionRate,gameState);
+              const storedCorruptionRate=normalizeCorruptionRate(gameState.corruptionRate,gameState);
+              const corruptionRate = annualBudget.expenses.corruptionRate;
               const assessmentReduction=(gameState.unlockedTechs||[]).includes('official_assessment')?.005:0;
               const weiZhengReduction=hasCentralSpecial(gameState,'wei_zheng')?.005:0;
-              const nextCorruptionRate=normalizeCorruptionRate(corruptionRate-assessmentReduction-weiZhengReduction,gameState);
-              if(nextCorruptionRate<corruptionRate)newLogsAdd.push(`【年度整飭】貪腐率由${formatCorruptionPercentage(corruptionRate)}降至${formatCorruptionPercentage(nextCorruptionRate)}${weiZhengReduction?'；魏徵「以人為鏡」生效':''}。`);
+              const nextCorruptionRate=normalizeCorruptionRate(storedCorruptionRate-assessmentReduction-weiZhengReduction,gameState);
+              if(nextCorruptionRate<storedCorruptionRate)newLogsAdd.push(`【年度整飭】貪腐率由${formatCorruptionPercentage(storedCorruptionRate)}降至${formatCorruptionPercentage(nextCorruptionRate)}${weiZhengReduction?'；魏徵「以人為鏡」生效':''}。`);
               const corruptionCost = annualBudget.expenses.corruption;
               // 個別官員贓款只是同一筆年度貪腐漏損的案件分帳，不另行扣除國庫。
               const corruptionAnnual = processAnnualCorruption(activeAppointments, incomeData.total, corruptionRate,
@@ -2607,7 +2735,8 @@
               const annualTaxRate=normalizeAnnualTaxRate(gameState.annualTaxRate);
               const taxPolicy=getAnnualTaxPolicy(annualTaxRate);
               const challengeStabilityPenalty=challengeValue(gameState,'stabilityDrain');
-              let newStability = gameState.stability + Math.floor(totalMilitaryBonus / 50) - debtPenalty - bonuses.stabilityPenalty +
+              const policyAnnualMorale=nationalAnnualMorale(gameState);
+              let newStability = gameState.stability + inspectorSummary.morale + policyAnnualMorale - debtPenalty - bonuses.stabilityPenalty +
                   scaledSpecialConsortValue(gameState,'yang_yuhuan',3)+scaledSpecialConsortValue(gameState,'da_qiao',1)-
                   scaledSpecialConsortValue(gameState,'lu_zhi',2)+
                   (allForeignStatesConquered(gameState)?scaledSpecialConsortValue(gameState,'wang_zhaojun',2):0)+taxPolicy.stability-challengeStabilityPenalty;
@@ -2617,8 +2746,9 @@
               const populationStart=roundPopulation(gameState.population);
               const populationBaseGrowthRate=Math.min(3,1+(gameState.provinces||[]).length*.5);
               const agriculturalGrowthMultiplier=(gameState.unlockedTechs||[]).includes('agricultural_reform')?1.2:1;
+              const policyNaturalGrowthMultiplier=nationalNaturalGrowthMultiplier(gameState);
               const populationNaturalGrowthRate=populationBaseGrowthRate*agriculturalGrowthMultiplier*
-                  (1+scaledSpecialConsortPercent(gameState,'da_qiao',20)/100);
+                  (1+scaledSpecialConsortPercent(gameState,'da_qiao',20)/100)*policyNaturalGrowthMultiplier;
               const populationTotalGrowthRate=populationNaturalGrowthRate+taxPolicy.populationGrowth;
               let populationEnd=roundPopulation(populationStart*(1+populationTotalGrowthRate/100));
               const disasterSettlement=settleDisasterYearlyLoss({...gameState,population:populationEnd,stability:newStability},targetDynastyYear);
@@ -2628,9 +2758,7 @@
               const borderSettlement=settleBorderYearlyLoss({...gameState,population:populationEnd,stability:newStability},targetDynastyYear);
               populationEnd=borderSettlement.state.population;
               newStability=borderSettlement.state.stability;
-              if(hasNationalPolicy(gameState,'morale','benevolent_rule')&&annualTaxRate<=3&&newStability<100){
-                  newStability+=1;newLogsAdd.push('【國策・寬政養民】年度民心+1，人口稅收已減少10%。');
-              }
+              if(policyAnnualMorale)newLogsAdd.push(`【國策・${NATIONAL_POLICY_OPTIONS.morale.find(item=>item.id===nationalPolicy(gameState,'morale'))?.label||'民心'}】年度民心+${policyAnnualMorale}${nationalBenevolentActive(gameState)?`，自然人口成長率×${policyNaturalGrowthMultiplier.toFixed(1)}、人口稅收減少15%`:hasNationalPolicy(gameState,'morale','disaster_relief')?'，自然人口成長率×1.1、地方上繳減少5%':''}。`);
               if(borderSettlement.populationLoss||borderSettlement.stabilityLoss)newLogsAdd.push(`【邊境危機】本年造成民心-${borderSettlement.stabilityLoss}點、人口-${formatPopulation(borderSettlement.populationLoss)}萬。`);
               
               let newHealth = gameState.health;
@@ -2699,8 +2827,11 @@
                   income: incomeData,
                   expense: { army: armyCost, palace: palaceCost, salary: salaryCost, corruption: corruptionCost,
                       royalAcademy:academy.summary.tuitionPaid,ministerAcademy:ministerTraining.summary.tuitionPaid,
-                      academy:academyExpense,corruptionRate, tech: 0, total: totalExpenses },
+                      academy:academyExpense,policyDevelopment:developmentPlan.spent,
+                      baseCorruptionRate:annualBudget.expenses.baseCorruptionRate,corruptionRate, tech: 0, total: totalExpenses },
                   net: incomeData.total - totalExpenses, academy:academy.summary,
+                  nationalPolicies:{active:{...activePolicies},development:developmentPlan,
+                      inspector:inspectorSummary,annualMorale:policyAnnualMorale,annualEffects:policyAnnualEffects},
                   crisisLosses:{disasterIncome:incomeData.disasterLoss||0,borderIncome:incomeData.borderLoss||0,
                       disasterPopulation:disasterSettlement.populationLoss,borderPopulation:borderSettlement.populationLoss,
                       disasterStability:disasterSettlement.stabilityLoss,borderStability:borderSettlement.stabilityLoss},
@@ -2710,7 +2841,7 @@
                       incomeLoss:incomeData.challengeLoss||0,incomeReduction:incomeData.challengeReduction||0,stabilityPenalty:challengeStabilityPenalty}:null,
                   population:{start:populationStart,end:populationEnd,change:Math.round((populationEnd-populationStart)*10)/10,
                       baseGrowthRate:populationBaseGrowthRate,taxGrowthAdjustment:taxPolicy.populationGrowth,
-                      agriculturalGrowthMultiplier,totalGrowthRate:populationTotalGrowthRate,provinceCount:(gameState.provinces||[]).length}
+                      agriculturalGrowthMultiplier,policyNaturalGrowthMultiplier,totalGrowthRate:populationTotalGrowthRate,provinceCount:(gameState.provinces||[]).length}
               };
               if(preferences.report==='popup'){
                   setYearReport(annualReport);
@@ -2768,6 +2899,7 @@
                     appointed: deceasedRoyalIds.has(String(r.id)) || retiredRoyalChildIds.has(String(r.childId)) || retiredRoyalChildIds.has(String(r.id))
                         ? false : autoAppointedRoyalIds.has(String(r.id)) ? true : r.appointed })),
                 ministers: finalMinisters,
+                provinces:developedProvinces,
                 retirementPreparedYear:null,retirementPreparedRolls:null,
                 corruptionRecords:corruptionAnnual.records,corruptionCases:corruptionAnnual.cases,
                 corruptionGroups:corruptionAnnual.groups,
