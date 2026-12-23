@@ -7,28 +7,79 @@
       const qingAdsenseLive = qingPagesGame && globalThis.QING_ADSENSE_LIVE === true;
       const qingAdsensePublisherId = qingAdsenseLive ? String(globalThis.QING_ADSENSE_PUBLISHER_ID || '') : '';
       const qingAdsenseSlots = globalThis.QING_ADSENSE_SLOTS || {};
+      const QING_DISPLAY_AD_MIN_LIFETIME_MS = 60000;
+      const QING_DISPLAY_AD_TIMEOUT_MS = 30000;
 
       const useQingWideAdViewport = () => {
-          // 90rem 遊戲主體 + 左右各 160px 廣告 + 16px 安全間距；不足時改用底部版位。
-          const query = '(min-width: 1824px)';
-          const [wide, setWide] = useState(() => typeof matchMedia === 'function' && matchMedia(query).matches);
+          // 90rem 遊戲主體 + 左右各 160px 廣告 + 安全間距；文字放大或高度不足時改用底部版位。
+          const query = '(min-width: 1824px) and (min-height: 720px)';
+          const eligible = media => !!media?.matches && document.documentElement.dataset.palaceTextScale === '100';
+          const [wide, setWide] = useState(() => typeof matchMedia === 'function' && eligible(matchMedia(query)));
           useEffect(() => {
               if (typeof matchMedia !== 'function') return undefined;
               const media = matchMedia(query);
-              const update = () => setWide(media.matches);
+              const update = () => setWide(eligible(media));
+              const observer = new MutationObserver(update);
+              observer.observe(document.documentElement, {attributes:true, attributeFilter:['data-palace-text-scale']});
               update();
               media.addEventListener?.('change', update);
-              return () => media.removeEventListener?.('change', update);
+              return () => { observer.disconnect(); media.removeEventListener?.('change', update); };
           }, []);
           return wide;
       };
 
-      const QingDisplayAdPreview = ({ placement, dark = false }) => {
+      const useQingDisplayAdsAllowed = baseAllowed => {
+          const [allowed, setAllowed] = useState(false);
+          useEffect(() => {
+              const root = document.getElementById('root');
+              if (!root) { setAllowed(false); return undefined; }
+              let frame = 0;
+              const update = () => {
+                  cancelAnimationFrame(frame);
+                  frame = requestAnimationFrame(() => {
+                      // 所有全螢幕畫面與 Modal 都使用 fixed inset-0；其存在時不得在背後載入展示廣告。
+                      setAllowed(!!baseAllowed && !root.querySelector('.fixed.inset-0'));
+                  });
+              };
+              const observer = new MutationObserver(update);
+              observer.observe(root, {childList:true, subtree:true, attributes:true, attributeFilter:['class']});
+              update();
+              return () => { cancelAnimationFrame(frame); observer.disconnect(); };
+          }, [baseAllowed]);
+          return allowed;
+      };
+
+      const useQingDisplayAdEpoch = (allowed, viewKey) => {
+          const [epoch, setEpoch] = useState(0);
+          const sessionRef = useRef({viewKey:null, startedAt:0});
+          useEffect(() => {
+              if (!allowed) return;
+              const now = Date.now();
+              const session = sessionRef.current;
+              if (!session.startedAt) {
+                  session.startedAt = now;
+                  session.viewKey = viewKey;
+                  return;
+              }
+              if (session.viewKey !== viewKey) {
+                  if (now - session.startedAt >= QING_DISPLAY_AD_MIN_LIFETIME_MS) {
+                      session.startedAt = now;
+                      setEpoch(value => value + 1);
+                  }
+                  session.viewKey = viewKey;
+              }
+          }, [allowed, viewKey]);
+          return epoch;
+      };
+
+      const qingDisplayAdPlacementLabel = (placement, contextLabel = '朝堂') => placement === 'start' ? '開始畫面' :
+          placement === 'throne-left' ? `${contextLabel}左側` :
+          placement === 'throne-right' ? `${contextLabel}右側` : `${contextLabel}底部`;
+
+      const QingDisplayAdPreview = ({ placement, contextLabel = '朝堂', dark = false }) => {
           if (!qingDisplayAdPreviewMode) return null;
           const rail = placement === 'throne-left' || placement === 'throne-right';
-          const placementLabel = placement === 'start' ? '開始畫面' :
-              placement === 'throne-left' ? '朝堂左側' :
-              placement === 'throne-right' ? '朝堂右側' : '朝堂底部';
+          const placementLabel = qingDisplayAdPlacementLabel(placement, contextLabel);
           return <aside aria-label={`${placementLabel}廣告版位預覽`}
               className={`qing-ad-preview ${rail?'qing-ad-preview-rail':'qing-ad-preview-bottom col-span-full mt-4 w-full'} rounded-lg border border-dashed p-3 text-left ${dark
                   ? 'border-amber-300/60 bg-stone-950/55 text-amber-50'
@@ -37,7 +88,7 @@
                   <span className={`rounded px-2 py-1 text-sm font-bold ${dark?'bg-amber-100 text-red-950':'bg-amber-800 text-white'}`}>廣告</span>
                   <span className="text-sm opacity-75">{placementLabel}・響應式版位</span>
               </div>
-              <div className={`mt-3 flex items-center justify-center rounded border ${rail?'min-h-[500px]':'min-h-[88px]'} ${dark
+              <div className={`mt-3 flex items-center justify-center rounded border ${rail?'min-h-[600px]':'min-h-[88px]'} ${dark
                   ? 'border-stone-600 bg-stone-800/80'
                   : 'border-amber-200 bg-white'}`}>
                   <div className="text-center">
@@ -47,31 +98,75 @@
               </div>
           </aside>;
       };
-      const QingAdsenseUnit = ({ placement }) => {
+      const QingAdsenseUnit = ({ placement, contextLabel = '朝堂' }) => {
+          const hostRef = useRef(null);
           const elementRef = useRef(null);
+          const requestedRef = useRef(false);
           const [status, setStatus] = useState('pending');
           const slot = String(qingAdsenseSlots[placement] || '');
           useEffect(() => {
+              const host = hostRef.current;
               const element = elementRef.current;
-              if (!qingAdsenseLive || !element || !slot) return undefined;
+              if (!qingAdsenseLive || !host || !element || !slot) return undefined;
               setStatus('pending');
+              let timeout = 0;
+              let settled = false;
+              let frame = 0;
+              let observer;
+              let intersection;
+              const stopWatching = () => {
+                  cancelAnimationFrame(frame);
+                  clearTimeout(timeout);
+                  observer?.disconnect();
+                  intersection?.disconnect();
+                  document.removeEventListener('visibilitychange', scheduleRequest);
+                  window.removeEventListener('resize', scheduleRequest);
+              };
+              const settle = next => {
+                  if (settled) return;
+                  settled = true;
+                  stopWatching();
+                  setStatus(next);
+              };
               const readStatus = () => {
                   const next = element.getAttribute('data-ad-status');
-                  if (next === 'filled' || next === 'unfilled') setStatus(next);
+                  if (next === 'filled' || next === 'unfilled') settle(next);
               };
-              const observer = new MutationObserver(readStatus);
+              observer = new MutationObserver(readStatus);
               observer.observe(element, { attributes: true, attributeFilter: ['data-ad-status'] });
-              const timeout = setTimeout(() => {
-                  if (!['filled','unfilled'].includes(element.getAttribute('data-ad-status'))) setStatus('unfilled');
-              }, 12000);
-              try { (globalThis.adsbygoogle ||= []).push({}); }
-              catch (error) { setStatus('unfilled'); }
+              const requestAd = () => {
+                  if (requestedRef.current || document.visibilityState !== 'visible' || !host.isConnected) return;
+                  const rect = host.getBoundingClientRect();
+                  const style = getComputedStyle(host);
+                  if (rect.width < 120 || rect.height < 50 || style.display === 'none' || style.visibility === 'hidden') return;
+                  requestedRef.current = true;
+                  try {
+                      (globalThis.adsbygoogle ||= []).push({});
+                      timeout = setTimeout(() => settle('timeout'), QING_DISPLAY_AD_TIMEOUT_MS);
+                  } catch (error) {
+                      settle('failed');
+                  }
+              };
+              const scheduleRequest = () => {
+                  cancelAnimationFrame(frame);
+                  frame = requestAnimationFrame(requestAd);
+              };
+              intersection = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
+                  if (entries.some(entry => entry.isIntersecting)) scheduleRequest();
+              }, {rootMargin:'200px'}) : null;
+              intersection?.observe(host);
+              document.addEventListener('visibilitychange', scheduleRequest);
+              window.addEventListener('resize', scheduleRequest);
+              scheduleRequest();
               readStatus();
-              return () => { clearTimeout(timeout); observer.disconnect(); };
+              return () => {
+                  stopWatching();
+                  requestedRef.current = false;
+              };
           }, [placement, slot]);
-          if (!qingAdsenseLive || !qingAdsensePublisherId || !/^\d{10}$/.test(slot) || status === 'unfilled') return null;
+          if (!qingAdsenseLive || !qingAdsensePublisherId || !/^\d{10}$/.test(slot) || ['unfilled','timeout','failed'].includes(status)) return null;
           const rail = placement === 'throne-left' || placement === 'throne-right';
-          return <aside aria-label="廣告" className={`qing-adsense-unit ${rail?'qing-adsense-rail':'qing-adsense-bottom'}`}
+          return <aside ref={hostRef} aria-label={`${qingDisplayAdPlacementLabel(placement, contextLabel)}廣告`} className={`qing-adsense-unit ${rail?'qing-adsense-rail':'qing-adsense-bottom'}`}
               data-ad-placement={placement} data-ad-state={status}>
               <span className="qing-ad-disclosure">廣告</span>
               <ins ref={elementRef} className="adsbygoogle" style={{display:'block'}}
@@ -79,12 +174,12 @@
                   data-ad-format="auto" data-full-width-responsive="true"></ins>
           </aside>;
       };
-      const QingDisplayAd = ({ placement, dark = false }) => {
+      const QingDisplayAd = ({ placement, contextLabel = '朝堂', dark = false }) => {
           const wide = useQingWideAdViewport();
           const rail = placement === 'throne-left' || placement === 'throne-right';
           if ((rail && !wide) || (!rail && wide)) return null;
-          if (qingDisplayAdPreviewMode) return <QingDisplayAdPreview placement={placement} dark={dark}/>;
-          return <QingAdsenseUnit placement={placement}/>;
+          if (qingDisplayAdPreviewMode) return <QingDisplayAdPreview placement={placement} contextLabel={contextLabel} dark={dark}/>;
+          return <QingAdsenseUnit placement={placement} contextLabel={contextLabel}/>;
       };
       const qingLoadRewardGpt = () => {
           if (!qingRewardGpt) {

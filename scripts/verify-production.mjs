@@ -14,10 +14,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 const packageJson = JSON.parse(read('package.json'));
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.7.11', 'package.json must be v1.7.11');
+assert(packageJson.version === '1.7.12', 'package.json must be v1.7.12');
 assert(manifest.version === 'v1.7.3' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.7.3');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.11"'), 'ClientCore version mismatch');
+assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.12"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -34,8 +34,16 @@ assert(read('scripts/build-beta-preview.mjs').includes('window.QING_FOREIGN_ASSE
 assert(!read('AppWarAndMain.html').includes("bg-[url('https://"), 'external background URLs must not be embedded in JSX utility classes');
 assert(read('AppWarAndMain.html').includes('game-main-surface flex-1') && read('Styles.html').includes('.game-main-surface {'), 'main background must use the GAS-safe CSS class');
 assert(read('ClientPreferences.html').includes('root.dataset.palaceTextScale=String(preferences.textScale)')&&
-  read('Styles.html').includes(':root[data-palace-text-scale="100"] .qing-throne-side-ads')&&
-  read('Styles.html').includes(':root[data-palace-text-scale="100"] .qing-adsense-bottom { display:none; }'),
+  read('Styles.html').includes(':root[data-palace-text-scale="100"] .qing-game-side-ads')&&
+  read('Styles.html').includes(':root[data-palace-text-scale="100"] .qing-adsense-bottom { display:none; }')&&
+  read('ClientRewardAds.html').includes("document.documentElement.dataset.palaceTextScale === '100'")&&
+  read('ClientRewardAds.html').includes("!root.querySelector('.fixed.inset-0')")&&
+  read('ClientRewardAds.html').includes("document.visibilityState !== 'visible'")&&
+  read('AppWarAndMain.html').includes("WAR:'天下征伐'")&&
+  read('AppWarAndMain.html').includes("WORKS:'科技研發'")&&
+  read('ClientRewardAds.html').includes('QING_DISPLAY_AD_MIN_LIFETIME_MS = 60000')&&
+  read('ClientRewardAds.html').includes('QING_DISPLAY_AD_TIMEOUT_MS = 30000')&&
+  !read('ClientRewardAds.html').includes('}, 12000)'),
   'font scaling must switch wide side ads to the in-flow bottom placement');
 assert(read('AppWarAndMain.html').includes("currentView === 'THRONE'?'game-main-throne-scroll':''")&&
   read('Styles.html').includes('#root .game-main-surface.game-main-throne-scroll { overflow-x:hidden; overflow-y:auto')&&
@@ -1868,4 +1876,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.7.11 national policy rebalance, shared previews, inspector diminishing returns, save compatibility, responsive ads and cloud integrity.');
+console.log('Production verification passed: v1.7.12 multi-view responsive ads, national policy rebalance, save compatibility and cloud integrity.');

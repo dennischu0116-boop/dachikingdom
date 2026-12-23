@@ -42,14 +42,24 @@ if (adsenseLive) {
 assert.ok(read('ClientRewardAds.html').includes('const qingRewardAdsEnabled = false'));
 assert.ok(read('AppWarAndMain.html').includes('qingRewardAdsEnabled && reward.confirming'));
 assert.ok(gameJs.includes('qing-ad-preview'));
-assert.ok(gameJs.includes('qing-throne-side-ads'));
+assert.ok(gameJs.includes('qing-game-side-ads'));
 assert.ok(gameJs.includes('throne-bottom'));
-assert.ok(gameJs.includes('(min-width: 1824px)'));
-assert.ok(read('Styles.html').includes('@media(min-width:1824px)'));
-assert.ok(read('Styles.html').includes(':root[data-palace-text-scale="100"] .qing-throne-side-ads'));
+assert.ok(gameJs.includes('(min-width: 1824px) and (min-height: 720px)'));
+assert.ok(read('Styles.html').includes('@media(min-width:1824px) and (min-height:720px)'));
+assert.ok(read('Styles.html').includes(':root[data-palace-text-scale="100"] .qing-game-side-ads'));
 assert.ok(read('Styles.html').includes(':root[data-palace-text-scale="100"] .qing-adsense-bottom { display:none; }'));
 assert.ok(read('Styles.html').includes('left:calc(50% - 896px)'));
 assert.ok(read('Styles.html').includes('right:calc(50% - 896px)'));
+assert.ok(read('ClientRewardAds.html').includes("document.documentElement.dataset.palaceTextScale === '100'"));
+assert.ok(read('ClientRewardAds.html').includes("!root.querySelector('.fixed.inset-0')"));
+assert.ok(read('ClientRewardAds.html').includes("document.visibilityState !== 'visible'"));
+assert.ok(read('ClientRewardAds.html').includes("rect.width < 120 || rect.height < 50"));
+assert.ok(read('ClientRewardAds.html').includes('QING_DISPLAY_AD_MIN_LIFETIME_MS = 60000'));
+assert.ok(read('ClientRewardAds.html').includes('QING_DISPLAY_AD_TIMEOUT_MS = 30000'));
+assert.ok(!read('ClientRewardAds.html').includes('}, 12000)'));
+for (const view of ['THRONE','WAR','DEFEND','EXPEDITION','PROVINCES','MINISTERS','SCHOOL','HAREM','WORKS']) {
+  assert.ok(read('AppWarAndMain.html').includes(`${view}:`));
+}
 const contentPageSlugs = ['about', 'guide', 'campaign', 'cloud-save', 'faq', 'contact', 'terms', 'privacy'];
 for (const slug of contentPageSlugs) {
   const content = read(`dist/pages/${slug}.html`);
