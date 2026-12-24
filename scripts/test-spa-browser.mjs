@@ -214,10 +214,16 @@ try {
 
   const firstYear = Number(firstSave.gameState.year);
   await page.getByRole('button', { name: /結束本年/ }).click();
-  await page.waitForFunction(year => {
-    try { return Number(JSON.parse(localStorage.getItem('qing_saveData'))?.gameState?.year) > year; }
-    catch { return false; }
-  }, firstYear, { timeout: 20_000 });
+  try {
+    await page.waitForFunction(year => {
+      try { return Number(JSON.parse(localStorage.getItem('qing_saveData'))?.gameState?.year) > year; }
+      catch { return false; }
+    }, firstYear, { timeout: 20_000 });
+  } catch (error) {
+    const diagnostic=await page.evaluate(() => ({year:JSON.parse(localStorage.getItem('qing_saveData'))?.gameState?.year,
+      text:document.body.innerText.slice(-2500)}));
+    throw new Error(`Annual settlement did not advance: ${JSON.stringify({diagnostic,browserErrors})}`,{cause:error});
+  }
   await resolveAnnualDialogs(page);
   const closeYearReport = page.getByRole('button', { name: '關閉年度財報' });
   if (await closeYearReport.isVisible().catch(() => false)) await closeYearReport.click();

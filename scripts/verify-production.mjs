@@ -38,8 +38,16 @@ assert(read('scripts/build-beta-preview.mjs').includes('window.QING_FOREIGN_ASSE
 assert(!read('AppWarAndMain.html').includes("bg-[url('https://"), 'external background URLs must not be embedded in JSX utility classes');
 assert(read('AppWarAndMain.html').includes('game-main-surface flex-1') && read('Styles.html').includes('.game-main-surface {'), 'main background must use the GAS-safe CSS class');
 assert(read('ClientPreferences.html').includes('root.dataset.palaceTextScale=String(preferences.textScale)')&&
-  read('Styles.html').includes(':root[data-palace-text-scale="100"] .qing-throne-side-ads')&&
-  read('Styles.html').includes(':root[data-palace-text-scale="100"] .qing-adsense-bottom { display:none; }'),
+  read('Styles.html').includes(':root[data-palace-text-scale="100"] .qing-game-side-ads')&&
+  read('Styles.html').includes(':root[data-palace-text-scale="100"] .qing-adsense-bottom { display:none; }')&&
+  read('ClientRewardAds.html').includes("document.documentElement.dataset.palaceTextScale === '100'")&&
+  read('ClientRewardAds.html').includes("!root.querySelector('.fixed.inset-0')")&&
+  read('ClientRewardAds.html').includes("document.visibilityState !== 'visible'")&&
+  read('AppWarAndMain.html').includes("WAR:'天下征伐'")&&
+  read('AppWarAndMain.html').includes("WORKS:'科技研發'")&&
+  read('ClientRewardAds.html').includes('QING_DISPLAY_AD_MIN_LIFETIME_MS = 60000')&&
+  read('ClientRewardAds.html').includes('QING_DISPLAY_AD_TIMEOUT_MS = 30000')&&
+  !read('ClientRewardAds.html').includes('}, 12000)'),
   'font scaling must switch wide side ads to the in-flow bottom placement');
 assert(read('AppWarAndMain.html').includes("currentView === 'THRONE'?'game-main-throne-scroll':''")&&
   read('Styles.html').includes('#root .game-main-surface.game-main-throne-scroll { overflow-x:hidden; overflow-y:auto')&&
@@ -57,6 +65,11 @@ assert(read('AppState.html').includes('const bootRequiresCloudCheck=!!initialClo
   'guest boot bypass or staged cloud-loading status is missing');
 const shellSource=read('ClientShell.html');
 const startStyles=read('Styles.html');
+assert(shellSource.includes("['/about#official-trailer','宣傳影片']")&&
+  read('pages/site-content.mjs').includes("videoId: 'I1d5cLRETC4'")&&
+  read('pages/site-content.mjs').includes('www.youtube-nocookie.com/embed/')&&
+  read('pages/site.css').includes('.trailer-player {'),
+  'official trailer must remain Pages-only, responsive, and click-to-load');
 assert(shellSource.includes('start-screen-layout')&&shellSource.includes('start-screen-profile')&&shellSource.includes('start-screen-actions'), 'responsive start screen structure is missing');
 assert(startStyles.includes('grid-template-columns:minmax(0,1.15fr) minmax(340px,.85fr)')&&startStyles.includes('.start-screen-profile .emperor-avatar-options { grid-template-columns:repeat(2'), 'desktop start screen columns or 2x2 avatar grid are missing');
 assert(startStyles.includes('@media(max-width:1023px)')&&startStyles.includes('.start-screen-layout { grid-template-columns:1fr; }')&&startStyles.includes('@media(max-width:639px)'), 'tablet or mobile start screen fallback is missing');
@@ -655,8 +668,9 @@ assert(battle.battleLossMultiplier('ATTACK','loss',{specialId:'zhao_yun'})===.75
 assert(stateSource.includes("specialId==='wu_qi'?15:specialId==='wei_qing'?8:0")&&stateSource.includes("silverDiscount=specialId==='li_jing'?15:specialId==='wei_qing'?8:0")&&
   warSource.includes('recruitment.baseEnergyCost')&&read('AppRoyal.html').includes('getConstructionSilverCost(gameState,p)'),
   'recruitment or construction skill integration is missing');
-assert(contentSource.includes("const armyBasePowerMultiplier=state=>(state?.unlockedTechs||[]).includes('western_movement')?1.5:1")&&
-  contentSource.includes("const armyDefensePowerMultiplier=state=>armyBasePowerMultiplier(state)*((state?.unlockedTechs||[]).includes('frontier_defense')?1.15:1)")&&
+assert(contentSource.includes("const armyTechnologyPowerMultiplier=state=>(state?.unlockedTechs||[]).includes('western_movement')?1.5:1")&&
+  contentSource.includes('armyTechnologyPowerMultiplier(state)*nationalAttackPowerMultiplier(state)')&&
+  contentSource.includes("armyTechnologyPowerMultiplier(state)*\n          ((state?.unlockedTechs||[]).includes('frontier_defense')?1.15:1)*nationalDefensePowerMultiplier(state)")&&
   read('ClientExpedition.html').includes("kind==='DEFEND'?armyDefensePowerMultiplier(state):armyBasePowerMultiplier(state)")&&
   warSource.includes("kind:'DEFEND'")&&warSource.includes('warBattlePreview(gameState,{troops'),
   'Western Movement or Frontier Defense power integration is missing');

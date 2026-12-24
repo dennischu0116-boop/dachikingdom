@@ -1,14 +1,14 @@
 {
   "name": "dachikingdom-tools",
   "private": true,
-  "version": "1.7.15",
+  "version": "1.7.16",
   "type": "module",
   "scripts": {
     "build:pages": "node scripts/build-pages.mjs",
     "build:beta-preview": "node scripts/build-beta-preview.mjs && tailwindcss -i scripts/beta-preview-tailwind.css -o .beta-preview/tailwind.css --content .beta-preview/index.html --minify",
     "build:gas-production": "node scripts/build-gas-production.mjs",
     "verify:production": "node scripts/verify-imperial-items.mjs && node scripts/verify-dynasty-leaderboard.mjs && node scripts/verify-battle-ledger.mjs && node scripts/verify-expedition.mjs && node scripts/verify-expedition-ranking.mjs && node scripts/verify-opening-cinematic.mjs && node scripts/verify-national-policies.mjs && node scripts/verify-production.mjs && npm run build:gas-production && node scripts/verify-gas-build.mjs",
-    "test:shared-rules": "tsx scripts/test-shared-rules.mjs && tsx scripts/test-person-rules.mjs && tsx scripts/test-policy-rules.mjs",
+    "test:shared-rules": "tsx scripts/test-shared-rules.mjs && tsx scripts/test-person-rules.mjs && tsx scripts/test-policy-rules.mjs && node scripts/test-main-policy-differential.mjs && node scripts/test-main-annual-differential.mjs",
     "verify:pages": "node scripts/verify-pages.mjs",
     "generate:spa": "node scripts/generate-game.mjs",
     "i18n:update": "node scripts/update-i18n-catalog.mjs && npm run generate:spa",

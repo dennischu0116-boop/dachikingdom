@@ -1,6 +1,6 @@
 // 大清帝國跨 GAS／Pages／SPA／Workers 的唯一規則來源。
 // 此檔必須保持無 DOM、無 Date.now、無 Math.random 及無平台 API。
-const DYNASTY_RULES_ENGINE_VERSION = 'dynasty-core-v1';
+const DYNASTY_RULES_ENGINE_VERSION = 'dynasty-core-v2';
 const CAMPAIGN_RULES_VERSION = 1;
 const DEFAULT_CORRUPTION_RATE = 0.10;
 const MIN_CORRUPTION_RATE = 0.05;
@@ -147,18 +147,23 @@ const calculateAnnualExpenses = input => {
   const baseArmyCost=Math.max(0,finite(input.army))*4;
   const newArmyExtra=input.hasNewArmy?Math.floor(baseArmyCost*.3):0;
   const army=Math.floor((baseArmyCost+newArmyExtra)*finite(input.armyMaintenanceMultiplier,1)*
-    (1-finite(input.yuJiDiscountPercent)/100)*(1+finite(input.armyPolicySurcharge)));
+    (1-finite(input.yuJiDiscountPercent)/100)*finite(input.armyPolicyMultiplier,1));
   const rawPalace=150+Math.max(0,Math.floor(finite(input.activeConsortCount)))*30+
     Math.max(0,Math.floor(finite(input.childCount)))*20;
   const palaceDiscount=Math.min(50,Math.max(0,finite(input.weiZifuDiscountPercent)));
   const yangYuhuanCost=input.yangYuhuanActive?100:0;
-  const palace=150+Math.floor((rawPalace-150)*(1-palaceDiscount/100))+yangYuhuanCost;
-  const salary=Math.floor(Math.max(0,Math.floor(finite(input.ministerCount)))*20*(1-finite(input.luZhiSalaryDiscountPercent)/100));
-  const corruption=Math.floor(calculateAnnualCorruptionCost(input.incomeTotal,input.corruptionRate,input.mode,input.challengeConfig)*
-    (1-finite(input.luZhiCorruptionDiscountPercent)/100));
+  const basePalace=150+Math.floor((rawPalace-150)*(1-palaceDiscount/100))+yangYuhuanCost;
+  const palace=Math.floor(basePalace*finite(input.palacePolicyMultiplier,1));
+  const baseSalary=Math.floor(Math.max(0,Math.floor(finite(input.ministerCount)))*20*(1-finite(input.luZhiSalaryDiscountPercent)/100));
+  const salary=Math.floor(baseSalary*finite(input.salaryPolicyMultiplier,1));
+  const baseCorruptionRate=normalizeCorruptionRate(input.corruptionRate,input.mode,input.challengeConfig);
+  const corruptionRate=normalizeCorruptionRate(baseCorruptionRate+finite(input.corruptionPolicyRateBonus),input.mode,input.challengeConfig);
+  const corruptionLossMultiplier=finite(input.corruptionPolicyMultiplier,1);
+  const corruption=Math.floor(calculateAnnualCorruptionCost(input.incomeTotal,corruptionRate,input.mode,input.challengeConfig)*
+    (1-finite(input.luZhiCorruptionDiscountPercent)/100)*corruptionLossMultiplier);
   const royalAcademy=Math.max(0,finite(input.royalAcademy)),ministerAcademy=Math.max(0,finite(input.ministerAcademy));
   const total=army+palace+salary+corruption+royalAcademy+ministerAcademy;
-  return {army,palace,salary,corruption,corruptionRate:normalizeCorruptionRate(input.corruptionRate,input.mode,input.challengeConfig),
+  return {army,palace,salary,corruption,basePalace,baseSalary,baseCorruptionRate,corruptionRate,corruptionLossMultiplier,
     tech:0,royalAcademy,ministerAcademy,academy:royalAcademy+ministerAcademy,total,
     baseArmyCost,newArmyExtra,rawPalace,palaceDiscount,yangYuhuanCost};
 };
@@ -168,14 +173,16 @@ const settleAnnualResourceCore = input => {
   const nextTreasury=treasury+incomeTotal-expenseTotal;
   const debtPenalty=nextTreasury<0?5+Math.floor(Math.abs(nextTreasury)/500):0;
   const taxPolicy=getAnnualTaxPolicy(input.annualTaxRate);
-  const stability=finite(input.stability)+Math.floor(finite(input.militaryStabilityBonus)/50)-debtPenalty-
+  const stability=finite(input.stability)+finite(input.inspectorMorale,Math.floor(finite(input.militaryStabilityBonus)/50))+
+    finite(input.policyAnnualMorale)-debtPenalty-
     finite(input.techStabilityPenalty)+finite(input.yangYuhuanStability)+finite(input.daQiaoStability)-
     finite(input.luZhiStability)+finite(input.foreignConquestStability)+taxPolicy.stability-
     challengeValueFor(input.mode,input.challengeConfig,'stabilityDrain');
   const populationStart=roundPopulation(input.population);
   const baseGrowthRate=Math.min(3,1+Math.max(0,Math.floor(finite(input.provinceCount)))*.5);
   const agriculturalGrowthMultiplier=input.hasAgriculturalReform?1.2:1;
-  const naturalGrowthRate=baseGrowthRate*agriculturalGrowthMultiplier*(1+finite(input.daQiaoPopulationPercent)/100);
+  const naturalGrowthRate=baseGrowthRate*agriculturalGrowthMultiplier*(1+finite(input.daQiaoPopulationPercent)/100)*
+    finite(input.policyNaturalGrowthMultiplier,1);
   const totalGrowthRate=naturalGrowthRate+taxPolicy.populationGrowth;
   const population=roundPopulation(populationStart*(1+totalGrowthRate/100));
   const healthDecay=finite(input.age)>50?3:1;
@@ -194,7 +201,7 @@ const calculateInitialAnnualCore = state => {
     revenueMinisterSpecialId:revenueMinister?.specialId||null,localIncomeBonus:0,taxBonus:0,populationPolicyLoss:0,
     localIncomePenalty:0,yangYuhuanIncomePercent:0,xiaoQiaoIncomePercent:0,mode:state.gameMode,challengeConfig:state.challengeConfig});
   const expenses=calculateAnnualExpenses({army:state.army,hasNewArmy:false,armyMaintenanceMultiplier:1,yuJiDiscountPercent:0,
-    armyPolicySurcharge:0,activeConsortCount:(state.consorts||[]).filter(item=>!item.inColdPalace).length,
+    armyPolicyMultiplier:1,activeConsortCount:(state.consorts||[]).filter(item=>!item.inColdPalace).length,
     childCount:(state.childrenList||[]).length,weiZifuDiscountPercent:0,yangYuhuanActive:false,
     ministerCount:(state.ministers||[]).length,luZhiSalaryDiscountPercent:0,incomeTotal:income.total,
     corruptionRate:state.corruptionRate,mode:state.gameMode,challengeConfig:state.challengeConfig,

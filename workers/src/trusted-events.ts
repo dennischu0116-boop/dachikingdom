@@ -512,6 +512,11 @@ export function reduceTrustedGameEvent(state: TrustedCanonicalStateV3, event: Tr
     case 'ANNUAL_CORE_SETTLEMENT': {
       const input=exactObject(event.input,['expectedDynastyYear']);
       const expectedDynastyYear=integer(input.expectedDynastyYear,2,1_000_000);
+      // The first-year reducer has no policy-aware annual replay yet. Keep it fail closed.
+      if (Object.values(next.core.nationalPolicies?.active||{}).some(value=>value!=='none') ||
+          Object.keys(next.core.nationalPolicies?.pending||{}).length) {
+        throw new ApiError(409,'ANNUAL_DEPENDENCIES_UNVERIFIED','國策年度效果尚未完成可信驗證');
+      }
       if (next.annualCoreSettlements !== 0 || Number(next.core.dynastyYear)!==1 || expectedDynastyYear!==2) {
         throw new ApiError(409,'ANNUAL_DEPENDENCIES_UNVERIFIED','目前只驗證來源固定的初始王朝第一年核心結算');
       }
@@ -621,7 +626,7 @@ export function reduceTrustedGameEvent(state: TrustedCanonicalStateV3, event: Tr
       const minister=next.core.ministers?.[index];
       if(!minister||Number(minister.age)<16)throw new ApiError(400,'INVALID_MINISTER_ID','官員不存在或不具進修資格');
       const prior=Number(minister.manualTrainingYear)===Number(next.core.dynastyYear)?Number(minister.manualTrainingCount)||0:0;
-      const silver=manualAcademyCost(minister,true,prior+1);
+      const silver=manualAcademyCost(minister,true,prior+1,state.core);
       const energy=Math.ceil(5*(1+Math.max(0,challengeValueFor(next.mode,next.challengeConfig,'energyCost'))/100));
       if(Number(next.core.treasury)<silver||Number(next.core.energy)<energy){
         throw new ApiError(409,'INSUFFICIENT_TRUSTED_RESOURCES','官員進修所需銀兩或體力不足');

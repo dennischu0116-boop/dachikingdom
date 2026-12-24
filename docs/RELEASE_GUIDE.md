@@ -19,3 +19,5 @@
 - 正式 Secrets 只放在各平台專用的 Secrets／Variables。不要輸出權杖、Firebase 管理憑證、GAS 機密或完整 `.env` 到 Git、CI logs、報告。
 
 Phase 10 合併前的遠端自動部署關卡與待確認值見 `SPA_MIGRATION_PHASE10.md`。舊 Pages Git 自動建置若仍連到 `main`，必須先按 Cloudflare 當前 UI 暫停 production 自動部署或改為受控手動發布，確認既有網站仍可用並記錄回復方法，再合併 main。
+
+目前 Cloudflare 控制台尚未完成登入查核，不能把 repository 內的 manual workflow 等同舊站已關閉 Git 自動部署。合併前先回讀 `dachikingdom` 與 `daqingkingdom` 各自的 production deployment ID、Git production branch、自動部署、build command、output directory、Production／Preview 變數名稱與 scope；只記變數名稱，不讀出秘密值。暫停舊站自動部署若有必要，應保存原設定與前一個可用 deployment，經使用者確認後再更改；合併後回復原設定或受控發布政策，核對舊站首頁、廣告、GAS API、`ads.txt`。GAS `/exec`、SPA、Workers、Firebase 與 CrazyGames 仍各自遵守上表的獨立授權。

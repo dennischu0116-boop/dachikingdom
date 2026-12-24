@@ -30,7 +30,7 @@ assert.ok(app.includes('!qingSideAdBlocked'), 'side ads must stop during blockin
 assert.ok(app.includes('data-ad-view={currentView}'), 'side ads must expose their active page for regression checks');
 assert.ok(ads.includes('contextLabel') && ads.includes('data-ad-context'), 'ad previews and live units must identify their page context');
 assert.ok(styles.includes(':has([role="dialog"])') && styles.includes(':has([role="alertdialog"])'), 'modal overlays must hide side ads');
-assert.ok(styles.includes('.qing-throne-side-ads { display:none; }') && styles.includes('@media(min-width:1824px)'), 'side ads must stay hidden below the safe desktop width');
-assert.ok(styles.includes(':root[data-palace-text-scale="100"] .qing-throne-side-ads { display:block; }'), 'side ads must require the safe 100% text scale');
+assert.ok(styles.includes('.qing-game-side-ads { display:none; }') && styles.includes('@media(min-width:1824px) and (min-height:720px)'), 'side ads must stay hidden below the safe desktop size');
+assert.ok(styles.includes(':root[data-palace-text-scale="100"] .qing-game-side-ads { display:block; }'), 'side ads must require the safe 100% text scale');
 assert.equal((app.match(/placement="throne-bottom"/g) || []).length, 1, 'only the throne view may keep the existing narrow-layout bottom ad');
 console.log('SPA AdSense configuration tests passed.');

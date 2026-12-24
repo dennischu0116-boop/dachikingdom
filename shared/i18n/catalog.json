@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-23T16:41:54.994Z",
+  "generatedAt": "2026-12-24T08:16:50.781Z",
   "messages": [
     {
       "id": "msg_23fe0dd3738ce3a6",
@@ -150,9 +150,9 @@
       ]
     },
     {
-      "id": "msg_94835b3ecc8a0a36",
-      "zhTW": "・民心-2點",
-      "en": "· Public Support -2",
+      "id": "msg_77df42cb7831306e",
+      "zhTW": "・民心-3點",
+      "en": "· Public Support -3",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -165,15 +165,6 @@
       "locations": [
         "src/generated/Game.tsx:jsx",
         "src/generated/CrazyGamesGame.tsx:jsx"
-      ]
-    },
-    {
-      "id": "msg_b1f461dafab1b4c1",
-      "zhTW": "・安置銀-100、發展+3",
-      "en": "·Silver-100, Development +3",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -375,6 +366,24 @@
       ]
     },
     {
+      "id": "msg_cf34f91971d73569",
+      "zhTW": "，自然人口成長率×{{0}}、人口稅收減少15%",
+      "en": ", natural population growth ×{{0}} and population tax income -15%",
+      "locations": [
+        "src/generated/Game.tsx:template",
+        "src/generated/CrazyGamesGame.tsx:template"
+      ]
+    },
+    {
+      "id": "msg_03ac032a4f99a72a",
+      "zhTW": "，自然人口成長率×1.1、地方上繳減少5%",
+      "en": ", natural population growth ×1.1 and local remittances -5%",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_7da6b96ac4e3d3d4",
       "zhTW": "，技能-{{0}}%",
       "en": "Skill?{{0}}%",
@@ -446,6 +455,24 @@
       "locations": [
         "src/generated/Game.tsx:jsx",
         "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_e101f33905bef130",
+      "zhTW": "；{{0}}城因資金不足未開發",
+      "en": "; {{0}} cities could not be developed due to insufficient funds",
+      "locations": [
+        "src/generated/Game.tsx:template",
+        "src/generated/CrazyGamesGame.tsx:template"
+      ]
+    },
+    {
+      "id": "msg_b1a7b39476764329",
+      "zhTW": "；{{0}}城資金不足",
+      "en": "; {{0}} cities lack funds",
+      "locations": [
+        "src/generated/Game.tsx:template",
+        "src/generated/CrazyGamesGame.tsx:template"
       ]
     },
     {
@@ -1199,15 +1226,6 @@
       ]
     },
     {
-      "id": "msg_cbf40a7becd59277",
-      "zhTW": "{{0}}・發展{{1}}",
-      "en": "{{0}}..development{{1}}",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_7aa99e854517eadc",
       "zhTW": "{{0}}・新官入朝",
       "en": "{{0}}The new officer enters the dynasty",
@@ -1452,6 +1470,15 @@
       ]
     },
     {
+      "id": "msg_8f1b17b984543358",
+      "zhTW": "{{0}}（發展{{1}}）",
+      "en": "{{0}} (Development {{1}})",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_976c0e86be8c7912",
       "zhTW": "{{0}}（銀-100、體-{{1}}）",
       "en": "{{0}} (Treasury -100 taels, Energy -{{1}})",
@@ -1625,14 +1652,6 @@
       "locations": [
         "src/generated/Game.tsx:template",
         "src/generated/CrazyGamesGame.tsx:template"
-      ]
-    },
-    {
-      "id": "msg_23e47b0a7dcd38e0",
-      "zhTW": "{{0}}{{1}}廣告",
-      "en": "{{0}} {{1}} ad",
-      "locations": [
-        "src/generated/Game.tsx:template"
       ]
     },
     {
@@ -1897,6 +1916,22 @@
       ]
     },
     {
+      "id": "msg_f181780b4fd069cd",
+      "zhTW": "{{0}}右側",
+      "en": "{{0}} right",
+      "locations": [
+        "src/generated/Game.tsx:template"
+      ]
+    },
+    {
+      "id": "msg_32e1b146238e34a7",
+      "zhTW": "{{0}}左側",
+      "en": "{{0}} left",
+      "locations": [
+        "src/generated/Game.tsx:template"
+      ]
+    },
+    {
       "id": "msg_d8ebfebbeefa4d6f",
       "zhTW": "{{0}}打入冷宮",
       "en": "{{0}}Into the cold palace.",
@@ -1951,6 +1986,15 @@
       ]
     },
     {
+      "id": "msg_76fcc1eeb5a0b735",
+      "zhTW": "{{0}}目前發展",
+      "en": "{{0}} current development",
+      "locations": [
+        "src/generated/Game.tsx:template",
+        "src/generated/CrazyGamesGame.tsx:template"
+      ]
+    },
+    {
       "id": "msg_8087d62516928a11",
       "zhTW": "{{0}}因邦交深厚，遣使入京進貢。",
       "en": "With relations flourishing, {{0}} sent envoys to the capital with tribute.",
@@ -1983,6 +2027,15 @@
       "en": "{{0}}Archive",
       "locations": [
         "src/firebase/bridge.ts:template"
+      ]
+    },
+    {
+      "id": "msg_a8292b257ea34966",
+      "zhTW": "{{0}}年",
+      "en": "Year {{0}}",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -2194,6 +2247,14 @@
       ]
     },
     {
+      "id": "msg_8e9a05a3a1b3d2c3",
+      "zhTW": "{{0}}底部",
+      "en": "{{0}} bottom",
+      "locations": [
+        "src/generated/Game.tsx:template"
+      ]
+    },
+    {
       "id": "msg_fd3bbf41f97096e3",
       "zhTW": "{{0}}忠誠 +20",
       "en": "{{0}}Integrity +20",
@@ -2304,6 +2365,15 @@
       ]
     },
     {
+      "id": "msg_362e4831cf3cbc92",
+      "zhTW": "{{0}}研發費",
+      "en": "{{0}} research cost",
+      "locations": [
+        "src/generated/Game.tsx:template",
+        "src/generated/CrazyGamesGame.tsx:template"
+      ]
+    },
+    {
       "id": "msg_371170bf6b409f5c",
       "zhTW": "{{0}}音量 {{1}}%",
       "en": "{{0}}Volume{{1}}%",
@@ -2407,6 +2477,15 @@
       ]
     },
     {
+      "id": "msg_a7382a51521b8d69",
+      "zhTW": "{{0}}單次培訓",
+      "en": "{{0}} training per action",
+      "locations": [
+        "src/generated/Game.tsx:template",
+        "src/generated/CrazyGamesGame.tsx:template"
+      ]
+    },
+    {
       "id": "msg_15d39eb192e66ee1",
       "zhTW": "{{0}}提議在御花園舉辦詩會茶宴，邀請宮中姊妹同樂。",
       "en": "{{0}}It is proposed to host a tea party at the Royal Garden to invite the palace's sisters to join the party.",
@@ -2467,15 +2546,6 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_3aa90a68db3208cd",
-      "zhTW": "{{0}}新地減賦：發展+4、首次上繳免徵",
-      "en": "{{0}}New Land Reduction: Development +4, First Exempt",
-      "locations": [
-        "src/generated/Game.tsx:template",
-        "src/generated/CrazyGamesGame.tsx:template"
       ]
     },
     {
@@ -2590,6 +2660,14 @@
       ]
     },
     {
+      "id": "msg_acd25c612c075598",
+      "zhTW": "{{0}}廣告",
+      "en": "{{0}} ad",
+      "locations": [
+        "src/generated/Game.tsx:template"
+      ]
+    },
+    {
       "id": "msg_a70f9a3f027c86d4",
       "zhTW": "{{0}}廣告版位預覽",
       "en": "{{0}}Advertising Layout Preview",
@@ -2631,15 +2709,6 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_9ddb34eed05c8e08",
-      "zhTW": "{{0}}戰後整地：銀-150、發展+8、首次上繳-25%",
-      "en": "{{0}}Post-war: Silver-150, Development + 8, First up - 25%",
-      "locations": [
-        "src/generated/Game.tsx:template",
-        "src/generated/CrazyGamesGame.tsx:template"
       ]
     },
     {
@@ -3573,6 +3642,15 @@
       ]
     },
     {
+      "id": "msg_0c54048ad261a0f0",
+      "zhTW": "【地方治理】全國{{0}}城、已任命巡撫{{1}}名，巡撫武力總和{{2}}，年度民心+{{3}}。",
+      "en": "[Regional Governance] {{0}} cities nationwide; {{1}} inspectors appointed; combined Martial Ability {{2}}; annual Public Support +{{3}}.",
+      "locations": [
+        "src/generated/Game.tsx:template",
+        "src/generated/CrazyGamesGame.tsx:template"
+      ]
+    },
+    {
       "id": "msg_058fc9d7ac44621f",
       "zhTW": "【多選與底部操作】",
       "en": "[Multiple Selection and Bottom Operation]",
@@ -4196,16 +4274,16 @@
     {
       "id": "msg_d8ea8199caf71314",
       "zhTW": "【治國國策】",
-      "en": "State policy.",
+      "en": "State Policies",
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
       ]
     },
     {
-      "id": "msg_a50734630ea7c5a1",
-      "zhTW": "【治國國策】\n● 上朝聽政的「制定國策」分土地發展、軍隊、民心、稅收四類，每類可實施一項或沿用現制。首次制定立即生效；之後每類每年最多改選一次，改選結果下一年生效。選擇國策不占奏摺、不耗體力，舊存檔預設四類均沿用現制。\n● 土地發展：加緊營建使每次建設發展+2、銀費+25%；節用修築使建設銀費-25%、發展-1（最低+1）；戰後整地在真正取得或首次收復省份時，若國庫足夠另花150兩，使該省發展+8、首次上繳-25%，付不起則照常取得或收復。\n● 軍隊：急募擴軍使每次募兵實得軍力+25%、銀費+20%、民心-2，人口依實得軍力扣除；邊防輪駐使防守戰力+10%、年度軍費+10%；解甲歸田讓每年首次遣散滿10千軍力時自選是否另花100兩及2體力，指定省份發展+3，原有人口返還照常。\n● 民心：寬政養民在稅率不高於3成、民心低於100時年結民心+1，人口稅收-10%；戰後撫恤使戰敗民心損失少25%（每戰最多少扣5），參戰支出+15%，棄守不受保護；賑災優先使天災初始及持續民心損失-40%，年度地方上繳-5%。\n● 稅收：新地減賦使真正首次取得敵國土地時發展+4、該省首次年度上繳免徵；關市通商使發展至少60的敵國舊地地方上繳+10%，全國人口稅收-5%；備荒財政使付費天災治理銀費-25%，年度地方上繳-5%。土地一次性上繳減免只影響該省，收復原地不算首次征服。",
-      "en": "• Land development: Tighten construction to enable construction +2, silver + 25 per cent each time; implement + 25 per cent for construction, plus 1 per cent for population, plus 5 per cent for the first time; reduce + 5 per cent for post-war, plus 1 per cent for the first time; and reduce + 10 per cent for county, plus 10 per cent for country, plus 10 per cent for country, minus 1 per cent for country, minus 1 per cent for country, minus 5 per cent for country, minus 1 per cent for country, minus 1 per cent for country, minus 1 per cent for country, minus 1 per cent for country, minus 5 per cent for country, minus 1 per cent for country, minus 1 per cent for country, minus 1 per cent for country, minus 5 per cent for country, minus 1 per cent for country, minus 10 per cent for country, minus 1 per cent for country, minus 2 per cent for country, minus 1 per cent for country, minus 1 per cent for country, minus 10 per year.",
+      "id": "msg_67fe9c48c5cf72c0",
+      "zhTW": "【治國國策】\n● 上朝聽政的「制定國策」分土地發展、軍隊、民心、稅收四類，每類可實施一項或沿用現制。首次制定立即生效；之後每類每年最多改選一次，改選結果下一年生效。年結先完成舊國策，再啟用下年預定國策。制定不占奏摺、不耗體力，王朝傳承保留選擇。\n● 土地發展：加緊營建使建設發展×1.6、銀費×1.3；節用修築使發展×0.8（最低1）、銀費×0.6；經略州郡每年按發展由低到高，逐城支付普通建設每點成本90%的費用並增加2點發展，資金不足不免費開發、不負債。\n● 軍隊：急募擴軍使募兵×1.4、銀費×1.2，每次成功募兵民心-3；整軍經武使進攻有效戰力×1.15、防守×1.3、年度軍費×1.2；軍屯養兵使軍費×0.75、進攻戰力×0.85、募兵×0.8，防守與普通遣散不變。\n● 地方巡撫：年度民心採平方根邊際遞減，為向下取整√（全國有效巡撫武力總和÷25）。地方官員頁顯示城市數、任命數、武力總和、年度民心及下一點門檻；總督不計入。\n● 民心：寬政養民在人口稅率不高於3成時，年度民心+3、自然人口成長率×1.3、人口稅收-15%，超過3成時全部效果暫停；安民撫軍年度民心+1，付足戰費時戰費×1.2、勝利額外民心+3、戰敗民心損失減半（最多減免15）且戰損×0.85，棄守無保障；賑災優先年度民心+1、自然人口成長×1.1、天災民心損失×0.4、人口損失×0.5、地方上繳-5%。\n● 稅收：整飭吏治使實際貪腐損耗×0.6、官員俸祿×1.25，不永久降低存檔貪腐率；關市通商使所有發展60以上城市地方上繳+10%、人口稅收-10%，本年有效貪腐率+3百分點（最高30%）；節流理財使俸祿與宮廷用度×0.6、科技銀費×0.8，但科舉×1.3、官員年度學費與立即培訓×1.25，皇嗣教育不受影響。\n● 試算：選擇前顯示同一套正式公式算出的施行前、施行後、差額、同類方案及5／10／20／40年預測。預測維持目前官員、科技及稅率，不把戰爭、天災、人物死亡或隨機事件視為必然；所有預覽均不修改遊戲狀態。",
+      "en": "[State Policies]\n• At court, choose one policy in each of four categories: Land, Army, Public Support, and Taxation, or keep the current policy. The first choice takes effect immediately. Thereafter, each category can change once per year, taking effect next year. The old policy applies to year-end settlement before the new one begins. Choosing costs no petition or Energy; choices persist through succession.\n• Land: Accelerated Construction multiplies Development gained by 1.6 and silver cost by 1.3. Frugal Construction multiplies Development by 0.8 (minimum 1) and silver cost by 0.6. Regional Development processes cities from lowest Development upward each year, paying 90% of normal construction cost per point to add 2 Development. Insufficient funds yield no free development or debt.\n• Army: Rapid Recruitment multiplies recruited troops by 1.4 and silver cost by 1.2, with Public Support -3 after each successful recruitment. Military Reorganization multiplies effective attack by 1.15, defense by 1.3, and annual army upkeep by 1.2. Military Farms multiplies upkeep by 0.75, attack by 0.85, and recruitment by 0.8; defense and ordinary disbanding are unchanged.\n• Inspectors: Annual Public Support equals floor(√(combined Martial Ability of all active regional inspectors ÷ 25)). The local officials page shows city count, inspector count, combined Martial Ability, annual Public Support, and the next threshold. Governors-General do not count.\n• Public Support: Benevolent Rule grants +3 annual Public Support, ×1.3 natural population growth, and -15% population tax income when the tax rate is at most 30%; all effects pause above 30%. Protect the People and Army grants +1 annual Public Support; a fully funded battle costs ×1.2, grants +3 extra Public Support on victory, halves loss on defeat (up to 15 saved), and reduces casualties to ×0.85. Abandoning a city offers no protection. Disaster Relief grants +1 annual Public Support, ×1.1 natural population growth, ×0.4 disaster Public Support loss, ×0.5 population loss, and -5% local remittances.\n• Taxation: Administrative Reform multiplies actual corruption losses by 0.6 and official salaries by 1.25, without permanently changing the saved corruption rate. Border Markets raise local remittances by 10% from all cities with Development at least 60, reduce population tax income by 10%, and raise this year's effective corruption rate by 3 percentage points (capped at 30%). Fiscal Restraint multiplies salaries and palace expenses by 0.6 and technology research silver cost by 0.8, but examination cost by 1.3 and minister tuition and immediate training by 1.25. Imperial heir education is unaffected.\n• Forecast: Before choosing, compare outcomes before and after enactment, the difference, other policies in the category, and 5/10/20/40-year projections using the official formulas. Projections keep current officials, technology, and tax rates; war, disasters, deaths, and random events are not assumed. Previews never change game state.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -4963,12 +5041,30 @@
       ]
     },
     {
-      "id": "msg_20165fc3eef6c54b",
-      "zhTW": "【國策・寬政養民】年度民心+1，人口稅收已減少10%。",
-      "en": "People's hearts and minds have been reduced by 10 per cent each year, and tax revenues have been cut by 10 per cent.",
+      "id": "msg_732d4b605e3f844a",
+      "zhTW": "【國策・{{0}}】{{1}}。",
+      "en": "[State Policy: {{0}}] {{1}}.",
       "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
+        "src/generated/Game.tsx:template",
+        "src/generated/CrazyGamesGame.tsx:template"
+      ]
+    },
+    {
+      "id": "msg_308beb326ed5e9ff",
+      "zhTW": "【國策・{{0}}】年度民心+{{1}}{{2}}。",
+      "en": "[State Policy: {{0}}] Annual Public Support +{{1}}{{2}}.",
+      "locations": [
+        "src/generated/Game.tsx:template",
+        "src/generated/CrazyGamesGame.tsx:template"
+      ]
+    },
+    {
+      "id": "msg_71e81afdb021fd0d",
+      "zhTW": "【國策・經略州郡】本年度開發{{0}}城，總發展+{{1}}，支出銀{{2}}兩{{3}}。",
+      "en": "[State Policy: Regional Development] Developed {{0}} cities this year; total Development +{{1}}; spent {{2}} taels{{3}}.",
+      "locations": [
+        "src/generated/Game.tsx:template",
+        "src/generated/CrazyGamesGame.tsx:template"
       ]
     },
     {
@@ -6487,9 +6583,9 @@
       ]
     },
     {
-      "id": "msg_b80c8fe948dfccfa",
-      "zhTW": "● 土地發展：加緊營建使每次建設發展+2、銀費+25%；",
-      "en": "• Land development: more intensive construction for each construction development +2 and silver + 25 per cent;",
+      "id": "msg_c667922edf2e4e0f",
+      "zhTW": "● 土地發展：加緊營建使建設發展×1.6、銀費×1.3；",
+      "en": "• Land: Accelerated Construction multiplies Development gained by 1.6 and silver cost by 1.3;",
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
@@ -7009,9 +7105,9 @@
       ]
     },
     {
-      "id": "msg_86ec33faf21df47b",
-      "zhTW": "● 民心：寬政養民在稅率不高於3成、民心低於100時年結民心+1，人口稅收-10%；",
-      "en": "• People's minds: the broad-minded population earns less than 30% of the tax, less than 100% of the population earns more than 1% of the population;",
+      "id": "msg_e78483390f1cfde2",
+      "zhTW": "● 民心：寬政養民在人口稅率不高於3成時，年度民心+3、自然人口成長率×1.3、人口稅收-15%，超過3成時全部效果暫停；",
+      "en": "• Public Support: Benevolent Rule grants +3 annual Public Support, ×1.3 natural population growth, and -15% population tax income when the tax rate is at most 30%; all effects pause above 30%;",
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
@@ -7240,6 +7336,15 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_098e350f1dfb6fd3",
+      "zhTW": "● 地方巡撫：年度民心採平方根邊際遞減，為向下取整√（全國有效巡撫武力總和÷25）。",
+      "en": "• Regional inspectors: annual Public Support has diminishing returns and equals floor(√(combined Martial Ability of all active inspectors ÷ 25)).",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
       ]
     },
     {
@@ -8413,9 +8518,9 @@
       ]
     },
     {
-      "id": "msg_c91f5f47f3ba048d",
-      "zhTW": "● 軍隊：急募擴軍使每次募兵實得軍力+25%、銀費+20%、民心-2，人口依實得軍力扣除；",
-      "en": "• Military Strengths: the urgent recruitment and expansion of troops to achieve military strength + 25 per cent, money + 20 per cent, popular mind + 2, and the population to receive military strength deductions;",
+      "id": "msg_7992b87b8bebde62",
+      "zhTW": "● 軍隊：急募擴軍使募兵×1.4、銀費×1.2，每次成功募兵民心-3；",
+      "en": "• Army: Rapid Recruitment multiplies recruited troops by 1.4 and silver cost by 1.2; each successful recruitment lowers Public Support by 3;",
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
@@ -9115,9 +9220,9 @@
       ]
     },
     {
-      "id": "msg_ac9aae0a3fd415b7",
-      "zhTW": "● 稅收：新地減賦使真正首次取得敵國土地時發展+4、該省首次年度上繳免徵；",
-      "en": "• Tax revenues: new land cuts that allow for real access to enemy land for the first time +4 and the first annual exemption for the province;",
+      "id": "msg_8b0817e53f2e7c8e",
+      "zhTW": "● 稅收：整飭吏治使實際貪腐損耗×0.6、官員俸祿×1.25，不永久降低存檔貪腐率；",
+      "en": "• Taxation: Administrative Reform multiplies actual corruption losses by 0.6 and official salaries by 1.25; it does not permanently change the saved corruption rate;",
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
@@ -9343,6 +9448,15 @@
       "id": "msg_4d27d49405e65376",
       "zhTW": "● 經典制每區一戰，基礎出征銀500、體力20；",
       "en": "• Classic warfare in every district, based on a silver race of 500 and 20;",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_e23eafd12380faaf",
+      "zhTW": "● 試算：選擇前顯示同一套正式公式算出的施行前、施行後、差額、同類方案及5／10／20／40年預測。",
+      "en": "• Forecast: Before choosing, compare results before and after enactment, the difference, other options in the same category, and 5/10/20/40-year projections using the official formulas.",
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
@@ -11205,6 +11319,15 @@
       ]
     },
     {
+      "id": "msg_d2208f8958981c87",
+      "zhTW": "📜 國策與地方治理摘要",
+      "en": "📜 State Policies and Regional Governance",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
       "id": "msg_26e994826ab3b2d5",
       "zhTW": "📜 御前確認",
       "en": "Your Majesty, please confirm.",
@@ -11681,6 +11804,15 @@
       "id": "msg_279a5867885784ec",
       "zhTW": "5 次",
       "en": "5 times",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_a38b0123b75c24ff",
+      "zhTW": "5／10／20／40年簡易預測",
+      "en": "5/10/20/40-year projections",
       "locations": [
         "src/generated/Game.tsx:jsx",
         "src/generated/CrazyGamesGame.tsx:jsx"
@@ -12299,9 +12431,40 @@
       ]
     },
     {
+      "id": "msg_6df3332094ad63d1",
+      "zhTW": "人口消耗",
+      "en": "Population spent",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_2d42bb96571822b3",
       "zhTW": "人口耗盡",
       "en": "Population depletion",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_f3e6ea4e33b18d30",
+      "zhTW": "人口稅收",
+      "en": "Population tax income",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_952bd86f10f6b487",
+      "zhTW": "人口稅收 -10%、年度有效貪腐率 +3 個百分點",
+      "en": "Population tax income -10%; effective annual corruption rate +3 percentage points",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -12368,6 +12531,15 @@
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_f62f2af610273de1",
+      "zhTW": "人口變化",
+      "en": "Population change",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
     {
@@ -12752,6 +12924,15 @@
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_699c9820642fe30f",
+      "zhTW": "十連科舉費",
+      "en": "Cost of ten examination rounds",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -13418,6 +13599,15 @@
       ]
     },
     {
+      "id": "msg_f35edba658deb800",
+      "zhTW": "下一點門檻",
+      "en": "Threshold for next point",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
       "id": "msg_e1fc5a3297139e3f",
       "zhTW": "下田與農夫交談，百姓感念聖恩。",
       "en": "Downfield talks to farmers, and the people are blessed.",
@@ -13756,11 +13946,13 @@
       "en": "thousands",
       "locations": [
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:jsx",
         "src/generated/Game.tsx:jsx",
         "src/generated/CrazyGamesGame.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:jsx",
-        "src/generated/CrazyGamesGame.tsx:jsx"
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -13781,15 +13973,6 @@
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_6bbf7375d7a0c77d",
-      "zhTW": "土地一次性上繳減免只影響該省，收復原地不算首次征服。",
-      "en": "The one-off up-graduation of land affects the province only, and the recovery of the land is not the first conquest.",
-      "locations": [
-        "src/generated/Game.tsx:string-segment",
-        "src/generated/CrazyGamesGame.tsx:string-segment"
       ]
     },
     {
@@ -14366,6 +14549,15 @@
       "locations": [
         "src/generated/Game.tsx:template",
         "src/generated/CrazyGamesGame.tsx:template"
+      ]
+    },
+    {
+      "id": "msg_8a7d7475d5041bd6",
+      "zhTW": "已任巡撫",
+      "en": "Appointed inspectors",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
     {
@@ -15425,6 +15617,15 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_eec933ec535865af",
+      "zhTW": "不預測征服、天災、戰爭、人物退休死亡、隨機事件或新科技。",
+      "en": "The forecast excludes conquest, disasters, war, retirement, death, random events, and new technologies.",
+      "locations": [
+        "src/generated/Game.tsx:jsx-segment",
+        "src/generated/CrazyGamesGame.tsx:jsx-segment"
       ]
     },
     {
@@ -16652,15 +16853,6 @@
       ]
     },
     {
-      "id": "msg_a4473051f7b3d883",
-      "zhTW": "天災民心損失 -40%",
-      "en": "- 40% of the victims of natural disasters.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_72c837ca29951999",
       "zhTW": "天災先扣，邊境危機再按剩餘收入扣減，國庫不會因收入減益直接再次扣款。",
       "en": "The disaster began, the border crisis was then reduced by the remaining revenue, and the treasury was not directly re-deducted by the revenue gain.",
@@ -17198,6 +17390,15 @@
       "id": "msg_16ec46797d2d861a",
       "zhTW": "戶部調度得宜，糧價回穩，民心大幅改善。",
       "en": "The government has made good adjustments, food prices have stabilized, and the public's mind has improved considerably.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_16b3c2955adad47f",
+      "zhTW": "戶部額外收入",
+      "en": "Revenue Ministry bonus income",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -18495,15 +18696,6 @@
       ]
     },
     {
-      "id": "msg_007d47c34401b68b",
-      "zhTW": "付費治理天災的銀兩 -25%",
-      "en": "2-25% of the money paid for natural disasters.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_eef54bc31fecfb22",
       "zhTW": "付銀聘請",
       "en": "I'll pay for it.",
@@ -19171,15 +19363,6 @@
       ]
     },
     {
-      "id": "msg_ee0734962757f88a",
-      "zhTW": "另花銀 100、體力 2",
-      "en": "Plus silver, 100, strength two.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_ba9313588ce6bef6",
       "zhTW": "另購材料補充軍備",
       "en": "Purchase additional supplies for the army",
@@ -19746,15 +19929,6 @@
       ]
     },
     {
-      "id": "msg_3a9de46de01753fb",
-      "zhTW": "右側",
-      "en": "Right",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/Game.tsx:string"
-      ]
-    },
-    {
       "id": "msg_754a9d5828d502f1",
       "zhTW": "四",
       "en": "Four.",
@@ -20248,15 +20422,6 @@
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
-      ]
-    },
-    {
-      "id": "msg_33adb100c38694ed",
-      "zhTW": "左側",
-      "en": "Left",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/Game.tsx:string"
       ]
     },
     {
@@ -21219,6 +21384,15 @@
       "locations": [
         "src/generated/Game.tsx:jsx",
         "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_3037bf7c473ab2c7",
+      "zhTW": "本年國策：{{0}}",
+      "en": "State policy this year: {{0}}",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -22504,8 +22678,8 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:string",
-        "src/generated/Game.tsx:jsx",
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:jsx",
         "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:string",
@@ -22997,6 +23171,15 @@
       ]
     },
     {
+      "id": "msg_2bc38e26e8a02cee",
+      "zhTW": "生效時年度人口稅收 -15%",
+      "en": "Annual population tax income -15% while active",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_49597eb93ff05bf7",
       "zhTW": "由地方自行籌辦",
       "en": "It's up to the locals.",
@@ -23120,6 +23303,15 @@
       ]
     },
     {
+      "id": "msg_19ecdb3f9f6e1a52",
+      "zhTW": "目前人口稅率高於3成，寬政養民的收益與代價全部暫停；國策仍會保留。",
+      "en": "The population tax rate exceeds 30%. All benefits and costs of Benevolent Rule are paused; the policy remains selected.",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
       "id": "msg_3cda3a76d1040ad4",
       "zhTW": "目前入學：",
       "en": "Current enrolment:",
@@ -23188,6 +23380,15 @@
       "id": "msg_a53902989b695b02",
       "zhTW": "目前未生效",
       "en": "Not in force at present",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_c9f2064bbbc9f02d",
+      "zhTW": "目前民心",
+      "en": "Current Public Support",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -23750,6 +23951,51 @@
       ]
     },
     {
+      "id": "msg_32101fc5d637119b",
+      "zhTW": "示範天災人口損失（原始10）",
+      "en": "Sample disaster population loss (base 10)",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_2119b77f6d7cd224",
+      "zhTW": "示範天災民心損失（原始10）",
+      "en": "Sample disaster Public Support loss (base 10)",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_2b221508e9d70c39",
+      "zhTW": "示範戰敗民心（原始-20）",
+      "en": "Sample Public Support after defeat (base -20)",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_e114655aaad62f89",
+      "zhTW": "示範戰費（原始500）",
+      "en": "Sample war cost (base 500)",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_91beda0a8045d69f",
+      "zhTW": "示範戰損（原始100）",
+      "en": "Sample battle casualties (base 100)",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_36e7a43a1c674e50",
       "zhTW": "立即同步",
       "en": "Synchronize Now",
@@ -24289,15 +24535,6 @@
       ]
     },
     {
-      "id": "msg_c3d1cad0fec066a4",
-      "zhTW": "全國人口稅收 -5%",
-      "en": "National tax on the population - 5%",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_7ce736c874dbecb1",
       "zhTW": "全國民心100以上／80～99／60～79／40～59／39以下時，每年機率依序10%／15%／20%／25%／30%。",
       "en": "The annual rate is 10/15/20/20/25/30 per cent, in order, when the national population is more than 100/80-99/60-79/40-59/39.",
@@ -24322,6 +24559,24 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_c3a09b99d1f16445",
+      "zhTW": "全國巡撫年度民心試算",
+      "en": "Annual Public Support from inspectors nationwide",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_2e626a4980e98ce5",
+      "zhTW": "全國城市",
+      "en": "Cities nationwide",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
     {
@@ -25045,6 +25300,15 @@
       ]
     },
     {
+      "id": "msg_301aa7a291ae0629",
+      "zhTW": "同步主分支已確認的十二項國策平衡、地方巡撫平方根民心公式、年度收支與人口結算；GAS、Pages、SPA 與 Workers 使用共用規則來源。",
+      "en": "Synchronized the twelve approved state policy changes, the square-root inspector Public Support formula, and annual income, expense, and population settlement from main. GAS, Pages, SPA, and Workers share one rules source.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_e5bdab5d8093c79d",
       "zhTW": "同步失敗・遊戲已暫停",
       "en": "Sync failed. Game paused",
@@ -25140,6 +25404,15 @@
       "en": "Agreed to observe.",
       "locations": [
         "src/generated/Game.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_cc169cd518ac79b1",
+      "zhTW": "同類國策比較",
+      "en": "Compare policies in this category",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
     {
@@ -25737,7 +26010,13 @@
       "zhTW": "地方上繳",
       "en": "Locally.",
       "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
@@ -25964,6 +26243,15 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_c1e7c1341ffb788f",
+      "zhTW": "地方官員頁顯示城市數、任命數、武力總和、年度民心及下一點門檻；",
+      "en": "The local officials page shows city count, appointed inspectors, combined Martial Ability, annual Public Support, and the next threshold;",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
       ]
     },
     {
@@ -26922,15 +27210,6 @@
       ]
     },
     {
-      "id": "msg_3cb9023fa02a8349",
-      "zhTW": "守城戰力 +10%",
-      "en": "+10% for the city.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_a890e93ac10eeb3c",
       "zhTW": "守敗或棄守只倒退一關，並清除該關情報；",
       "en": "(b) Defeat or abandonment is only a step backwards and the information is removed;",
@@ -26959,6 +27238,24 @@
         "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_eb8ef054ca23ce80",
+      "zhTW": "安民撫軍",
+      "en": "Protect the People and Army",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_b802d78beb82d97e",
+      "zhTW": "安民撫軍年度民心+1，付足戰費時戰費×1.2、勝利額外民心+3、戰敗民心損失減半（最多減免15）且戰損×0.85，棄守無保障；",
+      "en": "Protect the People and Army grants +1 annual Public Support. A fully funded battle costs ×1.2, adds +3 Public Support on victory, halves Public Support loss on defeat (up to 15 saved), and reduces casualties to ×0.85. Abandoning a city offers no protection;",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
       ]
     },
     {
@@ -27010,24 +27307,6 @@
       "id": "msg_4310e5d300623855",
       "zhTW": "安然",
       "en": "Enron.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_e84dbd83152596a0",
-      "zhTW": "安置退伍軍士：另花銀100、體力2，指定省份發展+3",
-      "en": "Emplacement of ex-soldiers: 100 other silver, 2 strength, designated provincial development + 3",
-      "locations": [
-        "src/generated/Game.tsx:jsx",
-        "src/generated/CrazyGamesGame.tsx:jsx"
-      ]
-    },
-    {
-      "id": "msg_ca8a3ed7c4126a19",
-      "zhTW": "安置資源不足，本次仍可照常遣散；國策發展效果略過",
-      "en": "Inadequate resources for resettlement, which can still be discharged as usual; national policy development has been less effective",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -27155,15 +27434,6 @@
       ]
     },
     {
-      "id": "msg_f3abdb63bef78f9e",
-      "zhTW": "年度人口稅收 -10%",
-      "en": "Annual tax on population - 10%",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_85b9148809f9f56c",
       "zhTW": "年度人口稅率",
       "en": "Annual Population Tax Rate",
@@ -27176,6 +27446,42 @@
       "id": "msg_2934a3a825884ad7",
       "zhTW": "年度入侵改為所有已解鎖敵國獨立判定，同年可有多國來犯；資格與敵軍成長一律採王朝累計年份，皇帝繼位不會重置。已征服且未佔領大清失土的敵國不再一般入侵。",
       "en": "The annual invasion was transformed into an all-embracing decision on the independence of the enemy, which could be committed in many countries in the same year; the imperial succession would not be replaced for many years, with the same qualifications and enemy commander. The conquered and unoccupied enemy would no longer normally invade.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_99f471aadcb2a97b",
+      "zhTW": "年度支出：{{0}}兩",
+      "en": "Annual expenses: {{0}} taels",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_3edf623f5ac005d2",
+      "zhTW": "年度民心",
+      "en": "Annual Public Support",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_e975d6b2adbd1c58",
+      "zhTW": "年度民心 +1、自然人口成長 +10%、天災民心損失 -60%、人口損失 -50%",
+      "en": "Annual Public Support +1; natural population growth +10%; disaster Public Support loss -60%; population loss -50%",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_2aa6fcac8ab7c7b3",
+      "zhTW": "年度民心 +1、戰勝民心 +3、戰敗民心損失 -50%、戰損 -15%",
+      "en": "Annual Public Support +1; victory Public Support +3; defeat Public Support loss -50%; battle casualties -15%",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -27223,8 +27529,6 @@
       "en": "Annual local-five percent.",
       "locations": [
         "src/generated/Game.tsx:string",
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
@@ -27247,12 +27551,48 @@
       ]
     },
     {
+      "id": "msg_9bd296c8f0abd43d",
+      "zhTW": "年度收入：{{0}}兩",
+      "en": "Annual income: {{0}} taels",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_c079953349361c1a",
       "zhTW": "年度收入減益最多15%，人口最多1%，民心最多10點；與天災各自計算。",
       "en": "Annual income decreases of up to 15 per cent, population of up to 1 per cent and people's hearts of up to 10 points; and natural disasters are measured separately.",
       "locations": [
         "src/generated/Game.tsx:jsx",
         "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_f2ca82e65805252a",
+      "zhTW": "年度自動開發城市",
+      "en": "Cities developed automatically each year",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_a551651e012b0c5a",
+      "zhTW": "年度自動開發費",
+      "en": "Annual automatic development cost",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_db6f493b41cf4884",
+      "zhTW": "年度自動增加發展",
+      "en": "Annual automatic Development gain",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -27292,9 +27632,40 @@
       ]
     },
     {
-      "id": "msg_306abe5ad79b553c",
-      "zhTW": "年度軍費 +10%",
-      "en": "Annual military expenditure + 10 per cent",
+      "id": "msg_aa7d3c23d62f1eeb",
+      "zhTW": "年度官員俸祿 +25%",
+      "en": "Annual official salaries +25%",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_2629c17a75817d47",
+      "zhTW": "年度軍費",
+      "en": "Annual army upkeep",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_6ed36e213c41d5de",
+      "zhTW": "年度軍費 -25%",
+      "en": "Annual army upkeep -25%",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_4f86e377013214c6",
+      "zhTW": "年度軍費 +20%",
+      "en": "Annual army upkeep +20%",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -27427,9 +27798,18 @@
       ]
     },
     {
-      "id": "msg_7256cff5f601fdc7",
-      "zhTW": "年度淨收支：{{0}} → {{1}} 兩",
-      "en": "Annual net income and expenditure:{{0}}Yeah.{{1}}taels.",
+      "id": "msg_578453e6ba47cce6",
+      "zhTW": "年度淨收支",
+      "en": "Annual net income",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_f084e0e29c64c3f0",
+      "zhTW": "年度淨收支：{{0}}{{1}}兩",
+      "en": "Annual net income: {{0}}{{1}} taels",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -27553,9 +27933,36 @@
       ]
     },
     {
+      "id": "msg_85071a5715f896df",
+      "zhTW": "年度實際貪腐損耗 -40%",
+      "en": "Actual annual corruption losses -40%",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_8e880cc4b29d9fa7",
       "zhTW": "年度學費 {{0}}兩・資質倍率 ×{{1}}・課程適性 ×{{2}}{{3}}",
       "en": "Annual school fees{{0}}taels-Quality Multiplier x{{1}}.According to lessons x{{2}}{{3}}",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_9b21096fe45a5c93",
+      "zhTW": "年度總支出",
+      "en": "Total annual expenses",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_10261f03e6285b9f",
+      "zhTW": "年度總收入",
+      "en": "Total annual income",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -27595,6 +28002,15 @@
       "locations": [
         "src/generated/Game.tsx:template",
         "src/generated/CrazyGamesGame.tsx:template"
+      ]
+    },
+    {
+      "id": "msg_dbb9aeff10866022",
+      "zhTW": "年結先完成舊國策，再啟用下年預定國策。",
+      "en": "The current policy applies to year-end settlement; the queued policy takes effect afterward.",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
       ]
     },
     {
@@ -27687,6 +28103,15 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_3ed5943163974120",
+      "zhTW": "年數",
+      "en": "Years",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
     {
@@ -27951,6 +28376,24 @@
       "locations": [
         "src/generated/Game.tsx:jsx",
         "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_3df99357a0dc9c86",
+      "zhTW": "成長情境國庫變化",
+      "en": "Treasury change under growth scenario",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_58cf2e2b2829e53f",
+      "zhTW": "成長情境維持目前官員、科技、稅率與國策，逐年計入人口自然成長、收入變化及經略州郡。",
+      "en": "The growth scenario keeps current officials, technology, tax rate, and policies, while accounting for population growth, income changes, and Regional Development each year.",
+      "locations": [
+        "src/generated/Game.tsx:jsx-segment",
+        "src/generated/CrazyGamesGame.tsx:jsx-segment"
       ]
     },
     {
@@ -28321,6 +28764,15 @@
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_687cef9303efbaac",
+      "zhTW": "有效貪腐率",
+      "en": "Effective corruption rate",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -29186,6 +29638,15 @@
       "id": "msg_b89566c536433bad",
       "zhTW": "自動排列",
       "en": "Automatic Layout",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_13329b68abe9ed55",
+      "zhTW": "自然人口成長率",
+      "en": "Natural population growth rate",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -31421,6 +31882,15 @@
       ]
     },
     {
+      "id": "msg_0858026dc910bde1",
+      "zhTW": "每千募兵成本",
+      "en": "Cost per 1,000 recruits",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_83dd8b119686db08",
       "zhTW": "每五關為精英、每十關為首領，每五十關一次性領取里程碑獎勵。",
       "en": "Every five levels are elite, every ten are leaders, and every fifty receives a one-time milestone bonus.",
@@ -31484,6 +31954,15 @@
       ]
     },
     {
+      "id": "msg_277485b1b7a285bf",
+      "zhTW": "每年依財力使各省發展 +2，不耗體力",
+      "en": "Increase each province’s Development by 2 annually when funds allow, without spending Energy",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_75f5ae41b9f20b28",
       "zhTW": "每年固定 16 件；已選 {{0}} 件，合計銀 {{1}}",
       "en": "Regular 16 items per year; selected{{0}}Co-in kind.{{1}}",
@@ -31499,15 +31978,6 @@
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
-      ]
-    },
-    {
-      "id": "msg_7820acca7d61a84f",
-      "zhTW": "每年首次遣散滿 10 千，指定省份發展 +3",
-      "en": "First discharge of 10 thousand per year, designated provincial development + 3",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -31700,6 +32170,15 @@
       ]
     },
     {
+      "id": "msg_6c9a0c38912af192",
+      "zhTW": "每省支付普通建設每點成本的 90%",
+      "en": "Pay 90% of the normal construction cost per Development point in each province",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_d57c777dc33b6000",
       "zhTW": "每頁顯示 20 名",
       "en": "20 per page",
@@ -31817,9 +32296,9 @@
       ]
     },
     {
-      "id": "msg_cb8f48d12dc3d096",
-      "zhTW": "每場參戰支出 +15%；棄守無減免",
-      "en": "+15 per cent for each engagement; no reduction in abandonment",
+      "id": "msg_e954d993e302a605",
+      "zhTW": "每場符合條件的戰爭銀兩 +20%",
+      "en": "Silver cost +20% per qualifying battle",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -31868,6 +32347,24 @@
       "locations": [
         "src/generated/Game.tsx:template-segment",
         "src/generated/CrazyGamesGame.tsx:template-segment"
+      ]
+    },
+    {
+      "id": "msg_7859062858edee43",
+      "zhTW": "每點發展銀兩",
+      "en": "Silver per Development point",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_7724bea1b16e9b4c",
+      "zhTW": "每點發展體力",
+      "en": "Energy per Development point",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -32362,6 +32859,33 @@
       ]
     },
     {
+      "id": "msg_eac05a4ab120c789",
+      "zhTW": "巡撫 {{0}}/{{1}} 城・武力總和 {{2}}・年度民心 +{{3}}",
+      "en": "Inspectors in {{0}}/{{1}} cities · combined Martial Ability {{2}} · annual Public Support +{{3}}",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_a62888c29f0d7276",
+      "zhTW": "巡撫年度民心",
+      "en": "Annual Public Support from inspectors",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_3d1149e9cc47d6cd",
+      "zhTW": "巡撫武力總和",
+      "en": "Combined inspector Martial Ability",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
       "id": "msg_14efdfd5cc3694fe",
       "zhTW": "巡撫看武力，年度結算時提高治安與軍事加成。",
       "en": "The inspectors look at the force, and at the end of the year, they raise the level of security and military activity.",
@@ -32578,6 +33102,15 @@
       "id": "msg_e75bd516293a4eca",
       "zhTW": "防守主將獲勝時，參戰敵國的個別入侵冷卻延長至戰後第5年。",
       "en": "When the defense masters will prevail, individual invasions of the enemy countries will continue until the fifth year after the war.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_09f836b2e82b74c0",
+      "zhTW": "防守有效戰力",
+      "en": "Effective defensive strength",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -33025,6 +33558,15 @@
       ]
     },
     {
+      "id": "msg_8f49a1d8e52b25d7",
+      "zhTW": "使用正式操作與年結共用公式；預覽不扣資源、不觸發事件、不寫入存檔。示範戰鬥與天災項目不代表目前事件。",
+      "en": "Uses the official action and annual settlement formulas. Previews spend no resources, trigger no events, and do not save. Sample battle and disaster values are illustrative.",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
       "id": "msg_708bfb0d0883edff",
       "zhTW": "使用物品",
       "en": "Use items",
@@ -33211,9 +33753,9 @@
       ]
     },
     {
-      "id": "msg_a3f2c3d23d8b81ed",
-      "zhTW": "依目前國力試算",
-      "en": "Based on current national efforts.",
+      "id": "msg_1a966c6c0d1f8676",
+      "zhTW": "依目前國力即時試算",
+      "en": "Live forecast using current state",
       "locations": [
         "src/generated/Game.tsx:jsx",
         "src/generated/CrazyGamesGame.tsx:jsx"
@@ -33342,9 +33884,9 @@
       "en": "taels",
       "locations": [
         "src/generated/Game.tsx:string",
-        "src/generated/Game.tsx:jsx",
-        "src/generated/Game.tsx:jsx",
-        "src/generated/Game.tsx:jsx",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:string",
@@ -33598,6 +34140,15 @@
       ]
     },
     {
+      "id": "msg_d78d2695c795beec",
+      "zhTW": "制定不占奏摺、不耗體力，王朝傳承保留選擇。",
+      "en": "Choosing a policy uses no petition or Energy; selected policies persist across succession.",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
       "id": "msg_ed3bf3ee59ff8b79",
       "zhTW": "制定國策",
       "en": "Development of State policy",
@@ -33789,15 +34340,6 @@
       "locations": [
         "src/generated/Game.tsx:template",
         "src/generated/CrazyGamesGame.tsx:template"
-      ]
-    },
-    {
-      "id": "msg_bf4ec23ceb07e81d",
-      "zhTW": "取得或首次收復省份，發展 +8",
-      "en": "Acquiring or first recovery province, development +8",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -34147,6 +34689,33 @@
       ]
     },
     {
+      "id": "msg_d7a1440784696e97",
+      "zhTW": "固定國力國庫變化",
+      "en": "Treasury change with fixed state",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_df97a486cd9bf01e",
+      "zhTW": "固定國力欄以目前年度淨收支直接累計；",
+      "en": "The fixed-state column accumulates the current annual net income;",
+      "locations": [
+        "src/generated/Game.tsx:jsx-segment",
+        "src/generated/CrazyGamesGame.tsx:jsx-segment"
+      ]
+    },
+    {
+      "id": "msg_8bd424d3e4e67860",
+      "zhTW": "固定國力欄以目前年度淨收支直接累計；成長情境維持目前官員、科技、稅率與國策，逐年計入人口自然成長、收入變化及經略州郡。不預測征服、天災、戰爭、人物退休死亡、隨機事件或新科技。",
+      "en": "The fixed-state column accumulates current annual net income. The growth scenario keeps current officials, technology, tax rates, and policies, while accounting for population growth, income changes, and Regional Development each year. It excludes conquest, disasters, war, retirement, death, random events, and new technologies.",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
       "id": "msg_d6f0ef8e56b41ee6",
       "zhTW": "固定基礎費以治理卡顯示為準。",
       "en": "The fixed base fee is based on the governance card.",
@@ -34447,7 +35016,9 @@
       "zhTW": "官員",
       "en": "Official",
       "locations": [
+        "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
@@ -34628,9 +35199,22 @@
       "en": "Officers!",
       "locations": [
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:jsx",
         "src/generated/CrazyGamesGame.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_b97b9556dd6f4aa6",
+      "zhTW": "官員俸祿、宮廷用度 -40%，科技研發銀兩 -20%",
+      "en": "Official salaries and palace expenses -40%; technology research silver cost -20%",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -35355,6 +35939,15 @@
       ]
     },
     {
+      "id": "msg_aa74788ffcca9d9e",
+      "zhTW": "尚需 {{0}} 武力",
+      "en": "{{0}} more Martial Ability needed",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_b4abb1ffcfeb0e41",
       "zhTW": "岳",
       "en": "Yue!",
@@ -35910,12 +36503,30 @@
       ]
     },
     {
+      "id": "msg_76aced6f885d9b6a",
+      "zhTW": "所有發展達 60 的省份地方上繳 +10%",
+      "en": "Local remittances +10% from all provinces with Development at least 60",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_2d9071b14ba9886d",
       "zhTW": "所有微服私訪事件在說明與選項直接顯示體力成本及銀兩、民心、健康、人物加入或無數值變化等實際影響。",
       "en": "All microvisiting events show the physical costs and real effects of silver, hearts and minds, health, the presence of people, or innumerable changes.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_140167f9a3c47e91",
+      "zhTW": "所有預覽均不修改遊戲狀態。",
+      "en": "Previews never change game state.",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
       ]
     },
     {
@@ -36693,6 +37304,8 @@
       "zhTW": "沿用現制",
       "en": "Follow the current system",
       "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:string",
@@ -37993,6 +38606,17 @@
       ]
     },
     {
+      "id": "msg_76f47004cc1240c6",
+      "zhTW": "城",
+      "en": "City",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_e9f6c13b96362998",
       "zhTW": "城市升級・{{0}}",
       "en": "City upgrade.{{0}}",
@@ -38247,6 +38871,15 @@
       ]
     },
     {
+      "id": "msg_57bd8a8e625b1d9c",
+      "zhTW": "宣傳影片",
+      "en": "Promotional video",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_d594d0ff9a4bf359",
       "zhTW": "封存",
       "en": "Seal",
@@ -38436,36 +39069,54 @@
       ]
     },
     {
-      "id": "msg_294707864e517c63",
-      "zhTW": "建設發展 -1（最低 +1）",
-      "en": "Construction Development -1 (Minimum + 1)",
+      "id": "msg_706f918d9c8d29c6",
+      "zhTW": "建設後發展",
+      "en": "Development after construction",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
-      "id": "msg_2efaf968a364e889",
-      "zhTW": "建設發展 +2",
-      "en": "Build development +2",
+      "id": "msg_42db7443b8308976",
+      "zhTW": "建設發展 -20%（最低 +1）",
+      "en": "Construction Development -20% (minimum +1)",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
-      "id": "msg_772f6a8465947fb5",
-      "zhTW": "建設銀兩 -25%",
-      "en": "Construction silver 2-25%.",
+      "id": "msg_feaaa37163bcf5cd",
+      "zhTW": "建設發展 +60%",
+      "en": "Construction Development +60%",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
-      "id": "msg_a1b0a7052713ae60",
-      "zhTW": "建設銀兩 +25%",
-      "en": "Construction Silver 2 + 25%",
+      "id": "msg_24f55152f070c0d6",
+      "zhTW": "建設試算城市",
+      "en": "City for construction forecast",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_cd4669bba8883167",
+      "zhTW": "建設銀兩 -40%",
+      "en": "Construction silver cost -40%",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_dc399d563f4f322d",
+      "zhTW": "建設銀兩 +30%",
+      "en": "Construction silver cost +30%",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -39317,6 +39968,24 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_e09a16455bbc1ab6",
+      "zhTW": "施行前",
+      "en": "Before enactment",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_fd45d0d0f45e8cb3",
+      "zhTW": "施行後",
+      "en": "After enactment",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
     {
@@ -41579,6 +42248,15 @@
       ]
     },
     {
+      "id": "msg_6807d6634932cfe4",
+      "zhTW": "科技額外收入",
+      "en": "Technology bonus income",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_f3c8594dd9ca1107",
       "zhTW": "科舉十抽的十張名帖會同時自動翻開一次，播放期間可跳過並立即顯示全部結果；揭曉後再進入既有候選清單，招募0至10人規則不變。",
       "en": "At the same time, the 10 posts drawn by the Ministry of Science and Technology are automatically turned over, and the results can be passed during the broadcast and shown immediately; when they are revealed, they are added to the list of candidates and the rules for recruitment of 0 to 10 people remain the same.",
@@ -41726,6 +42404,15 @@
       "id": "msg_92fcdf6f55f8316c",
       "zhTW": "科舉單抽顯示殿試名帖後自動翻開；翻牌後集中顯示姓名、類型、稀有度、年齡、文治、武力、忠誠、資質及特殊能力。",
       "en": "On the other hand, the bill is automatically opened, showing the name, type, rareness, age, culture, force, loyalty, capital and special abilities.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_31be31b41b9f715a",
+      "zhTW": "科舉銀兩 +30%、官員培訓銀兩 +25%",
+      "en": "Examination silver cost +30%; minister training silver cost +25%",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -42450,6 +43137,24 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_5472b60284ae29b4",
+      "zhTW": "軍屯養兵",
+      "en": "Military Farms",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_a62b4318c783dd11",
+      "zhTW": "軍屯養兵使軍費×0.75、進攻戰力×0.85、募兵×0.8，防守與普通遣散不變。",
+      "en": "Military Farms multiplies army upkeep by 0.75, offensive strength by 0.85, and recruitment by 0.8; defense and ordinary disbanding are unchanged.",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
       ]
     },
     {
@@ -43274,15 +43979,6 @@
       ]
     },
     {
-      "id": "msg_3722e1175451089d",
-      "zhTW": "首次取得敵國土地，發展 +4",
-      "en": "First acquisition of enemy land, development +4",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_9b31d1516f284a02",
       "zhTW": "首次征服・{{0}}",
       "en": "First conquest.{{0}}",
@@ -43825,6 +44521,24 @@
       ]
     },
     {
+      "id": "msg_8823f38ebe1543eb",
+      "zhTW": "原始貪腐率",
+      "en": "Base corruption rate",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_dd93c59441b6f4bb",
+      "zhTW": "原始貪腐率 {{0}}・本年有效貪腐率 {{1}}",
+      "en": "Base corruption rate {{0}} · effective rate this year {{1}}",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_16c0b5ed0a98b741",
       "zhTW": "原始順序",
       "en": "Original Order",
@@ -44059,7 +44773,11 @@
       "en": "It's for the court.",
       "locations": [
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:jsx"
       ]
@@ -44443,6 +45161,8 @@
       "en": "Books.",
       "locations": [
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
@@ -44913,6 +45633,15 @@
       "locations": [
         "src/generated/Game.tsx:jsx-segment",
         "src/generated/CrazyGamesGame.tsx:jsx-segment"
+      ]
+    },
+    {
+      "id": "msg_4f84f787003fabd7",
+      "zhTW": "特殊人物收入",
+      "en": "Special character income",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -46841,6 +47570,15 @@
       ]
     },
     {
+      "id": "msg_d60b954085221c18",
+      "zhTW": "國策年度民心",
+      "en": "Annual Public Support from state policies",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_6114ab715b46ef34",
       "zhTW": "國策折扣後 {{0}}兩",
       "en": "After a discount on the state policy,{{0}}taels.",
@@ -47029,6 +47767,15 @@
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_7e1b3598d8d05587",
+      "zhTW": "基礎收入",
+      "en": "Base income",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -49681,7 +50428,11 @@
       "en": "Corruption and corruption",
       "locations": [
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:jsx"
       ]
@@ -50244,24 +50995,6 @@
       ]
     },
     {
-      "id": "msg_ffb78053bfe7a2cf",
-      "zhTW": "備荒財政",
-      "en": "Fortune of wealth.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_ea1788078fa3ed68",
-      "zhTW": "備荒財政使付費天災治理銀費-25%，年度地方上繳-5%。",
-      "en": "Fortune finance pays 25 per cent of the money spent on natural disaster management and 5 per cent at the local level each year.",
-      "locations": [
-        "src/generated/Game.tsx:string-segment",
-        "src/generated/CrazyGamesGame.tsx:string-segment"
-      ]
-    },
-    {
       "id": "msg_9730c15f3c1963a1",
       "zhTW": "最大",
       "en": "Max",
@@ -50453,6 +51186,15 @@
       "id": "msg_462cf98f16603f0f",
       "zhTW": "最終歷史名將",
       "en": "It's the ultimate history.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_3de963502813ba39",
+      "zhTW": "最新國策與地方治理規則整合",
+      "en": "Integrated the latest state policy and regional governance rules.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -50731,6 +51473,69 @@
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_bbcb5aa300d9cc8f",
+      "zhTW": "單次建設發展",
+      "en": "Development gained per construction",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_ca0c3b7b93ec509a",
+      "zhTW": "單次建設銀兩",
+      "en": "Silver cost per construction",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_25376be321027540",
+      "zhTW": "單次建設體力",
+      "en": "Energy cost per construction",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_9a40b8151814a7b4",
+      "zhTW": "單次科舉費",
+      "en": "Cost per examination round",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_d5d955be4f3bc9b9",
+      "zhTW": "單次募兵銀兩",
+      "en": "Silver cost per recruitment",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_2ae8350f170c4bd3",
+      "zhTW": "單次募兵體力",
+      "en": "Energy cost per recruitment",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_a263c2cefbaaf237",
+      "zhTW": "單次實得募兵",
+      "en": "Troops gained per recruitment",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -51288,6 +52093,12 @@
       "en": "Imperial Court",
       "locations": [
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
@@ -51301,28 +52112,12 @@
       ]
     },
     {
-      "id": "msg_c49bb1669664bd62",
-      "zhTW": "朝堂右側",
-      "en": "Right side of the hall.",
-      "locations": [
-        "src/generated/Game.tsx:string"
-      ]
-    },
-    {
       "id": "msg_f520c2675214eecb",
       "zhTW": "朝堂外框入口改稱「御前賞賜」，獎勵式廣告只由玩家主動選擇；測試獎勵只在目前瀏覽器工作階段有效。",
       "en": "The outside entrance to the lobby is called \"the King's Prize\" and the incentive ad is only chosen by the player; the test reward is valid only for the current browser session.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_0ca73eeb1f717db2",
-      "zhTW": "朝堂左側",
-      "en": "To the left of the hall.",
-      "locations": [
-        "src/generated/Game.tsx:string"
       ]
     },
     {
@@ -51341,14 +52136,6 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_650791bf7f10f44c",
-      "zhTW": "朝堂底部",
-      "en": "Bottom of the hall.",
-      "locations": [
-        "src/generated/Game.tsx:string"
       ]
     },
     {
@@ -51450,6 +52237,15 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_b3153024424d00b8",
+      "zhTW": "期末人口",
+      "en": "Population at year end",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
     {
@@ -51809,6 +52605,15 @@
       "id": "msg_02301ae482bfe93d",
       "zhTW": "無法讀取檔案，請選擇先前導出的 TXT 或 JSON 存檔。",
       "en": "Could not read the file. Please select the TXT or JSON archive that was previously exported.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_5f160f74c96cc2f4",
+      "zhTW": "無城市",
+      "en": "No cities",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -52358,12 +53163,12 @@
       ]
     },
     {
-      "id": "msg_a6500de32a95faa5",
-      "zhTW": "發展達 60 的敵國舊地上繳 +10%",
-      "en": "The 60-year-old enemy is on top of 10%.",
+      "id": "msg_c3883c208ca22979",
+      "zhTW": "發展變化",
+      "en": "Development change",
       "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
     {
@@ -52436,9 +53241,9 @@
       ]
     },
     {
-      "id": "msg_276c344038830b7d",
-      "zhTW": "稅率不高於 3 成且民心低於 100，年結民心 +1",
-      "en": "The tax rate is not higher than 3% and the population is less than 100%.",
+      "id": "msg_873a87f3bdb86d73",
+      "zhTW": "稅率不高於 3 成時年度民心 +3、自然人口成長 +30%",
+      "en": "At tax rates of 30% or lower: annual Public Support +3 and natural population growth +30%",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -52594,7 +53399,9 @@
       "zhTW": "結算後國庫",
       "en": "After the completion of the Treasury",
       "locations": [
+        "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
@@ -53001,6 +53808,33 @@
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_ac2b5774a17ee2e2",
+      "zhTW": "進攻有效戰力",
+      "en": "Effective offensive strength",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_85de68c692e3b760",
+      "zhTW": "進攻有效戰力 -15%、募兵軍力 -20%",
+      "en": "Effective offensive strength -15%; recruited troops -20%",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_3206f2fe734d6d2a",
+      "zhTW": "進攻有效戰力 +15%、防守有效戰力 +30%",
+      "en": "Effective offensive strength +15%; effective defensive strength +30%",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -54300,9 +55134,27 @@
       ]
     },
     {
-      "id": "msg_74f8b0de0285c605",
-      "zhTW": "募兵軍力 +25%",
-      "en": "Military recruitment + 25%",
+      "id": "msg_048fad1a6676e63c",
+      "zhTW": "募兵後民心",
+      "en": "Public Support after recruitment",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_2d118b7536040b2a",
+      "zhTW": "募兵後總兵力",
+      "en": "Total troops after recruitment",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_6ffb4f7c6d408aaf",
+      "zhTW": "募兵軍力 +40%",
+      "en": "Recruited troops +40%",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -54345,9 +55197,9 @@
       ]
     },
     {
-      "id": "msg_f3722f4573c91a55",
-      "zhTW": "募兵銀兩 +20%、民心 -2；人口按實得軍力消耗",
-      "en": "2+20%, people's minds -2; population consumption according to actual strength",
+      "id": "msg_c600470b97e2dff9",
+      "zhTW": "募兵銀兩 +20%、民心 -3；人口按實得軍力消耗",
+      "en": "Recruitment silver cost +20% and Public Support -3; population spent according to troops gained",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -55040,15 +55892,6 @@
       "locations": [
         "src/generated/Game.tsx:jsx",
         "src/generated/CrazyGamesGame.tsx:jsx"
-      ]
-    },
-    {
-      "id": "msg_86dc1185d9544475",
-      "zhTW": "新地減賦",
-      "en": "New ground reduction.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -56066,6 +56909,12 @@
       "en": "ten-thousand.",
       "locations": [
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
@@ -56163,9 +57012,27 @@
       ]
     },
     {
-      "id": "msg_22dcc4f93cc373e3",
-      "zhTW": "節用修築使建設銀費-25%、發展-1（最低+1）；",
-      "en": "(a) Saving buildings to make construction silver - 25 per cent, development - 1 (minimum + 1);",
+      "id": "msg_09f9e9cbab444859",
+      "zhTW": "節用修築使發展×0.8（最低1）、銀費×0.6；",
+      "en": "Frugal Construction multiplies Development gained by 0.8 (minimum 1) and silver cost by 0.6;",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_4f68a962d80ab9d0",
+      "zhTW": "節流理財",
+      "en": "Fiscal Restraint",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_e76e0d9875677953",
+      "zhTW": "節流理財使俸祿與宮廷用度×0.6、科技銀費×0.8，但科舉×1.3、官員年度學費與立即培訓×1.25，皇嗣教育不受影響。",
+      "en": "Fiscal Restraint multiplies salaries and palace expenses by 0.6 and technology costs by 0.8, but examination costs by 1.3 and minister tuition and immediate training costs by 1.25. Imperial heir education is unaffected.",
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
@@ -56276,6 +57143,53 @@
       "id": "msg_4d822cd4f74319fc",
       "zhTW": "經典區域單戰制",
       "en": "Classic Zone Unitism",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_8e1271b671f378a5",
+      "zhTW": "經略州郡",
+      "en": "Regional Development",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_d285912aa00e13a7",
+      "zhTW": "經略州郡：開發 {{0}} 城、發展 +{{1}}、支出 {{2}}兩{{3}}",
+      "en": "Regional Development: {{0}} cities developed; Development +{{1}}; spent {{2}} taels{{3}}",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_e7f2f6006290501b",
+      "zhTW": "經略州郡每年按發展由低到高，逐城支付普通建設每點成本90%的費用並增加2點發展，資金不足不免費開發、不負債。",
+      "en": "Regional Development processes cities from lowest Development upward. Each city gains 2 Development for 90% of the normal cost per point; insufficient funds yield no free development or debt.",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_93a3b57dc47c6d0b",
+      "zhTW": "經略州郡依財力逐城開發；安民撫軍需支付完整戰費才有戰爭保障；國策介面顯示施行前後比較及多年簡易預測。",
+      "en": "Regional Development builds cities as funds permit; Protect the People and Army requires full battle payment for its protection; the policy screen compares options and shows simple multi-year forecasts.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_fa8fdcd7b9c41101",
+      "zhTW": "經略州郡開發: {{0}}兩",
+      "en": "Regional Development: {{0}} taels",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -56518,24 +57432,6 @@
       ]
     },
     {
-      "id": "msg_93f2cc788ed0d256",
-      "zhTW": "解甲歸田",
-      "en": "Decommissioned to the fields.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_4896012b6dd7a92d",
-      "zhTW": "解甲歸田讓每年首次遣散滿10千軍力時自選是否另花100兩及2體力，指定省份發展+3，原有人口返還照常。",
-      "en": "The disarmament, demobilization, repatriation, resettlement, resettlement or reintegration process has resulted in the initial discharge of 10 thousand troops each year, with an additional 100 and 2 troops, and the designation of provinces for development + 3, with the population returning to normal.",
-      "locations": [
-        "src/generated/Game.tsx:string-segment",
-        "src/generated/CrazyGamesGame.tsx:string-segment"
-      ]
-    },
-    {
       "id": "msg_5c13cfb2df14a025",
       "zhTW": "解除民心+3。",
       "en": "Disarm the hearts and minds of the people.",
@@ -56611,15 +57507,6 @@
       "id": "msg_028d02d5dcc42507",
       "zhTW": "該官員已擔任軍職、隨軍遠征或出使其他戰線",
       "en": "The officer has served in the army, has marched with the army, or has taken other battles.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_411caef9a07977c3",
-      "zhTW": "該省首次年度上繳免徵",
-      "en": "The province's first annual exemption was granted.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -56719,6 +57606,15 @@
       "id": "msg_58936650f66b7907",
       "zhTW": "資治通鑑",
       "en": "The rule of capital.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_0173222b3d96fba4",
+      "zhTW": "資金不足城市",
+      "en": "Cities without sufficient funds",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -57430,12 +58326,30 @@
       ]
     },
     {
+      "id": "msg_e74f3fe837a22be5",
+      "zhTW": "預估人口成長量",
+      "en": "Estimated population growth",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_881cf4cd94572dfc",
       "zhTW": "預估人口稅",
       "en": "Estimated population tax",
       "locations": [
         "src/generated/Game.tsx:jsx",
         "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_49a79cbc5c818648",
+      "zhTW": "預估年度結算民心",
+      "en": "Estimated Public Support at year end",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -57562,6 +58476,15 @@
         "src/generated/Game.tsx:string-segment",
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_3285edd8d2d8a67b",
+      "zhTW": "預測維持目前官員、科技及稅率，不把戰爭、天災、人物死亡或隨機事件視為必然；",
+      "en": "Projections keep current officials, technology, and tax rates; war, disasters, deaths, and random events are not assumed;",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
       ]
     },
@@ -57815,6 +58738,15 @@
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_069ce6cb7307cbcf",
+      "zhTW": "實際差額",
+      "en": "Actual difference",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
     {
@@ -58502,9 +59434,9 @@
       ]
     },
     {
-      "id": "msg_cc734ee8c411eddf",
-      "zhTW": "賑災優先使天災初始及持續民心損失-40%，年度地方上繳-5%。",
-      "en": "In the first place, natural disasters have lost 40 per cent of the population to natural disasters and 5 per cent to locals each year.",
+      "id": "msg_065ccd56db9116f1",
+      "zhTW": "賑災優先年度民心+1、自然人口成長×1.1、天災民心損失×0.4、人口損失×0.5、地方上繳-5%。",
+      "en": "Disaster Relief grants +1 annual Public Support and multiplies natural population growth by 1.1, disaster Public Support loss by 0.4, population loss by 0.5, and local remittances by 0.95.",
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
@@ -58902,9 +59834,9 @@
       ]
     },
     {
-      "id": "msg_08e71362852823f9",
-      "zhTW": "遣散兵馬 (軍-{{0}}千、人口+{{1}}萬、體-{{2}}{{3}})",
-      "en": "Disband troops (Army -{{0}} thousand, Population +{{1}} ten-thousand, Energy -{{2}}{{3}})",
+      "id": "msg_3c08079eb84d8254",
+      "zhTW": "遣散兵馬 (軍-{{0}}千、人口+{{1}}萬、體-{{2}})",
+      "en": "Disband troops (Military Strength -{{0}} thousand, Population +{{1}} ten-thousand, Energy -{{2}})",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -58914,15 +59846,6 @@
       "id": "msg_25b339dc66559f95",
       "zhTW": "銀 {{0}}・體 {{1}}",
       "en": "Silver{{0}}The body.{{1}}",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_e153af49d1a5c44b",
-      "zhTW": "銀 150；該省首次上繳 -25%",
-      "en": "Silver 150; first deposit - 25% in the province",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -59342,7 +60265,6 @@
       "en": "Advertising",
       "locations": [
         "src/generated/Game.tsx:jsx",
-        "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:jsx"
       ]
     },
@@ -59413,6 +60335,15 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_f479d3d226ac1ed8",
+      "zhTW": "影響項目",
+      "en": "Impact Item",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
     {
@@ -62179,15 +63110,6 @@
       ]
     },
     {
-      "id": "msg_a20b69467eaaa024",
-      "zhTW": "戰爭、建設、募兵與天災等情境效果，會在對應操作前顯示實際變化；此處的年度數字只計入目前符合條件的固定收支。",
-      "en": "The effects of war, construction, recruitment and natural disasters will show real changes before the operation; the annual figures here are taken into account only in the current fixed income and expenditure that meet the conditions.",
-      "locations": [
-        "src/generated/Game.tsx:jsx",
-        "src/generated/CrazyGamesGame.tsx:jsx"
-      ]
-    },
-    {
       "id": "msg_d9539f0729d87173",
       "zhTW": "戰爭結果改用專屬大型戰報：大獲全勝、各級勝利、相持、戰敗、光復失土、談和及棄守以不同色彩與文字標籤顯示，並拆分勝率、兵力、傷亡、銀兩、民心、邦交、軍職及領土結果。",
       "en": "The results of the war have been replaced by large-scale reports: victory, victory at all levels, rivalry, defeat, loss of light, talk and abandonment with different colours and language labels, and the results of victory, strength, death, silver, hearts and minds, friendship, military service and territory.",
@@ -62214,42 +63136,6 @@
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_48732630f8106e56",
-      "zhTW": "戰後撫恤",
-      "en": "Post-war clemency.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_09f4bc6939bf4353",
-      "zhTW": "戰後撫恤使戰敗民心損失少25%（每戰最多少扣5），參戰支出+15%，棄守不受保護；",
-      "en": "Post-war pension cuts 25 per cent (more or less 5 per battle) of the defeated, spending + 15 per cent on participation in the war, and abandoning protection;",
-      "locations": [
-        "src/generated/Game.tsx:string-segment",
-        "src/generated/CrazyGamesGame.tsx:string-segment"
-      ]
-    },
-    {
-      "id": "msg_ad29495f3afe87ca",
-      "zhTW": "戰後整地",
-      "en": "After the war, all the ground.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_80456658998db73b",
-      "zhTW": "戰後整地在真正取得或首次收復省份時，若國庫足夠另花150兩，使該省發展+8、首次上繳-25%，付不起則照常取得或收復。",
-      "en": "In the post-war period, when the province is actually acquired or recovered for the first time, an additional 150 taels will become available or recovered if the treasury is sufficient to enable the province to develop +8, first up to 25 per cent.",
-      "locations": [
-        "src/generated/Game.tsx:string-segment",
-        "src/generated/CrazyGamesGame.tsx:string-segment"
       ]
     },
     {
@@ -62328,15 +63214,6 @@
       "id": "msg_32a75ef3b127e3f4",
       "zhTW": "戰敗",
       "en": "Defeat.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_1403a346384d758d",
-      "zhTW": "戰敗民心損失 -25%，每戰最多少扣 5",
-      "en": "Defeated people lose - 25%, at least five times a battle.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -62435,9 +63312,36 @@
       ]
     },
     {
+      "id": "msg_a3f748f4ecea6e88",
+      "zhTW": "整軍經武",
+      "en": "Military Reorganization",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_abdde061e3eb76fc",
+      "zhTW": "整軍經武使進攻有效戰力×1.15、防守×1.3、年度軍費×1.2；",
+      "en": "Military Reorganization multiplies effective offensive strength by 1.15, defensive strength by 1.3, and annual army upkeep by 1.2;",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
       "id": "msg_dc85e32608c8a506",
       "zhTW": "整備邊防、軍制與軍隊戰力",
       "en": "Stand by for border defense, military and military capabilities.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_79d1e69a26e75980",
+      "zhTW": "整飭吏治",
+      "en": "Administrative Reform",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -63233,6 +64137,15 @@
       ]
     },
     {
+      "id": "msg_ba90d2892342d344",
+      "zhTW": "選定科技",
+      "en": "Select Technology",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_115fabf11f3ef202",
       "zhTW": "選擇公主和親",
       "en": "Choose the princess and the kiss.",
@@ -63313,15 +64226,6 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_edda63884ddfc6c5",
-      "zhTW": "選擇國策不占奏摺、不耗體力，舊存檔預設四類均沿用現制。",
-      "en": "The selection of the state policy is not slow, it is not exhausting, and the four types of presets of the old file are used in the current system.",
-      "locations": [
-        "src/generated/Game.tsx:string-segment",
-        "src/generated/CrazyGamesGame.tsx:string-segment"
       ]
     },
     {
@@ -63849,6 +64753,15 @@
       ]
     },
     {
+      "id": "msg_c88e1737c0e5944c",
+      "zhTW": "總督不計入。",
+      "en": "Governors-General do not count.",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
       "id": "msg_1c95ab9b144ea2f5",
       "zhTW": "繁體中文",
       "en": "Traditional Chinese",
@@ -64257,11 +65170,11 @@
         "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:string",
-        "src/generated/Game.tsx:jsx",
         "src/generated/Game.tsx:string",
-        "src/generated/Game.tsx:jsx",
-        "src/generated/Game.tsx:jsx",
-        "src/generated/Game.tsx:jsx"
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string"
       ]
     },
     {
@@ -64669,6 +65582,15 @@
       ]
     },
     {
+      "id": "msg_9409ffe904bcf79d",
+      "zhTW": "舊 Pages 同步多頁面廣告安全機制與官方宣傳影片；SPA 廣告審核期間維持關閉，GAS 與 CrazyGames 不載入 AdSense。",
+      "en": "The existing Pages site received multi-page ad safety controls and the official promotional video. SPA ads stay off during review; GAS and CrazyGames do not load AdSense.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_cb04558c5e480d3a",
       "zhTW": "舊十國征服紀錄補發",
       "en": "The Old Ten Kingdoms Conquest.",
@@ -64915,6 +65837,15 @@
       "id": "msg_11530a21a7d9b2d6",
       "zhTW": "舊存檔缺少新欄位時自動補為無紀錄；既有邦交、婚姻、戰線、城池、兵力、物品及人物完整保留。",
       "en": "The old files are automatically unrecorded when new columns are missing; they are kept in full by the state, marriage, battle lines, town, force, goods and characters.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_b4843f8e8588c25d",
+      "zhTW": "舊存檔國策代碼與既有一次性減免紀錄保持相容；未啟用正式排行榜寫入，不改五槽存檔格式。",
+      "en": "Existing policy IDs and one-time relief records remain compatible with old saves. Ranked writes stay disabled and the five-slot save format is unchanged.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -65498,24 +66429,6 @@
       ]
     },
     {
-      "id": "msg_97f1c528b3ba399d",
-      "zhTW": "邊防輪駐",
-      "en": "Side defense station.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_8087b5c75e78892b",
-      "zhTW": "邊防輪駐使防守戰力+10%、年度軍費+10%；",
-      "en": "(a) Border defence station with a defensive force of 10 per cent and annual military costs of 10 per cent;",
-      "locations": [
-        "src/generated/Game.tsx:string-segment",
-        "src/generated/CrazyGamesGame.tsx:string-segment"
-      ]
-    },
-    {
       "id": "msg_4f480a9f98b81133",
       "zhTW": "邊防整備",
       "en": "Stand by.",
@@ -65781,9 +66694,9 @@
       ]
     },
     {
-      "id": "msg_de5ef13710a906ba",
-      "zhTW": "關市通商使發展至少60的敵國舊地地方上繳+10%，全國人口稅收-5%；",
-      "en": "(b) Customs and commerce has allowed the development of at least 60 hostile sites to increase by 10 per cent and the national tax on the population to 5 per cent;",
+      "id": "msg_736b287ec55d1514",
+      "zhTW": "關市通商使所有發展60以上城市地方上繳+10%、人口稅收-10%，本年有效貪腐率+3百分點（最高30%）；",
+      "en": "Border Markets raise local remittances by 10% from all cities with Development at least 60, reduce population tax income by 10%, and raise this year’s effective corruption rate by 3 percentage points (capped at 30%);",
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"

@@ -469,7 +469,7 @@
         const active=normalizeActiveDisasters(state.activeDisasters);if(year<=2||active.length>=3||random()>=.12)return {state,disaster:null};
         const existing=new Set(active.map(item=>item.type)),available=COURT_DISASTERS.filter(item=>!existing.has(item.id));if(!available.length)return {state,disaster:null};
         const def=courtWeightedPick(available,random),severity=courtDisasterSeverity(random),ratio=severity[2]+random()*(severity[3]-severity[2]);
-        const affectedPopulationWan=roundPopulation((Number(state.population)||0)*ratio),lossMultipliers=courtDisasterLossMultipliers(state,def.id),populationLoss=roundPopulation(affectedPopulationWan*def.initialPopulationRate*lossMultipliers.population);
+        const affectedPopulationWan=roundPopulation((Number(state.population)||0)*ratio),lossMultipliers=courtDisasterLossMultipliers(state,def.id),populationLoss=roundPopulation(nationalDisasterPopulation(state,affectedPopulationWan*def.initialPopulationRate*lossMultipliers.population));
         const initialStability=-nationalDisasterMorale(state,Math.abs(Math.round(def.initialStability*lossMultipliers.stability)));
         const disaster={id:`crisis_${year}_${def.id}_${Math.floor(random()*1e9)}`,type:def.id,startYear:year,severity:severity[0],severityMultiplier:severity[1],affectedPopulationWan,progress:0,initialLossApplied:true,lastSettledYear:year-1,totalSpent:0,lastInstallmentYear:null};
         return {state:{...state,population:roundPopulation(Math.max(0,Number(state.population)-populationLoss)),stability:Math.max(0,Number(state.stability)+initialStability),activeDisasters:[...active,disaster],lastDisasterYear:year},disaster};
@@ -489,7 +489,7 @@
         const active=normalizeActiveDisasters(state.activeDisasters).map(item=>{
           if(Number(item.lastSettledYear)>=settlementYear)return item;
           const def=COURT_DISASTER_MAP[item.type],remaining=1-Number(item.progress||0),lossMultipliers=courtDisasterLossMultipliers(state,item.type);
-          const popLoss=roundPopulation(Number(item.affectedPopulationWan)*def.annualPopulationRate*remaining*lossMultipliers.population);
+          const popLoss=roundPopulation(nationalDisasterPopulation(state,Number(item.affectedPopulationWan)*def.annualPopulationRate*remaining*lossMultipliers.population));
           const stabilityLoss=nationalDisasterMorale(state,Math.round(Math.abs(def.annualStability)*Number(item.severityMultiplier||1)*remaining*lossMultipliers.stability));
           const acceptedPop=Math.min(popLoss,Math.max(0,capPopulation-totalPopulationLoss)),acceptedStability=Math.min(stabilityLoss,Math.max(0,15-totalStabilityLoss));
           totalPopulationLoss+=acceptedPop;totalStabilityLoss+=acceptedStability;return {...item,lastSettledYear:settlementYear};

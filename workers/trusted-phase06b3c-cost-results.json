@@ -2,12 +2,12 @@
   "measuredAt": "local-fixture",
   "versions": {
     "person": "dynasty-person-v1",
-    "policy": "dynasty-policy-v1"
+    "policy": "dynasty-policy-v2"
   },
   "checkpoint": {
     "jsonBytes": 3346,
-    "gzipBytes": 1356,
-    "gzipRatio": 0.405,
+    "gzipBytes": 1360,
+    "gzipRatio": 0.406,
     "caveat": "gzip is a local feasibility measurement; D1 canonical JSON remains uncompressed in this phase"
   },
   "eventBytes": {
@@ -25,13 +25,13 @@
     },
     "1000": {
       "latestCheckpointMegabytes": 3.346,
-      "gzipCheckpointMegabytes": 1.356,
+      "gzipCheckpointMegabytes": 1.36,
       "oneResumeEpochMegabytes": 0.388,
       "oneSupportedThreeEventWindowMegabytes": 0.206
     },
     "10000": {
       "latestCheckpointMegabytes": 33.46,
-      "gzipCheckpointMegabytes": 13.56,
+      "gzipCheckpointMegabytes": 13.6,
       "oneResumeEpochMegabytes": 3.88,
       "oneSupportedThreeEventWindowMegabytes": 2.06
     }

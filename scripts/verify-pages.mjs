@@ -42,19 +42,29 @@ if (adsenseLive) {
 assert.ok(read('ClientRewardAds.html').includes('const qingRewardAdsEnabled = false'));
 assert.ok(read('AppWarAndMain.html').includes('qingRewardAdsEnabled && reward.confirming'));
 assert.ok(gameJs.includes('qing-ad-preview'));
-assert.ok(gameJs.includes('qing-throne-side-ads'));
+assert.ok(gameJs.includes('qing-game-side-ads'));
 for (const view of ['THRONE','WAR','DEFEND','EXPEDITION','PROVINCES','MINISTERS','SCHOOL','HAREM','WORKS']) {
   assert.ok(gameJs.includes(`${view}:`), `${view} side-ad route was not bundled`);
 }
 assert.ok(gameJs.includes('data-ad-view'));
 assert.ok(gameJs.includes('throne-bottom'));
-assert.ok(gameJs.includes('(min-width: 1824px)'));
-assert.ok(read('Styles.html').includes('@media(min-width:1824px)'));
-assert.ok(read('Styles.html').includes(':root[data-palace-text-scale="100"] .qing-throne-side-ads'));
+assert.ok(gameJs.includes('(min-width: 1824px) and (min-height: 720px)'));
+assert.ok(read('Styles.html').includes('@media(min-width:1824px) and (min-height:720px)'));
+assert.ok(read('Styles.html').includes(':root[data-palace-text-scale="100"] .qing-game-side-ads'));
 assert.ok(read('Styles.html').includes(':root[data-palace-text-scale="100"] .qing-adsense-bottom { display:none; }'));
 assert.ok(read('Styles.html').includes('left:calc(50% - 896px)'));
 assert.ok(read('Styles.html').includes('right:calc(50% - 896px)'));
-assert.ok(read('Styles.html').includes(':has([role="dialog"]) .qing-throne-side-ads'));
+assert.ok(read('Styles.html').includes(':has([role="dialog"]) .qing-game-side-ads'));
+assert.ok(read('ClientRewardAds.html').includes("document.documentElement.dataset.palaceTextScale === '100'"));
+assert.ok(read('ClientRewardAds.html').includes("!root.querySelector('.fixed.inset-0')"));
+assert.ok(read('ClientRewardAds.html').includes("document.visibilityState !== 'visible'"));
+assert.ok(read('ClientRewardAds.html').includes("rect.width < 120 || rect.height < 50"));
+assert.ok(read('ClientRewardAds.html').includes('QING_DISPLAY_AD_MIN_LIFETIME_MS = 60000'));
+assert.ok(read('ClientRewardAds.html').includes('QING_DISPLAY_AD_TIMEOUT_MS = 30000'));
+assert.ok(!read('ClientRewardAds.html').includes('}, 12000)'));
+for (const view of ['THRONE','WAR','DEFEND','EXPEDITION','PROVINCES','MINISTERS','SCHOOL','HAREM','WORKS']) {
+  assert.ok(read('AppWarAndMain.html').includes(`${view}:`));
+}
 const contentPageSlugs = ['about', 'guide', 'campaign', 'cloud-save', 'faq', 'contact', 'terms', 'privacy'];
 for (const slug of contentPageSlugs) {
   const content = read(`dist/pages/${slug}.html`);
@@ -63,7 +73,14 @@ for (const slug of contentPageSlugs) {
   assert.doesNotMatch(content, /adsbygoogle|securepubads\.g\.doubleclick\.net/);
 }
 assert.match(read('dist/pages/privacy.html'), /通過 Google AdSense 網站審查/);
+const aboutPage = read('dist/pages/about.html');
+assert.match(aboutPage, /id="official-trailer"/);
+assert.match(aboutPage, /data-video-id="I1d5cLRETC4"/);
+assert.match(aboutPage, /youtube-nocookie\.com\/embed\//);
+assert.match(aboutPage, /在 YouTube 開啟影片/);
+assert.doesNotMatch(aboutPage, /<iframe/);
 assert.ok(gameJs.includes('start-site-content-nav'));
+assert.ok(gameJs.includes('/about#official-trailer'));
 assert.ok(!read('ClientShell.html').includes('<QingDisplayAdPreview placement="start"'));
 assert.deepEqual(JSON.parse(read('dist/pages/_routes.json')).include, ['/api/game']);
 if (publisherId) {

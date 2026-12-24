@@ -161,11 +161,12 @@ const academyRepeatFeeMultiplier=count=>{
   const steps=[1,1.5,3,5.5,9],index=Math.max(1,Math.floor(finite(count,1)||1));
   return index<=5?steps[index-1]:9+3.5*(index-5);
 };
-const manualAcademyCost=(person,minister=false,count=1)=>{
+const manualAcademyCost=(person,minister=false,count=1,state=null)=>{
   const civil=safeAcademyAbility(person?.civil),military=safeAcademyAbility(person?.military);
   const base=(minister?100:30)+(minister?1.5:.6)*(civil+military);
   const price=base*academyHighAbilityFeeMultiplier(Math.max(civil,military))*academyRepeatFeeMultiplier(count);
-  return Number.isFinite(price)?Math.min(Number.MAX_SAFE_INTEGER,Math.ceil(price)):Number.MAX_SAFE_INTEGER;
+  const policyMultiplier=minister&&state?.nationalPolicies?.active?.tax==='disaster_reserve'?1.25:1;
+  return Number.isFinite(price)?Math.min(Number.MAX_SAFE_INTEGER,Math.ceil(price*policyMultiplier)):Number.MAX_SAFE_INTEGER;
 };
 const getMinisterStudyTier=minister=>{
   const aptitude=Math.max(0,finite(minister?.aptitude));

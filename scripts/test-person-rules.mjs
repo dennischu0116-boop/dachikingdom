@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {createInitialDynastyCore} from '../shared/dynasty-rules.mjs';
 import * as person from '../shared/person-rules.mjs';
+import {POLICY_RULES_ENGINE_VERSION} from '../shared/policy-rules.mjs';
 import {DYNASTY_RANKING_RULES_VERSION} from '../workers/src/ranking-contract';
 import {deriveTrustedRngOperation,reduceTrustedGameEvent} from '../workers/src/trusted-events';
 import {ApiError} from '../workers/src/http';
@@ -35,7 +36,7 @@ Object.assign(core,{currentEmperorId:'emperor-001',emperorHistory:[],royalFamily
 ],childrenList:[child],retiredMinisters:[]});
 const initial={schemaVersion:3,rulesVersion:DYNASTY_RANKING_RULES_VERSION,rulesEngineVersion:'dynasty-core-v1',
   personRulesVersion:person.PERSON_RULES_ENGINE_VERSION,mode:'standard',challengeConfig:{},challengePoints:0,core,
-  policyRulesVersion:'dynasty-policy-v1',
+  policyRulesVersion:POLICY_RULES_ENGINE_VERSION,
   annualCoreSettlements:0,annualPersonSettlements:0,personAnnualPreparedFor:null,
   verification:{fullyVerified:false,unsupportedDependencies:['academy','war']},lastSequence:0};
 

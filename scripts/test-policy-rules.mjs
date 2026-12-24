@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import * as policy from '../shared/policy-rules.mjs';
+import {DYNASTY_RULES_ENGINE_VERSION} from '../shared/dynasty-rules.mjs';
 import {DYNASTY_RANKING_RULES_VERSION} from '../workers/src/ranking-contract';
 import {reduceTrustedGameEvent} from '../workers/src/trusted-events';
 import {ApiError} from '../workers/src/http';
@@ -19,10 +20,10 @@ let state=policy.setNationalPolicy(base,'land','war_rebuild');
 assert.equal(state.nationalPolicies.active.land,'war_rebuild');
 assert.equal(policy.setNationalPolicy(state,'land','rapid_build'),state);
 const territory=policy.nationalTerritoryEffect(state,{recovered:[state.provinces[0]]});
-assert.equal(territory.state.treasury,850); assert.equal(territory.state.provinces[0].development,28);
-assert.equal(policy.nationalBattleCost(policy.setNationalPolicy(base,'morale','war_relief'),100),115);
+assert.equal(territory.state.treasury,1000); assert.equal(territory.state.provinces[0].development,20);
+assert.equal(policy.nationalBattleCost(policy.setNationalPolicy(base,'morale','war_relief'),100),120);
 
-const trusted={schemaVersion:3,rulesVersion:DYNASTY_RANKING_RULES_VERSION,rulesEngineVersion:'dynasty-core-v1',
+const trusted={schemaVersion:3,rulesVersion:DYNASTY_RANKING_RULES_VERSION,rulesEngineVersion:DYNASTY_RULES_ENGINE_VERSION,
   personRulesVersion:'dynasty-person-v1',policyRulesVersion:policy.POLICY_RULES_ENGINE_VERSION,mode:'standard',
   challengeConfig:{},challengePoints:0,core:structuredClone(base),annualCoreSettlements:0,annualPersonSettlements:0,
   personAnnualPreparedFor:null,verification:{fullyVerified:false,unsupportedDependencies:['annual-policy-effects']},lastSequence:0};
@@ -34,4 +35,8 @@ assert.throws(()=>reduceTrustedGameEvent(reduced,{...event,sequence:2,eventId:'p
   idempotencyKey:'policy-operation-0002'}),error=>error instanceof ApiError&&error.code==='NATIONAL_POLICY_ALREADY_CHANGED');
 assert.throws(()=>reduceTrustedGameEvent(trusted,{...event,input:{category:'tax',choice:'forged'}}),
   error=>error instanceof ApiError&&error.code==='INVALID_NATIONAL_POLICY');
+assert.throws(()=>reduceTrustedGameEvent(reduced,{eventId:'annual-policy-0001',sequence:2,
+  rulesVersion:DYNASTY_RANKING_RULES_VERSION,type:'ANNUAL_CORE_SETTLEMENT',
+  input:{expectedDynastyYear:2},idempotencyKey:'annual-policy-operation-0001'}),
+  error=>error instanceof ApiError&&error.code==='ANNUAL_DEPENDENCIES_UNVERIFIED');
 console.log('Policy rules differential passed: generated clients and Workers share policy selection and modifiers; unknown or repeated choices fail closed.');

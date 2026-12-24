@@ -248,7 +248,8 @@
           const highest=Math.max(safeAcademyAbility(person?.civil),safeAcademyAbility(person?.military));
           const fee=minister?30+.5*highest+Math.pow(Math.max(0,highest-120),2)/80:70+.8*highest;
           return Number.isFinite(fee)?Math.min(Number.MAX_SAFE_INTEGER,
-              Math.max(1,Math.floor(Math.ceil(fee)*(minister?1:1-scaledSpecialConsortPercent(state,'wei_zifu',15)/100)))):Number.MAX_SAFE_INTEGER;
+              Math.max(1,Math.floor(Math.ceil(fee)*(minister&&typeof hasNationalPolicy==='function'&&hasNationalPolicy(state,'tax','disaster_reserve')?1.25:
+                  minister?1:1-scaledSpecialConsortPercent(state,'wei_zifu',15)/100)))):Number.MAX_SAFE_INTEGER;
       };
       const academyFeeNodes=[[120,1],[150,2],[170,4],[200,10],[250,40],[300,150]];
       const academyHighAbilityFeeMultiplier = QingPersonRules.academyHighAbilityFeeMultiplier;
@@ -306,7 +307,7 @@
               if (!course || Number(minister.age) < 16) return minister;
               nextRoster[id]=courseKey;
               if(!activeIds.has(id)){summary.paused.push(minister.name);return minister;}
-              const tuition=academyTuition(minister,true);
+              const tuition=academyTuition(minister,true,state);
               if(state.academyTuitionVersion===1){
                   if(silver<tuition){summary.paused.push(minister.name);return minister;}
                   silver-=tuition;summary.tuitionPaid+=tuition;
