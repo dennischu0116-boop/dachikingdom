@@ -21,6 +21,8 @@ const styles = files.filter(filename => filename.endsWith('.css')).map(filename 
 const initialBytes = files.filter(filename => /\/assets\/[^/]+\.(?:js|css)$/.test(filename.replaceAll('\\', '/')))
   .reduce((total, filename) => total + fs.statSync(filename).size, 0);
 const fail = message => { throw new Error(message); };
+const gameVersion = `v${JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version}`;
+if (!scripts.includes(gameVersion)) fail(`CrazyGames bundle must display ${gameVersion}`);
 
 if (!index.includes('https://sdk.crazygames.com/crazygames-sdk-v3.js')) fail('CrazyGames SDK v3 script is missing');
 if (!index.includes('<html lang="en">') || !index.includes('<title>The Qing Empire</title>')) fail('CrazyGames English bootstrap is missing');

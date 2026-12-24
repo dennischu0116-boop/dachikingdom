@@ -9,7 +9,7 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 
 const packageJson = JSON.parse(read('package.json'));
 const gameVersion = `v${packageJson.version}`;
-const clientVersion = read('ClientCore.html').match(/const APP_VERSION\s*=\s*["']([^"']+)["']/)?.[1];
+const clientVersion = read('ClientVersion.html').match(/const APP_VERSION\s*=\s*["']([^"']+)["']/)?.[1];
 const appState = read('AppState.html');
 const clientShell = read('ClientShell.html');
 const clientPlatform = read('ClientPlatform.html');

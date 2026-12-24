@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-24T08:16:50.781Z",
+  "generatedAt": "2026-12-24T16:07:30.451Z",
   "messages": [
     {
       "id": "msg_23fe0dd3738ce3a6",
@@ -12543,15 +12543,6 @@
       ]
     },
     {
-      "id": "msg_92e0ff44a86d7b81",
-      "zhTW": "人工修正新手教學、核心操作、戰爭、官員、科技、外交、遠征、皇室與後宮等英文誤譯，移除機器翻譯殘句、錯誤音效符號及錯置的現代國名。",
-      "en": "Manually corrected mistranslations in onboarding, core actions, warfare, officials, technology, diplomacy, expeditions, the imperial family, and the inner court. Removed machine-translation fragments, stray sound-effect symbols, and misplaced modern country names.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_9e182f035c331f64",
       "zhTW": "人才",
       "en": "Talent.",
@@ -12774,6 +12765,15 @@
       ]
     },
     {
+      "id": "msg_24eac3e48ac1e3f7",
+      "zhTW": "八個頁面共用同一組左右版位，同一時間最多兩則廣告；切換主頁面時至少保留60秒才允許更新，同頁籤選擇、人物選擇及戰鬥選項不重新請求，也不使用定時或背景刷新。",
+      "en": "Eight pages share the same left and right placements, showing at most two ads at a time. A placement can refresh after a main-page change only when it has remained for at least 60 seconds; tab changes, character selection, and battle choices do not request new ads. There is no timer-based or background refresh.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_fc7edd399a5c4b93",
       "zhTW": "十",
       "en": "Ten.",
@@ -12795,6 +12795,15 @@
       "id": "msg_b8dd7e67c2ca057c",
       "zhTW": "十二項國策分別調整建設、戰後接管、募兵、守城、遣散、年度民心、戰敗撫恤、天災損失與治理費、地方上繳及人口稅收；每項同時顯示收益、代價及依目前國力計算的年度收支。",
       "en": "The 12 national policies are divided into construction, post-war takeovers, military recruitment, city watch, demobilization, annual hearts and minds of the people, war pensions, natural disaster damage and costs of governance, local taxes and taxes on the population; each shows the revenues, the costs and the annual revenues and expenses calculated according to the current national capacity.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_2116a685a6a135a7",
+      "zhTW": "十二項國策全面調整為各有明確收益與代價：建設、募兵、攻守戰力、軍費、民心、人口、災害、地方上繳、貪腐、科技、科舉及官員培訓均改用共用正式公式。",
+      "en": "All twelve national policy choices now have distinct benefits and costs. Construction, recruitment, attack and defense, military expenses, public support, population, disasters, provincial remittances, corruption, technology, examinations, and official training use the shared official formulas.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -17450,6 +17459,15 @@
       ]
     },
     {
+      "id": "msg_f383e022834a88c9",
+      "zhTW": "手機、平板、窄螢幕及文字放大時不顯示，也不縮小操作區。",
+      "en": "Ads are hidden on phones, tablets, narrow screens, and enlarged text layouts without shrinking the controls.",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
       "id": "msg_6edd43bdd674629e",
       "zhTW": "手機以卡片列出姓名、學籍、能力和主要操作，桌面保留表格。",
       "en": "Cell phones are used to list names, studies, abilities and major operations in cards, and desktop tables are maintained.",
@@ -21654,24 +21672,6 @@
       ]
     },
     {
-      "id": "msg_9a93d66be811e47b",
-      "zhTW": "本版不修改玩法、平衡、機率、排行榜公式或存檔格式，也不啟用廣告或正式排行寫入。",
-      "en": "This release does not change gameplay, balance, probabilities, leaderboard formulas, or the save format, and it does not enable ads or production leaderboard writes.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_302c9516315b48dc",
-      "zhTW": "本版不修改玩法、平衡、機率、排行榜公式或存檔格式；正式排行寫入與完整驗證仍維持關閉。",
-      "en": "This version does not modify playbook, balance, probability, ranking formulae or file format; formal line writing and full authentication remain disabled.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_28f35b8b5fedbac7",
       "zhTW": "本版不修改玩法規則、事件機率、戰爭判定、經濟數值、人物數值或任何玩家存檔格式。",
       "en": "This edition does not change the rules of play, the probability of events, war decisions, economic values, the number of people, or any player file format.",
@@ -21699,27 +21699,9 @@
       ]
     },
     {
-      "id": "msg_24f542dd95385469",
-      "zhTW": "本版不啟用正式廣告、不新增獎勵式廣告，也不修改玩法、平衡、排行榜、存檔格式；GAS 與 CrazyGames 仍不載入 AdSense。",
-      "en": "This release does not enable live ads or add rewarded ads, and it does not change gameplay, balance, leaderboards, or save formats. GAS and CrazyGames builds still exclude AdSense.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_3cc6c84312448dd5",
       "zhTW": "本版不調整入侵機率、敵軍戰力、戰爭勝率、談和機率、事件費用或人物數值；不改變存檔格式，既有兵力、銀兩、官員、城池與戰爭紀錄均原樣保留。",
       "en": "This edition does not adjust the rate of invasion, the enemy's combat power, the success of the war, the rate of negotiation, the cost of the event or the number of people; it does not change the format of the file, and is maintained in the same way as the force, silver, official, city and war records.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_76f242305189d4c7",
-      "zhTW": "本版只修正英文顯示與維護工具，不修改中文、玩法、平衡、機率、排行榜公式或存檔格式。",
-      "en": "This release changes only English display text and maintenance tooling. It does not change Chinese text, gameplay, balance, probabilities, leaderboard formulas, or the save format.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -25300,15 +25282,6 @@
       ]
     },
     {
-      "id": "msg_301aa7a291ae0629",
-      "zhTW": "同步主分支已確認的十二項國策平衡、地方巡撫平方根民心公式、年度收支與人口結算；GAS、Pages、SPA 與 Workers 使用共用規則來源。",
-      "en": "Synchronized the twelve approved state policy changes, the square-root inspector Public Support formula, and annual income, expense, and population settlement from main. GAS, Pages, SPA, and Workers share one rules source.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_e5bdab5d8093c79d",
       "zhTW": "同步失敗・遊戲已暫停",
       "en": "Sync failed. Game paused",
@@ -26210,6 +26183,15 @@
       ]
     },
     {
+      "id": "msg_6840eb6bedb17d77",
+      "zhTW": "地方巡撫年度民心改為全國有效巡撫武力總和的平方根邊際遞減，地方官員介面顯示任命數、武力總和、年度收益及下一點門檻。",
+      "en": "Annual public support from provincial governors now has diminishing returns based on the square root of the combined Martial Ability of all effective governors. The local officials screen shows appointments, total Martial Ability, annual benefit, and the threshold for the next point.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_968792d00e2dbf23",
       "zhTW": "地方依發展度由高至低優先配置。",
       "en": "Locally, according to the degree of development, it is configured from high to low priority.",
@@ -26537,6 +26519,15 @@
       ]
     },
     {
+      "id": "msg_004343556ec4a1ed",
+      "zhTW": "多平台共用遊戲架構",
+      "en": "Shared Multiplatform Game Architecture",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_d431efa2d4f82fd0",
       "zhTW": "多多益善",
       "en": "More than good.",
@@ -26546,9 +26537,9 @@
       ]
     },
     {
-      "id": "msg_6a871771ebf7017d",
-      "zhTW": "多頁面桌面雙側廣告",
-      "en": "Desktop Side Ads Across More Screens",
+      "id": "msg_21a11b6798768b43",
+      "zhTW": "多頁面桌面展示廣告",
+      "en": "Display Ads Across Desktop Pages",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -35503,15 +35494,6 @@
       ]
     },
     {
-      "id": "msg_58930619c9d79e85",
-      "zhTW": "官網預設繁中，CrazyGames 依平台語系選擇，未支援語系回退英文，玩家可在顯示設定手動切換。",
-      "en": "While the official network is busy, CrazyGames selects the platform language system, without supporting the language system backsliding in English, and the player can set the settings manually.",
-      "locations": [
-        "src/generated/Game.tsx:string-segment",
-        "src/generated/CrazyGamesGame.tsx:string-segment"
-      ]
-    },
-    {
       "id": "msg_d6bd300398df5ad8",
       "zhTW": "官營礦場呈交餘料",
       "en": "The official mines present the rest of the material.",
@@ -37282,9 +37264,9 @@
       ]
     },
     {
-      "id": "msg_0a94b06e86db69e3",
-      "zhTW": "沿用原有左右廣告單元，未填充、逾時或載入失敗會自動收合；朝堂較窄畫面的底部版位維持原規則。",
-      "en": "The existing left and right ad units are reused. Unfilled, timed-out, or failed placements collapse automatically, while the throne room keeps its existing bottom placement on narrower layouts.",
+      "id": "msg_8d8018e2ab6a3879",
+      "zhTW": "沿用原國策代碼及active、pending、changedYear、everSelected欄位；舊存檔成果保留，既有尚未結算的一次性地方減免仍可安全讀取。",
+      "en": "Existing policy IDs and the active, pending, changedYear, and everSelected fields remain unchanged. Progress in older saves is preserved, and previously recorded one-time provincial relief that has not yet settled can still be read safely.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -42916,15 +42898,6 @@
       ]
     },
     {
-      "id": "msg_294c0154ecea904f",
-      "zhTW": "英文翻譯品質修正",
-      "en": "English Translation Quality Fixes",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_d9d84d13f7583b7c",
       "zhTW": "英吉利",
       "en": "English.",
@@ -47552,6 +47525,15 @@
       ]
     },
     {
+      "id": "msg_28310911e37093a2",
+      "zhTW": "國策、地方巡撫與年度公式在跨平台共用規則中保持一致；舊存檔、下載與匯入、人物及物品識別和排行榜計分方式維持相容。",
+      "en": "National policies, provincial governors, and annual calculations now use consistent shared rules across platforms. Existing saves, exports and imports, character and item identifiers, and leaderboard scoring remain compatible.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_a41e5295be19a4f9",
       "zhTW": "國策已安排於下年施行",
       "en": "The National Policy is scheduled to be implemented next year.",
@@ -47585,6 +47567,24 @@
       "locations": [
         "src/generated/Game.tsx:template",
         "src/generated/CrazyGamesGame.tsx:template"
+      ]
+    },
+    {
+      "id": "msg_ed027c2cbe78702d",
+      "zhTW": "國策系統與地方巡撫平衡改版",
+      "en": "National Policy and Provincial Governor Balance Update",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_6f27d7d2713fabc2",
+      "zhTW": "國策選擇介面新增施行前、施行後與實際差額、同類四方案比較，以及5／10／20／40年確定性預測；預覽不扣資源、不抽取事件、不修改存檔。",
+      "en": "The policy screen now compares before and after values, the actual difference, all four choices in a category, and deterministic 5-, 10-, 20-, and 40-year projections. Previews do not spend resources, draw events, or modify saves.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -51192,15 +51192,6 @@
       ]
     },
     {
-      "id": "msg_3de963502813ba39",
-      "zhTW": "最新國策與地方治理規則整合",
-      "en": "Integrated the latest state policy and regional governance rules.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_5031811e32c201da",
       "zhTW": "凱旋",
       "en": "Helix.",
@@ -52160,6 +52151,15 @@
       "id": "msg_a8474f3c2002c91f",
       "zhTW": "朝堂的官職空缺預設收合為單一鈴鐺圖示，點擊後可查看完整空缺與任命入口；本年摘要與生死待決按鈕不再因通知數量改變而被拉長變形。",
       "en": "The official vacancy in the Hall is expected to be a single-belled icon, which will be followed by a click to see the full vacancy and the appointment entrance; the year's summary and the death pending button will no longer be reduced by the number of notifications.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_7ea2c68a74b92907",
+      "zhTW": "朝堂既有左右及底部備援版位維持原規則；GAS遊戲維持無廣告，AdSense自動廣告及獎勵式廣告仍停用。本版不修改玩法、存檔格式、登入、排行榜或公告。",
+      "en": "The Imperial Court keeps its existing left, right, and fallback bottom placements. The GAS game remains ad-free, and AdSense auto ads and rewarded ads remain disabled. This release does not change gameplay, save formats, sign-in, leaderboards, or announcements.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -53415,15 +53415,6 @@
         "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string",
         "src/firebase/bridge.ts:string"
-      ]
-    },
-    {
-      "id": "msg_5a540c5b517fcd66",
-      "zhTW": "統一文治、武力、體力、民心、銀兩、冷宮、入朝、皇嗣及歷史人物與國家名稱；動態參數、數字、費用及成功率維持原規則。",
-      "en": "Standardized Civil Ability, Martial Ability, Energy, Public Support, taels, Cold Palace, entering court service, Imperial Heir, and historical names. Dynamic parameters, numbers, costs, and success rates remain unchanged.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -56257,15 +56248,6 @@
       ]
     },
     {
-      "id": "msg_ccf92331d68ad1d6",
-      "zhTW": "新增人工審閱覆寫來源與誤譯防線，建置時會拒絕已知模型殘句、參數不一致、內容異常縮短及未預期符號。",
-      "en": "Added a reviewed-correction source and translation-quality safeguards. Builds now reject known model artifacts, mismatched parameters, suspiciously shortened text, and unexpected symbols.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_276a1d299b808a57",
       "zhTW": "新增五種隱藏妃嬪性格、12 種後宮事件；符合條件時每年 25% 機率發生一場宮鬥。",
       "en": "Five new types of hidden consort personality, 12 post-mortem events; 25 per cent of the time a court fight occurs each year when the conditions are met.",
@@ -56551,6 +56533,15 @@
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_c2b9105f2dc98736",
+      "zhTW": "新增繁體中文與英文共用介面、CrazyGames SDK 帳號與存檔整合及三步快速入門；CrazyGames 正式送審仍待平台人工驗收。",
+      "en": "The shared interface now supports Traditional Chinese and English. CrazyGames SDK account and save integration and a three-step quick start are ready; submission still requires manual testing on the platform.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -57178,9 +57169,9 @@
       ]
     },
     {
-      "id": "msg_93a3b57dc47c6d0b",
-      "zhTW": "經略州郡依財力逐城開發；安民撫軍需支付完整戰費才有戰爭保障；國策介面顯示施行前後比較及多年簡易預測。",
-      "en": "Regional Development builds cities as funds permit; Protect the People and Army requires full battle payment for its protection; the policy screen compares options and shows simple multi-year forecasts.",
+      "id": "msg_df393c17e24e1e8d",
+      "zhTW": "經略州郡按城市發展由低至高、依剩餘財政逐城自動開發；安民撫軍只在支付完整戰費時提供民心與傷亡保障；已取消的戰後整地、新地減賦及解甲歸田操作不再建立新收益。",
+      "en": "Territorial Development develops cities one by one from the least developed, within the remaining treasury. Pacify the People and Support the Troops protects public support and casualties only when the full war cost is paid. Removed postwar land restoration, new-land tax relief, and demobilization actions no longer create new benefits.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -57379,15 +57370,6 @@
       "id": "msg_9bef17473eec022b",
       "zhTW": "蜀道",
       "en": "Tunnel.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_b6ce525ec3986738",
-      "zhTW": "補正 CrazyGames 帳號、雲端槽位、核心資源及歷史人物等仍可能誤導操作的英文，並整理 PEGI 12 敏感內容供人工送審確認。",
-      "en": "Corrected remaining English text that could mislead players about CrazyGames accounts, cloud slots, core resources, or historical figures, and documented PEGI 12-sensitive content for manual review.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -59371,15 +59353,6 @@
       ]
     },
     {
-      "id": "msg_f38ae6bf1b2e44f0",
-      "zhTW": "語言偏好只影響畫面文字與數字格式，不改王朝、人物、物品、玩法數值、五槽存檔或排行榜識別；自訂王朝、皇帝、年號與既有自由文字保持原樣。",
-      "en": "Language preferences affect only graphic text and numerical formats and do not change the dynasty, characters, objects, playbook values, five slots or rankings; custom dynasty, emperor, year number and already free text remain the same.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_c1a9d4025a5507f2",
       "zhTW": "語柔",
       "en": "Spoken",
@@ -60277,15 +60250,6 @@
       ]
     },
     {
-      "id": "msg_2dd24c977a788bf7",
-      "zhTW": "廣告保持在遊戲主體外側，不插入人物卡、戰鬥選項或操作按鈕；手機、平板、窄螢幕及彈窗、轉場、結果揭曉期間均隱藏。",
-      "en": "Ads stay outside the main game surface and are never inserted among character cards, battle choices, or action buttons. They remain hidden on phones, tablets, narrow screens, dialogs, transitions, and result reveals.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_32fd8ede2e44f0d2",
       "zhTW": "廣告將以全螢幕顯示。完成一則廣告後，經平台驗證即可永久解鎖外框。",
       "en": "Advertisements will be displayed on full screen. Once an ad is completed, the platform will verify that the outer frame is permanently unlocked.",
@@ -60332,6 +60296,15 @@
       "id": "msg_832ef1be9e3023ce",
       "zhTW": "廣納賢才",
       "en": "Genius Gunnar.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_249f82aeb442ce83",
+      "zhTW": "彈窗、人物詳情、科技完成、戰鬥結果、招募揭曉、妃嬪轉場及其他全螢幕流程會卸載展示廣告；未填充、請求失敗或30秒未完成的版位自動收合。",
+      "en": "Display ads are removed during dialogs, character details, technology completions, battle results, recruitment reveals, consort transitions, and other full-screen flows. Empty placements, failed requests, and requests unfinished after 30 seconds collapse automatically.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -64771,15 +64744,6 @@
       ]
     },
     {
-      "id": "msg_36f5e03503ac89b0",
-      "zhTW": "繁體中文／英文共用介面與 CrazyGames 上架準備",
-      "en": "Chinese/English Common Interface and CrazyGames to set up",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_c447961f891879ba",
       "zhTW": "聯軍",
       "en": "Coalition forces.",
@@ -65582,15 +65546,6 @@
       ]
     },
     {
-      "id": "msg_9409ffe904bcf79d",
-      "zhTW": "舊 Pages 同步多頁面廣告安全機制與官方宣傳影片；SPA 廣告審核期間維持關閉，GAS 與 CrazyGames 不載入 AdSense。",
-      "en": "The existing Pages site received multi-page ad safety controls and the official promotional video. SPA ads stay off during review; GAS and CrazyGames do not load AdSense.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_cb04558c5e480d3a",
       "zhTW": "舊十國征服紀錄補發",
       "en": "The Old Ten Kingdoms Conquest.",
@@ -65837,15 +65792,6 @@
       "id": "msg_11530a21a7d9b2d6",
       "zhTW": "舊存檔缺少新欄位時自動補為無紀錄；既有邦交、婚姻、戰線、城池、兵力、物品及人物完整保留。",
       "en": "The old files are automatically unrecorded when new columns are missing; they are kept in full by the state, marriage, battle lines, town, force, goods and characters.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_b4843f8e8588c25d",
-      "zhTW": "舊存檔國策代碼與既有一次性減免紀錄保持相容；未啟用正式排行榜寫入，不改五槽存檔格式。",
-      "en": "Existing policy IDs and one-time relief records remain compatible with old saves. Ranked writes stay disabled and the five-slot save format is unchanged.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -67773,6 +67719,24 @@
       ]
     },
     {
+      "id": "msg_cab0e5d52db5054f",
+      "zhTW": "Cloudflare Pages 的天下征伐、邊疆防守、遠征系統、管理疆域、中央與百官、上書房、後宮管理及科技研發，在寬度至少1824px、高度至少720px且文字100%時，使用遊戲主體外側的左右展示廣告；",
+      "en": "On Cloudflare Pages, Imperial Conquest, Border Defense, Expeditions, Territory Management, Central Officials, the Imperial Academy, the Inner Court, and Technology Research use display ads outside both sides of the game area only when the viewport is at least 1824 by 720 pixels and text is at 100%.",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_d2ce32ed95df93f9",
+      "zhTW": "Cloudflare Pages 的天下征伐、邊疆防守、遠征系統、管理疆域、中央與百官、上書房、後宮管理及科技研發，在寬度至少1824px、高度至少720px且文字100%時，使用遊戲主體外側的左右展示廣告；手機、平板、窄螢幕及文字放大時不顯示，也不縮小操作區。",
+      "en": "On Cloudflare Pages, Imperial Conquest, Border Defense, Expeditions, Territory Management, Central Officials, the Imperial Academy, the Inner Court, and Technology Research use display ads outside both sides of the game area only when the viewport is at least 1824 by 720 pixels and text is at 100%. Ads are hidden on phones, tablets, narrow screens, and enlarged text layouts without shrinking the controls.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_c5fbde30502ce931",
       "zhTW": "Cloudflare Pages 的朝堂側邊廣告只在字體100%且螢幕有足夠寬度時顯示；",
       "en": "Advertising on the side of the church of Cloudflare Pages is shown only when 100% of the word is written and the screen is wide enough.",
@@ -67876,24 +67840,6 @@
       ]
     },
     {
-      "id": "msg_4079cd2e4f8bac9d",
-      "zhTW": "CrazyGames 版本補上平台靜音設定、載入生命週期、App 安全區域與英文載入／錯誤提示；",
-      "en": "The CrazyGames version complements the platform silent settings, loads life-cycles, App secure areas and loads/writes in English.",
-      "locations": [
-        "src/generated/Game.tsx:string-segment",
-        "src/generated/CrazyGamesGame.tsx:string-segment"
-      ]
-    },
-    {
-      "id": "msg_af1c239ebb8e498e",
-      "zhTW": "CrazyGames 版本補上平台靜音設定、載入生命週期、App 安全區域與英文載入／錯誤提示；Firebase、GAS transport、AdSense 與正式廣告仍不進入專用建置。",
-      "en": "The CrazyGames version supplements the platform silent settings, loads life-cycles, App security areas and loads/mistakes in English; Firebase, GAS transport, AdSense and official ads are still not in dedicated construction.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_9306784567ee17fa",
       "zhTW": "CrazyGames 玩家",
       "en": "CrazyGames Player",
@@ -67915,24 +67861,6 @@
       "id": "msg_a0f3364df5575be0",
       "zhTW": "CrazyGames 玩家端不提供公告管理功能。",
       "en": "CrazyGames does not provide bulletin management functions.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_522c469aea2e6660",
-      "zhTW": "CrazyGames 英文預設與三步快速入門",
-      "en": "CrazyGames English Default and Three-Step Quick Start",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
-      "id": "msg_5ce1085d045af348",
-      "zhTW": "CrazyGames 首次遊玩預設顯示英文；玩家明確選擇繁體中文、英文或依平台語言後會保留偏好。GAS、Pages 與 SPA 官網的原有預設語言不變。",
-      "en": "CrazyGames now starts in English for first-time players. An explicit choice of Traditional Chinese, English, or platform locale is remembered. The existing defaults for GAS, Pages, and the official SPA remain unchanged.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -68037,15 +67965,6 @@
       "en": "The CrazyGames login token is invalid. Please sign in again.",
       "locations": [
         "src/crazygames/bridge.ts:string"
-      ]
-    },
-    {
-      "id": "msg_31294cdddb417a97",
-      "zhTW": "CrazyGames 新玩家可依三步提示認識資源、上朝處理政務及進入下一年；提示可跳過，亦可從系統設定重新查看，完整玩法說明仍保留。",
-      "en": "A three-step quick start shows new CrazyGames players how to read resources, open Court Affairs, and advance to the next year. It can be skipped or replayed from Settings, while the full How to Play guide remains available.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -68156,15 +68075,6 @@
       ]
     },
     {
-      "id": "msg_52824d940064d08d",
-      "zhTW": "Firebase、GAS transport、AdSense 與正式廣告仍不進入專用建置。",
-      "en": "Firebase, GAS transport, AdSense and the official ads are still not in dedicated construction.",
-      "locations": [
-        "src/generated/Game.tsx:string-segment",
-        "src/generated/CrazyGamesGame.tsx:string-segment"
-      ]
-    },
-    {
       "id": "msg_9a38606ee4889caa",
       "zhTW": "GAS 不支援方法：{{0}}",
       "en": "GAS does not support method:{{0}}",
@@ -68207,18 +68117,18 @@
       ]
     },
     {
-      "id": "msg_1faeb8c8a2c4131b",
-      "zhTW": "GAS、Pages、SPA 與 CrazyGames 共用同一套繁體中文及英文語言資源；",
-      "en": "The same set of resources in Chinese and English is shared by GAS, Pages, SPA and CrazyGames.",
+      "id": "msg_ec862cbaa112a600",
+      "zhTW": "GAS 與 CrazyGames 不載入 AdSense，正式排行榜寫入及驗證仍未啟用。",
+      "en": "GAS and CrazyGames do not load AdSense, and verified leaderboard submissions are still unavailable.",
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
       ]
     },
     {
-      "id": "msg_49d8c7373f081de3",
-      "zhTW": "GAS、Pages、SPA 與 CrazyGames 共用同一套繁體中文及英文語言資源；官網預設繁中，CrazyGames 依平台語系選擇，未支援語系回退英文，玩家可在顯示設定手動切換。",
-      "en": "GAS, Pages, SPA and CrazyGames share the same set of multilingual Chinese and English language resources; CrazyGames uses platform language selections without supporting the language system back to English, with the player setting the manual switch.",
+      "id": "msg_dad8bfc3a0855fbe",
+      "zhTW": "GAS、舊 Pages、SPA 官網與 CrazyGames 專用建置共用遊戲核心、人物、國策及年度規則；主分支統一管理，保留各平台獨立發布。",
+      "en": "GAS, the legacy Pages site, the SPA website, and the CrazyGames build now share one game core and the same character, national policy, and annual settlement rules. Development is unified on the main branch, while each platform is released independently.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -68403,9 +68313,36 @@
       ]
     },
     {
-      "id": "msg_913301e6bd73b372",
-      "zhTW": "SPA 官網在朝堂、天下征伐、邊疆防守、遠征、管理疆域、中央與百官、上書房、後宮及科技研發頁面共用桌面雙側展示廣告；只有螢幕與字體比例提供足夠安全空間時顯示。",
-      "en": "On the SPA site, the throne room, conquest, border defense, expeditions, territory management, central officials, imperial school, harem, and technology screens share the desktop side-rail display ads. They appear only when the screen and text scale leave enough safe space.",
+      "id": "msg_a25095649d2a9f6a",
+      "zhTW": "SPA 官網支援 Firebase Google 登入、訪客離線遊玩及五槽雲端存檔；",
+      "en": "The SPA website supports Google sign-in through Firebase, offline guest play, and five cloud save slots.",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_ec5316d8f8e874c6",
+      "zhTW": "SPA 官網支援 Firebase Google 登入、訪客離線遊玩及五槽雲端存檔；Workers／D1 提供唯讀九項排行榜與公告，歷史成績與可信成績明確區分。",
+      "en": "The SPA website supports Google sign-in through Firebase, offline guest play, and five cloud save slots. Workers and D1 provide nine read-only leaderboards and announcements, with historical scores clearly distinguished from verified scores.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_2d44fcfd8a09ac9f",
+      "zhTW": "SPA 官網保留 AdSense 驗證與既有展示版位，但正式廣告仍關閉；",
+      "en": "The SPA website retains AdSense site verification and its existing display ad placements, but live ads remain disabled.",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_7642921d74fd7d52",
+      "zhTW": "SPA 官網保留 AdSense 驗證與既有展示版位，但正式廣告仍關閉；GAS 與 CrazyGames 不載入 AdSense，正式排行榜寫入及驗證仍未啟用。",
+      "en": "The SPA website retains AdSense site verification and its existing display ad placements, but live ads remain disabled. GAS and CrazyGames do not load AdSense, and verified leaderboard submissions are still unavailable.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -68424,6 +68361,15 @@
       "id": "msg_e04d0da793832caa",
       "zhTW": "v1.3.1舊存檔登入後若只有一個相符槽位會自動補上綁定，多槽相符時停止並要求玩家選擇。",
       "en": "v1.3.1 If only one of the matching slots is entered, the multiple slots will be closed and the player will be asked to choose.",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_a07a3463f8a020f0",
+      "zhTW": "Workers／D1 提供唯讀九項排行榜與公告，歷史成績與可信成績明確區分。",
+      "en": "Workers and D1 provide nine read-only leaderboards and announcements, with historical scores clearly distinguished from verified scores.",
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"

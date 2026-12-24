@@ -101,7 +101,8 @@ export const spaContentPages = { 'zh-TW': zh, en };
 
 const escapeAttribute = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 
-export const renderSpaContentPage = ({ locale, page, publisherId = '', version = 'v1.7.15', origin = 'https://daqingkingdom.pages.dev' }) => {
+export const renderSpaContentPage = ({ locale, page, publisherId = '', version, origin = 'https://daqingkingdom.pages.dev' }) => {
+  if (!/^v\d+\.\d+\.\d+$/.test(version)) throw new Error('SPA public page requires the shared game version');
   const english = locale === 'en';
   const [slug, title, lead, sections] = page;
   const prefix = english ? '/en' : '';

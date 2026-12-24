@@ -8,6 +8,7 @@ import presetReact from '@babel/preset-react';
 import { generateSharedRulesFragment } from './shared-rules-generator.mjs';
 import { generateI18nFragment } from './i18n-runtime-generator.mjs';
 import i18nDisplayPlugin from './i18n-babel-plugin.mjs';
+import { generateGameVersionFragment } from './game-version.mjs';
 
 const scriptDir=path.dirname(fileURLToPath(import.meta.url));
 const root=path.resolve(scriptDir,'..');
@@ -16,6 +17,7 @@ const require=createRequire(import.meta.url);
 const read=relative=>fs.readFileSync(path.join(root,relative),'utf8');
 generateSharedRulesFragment();
 generateI18nFragment();
+generateGameVersionFragment();
 
 fs.rmSync(outputDir,{recursive:true,force:true});
 fs.mkdirSync(outputDir,{recursive:true});

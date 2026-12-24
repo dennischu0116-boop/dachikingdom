@@ -2,6 +2,16 @@
 
 先記錄核准的 40 字元來源 SHA、目標平台、目前 deployment、環境設定及回滾目標。`npm run verify:all`、`npm run build:pages && npm run verify:pages`、`npm run verify:emulator` 是共同回歸；正式發布需使用者另行授權。合併程式碼不等於發布五個平台。
 
+## 遊戲版本規則與歷史
+
+- 正式版本為 `MAJOR.MINOR.PATCH`。主版本對應重大遊戲改版或架構升級；次版本對應大型玩法／系統更新；修訂版本對應平衡、Bug、介面及翻譯改善。文件、測試、CI、部署流程與內部重構使用 Git SHA，不單獨增版。
+- 只在準備發布**新遊戲版本**時修改 `package.json` 並同步鎖檔。建置自動產生 `ClientVersion.html`，GAS、Pages、SPA 與 CrazyGames 共用；同一版本分平台發布不重複增號。公開 SPA 內容頁也從 `package.json` 取得版本。每次發布記錄平台、來源 SHA、deployment ID 與前版回復點。
+- 存檔 schema、API、共用規則引擎、排行榜規則與素材版本是不同契約，不跟隨遊戲版本增號。本次 v2.0.0 不遷移存檔、變更排行公式或打開可信排行寫入。
+- v1.7.10 及以前的既有玩家可見更新紀錄保留；舊 `main` 的 v1.7.11 國策／地方巡撫與 v1.7.12 Pages 多頁面廣告紀錄亦保留。SPA v1.7.14 AdSense 驗證版曾正式部署，保留其版本紀錄。這些條目不表示所有平台在同一天發布。
+- 遷移分支中的 v1.7.11／v1.7.12 雙語與英文校對、v1.7.13 CrazyGames 上架準備、v1.7.15 多頁面 SPA 版位及 v1.7.16 共用規則整合，未以各自版本正式發布；其細節留在 `SPA_MIGRATION_PHASE08.md`、`SPA_MIGRATION_PHASE09.md`、`SPA_MIGRATION_PHASE10.md` 與 Git 歷史，集中列入 v2.0.0 更新說明。舊 `main` 同號 v1.7.11／v1.7.12 的正式紀錄不受影響。
+
+## 平台發布
+
 | 平台 | 建置／驗證 | 發布入口與主要檢查 |
 |---|---|---|
 | GAS | `npm run verify:production`、`npm run build:gas-production` | 授權後從 `main` 手動執行 `deploy-gas.yml`，輸入核准 SHA，僅 `clasp push` 原專案 source；更新既有 `/exec` 版本須另行核准 `publish-gas-webapp.yml` 及既有 deployment ID。GAS 無廣告。 |
@@ -18,6 +28,4 @@
 - SPA 廣告緊急停用：以 `VITE_ADSENSE_LIVE=false` 重建並發布，或回退至未啟用廣告的既有 deployment。舊 Pages 的廣告開關與 SPA 分開，不能因 SPA 回滾改動舊站。
 - 正式 Secrets 只放在各平台專用的 Secrets／Variables。不要輸出權杖、Firebase 管理憑證、GAS 機密或完整 `.env` 到 Git、CI logs、報告。
 
-Phase 10 合併前的遠端自動部署關卡與待確認值見 `SPA_MIGRATION_PHASE10.md`。舊 Pages `dachikingdom` 已確認連接 `main`、啟用 production Git 自動部署，成功 production deployment 為 `555dec35-c915-4735-9da2-ad84293c1f77`。在取得遠端設定變更的另行確認後，從 Settings → Branch control 右側鉛筆進入，保留 Production branch `main`，只取消勾選「Enable automatic production branch deployments」，保留 Preview branch「All non-Production branches」，再 Save；未獲確認時按 Cancel。保存後重新開啟同一視窗確認方框未勾選，並核對既有 production deployment、舊站首頁、廣告、GAS API 與 `ads.txt` 仍可用。合併後不可立即重新啟用；待舊 Pages 新來源通過獨立建置與發布驗收後，再取得授權勾回並 Save。
-
-Cloudflare 控制台已確認上述舊站自動部署風險，**尚未執行停用**；repository 內的 manual workflow 不能替代這項保護。合併前仍須回讀新 SPA `daqingkingdom` 現行 production deployment、舊站 Production／Preview 變數名稱與 scope；只記變數名稱，不讀出秘密值。GAS `/exec`、SPA、Workers、Firebase 與 CrazyGames 仍各自遵守上表的獨立授權。
+Phase 10 的 `main` 合併已完成。舊 Pages `dachikingdom` 的 Production Git 自動部署已暫停，production branch 仍為 `main`、Preview 設定保留；目前已驗證的舊站 deployment `555dec35-c915-4735-9da2-ad84293c1f77` 不因 Git 合併或本次版本整理而更換。**不得自行重新啟用**自動部署；待新 `main` 建置經獨立驗證並取得發布授權後，再至 Settings → Branch control 調整。GAS `/exec`、新 SPA、Workers、Firebase 與 CrazyGames 仍各自遵守上表的獨立授權。Phase 10 證據與回復標籤見 `SPA_MIGRATION_PHASE10.md`。
