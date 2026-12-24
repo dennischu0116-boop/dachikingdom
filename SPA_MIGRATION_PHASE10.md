@@ -52,4 +52,4 @@ GitHub Secrets、Variables 及 main branch protection 的 API 查詢回傳 403�
 
 本階段新增 release workflow 觸發核對。本機通過 `npm run verify:release-triggers`、`npm run verify:all`、`npm run build:pages`、`npm run verify:pages`、`npm run verify:emulator` 及 `git diff --check`。其中 `verify:all` 含 GAS production、SPA／i18n、CrazyGames、Workers 契約與效能 fixture；Emulator 含 Firestore Rules 及 SPA 桌面／手機瀏覽器整合 fixture。這些結果不代表正式服務人工驗收。
 
-本報告的最終提交 SHA 與 GitHub Actions 結果於推送後回填；精確 SHA 亦可由 `git log -1 --format=%H migration/spa` 查得。不能將未完成的 main 玩法同步與正式舊站遠端查核標示為通過。正式合併操作清單即第 4 節；目前結論：**不可合併 main**。
+程式與 workflow 提交 SHA：`b0574ae8946216af3bf7ad6def6e083e5fb93594`。GitHub Actions [51514756554](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/51514756554) 的 Linux、Windows、Firebase Emulator 三項工作全部通過。報告回填提交的 SHA 以 `git log -1 --format=%H migration/spa` 為準，並在交付訊息列明。不能將未完成的 main 玩法同步與正式舊站遠端查核標示為通過。正式合併操作清單即第 4 節；目前結論：**不可合併 main**。
