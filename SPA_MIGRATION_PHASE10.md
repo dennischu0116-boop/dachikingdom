@@ -47,12 +47,12 @@
 | Firebase | production `daqingkingdom-spa`、test `daqingkingdom-spa-test` | 專案命名與本機規則測試 **通過**；遠端 Rules／Indexes 版本 **尚未查核**。 |
 | AdSense | Publisher `ca-pub-9438286342791256`；舊站三個 slot 如上；SPA Phase 09 審核版 `VITE_ADSENSE_LIVE=false` | 倉庫設定 **通過**；舊站實際投放、新站審核狀態及 Cloudflare production env **尚未查核**。不得更動兩站現有設定。 |
 
-Cloudflare 截圖亦顯示 `migration/spa` 只產生 Preview deployments，最新 `a7ad763` 沒有取代舊站 production。Variables and secrets 截圖可見 `QING_GAS_EXEC_URL`（Text）、`QING_PAGES_API_SECRET`（Secret）、`QING_ADSENSE_PUBLISHER_ID` 與 `QING_REWARD_AD_TEST_MODE` 的截斷名稱（Text）；後兩者完整拼寫取自倉庫設定，**尚待 UI 核對**。截圖未顯示 `QING_ADSENSE_LIVE` 或 Production／Preview scope，不能由畫面缺席推論所有設定都不存在。舊站 production ID 已核對；仍需於 Settings → Variables and secrets **只記名稱與 Production／Preview scope、不輸出值**，並對獨立的 `daqingkingdom` 專案核對 Direct Upload 與現行 deployment。若要暫停舊站 production Git 自動部署，先記錄原設定與成功 deployment，提供實際 UI 步驟並**再次取得使用者對遠端設定變更的確認後才操作**；保留舊站在線，合併後按核准策略回復並驗證。
+Cloudflare 截圖亦顯示 `migration/spa` 只產生 Preview deployments，最新 `a7ad763` 沒有取代舊站 production。Variables and secrets 截圖可見 `QING_GAS_EXEC_URL`（Text）、`QING_PAGES_API_SECRET`（Secret）、`QING_ADSENSE_PUBLISHER_ID` 與 `QING_REWARD_AD_TEST_MODE` 的截斷名稱（Text）；後兩者完整拼寫取自倉庫設定，**尚待 UI 核對**。截圖未顯示 `QING_ADSENSE_LIVE` 或 Production／Preview scope，不能由畫面缺席推論所有設定都不存在。舊站 production ID 已核對；仍需於 Settings → Variables and secrets **只記名稱與 Production／Preview scope、不輸出值**，並對獨立的 `daqingkingdom` 專案核對 Direct Upload 與現行 deployment。Branch control 編輯視窗已確認 production branch `main`、「Enable automatic production branch deployments」已勾選，Preview branch 為「All non-Production branches」。**此次沒有按 Save 或更改設定。**
 
 ## 5. 本機驗證、CI 與合併清單
 
 - 本機 **通過** `npm run verify:i18n`（7,438 項、缺漏／過期 0）、`npm run verify:release-triggers`、`npm run verify:all`、`npm run build:pages`、`npm run verify:pages`、`npm run verify:emulator` 及 `git diff --check`。`verify:all` 涵蓋 GAS、SPA、CrazyGames、Workers、平台相容及共用規則；main 國策 20 組及年度公式差分通過。Emulator 的 Firestore Rules、SPA 登入／存檔／年度結算／桌面／手機流程通過，並確認未授權排行寫入被封鎖。這些本地結果不等於正式帳號人工驗收。
-- GitHub Actions [51550171279](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/51550171279) 對提交 `5af5cd855abc64052b952fa20cefd7fcd1e1a5c5` 的 Linux、Windows、Firebase Emulator／CrazyGames 瀏覽器三個工作全部通過。首次整合提交 `1cce1c6` 的 CI 曾因 CrazyGames 廣告 hook 缺失失敗；修正及回歸已包含在成功 run 中。若之後只有文件提交，該提交的 CI 及最終 SHA 以交付訊息為準。
+- GitHub Actions [51597784798](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/51597784798) 對提交 `25c6f311fc0f4e6c66b35322dc6b2411ebef4437` 的 Linux、Windows、Firebase Emulator／CrazyGames 瀏覽器三個工作全部通過。首次整合提交 `1cce1c6` 的 CI 曾因 CrazyGames 廣告 hook 缺失失敗；修正及回歸已包含在成功 run 中。若之後只有文件提交，該提交的 CI 及最終 SHA 以交付訊息為準。
 - 正式合併操作清單：① 回讀兩個 Pages production deployment ID、舊站 Git 自動部署、build/output、變數 scope；② 回讀 GitHub Secrets／Variables 名稱、branch protection／rulesets 與 GAS `/exec` 部署版本；③ 必要時經再次確認暫停舊站 production 自動部署；④ 保存 main 與 migration/spa 完整 SHA 和可回復 deployment；⑤ 對比 `main...migration/spa`、CI 與廣告策略；⑥ 提交可審查的 main 合併方案，**等待使用者明確授權**；⑦ 合併後分平台獨立發布，依 `docs/RELEASE_GUIDE.md` 驗證與回復。
 - 風險：舊 Pages `main` push 自動部署已確認啟用，且 Build watch paths 為 `*`；AdSense 審核期間不應啟用 SPA live ads；Workers 可信國策年度重播未完成，排行寫入維持關閉；CrazyGames Portal 上架人工驗收仍待平台恢復。這些不阻止本分支完成同步，但舊站發布風險阻止正式 main 合併。
 
@@ -60,7 +60,7 @@ Cloudflare 截圖亦顯示 `migration/spa` 只產生 Preview deployments，最�
 
 1. 合併審查當天重新 fetch，確認 `main` 及 `migration/spa` 完整 SHA、領先／落後、乾淨工作樹與最新 CI。`phase10-pre-final-sync-688e96c` 是本地同步前備份 tag；正式合併前另以當天的 main／migration SHA 記錄不可變回復點，避免使用過時 tag。
 2. 先回讀舊 Pages 的當前成功 production deployment ID、production branch、自動部署開關、build/output、production 變數名稱／scope，以及新 SPA deployment ID、GAS `/exec` 版本和 Worker 版本。GitHub Secrets／Variables 僅核對名稱，分支保護核對是否要求 CI／PR。任何缺值仍為合併阻擋，不能以 Phase 07 舊 ID 代替。
-3. 舊 Pages **已確認**連接 `main` 且開啟 Git 自動部署。先保存畫面與設定，再提出只暫停**該專案** production Git 自動部署的操作。這個遠端設定變更須另獲使用者確認；變更後回讀設定並確認現有 production deployment、首頁、`ads.txt` 與廣告仍在線，然後才允許 main 合併審查。不得關閉 Pages 專案或改動 SPA 專案。
+3. 舊 Pages **已確認**連接 `main` 且開啟 Git 自動部署。實際 UI 的保護操作是 Workers & Pages → Pages `dachikingdom` → Settings → Branch control 右側鉛筆；保留 Production branch `main`，只取消勾選「Enable automatic production branch deployments」，保留 Preview branch「All non-Production branches」，再按 Save。**此步尚未執行，須另獲使用者對遠端設定變更的明確確認。** 已開啟編輯視窗但不打算修改時按 Cancel。保存前後須記錄設定與成功 deployment；保存後重新開啟 Branch control 核對 production 自動部署方框未勾選（總覽的 Automatic deployments 文字可能仍反映 Preview），並確認舊站原 production deployment `555dec35-c915-4735-9da2-ad84293c1f77`、首頁、`ads.txt` 與廣告仍在線。這只控制 Git 自動建置，不刪除現有部署，也不修改 Git repository、Preview 設定、Deploy Hook 或新 SPA 專案。正式合併前尚須審查其他未查核項目。合併後**不要立即重新勾選**；待舊 Pages 用新 main 來源完成獨立驗證與發布授權後，再進同一視窗勾選、Save，確認預期的 production 版本及廣告／GAS 功能。
 4. 建立以最新 `main` 為 base、`migration/spa` 為 head 的受控 PR，檢查差異、CI、必需審查與舊站發布風險；取得**正式合併授權**後才合併。合併本身不等於 GAS、SPA、Workers、D1 或 Firebase 發布。若 PR 衝突，僅在開發分支逐項解決並重跑 CI，不用強制推送 main。
 5. 若合併後程式有問題，在短期修復分支對合併提交做 `git revert -m 1 <merge-commit>`，經 PR／CI 審查後回復 main；若採用非 merge-commit 的合併方式，先依實際提交圖準備反向提交 PR，**不要**重設或強推 main。對仍在正常運作的平台，不因 source 回退而盲目重部署。
 
@@ -72,4 +72,4 @@ Cloudflare 截圖亦顯示 `migration/spa` 只產生 Preview deployments，最�
 | Workers／D1 | 回退到事前記錄的 Worker 版本；若 migration 已執行，以向前相容修復另案處理 | 不刪 D1、不回滾或覆蓋正式玩家資料 |
 | AdSense | SPA 若意外啟用，回復先前 LIVE=false deployment；舊站只按其獨立開關／前版 deployment 回復 | 不交叉修改兩站的 Publisher ID、slot 或廣告開關 |
 
-目前只完成倉庫內合併準備與舊站自動部署風險查核；**舊站尚未完成保護，成功 deployment 的完整 ID、GAS 版本與 GitHub 管理員設定也尚未補齊，不具備正式合併 main 條件。**
+目前只完成倉庫內合併準備與舊站自動部署風險查核；**舊站尚未完成保護，新 SPA 現行 deployment ID、GAS 版本與 GitHub 管理員設定也尚未補齊，不具備正式合併 main 條件。**

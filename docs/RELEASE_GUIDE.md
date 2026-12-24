@@ -18,6 +18,6 @@
 - SPA 廣告緊急停用：以 `VITE_ADSENSE_LIVE=false` 重建並發布，或回退至未啟用廣告的既有 deployment。舊 Pages 的廣告開關與 SPA 分開，不能因 SPA 回滾改動舊站。
 - 正式 Secrets 只放在各平台專用的 Secrets／Variables。不要輸出權杖、Firebase 管理憑證、GAS 機密或完整 `.env` 到 Git、CI logs、報告。
 
-Phase 10 合併前的遠端自動部署關卡與待確認值見 `SPA_MIGRATION_PHASE10.md`。舊 Pages Git 自動建置若仍連到 `main`，必須先按 Cloudflare 當前 UI 暫停 production 自動部署或改為受控手動發布，確認既有網站仍可用並記錄回復方法，再合併 main。
+Phase 10 合併前的遠端自動部署關卡與待確認值見 `SPA_MIGRATION_PHASE10.md`。舊 Pages `dachikingdom` 已確認連接 `main`、啟用 production Git 自動部署，成功 production deployment 為 `555dec35-c915-4735-9da2-ad84293c1f77`。在取得遠端設定變更的另行確認後，從 Settings → Branch control 右側鉛筆進入，保留 Production branch `main`，只取消勾選「Enable automatic production branch deployments」，保留 Preview branch「All non-Production branches」，再 Save；未獲確認時按 Cancel。保存後重新開啟同一視窗確認方框未勾選，並核對既有 production deployment、舊站首頁、廣告、GAS API 與 `ads.txt` 仍可用。合併後不可立即重新啟用；待舊 Pages 新來源通過獨立建置與發布驗收後，再取得授權勾回並 Save。
 
-目前 Cloudflare 控制台尚未完成登入查核，不能把 repository 內的 manual workflow 等同舊站已關閉 Git 自動部署。合併前先回讀 `dachikingdom` 與 `daqingkingdom` 各自的 production deployment ID、Git production branch、自動部署、build command、output directory、Production／Preview 變數名稱與 scope；只記變數名稱，不讀出秘密值。暫停舊站自動部署若有必要，應保存原設定與前一個可用 deployment，經使用者確認後再更改；合併後回復原設定或受控發布政策，核對舊站首頁、廣告、GAS API、`ads.txt`。GAS `/exec`、SPA、Workers、Firebase 與 CrazyGames 仍各自遵守上表的獨立授權。
+Cloudflare 控制台已確認上述舊站自動部署風險，**尚未執行停用**；repository 內的 manual workflow 不能替代這項保護。合併前仍須回讀新 SPA `daqingkingdom` 現行 production deployment、舊站 Production／Preview 變數名稱與 scope；只記變數名稱，不讀出秘密值。GAS `/exec`、SPA、Workers、Firebase 與 CrazyGames 仍各自遵守上表的獨立授權。
