@@ -38,6 +38,6 @@
 ## 5. 本機驗證、CI 與合併清單
 
 - 本機 **通過** `npm run verify:i18n`（7,438 項、缺漏／過期 0）、`npm run verify:release-triggers`、`npm run verify:all`、`npm run build:pages`、`npm run verify:pages`、`npm run verify:emulator` 及 `git diff --check`。`verify:all` 涵蓋 GAS、SPA、CrazyGames、Workers、平台相容及共用規則；main 國策 20 組及年度公式差分通過。Emulator 的 Firestore Rules、SPA 登入／存檔／年度結算／桌面／手機流程通過，並確認未授權排行寫入被封鎖。這些本地結果不等於正式帳號人工驗收。
-- 推送 `migration/spa` 後確認最新 SHA 的 Linux、Windows、Firebase Emulator GitHub Actions 全部成功；run URL 與最終 SHA 列在交付訊息。若 CI 未通過，維持合併阻擋。
+- GitHub Actions [51549428697](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/51549428697) 對整合與 CrazyGames 修正提交 `7d68a8561230b48527775c948e230cba673ede1d` 的 Linux、Windows、Firebase Emulator／CrazyGames 瀏覽器三個工作全部通過。首次整合提交 `1cce1c6` 的 CI 曾因 CrazyGames 廣告 hook 缺失失敗；修正已包含在前述成功 run 中。報告補記若產生文件提交，該提交的 CI 及最終 SHA 以交付訊息為準。
 - 正式合併操作清單：① 回讀兩個 Pages production deployment ID、舊站 Git 自動部署、build/output、變數 scope；② 回讀 GitHub Secrets／Variables 名稱、branch protection／rulesets 與 GAS `/exec` 部署版本；③ 必要時經再次確認暫停舊站 production 自動部署；④ 保存 main 與 migration/spa 完整 SHA 和可回復 deployment；⑤ 對比 `main...migration/spa`、CI 與廣告策略；⑥ 提交可審查的 main 合併方案，**等待使用者明確授權**；⑦ 合併後分平台獨立發布，依 `docs/RELEASE_GUIDE.md` 驗證與回復。
 - 風險：遠端自動部署狀態未知；AdSense 審核期間不應啟用 SPA live ads；Workers 可信國策年度重播未完成，排行寫入維持關閉；CrazyGames Portal 上架人工驗收仍待平台恢復。這些不阻止本分支完成同步，但舊站發布風險阻止正式 main 合併。
