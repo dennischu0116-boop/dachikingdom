@@ -60,6 +60,8 @@ try {
     await page.goto(origin, { waitUntil: 'networkidle' });
     try { await page.waitForFunction(() => globalThis.qingPlatform?.id === 'crazygames'); }
     catch (error) { throw new Error(`CrazyGames bootstrap failed: ${pageErrors.join(' | ') || error.message}`); }
+    try { await page.getByTestId('start-game').waitFor({ timeout: 10000 }); }
+    catch (error) { throw new Error(`CrazyGames game screen missing: ${JSON.stringify({ errors: pageErrors, body: (await page.locator('body').innerHTML()).slice(0, 1500) })}`); }
     const result = await page.evaluate(() => {
       const tutorialText = document.querySelector('.whitespace-pre-line')?.textContent || '';
       return ({
@@ -68,6 +70,7 @@ try {
       gameText: document.body.textContent?.includes('大清帝國'),
       englishText: document.body.textContent?.includes('The Qing Empire'),
       visibleHan: /\p{Script=Han}/u.test(document.body.innerText),
+      renderedText: document.body.innerText.slice(0, 900),
       hanSnippets: [...document.body.innerText.split('\n').filter(line => /\p{Script=Han}/u.test(line)).slice(0, 8)],
       displaySamples: [globalThis.qingDisplay?.('歡迎登基！'), globalThis.qingDisplay?.('🏆 遊戲目標：【征服天下】，消滅所有敵對勢力！'), globalThis.qingDisplay?.('天命1年')],
       tutorialTranslationHasHan: /\p{Script=Han}/u.test(globalThis.qingDisplay?.(tutorialText) || ''),

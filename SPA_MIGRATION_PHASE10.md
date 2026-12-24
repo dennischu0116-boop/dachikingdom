@@ -15,6 +15,7 @@
 - `scripts/fixtures/main-policy-v1.7.11.json` 保存從 main `cfc89ef` 執行取得的 20 組國策結果；`scripts/test-main-policy-differential.mjs` 比對共用規則。`scripts/test-main-annual-differential.mjs` 固定 main 年度公式的收入、支出、巡撫、人口與邊界數值，再比對產生的 GAS／Pages／SPA 規則函式。兩者都納入 `test:shared-rules`。既有初始王朝、人物及 Workers fixture 仍保留。
 - Emulator 的實際 SPA 年結測試抓到衝突解決後仍引用舊 `totalMilitaryBonus` 變數，導致年結停在過場；已改用共用規則的 `inspectorMorale`，並恢復挑戰模式年度報告所需的 `stabilityDrain` 變數。年度財報的宮廷折扣文字改讀共用費用結果。保留瀏覽器測試的失敗診斷，使往後年結卡住能顯示頁面錯誤與存檔年份。
 - `AppGovernment.html`、`AppRoyal.html`、`ClientCourt.html`、`ClientExpedition*.html`、`AppWarAndMain.html` 的最新 main 操作與 bug 修正已整合，未修改玩法平衡或排行公式。
+- 首次推送後的 CI 找到 CrazyGames 畫面無法渲染：多頁面廣告 hook 在只排除 `ClientRewardAds.html` 的專用建置中未定義。已在 CrazyGames 產物提供永遠停用展示廣告的相容 hook，保留不含 AdSense 的建置邊界；瀏覽器測試現在等待開始畫面並在失敗時輸出頁面錯誤。修正後本機桌面、手機及 iframe smoke test 通過。
 
 ## 3. 廣告、影片、翻譯
 

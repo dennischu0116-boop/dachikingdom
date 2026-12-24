@@ -78,6 +78,8 @@ const qingEmptyReward = Object.freeze({unlocked:false,busy:false,notice:'',confi
   start:async()=>{},open:()=>{},cancel:()=>{},reset:()=>{}});
 const useQingReward = () => qingEmptyReward;
 const useQingRewardTest = () => qingEmptyReward;
+const useQingDisplayAdsAllowed = () => false;
+const useQingDisplayAdEpoch = () => 0;
 const QingDisplayAd = () => null;
 const QingRewardPanel = () => null;
 const QingRewardConsent = () => null;
