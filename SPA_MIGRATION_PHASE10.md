@@ -28,7 +28,7 @@
 |---|---|---|
 | GitHub workflow 觸發 | 通過（repository 內容） | `verify-spa-migration.yml` 對 main、migration/spa 執行 Linux／Windows／Emulator；`deploy-gas.yml`、`publish-gas-webapp.yml`、`deploy-character-pages.yml` 都需從 main 手動 `workflow_dispatch` 和核准 SHA。`verify-gas-pages.yml` 為 main／PR 驗證。 |
 | GitHub Secrets、Variables、main 分支保護 | 尚未查核 | GitHub API 403 `Resource not accessible by integration`；需在 GitHub Settings → Secrets and variables → Actions 及 Settings → Branches／Rulesets 只核對名稱、作用域與規則，不輸出值。 |
-| 舊 Pages `dachikingdom` | **自動部署風險已確認** | 使用者提供的 Cloudflare Deployments／Settings 截圖顯示 Git repository `dennischu0116-boop/dachikingdom`、production branch `main`、Automatic deployments `Enabled`、build command `npm run build:pages`、output `dist/pages`、root directory 空白、Build watch paths `*`。目前成功 production 的來源短 SHA `765639f`、deployment URL `https://555dec35.dachikingdom.pages.dev/`；完整 deployment ID 待查。另一張截圖僅顯示變數名稱／類型（部分名稱截斷），未顯示作用範圍，值未讀取。合併 main 會觸發舊站 production 建置，若成功將替換當前版本。 |
+| 舊 Pages `dachikingdom` | **自動部署風險已確認** | 使用者提供的 Cloudflare Deployments／Settings／Details 截圖顯示 Git repository `dennischu0116-boop/dachikingdom`、production branch `main`、Automatic deployments `Enabled`、build command `npm run build:pages`、output `dist/pages`、root directory 空白、Build watch paths `*`。目前成功 production deployment ID `555dec35-c915-4735-9da2-ad84293c1f77`、來源 SHA `765639f5221554d71942bae085110f264eb1ba19`、immutable URL `https://555dec35.dachikingdom.pages.dev/`。另一張截圖僅顯示變數名稱／類型（部分名稱截斷），未顯示作用範圍，值未讀取。合併 main 會觸發舊站 production 建置，若成功將替換當前版本。 |
 | 新 SPA Pages `daqingkingdom` | 網站可用；設定尚未查核 | `https://daqingkingdom.pages.dev/` 公開 GET 回 200，既有 Phase 09 Direct Upload 廣告驗證版；此次未回讀當前 production deployment ID，也未上傳 v1.7.16。 |
 | GAS 正式 `/exec` | 尚未查核 | 此次未讀取 Apps Script 控制台部署 ID／版本；repository 的 source push 與 `/exec` 發布均需手動批准。 |
 | Workers／D1、Firebase | API 可用；遠端設定未變更 | Workers `/api/v1/health` 公開 GET 回 200。本次只修改本地共用規則及測試，未發布 Workers、D1、Firebase Rules／Indexes，未讀取玩家資料。`rankedWrites=false`、`rankedVerification=false`。 |
@@ -39,7 +39,7 @@
 
 | 服務 | 上次記錄／倉庫設定 | 本次狀態與合併前待核對 |
 |---|---|---|
-| 舊 Pages `dachikingdom` | `https://dachikingdom.pages.dev/`；main 廣告建置有 GAS transport、三個 slot `8246994281`／`8352779377`／`1787371029`、`ads.txt` | 入口與 `ads.txt` **通過**。Cloudflare 截圖確認 production branch `main`、Git 自動部署啟用、`npm run build:pages` → `dist/pages`、成功 production 短 URL `555dec35.dachikingdom.pages.dev`。完整 deployment ID、環境變數名稱／scope **尚未查核**。 |
+| 舊 Pages `dachikingdom` | `https://dachikingdom.pages.dev/`；main 廣告建置有 GAS transport、三個 slot `8246994281`／`8352779377`／`1787371029`、`ads.txt` | 入口與 `ads.txt` **通過**。Cloudflare 截圖確認 production branch `main`、Git 自動部署啟用、`npm run build:pages` → `dist/pages`、成功 production ID `555dec35-c915-4735-9da2-ad84293c1f77`。環境變數完整名稱／scope **尚未查核**。 |
 | 新 Pages `daqingkingdom` | `https://daqingkingdom.pages.dev/`；Phase 09 已記錄 v1.7.14 Direct Upload；Phase 07 更早的 `cb28abc4-4a80-4d61-b430-70e9671e8232` 是 v1.7.10，不是現行 ID | 入口 **通過**；現行 production deployment ID 與 env scope **尚未查核**。本次沒有上傳 v1.7.16。 |
 | GAS | 由 `deploy-gas.yml` 手動推送 source，`publish-gas-webapp.yml` 另行更新既有 `/exec` | workflow 隔離 **通過**；正式 deployment ID、版本與 `/exec` 入口 **尚未查核**。 |
 | Workers | `https://daqingkingdom-api.dennischu0116.workers.dev/`；Phase 07 記錄版本 `e6e0885c-6b80-413f-a461-6f5c3e5fd20e` | health **通過**；當前部署版本 **尚未查核**，無本次部署。 |
@@ -47,7 +47,7 @@
 | Firebase | production `daqingkingdom-spa`、test `daqingkingdom-spa-test` | 專案命名與本機規則測試 **通過**；遠端 Rules／Indexes 版本 **尚未查核**。 |
 | AdSense | Publisher `ca-pub-9438286342791256`；舊站三個 slot 如上；SPA Phase 09 審核版 `VITE_ADSENSE_LIVE=false` | 倉庫設定 **通過**；舊站實際投放、新站審核狀態及 Cloudflare production env **尚未查核**。不得更動兩站現有設定。 |
 
-Cloudflare 截圖亦顯示 `migration/spa` 只產生 Preview deployments，最新 `a7ad763` 沒有取代舊站 production。Variables and secrets 截圖可見 `QING_GAS_EXEC_URL`（Text）、`QING_PAGES_API_SECRET`（Secret）、`QING_ADSENSE_PUBLISHER_ID` 與 `QING_REWARD_AD_TEST_MODE` 的截斷名稱（Text）；後兩者完整拼寫取自倉庫設定，**尚待 UI 核對**。截圖未顯示 `QING_ADSENSE_LIVE` 或 Production／Preview scope，不能由畫面缺席推論所有設定都不存在。合併前仍需在舊站目前 Production 那列的 Details 記錄完整 deployment ID，於 Settings → Variables and secrets **只記名稱與 Production／Preview scope、不輸出值**；對獨立的 `daqingkingdom` 專案核對 Direct Upload 與現行 deployment。若要暫停舊站 production Git 自動部署，先記錄原設定與成功 deployment，提供實際 UI 步驟並**再次取得使用者對遠端設定變更的確認後才操作**；保留舊站在線，合併後按核准策略回復並驗證。
+Cloudflare 截圖亦顯示 `migration/spa` 只產生 Preview deployments，最新 `a7ad763` 沒有取代舊站 production。Variables and secrets 截圖可見 `QING_GAS_EXEC_URL`（Text）、`QING_PAGES_API_SECRET`（Secret）、`QING_ADSENSE_PUBLISHER_ID` 與 `QING_REWARD_AD_TEST_MODE` 的截斷名稱（Text）；後兩者完整拼寫取自倉庫設定，**尚待 UI 核對**。截圖未顯示 `QING_ADSENSE_LIVE` 或 Production／Preview scope，不能由畫面缺席推論所有設定都不存在。舊站 production ID 已核對；仍需於 Settings → Variables and secrets **只記名稱與 Production／Preview scope、不輸出值**，並對獨立的 `daqingkingdom` 專案核對 Direct Upload 與現行 deployment。若要暫停舊站 production Git 自動部署，先記錄原設定與成功 deployment，提供實際 UI 步驟並**再次取得使用者對遠端設定變更的確認後才操作**；保留舊站在線，合併後按核准策略回復並驗證。
 
 ## 5. 本機驗證、CI 與合併清單
 
