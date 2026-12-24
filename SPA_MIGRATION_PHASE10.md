@@ -1,6 +1,17 @@
-# Phase 10：正式合併前整合查核
+# Phase 10：主分支整合與發布保護
 
-狀態：`migration/spa` 已整合並推送最新 `main` 的玩法與網站內容，正式 `main` 合併和所有正式部署仍未執行。**舊 Pages 已確認連接 `main` 且啟用自動部署；在保護舊站前不得合併 main。** 本報告描述本次整合；文件提交本身會改變 HEAD，最終提交 SHA 以 `git log -1 --format=%H migration/spa` 和交付訊息為準。
+## 最終合併記錄（2026-12-24）
+
+- 最新 fetch：`main` 為 `765639f5221554d71942bae085110f264eb1ba19`，已驗收的 `migration/spa` 為 `8bfb43de9740e0da6e2b8bfea3fc36a889cff25f`；後者領先 63、落後 0，工作樹乾淨，`main` 為其祖先。既有 [CI 51614334489](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/51614334489) 的 Linux、Windows、Emulator 工作均成功。未重跑本機完整測試。
+- 已推送不可變回復標籤 `phase10-main-premerge-765639f` 與 `phase10-spa-premerge-8bfb43d`。保留 `migration/spa` 分支；程式碼需要回復時走反向 PR，不強推 `main`。
+- 使用者已明確授權停用舊站 Production 自動部署及在安全閘門通過後合併。Cloudflare 畫面確認 Pages `dachikingdom` 的 Production branch 仍為 `main`、「Enable automatic production branch deployments」未勾選、Preview 仍為「All non-Production branches」；Deployments 顯示「Automatic deployments paused」，Production 仍為 `555dec35-c915-4735-9da2-ad84293c1f77`（來源 `main` `765639f`）。公開 GET：舊首頁 200、`ads.txt` 200 且保留 Publisher `pub-9438286342791256`。未修改廣告設定；廣告填充未作人工判定。
+- 新 SPA `daqingkingdom` 是獨立的 Direct Upload Pages 專案；Cloudflare 畫面顯示其目前 Production immutable URL `https://27e9a0c9.daqingkingdom.pages.dev/`，公開 GET 200。此次未上傳新版。Workers `/api/v1/health` 回 200 且資料庫狀態 available；不部署 Workers、D1 或 Firebase。GAS `deploy-gas.yml` 最近一次成功來源是 `765639f`；`publish-gas-webapp.yml` 最近成功來源為 `c7cca1d`，兩者皆需手動觸發，合併不會改動 `/exec`。正式 GAS deployment ID／版本未由 Apps Script 控制台回讀，故不宣稱已確認該精確值。
+- GitHub `main` 的有效 branch rules API 回傳空清單；Secrets／Variables 清單與舊 Pages 變數作用域因權限或畫面限制未完整讀取。合併採 [PR #4](https://github.com/dennischu0116-boop/dachikingdom/pull/4) 及 GitHub Actions 實際結果作閘門。舊 `dachikingdom` **Worker Builds** 曾回報失敗，但舊廣告網站是 Pages Production，與此 Worker build 分離；不把該外部檢查誤記為遊戲 CI 通過。最終 main SHA 與合併後 CI 以 PR 與交付訊息記錄。
+- 合併後維持舊 Pages Production 自動部署停用；之後從 `main` 開發時，GAS、舊 Pages、新 SPA、Workers、Firebase 仍依 `docs/RELEASE_GUIDE.md` 各自授權發布。`rankedWrites=false`、`rankedVerification=false`，不增加版本號、不改玩法平衡、存檔、玩家資料、付費服務或廣告開關。
+
+以下章節保留整合過程的證據與當時待辦；若狀態不同，以本節的後續查核與 PR 記錄為準。
+
+前次合併前狀態：`migration/spa` 已整合最新 `main` 的玩法與網站內容；當時舊 Pages 仍啟用 Production 自動部署，故尚未合併。此後的保護與 PR 狀態見上方最終合併記錄。
 
 ## 1. 基準、同步與回復點
 
@@ -72,4 +83,4 @@ Cloudflare 截圖亦顯示 `migration/spa` 只產生 Preview deployments，最�
 | Workers／D1 | 回退到事前記錄的 Worker 版本；若 migration 已執行，以向前相容修復另案處理 | 不刪 D1、不回滾或覆蓋正式玩家資料 |
 | AdSense | SPA 若意外啟用，回復先前 LIVE=false deployment；舊站只按其獨立開關／前版 deployment 回復 | 不交叉修改兩站的 Publisher ID、slot 或廣告開關 |
 
-目前只完成倉庫內合併準備與舊站自動部署風險查核；**舊站尚未完成保護，新 SPA 現行 deployment ID、GAS 版本與 GitHub 管理員設定也尚未補齊，不具備正式合併 main 條件。**
+本節為保護操作前的待辦紀錄。已完成的舊站保護、回復點與必要查核見上方「最終合併記錄」；正式合併狀態以 PR #4 為準。
