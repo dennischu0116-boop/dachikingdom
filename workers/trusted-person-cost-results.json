@@ -1,0 +1,55 @@
+{
+  "measuredAt": "local-fixture",
+  "personRulesVersion": "dynasty-person-v1",
+  "initialCanonicalCoreBytes": 2951,
+  "annualPersonEventBytes": 195,
+  "checkpoints": {
+    "10": {
+      "bytes": 4055,
+      "ministers": 11,
+      "consorts": 3,
+      "children": 3,
+      "emperorHistory": 0
+    },
+    "50": {
+      "bytes": 7318,
+      "ministers": 11,
+      "consorts": 3,
+      "children": 16,
+      "emperorHistory": 0
+    },
+    "100": {
+      "bytes": 11614,
+      "ministers": 11,
+      "consorts": 3,
+      "children": 33,
+      "emperorHistory": 0
+    }
+  },
+  "denseChildren": {
+    "100": 28118,
+    "500": 130119,
+    "1000": 257618
+  },
+  "estimates": {
+    "method": "linear JSON payload projection; excludes SQLite pages, indexes, WAL, protocol audit and production telemetry",
+    "dynastyCounts": {
+      "100": {
+        "initialMegabytes": 0.295,
+        "hundredYearCheckpointMegabytes": 1.161,
+        "oneAnnualEventMegabytes": 0.019
+      },
+      "1000": {
+        "initialMegabytes": 2.951,
+        "hundredYearCheckpointMegabytes": 11.614,
+        "oneAnnualEventMegabytes": 0.195
+      },
+      "10000": {
+        "initialMegabytes": 29.51,
+        "hundredYearCheckpointMegabytes": 116.14,
+        "oneAnnualEventMegabytes": 1.95
+      }
+    }
+  },
+  "retention": "No production retention period is selected; use bounded event windows plus trusted checkpoints and audit summaries."
+}

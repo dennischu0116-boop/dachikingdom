@@ -6,18 +6,22 @@ import { fileURLToPath } from 'node:url';
 import { transformSync } from '@babel/core';
 import presetReact from '@babel/preset-react';
 import BabelStandalone from '@babel/standalone';
+import { generateSharedRulesFragment } from './shared-rules-generator.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 
 const packageJson = JSON.parse(read('package.json'));
+const gameVersion = `v${packageJson.version}`;
+const clientVersion = read('ClientCore.html').match(/const APP_VERSION\s*=\s*["']([^"']+)["']/)?.[1];
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
-assert(packageJson.version === '1.7.12', 'package.json must be v1.7.12');
-assert(manifest.version === 'v1.7.3' && manifest.status === 'PRODUCTION', 'character manifest is not production v1.7.3');
+assert(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(packageJson.version), 'package.json version must be valid semver');
+assert(clientVersion === gameVersion, `ClientCore version ${clientVersion || '(missing)'} does not match package ${gameVersion}`);
+assert(/^v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(manifest.version) && manifest.status === 'PRODUCTION',
+  'character manifest must have a valid production asset version');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');
-assert(read('ClientCore.html').includes('const APP_VERSION = "v1.7.12"'), 'ClientCore version mismatch');
 assert(/const QING_SAVE_KEY\s*=\s*'qing_saveData'/.test(read('ClientShell.html')), 'production save key is missing');
 assert(read('Index.html').includes('https://unpkg.com/@babel/standalone@7.28.5/babel.min.js'), 'source preview Babel version must stay pinned to 7.28.5');
 assert(read('ImageBeta.html').includes('const BETA_IMAGE_BASE=String(globalThis.QING_IMAGE_BETA_ASSET_BASE || "https://'), 'production image base must use the GAS-safe single-line literal');
@@ -211,7 +215,7 @@ const loadContext={cloudToken:'token',cloudUser:{id:'player'},cloudActionRef:{cu
   cloudSwitchWarning:()=>'',cloudDynastyId:()=> 'dynasty_local',cloudBindingMatches:()=>false,
   beginCloudAction:()=>{loadContext.cloudActionRef.current=true;},endCloudAction:()=>{loadContext.cloudActionRef.current=false;},
   setBlockingLoadMessage:()=>{},requestGameConfirm:async(...args)=>{loadEvents.push(['confirm',...args]);return true;},
-  qingCloudGas:async()=>({...loadSlot,payload:{gameState:{gameId:'run_other'}}}),
+  qingPlatform:{save:{loadCloud:async()=>({...loadSlot,payload:{gameState:{gameId:'run_other'}}})}},
   preserveCurrentProgress:async()=>{loadEvents.push(['preserved']);},
   applyLoadedCloudSave:()=>{loadEvents.push(['applied']);},showMessage:()=>{},refreshCloudSlots:async()=>null};
 vm.createContext(loadContext);
@@ -323,6 +327,7 @@ const academyContext={royalIdOf:child=>String(child.royalId),rulerIdOf:()=>Strin
   ministerEducationTalent:person=>person.educationTalent||'balanced',
   withMinisterEducationTalent:person=>({...person,educationTalent:person.educationTalent||'balanced'})};
 vm.createContext(academyContext);
+vm.runInContext(read('ClientSharedRules.html'),academyContext);
 vm.runInContext(`${rulesSource.slice(academyStart,academyEnd)}\nglobalThis.__academy={academyTuition,manualAcademyCost,academyRepeatFeeMultiplier,getAcademyCourseGrowth,settleAcademyYear,settleMinisterTrainingYear,applyAcademyGrowth,schoolEligible,withdrawRoyalAcademy,enrollRoyalAcademy};`,academyContext);
 const academyRules=academyContext.__academy;
 const techGrowth=academyRules.getAcademyCourseGrowth({unlockedTechs:['modern_academy']},'civil',false,
@@ -515,7 +520,9 @@ assert(modalSource.includes("beginCloudLogin('same_tab')")&&modalSource.includes
 const cloudServer=read('CodeSave.js');
 assert(cloudServer.includes("mode === 'same_tab'")&&cloudServer.includes('window.location.replace('), 'same-tab OAuth return is missing');
 assert(cloudServer.includes('setTimeout(function(){window.close();},700)')&&cloudServer.includes('pending: true'), 'automatic popup close or pending handoff response is missing');
-assert(read('AppState.html').includes("setTimeout(poll,attempts<20?1500:5000)")&&read('AppState.html').includes("consumeCloudLoginHandoff")&&read('AppState.html').includes('visibilitychange'), 'automatic OAuth handoff polling is missing');
+assert(read('AppState.html').includes("setTimeout(poll,attempts<20?1500:5000)")&&
+  read('AppState.html').includes('qingPlatform.auth.completeLogin')&&read('AppState.html').includes('visibilitychange'),
+  'automatic OAuth handoff polling is missing');
 const styleSource=read('Styles.html');
 const recruitStyle=styleSource.slice(styleSource.indexOf('.recruit-reveal-shell {'),styleSource.indexOf('/* v1.4.1：'));
 assert(recruitStyle.includes('transform:scaleX(0)')&&!/rotateY|translateZ|perspective|preserve-3d|backface-visibility/.test(recruitStyle), 'recruit animation must use only flat transforms');
@@ -568,6 +575,7 @@ const consortRuleSource=contentSource.slice(contentSource.indexOf('      const S
 const consortRuleContext={globalThis:{},successionLoss:()=>20,appointedSpecialId:()=>null,generateConsortName:()=> '普通秀女',
   ENEMIES:[{id:'hui'}],FOREIGN_NATIONS:[{id:'foreign_joseon'}],foreignNationIsSubject:()=>false,TECHNOLOGIES:[{id:'tech'}]};
 consortRuleContext.globalThis=consortRuleContext;
+vm.runInNewContext(read('ClientSharedRules.html'),consortRuleContext);
 vm.runInNewContext(`${consortRuleSource}\nglobalThis.__consort={SPECIAL_CONSORTS,specialConsortMultiplier,scaledSpecialConsortValue,scaledSpecialConsortPercent,activeSpecialConsort,acquiredSpecialConsortIds,specialConsortDrawOdds,drawConsortCandidate,specialConsortEffectNow,specialEmperorAnnualGrowth};`,consortRuleContext);
 const consort=consortRuleContext.__consort,consortState=(affection,rank='貴妃')=>({consorts:[{specialConsortId:'xi_shi',alive:true,inColdPalace:false,affection,rank}]});
 assert(consort.specialConsortMultiplier(consortState(59),'xi_shi')===0&&consort.specialConsortMultiplier(consortState(60),'xi_shi')===.5&&
@@ -707,7 +715,8 @@ const courtContext={console,Math,Number,String,Object,Array,Set,Map,Date,
   grantInventoryItem:(state,itemId)=>({...state,inventory:{...(state.inventory||{}),[itemId]:1}})};
 vm.createContext(courtContext);
 const technologySource=contentSource.slice(contentSource.indexOf('      const TECHNOLOGY_CATEGORIES ='),contentSource.indexOf('      const ACHIEVEMENTS ='));
-vm.runInContext(`${technologySource}\n${policySource}\n${courtSource}\nglobalThis.__court={COURT_CATEGORY_ORDER,COURT_EVENTS,COURT_DISASTERS,generateAnnualCourtEvents,normalizeCourtAnnual,courtOpenNext,resolveCourtEvent,courtOptionTerminalRisk,courtSelectDiplomacyTarget,courtChance,courtPositiveEventValue,generateAnnualDisaster,applyDisasterIncomePenalty,applyBorderIncomePenalty,settleDisasterYearlyLoss,settleBorderYearlyLoss,prepareAnnualBorderCrisis,resolveBorderCrisisAttempt,normalizeActiveBorderCrises,normalizeActiveDisasters,borderCrisisCost,courtDisasterCost,courtDisasterInstallmentCost,resolveDisasterAttempt,TECHNOLOGIES,TECHNOLOGY_CATEGORIES,normalizeTechnologyState};`,courtContext);
+const sharedRulesSource=fs.readFileSync(generateSharedRulesFragment(),'utf8');
+vm.runInContext(`${sharedRulesSource}\n${technologySource}\n${policySource}\n${courtSource}\nglobalThis.__court={COURT_CATEGORY_ORDER,COURT_EVENTS,COURT_DISASTERS,generateAnnualCourtEvents,normalizeCourtAnnual,courtOpenNext,resolveCourtEvent,courtOptionTerminalRisk,courtSelectDiplomacyTarget,courtChance,courtPositiveEventValue,generateAnnualDisaster,applyDisasterIncomePenalty,applyBorderIncomePenalty,settleDisasterYearlyLoss,settleBorderYearlyLoss,prepareAnnualBorderCrisis,resolveBorderCrisisAttempt,normalizeActiveBorderCrises,normalizeActiveDisasters,borderCrisisCost,courtDisasterCost,courtDisasterInstallmentCost,resolveDisasterAttempt,TECHNOLOGIES,TECHNOLOGY_CATEGORIES,normalizeTechnologyState};`,courtContext);
 const court=courtContext.__court;
 assert(court.COURT_EVENTS.length===74&&court.COURT_EVENTS.filter(event=>!event.legacyOnly).length===70&&court.COURT_DISASTERS.length===10,'court tables must contain 70 current petitions, 4 legacy petitions, and 10 emergency definitions');
 assert(contentSource.includes("{silver:200,relation:8,label:'薄禮'}")&&contentSource.includes("{silver:500,relation:15,label:'厚禮'}")&&contentSource.includes("{silver:1000,relation:24,label:'國禮'}"),'diplomatic gifts must use the approved relation gains');
@@ -837,6 +846,7 @@ const campaignRuleContext={console,Math,Number,String,Object,Array,Set,Map,
   challengeRank:(state,key)=>Number(state?.challengeConfig?.[key]||0),
   challengeEnemyPowerMultiplier:()=>1,challengePlayerPowerMultiplier:()=>1};
 vm.createContext(campaignRuleContext);
+vm.runInContext(read('ClientSharedRules.html'),campaignRuleContext);
 vm.runInContext(read('ClientForeignNations.html'),campaignRuleContext);
 vm.runInContext(`${policySource}\n${campaignRuleSource}
 globalThis.__campaign={ENEMIES,FOREIGN_NATIONS,REGIONAL_CITIES,CAMPAIGN_TOTAL_STAGES,normalizeCampaignState,normalizeTerritoryState,warEnemyDefeated,cityAfterLoss,recoverProvinceStage,recoveryStageCount,recoveryBattleSetup,battleOutcome,battleCasualtyRange,campaignCompletedStageCount,campaignNextStage,prepareAnnualInvasions,prepareAnnualAffair,diplomacyRelationTier,diplomacyAnnualDecay,positiveDiplomacyGain,normalizeEnemyDiplomacy,enemyInvasionCooldownUntil,enemyInvasionBreakdown,invasionPowerModifier,tributeChanceForRelation,usesCampaignRules,hasConqueredAllEnemies,normalizeBattleLines,sanitizePendingBattleLines,defensePeaceBreakdown,warResultPresentation};`,campaignRuleContext);
@@ -1122,7 +1132,7 @@ const scriptRunner={
 };
 const clientGasContext={google:{script:{run:scriptRunner}},setTimeout:(callback,ms)=>{clientCloudWaits.push(ms);callback();}};
 vm.createContext(clientGasContext);
-vm.runInContext(cloudRunnerSource+'\nglobalThis.callCloud=qingCloudGas;',clientGasContext);
+vm.runInContext(read('ClientPlatform.html')+'\n'+cloudRunnerSource+'\nglobalThis.callCloud=qingCloudGas;',clientGasContext);
 const recoveredSync=await clientGasContext.callCloud('saveCloudGame');
 assert(recoveredSync.ok&&clientCloudCalls===3&&clientCloudWaits.join(',')==='800,1600',
   'cloud writes must retry only structured lock-busy responses with bounded delay');
@@ -1137,7 +1147,7 @@ scriptRunner.syncRankedAttempts=function(){receiptCloudCalls++;this.success(rece
   {ok:false,busy:true,error:'挑戰紀錄暫時繁忙'}:{ok:true,sequence:2});};
 const receiptCloudReply=await clientGasContext.callCloud('syncRankedAttempts');
 assert(receiptCloudReply.ok&&receiptCloudCalls===3&&clientCloudWaits.join(',')==='400,800'&&
-  stateSource.includes("qingCloudGas('syncRankedAttempts'")&&stateSource.includes('rankedAcknowledgeProof(current,result.sequence)'),
+  stateSource.includes('qingPlatform.rankVerification.syncAttempts(')&&stateSource.includes('rankedAcknowledgeProof(current,result.sequence)'),
   'background receipt upload must retry contention and acknowledge only stored attempts');
 scriptRunner.saveCloudGame=function(){clientCloudCalls++;this.success({ok:false,conflict:true,error:'版本衝突'});};
 let conflictStopped=false;
@@ -1224,7 +1234,7 @@ const cloudClient=read('AppState.html');
 const switchSource=cloudClient.slice(cloudClient.indexOf('        const applyLoadedCloudSave ='),cloudClient.indexOf('        const loadCloudSlot ='));
 const restoreSource=cloudClient.slice(cloudClient.indexOf('        const restoreCloudBinding='),cloudClient.indexOf('        useEffect(() => {',cloudClient.indexOf('        const restoreCloudBinding=')));
 const coreSource=read('ClientCore.html');
-const identitySource=coreSource.slice(coreSource.indexOf('      const cloudDynastyId'),coreSource.indexOf('      const ANNUAL_TAX_POLICIES'));
+const identitySource=coreSource.slice(coreSource.indexOf('      const cloudDynastyId'),coreSource.indexOf('      const {ANNUAL_TAX_POLICIES'));
 const clientWrites=[];
 let rejectLocalWrite=true;
 const cloudClientContext={
@@ -1518,7 +1528,8 @@ for(const [id,relative] of emperorEntries){
   assert(buffer.length<=96*1024,`${relative} exceeds 96KB`);
 }
 const cityManifest=JSON.parse(read('assets/cities/manifest.json'));
-assert(cityManifest.version==='v1.7.3'&&cityManifest.status==='PRODUCTION','city image manifest version mismatch');
+assert(/^v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(cityManifest.version)&&cityManifest.status==='PRODUCTION',
+  'city image manifest must have a valid production asset version');
 assert(cityManifest.tiers.length===4&&cityManifest.tiers.map(tier=>tier.minDevelopment).join(',')==='0,50,100,150','city image thresholds mismatch');
 for(const tier of cityManifest.tiers){
   assert(tier.file===`tier-${tier.level}.webp`,`unexpected city image name ${tier.file}`);
@@ -1608,8 +1619,7 @@ assert(state.includes('...emperorLeaderboardAvatarPayload(saved)'), 'dynasty lea
 assert(state.includes('dynastyRankRequestRef=useRef(0)')&&state.includes('requestId!==dynastyRankRequestRef.current')&&
   state.includes('dynastyRankSubmittedRef.current=signature')&&state.includes('dynastyRankSubmittedRef.current=\'\''),
   'dynasty leaderboard refresh must ignore stale responses and retry failed submissions');
-assert((state.includes('.getDynastyLeaderboard(mode,metric,search,gameState.dynastyId||\'\')')||
-  state.includes("qingGameApi('getDynastyLeaderboard',mode,metric,search,gameState.dynastyId||'')"))&&
+assert(/\.leaderboard\.getDynasty\(mode,metric,search,gameState\.dynastyId\|\|'',(?:cursor)?\)/.test(state)&&
   !read('AppModals.html').includes('現行區域版')&&!read('AppModals.html').includes('查看舊版紀錄'),
   'dynasty scores must use one ranking interface without version controls');
 assert(!state.includes("qing_leaderboard_migrated_v1")&&!read('程式碼.js').includes('function importExistingLeaderboardScores('),
@@ -1793,13 +1803,15 @@ assert(challengeResubmission.ok&&challengeResubmission.removedStandardRecords===
   !leaderboardRows.some(row=>leaderboardContext.rowToObject_(row).gameId===mixedId),
   'challenge resubmission must physically remove the same record from the standard sheet');
 
-assert(read('ClientCore.html').includes("{id:'recruitment',name:'募兵困難'")&&read('ClientCore.html').includes('calculateChallengePoints'), 'challenge rules are missing');
+assert(read('shared/dynasty-rules.mjs').includes("{id:'recruitment',name:'募兵困難'")&&
+  read('shared/dynasty-rules.mjs').includes('calculateChallengePoints'), 'shared challenge rules are missing');
 assert(read('ClientShell.html').includes('fullCanvas.width=256')&&read('ClientShell.html').includes('boardCanvas.width=96'), 'avatar upload resize rules are missing');
 
-const challengeRuleMatch=read('ClientCore.html').match(/      const CHALLENGE_DEBUFFS =[\s\S]*?(?=      const INVENTORY_SCHEMA_VERSION)/);
+const challengeRuleMatch=read('ClientCore.html').match(/      const \{ANNUAL_TAX_POLICIES[\s\S]*?(?=      const INVENTORY_SCHEMA_VERSION)/);
 assert(challengeRuleMatch,'could not isolate challenge rules');
 const challengeContext={globalThis:{},normalizeCorruptionRate:(rate,state)=>Math.max(Number(rate)||.1,(state?.challengeConfig?.corruptionFloor?(.05+state.challengeConfig.corruptionFloor*.05):.05))};
 challengeContext.globalThis=challengeContext;
+vm.runInNewContext(read('ClientSharedRules.html'),challengeContext);
 vm.runInNewContext(`${challengeRuleMatch[0]}\nglobalThis.__challenge={emptyChallengeConfig,normalizeChallengeConfig,calculateChallengePoints,challengeTierOf,normalizeChallengeState,applyChallengeEnergyCost};`,challengeContext);
 const challenge=challengeContext.__challenge;
 const maximumConfig=Object.fromEntries(['recruitment','income','playerPower','enemyPower','energyCost','corruptionFloor','stabilityDrain'].map(id=>[id,3]));
@@ -1881,4 +1893,4 @@ const customState=portraits.normalizeEmperorAvatarState({gameId:'run-avatar',cur
 assert(customState.emperorAvatar.kind==='custom'&&Object.keys(customState.emperorAvatarAssets).length===1,'custom emperor avatar deduplication/pruning failed');
 assert(portraits.emperorLeaderboardAvatarPayload(customState).avatarValue===customAsset.leaderboard,'leaderboard thumbnail selection failed');
 
-console.log('Production verification passed: v1.7.12 multi-view responsive ads, national policy rebalance, save compatibility and cloud integrity.');
+console.log(`Production verification passed: ${gameVersion} responsive ads, reliable throne scrolling, dark theme, court officials, persistent border crises, expedition, historical rankings, cloud save integrity, Pages content, character and audio assets.`);

@@ -3,6 +3,10 @@ name: Publish Google Apps Script web app
 on:
   workflow_dispatch:
     inputs:
+      expected_sha:
+        description: Full main commit SHA approved for this deployment operation
+        required: true
+        type: string
       deployment_id:
         description: Existing production web app deployment ID; leave empty to list deployments only
         required: false
@@ -22,6 +26,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - name: Confirm approved source
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -46,10 +57,11 @@ jobs:
         if: inputs.deployment_id != ''
         env:
           DEPLOYMENT_ID: ${{ inputs.deployment_id }}
+          RELEASE_SHA: ${{ inputs.expected_sha }}
         shell: bash
         run: |
           [[ "$DEPLOYMENT_ID" =~ ^[A-Za-z0-9_-]+$ ]]
-          npx --yes @google/clasp@3.4.1 deploy -i "$DEPLOYMENT_ID" -d "v1.6.14 遠征系統"
+          npx --yes @google/clasp@3.4.1 deploy -i "$DEPLOYMENT_ID" -d "Approved source ${RELEASE_SHA}"
       - name: Verify published deployment
         if: inputs.deployment_id != ''
         run: npx --yes @google/clasp@3.4.1 deployments

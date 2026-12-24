@@ -1,0 +1,48 @@
+{
+  "measuredAt": "local-fixture",
+  "versions": {
+    "person": "dynasty-person-v1",
+    "policy": "dynasty-policy-v2"
+  },
+  "checkpoint": {
+    "jsonBytes": 3346,
+    "gzipBytes": 1360,
+    "gzipRatio": 0.406,
+    "caveat": "gzip is a local feasibility measurement; D1 canonical JSON remains uncompressed in this phase"
+  },
+  "eventBytes": {
+    "policy": 82,
+    "manualStudy": 57,
+    "annualCore": 67
+  },
+  "epochAuditBytes": 388,
+  "projections": {
+    "100": {
+      "latestCheckpointMegabytes": 0.335,
+      "gzipCheckpointMegabytes": 0.136,
+      "oneResumeEpochMegabytes": 0.039,
+      "oneSupportedThreeEventWindowMegabytes": 0.021
+    },
+    "1000": {
+      "latestCheckpointMegabytes": 3.346,
+      "gzipCheckpointMegabytes": 1.36,
+      "oneResumeEpochMegabytes": 0.388,
+      "oneSupportedThreeEventWindowMegabytes": 0.206
+    },
+    "10000": {
+      "latestCheckpointMegabytes": 33.46,
+      "gzipCheckpointMegabytes": 13.6,
+      "oneResumeEpochMegabytes": 3.88,
+      "oneSupportedThreeEventWindowMegabytes": 2.06
+    }
+  },
+  "writeModel": {
+    "begin": 4,
+    "resumeEpochWithoutCheckpoint": 6,
+    "resumeEpochWithCheckpoint": 7,
+    "eventBatchBase": 6,
+    "caveat": "logical statements include transient CAS guard insert/delete and audit; D1 billed row effects require production telemetry"
+  },
+  "retention": "Keep the latest trusted checkpoint, a bounded dispute/replay event window, epoch high-water audit and compact historical peaks. Do not retain every yearly full snapshot indefinitely.",
+  "unmeasured": "No remote D1 storage, row read/write, CPU or billing telemetry was collected."
+}

@@ -2,13 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { generateSharedRulesFragment } from './shared-rules-generator.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
 const assert=(condition,message)=>{if(!condition)throw new Error(message);};
 const context={ENEMIES:[],enemyTerritoryName:name=>name};
 vm.createContext(context);
-vm.runInContext(`${read('ClientPolicies.html')}\nglobalThis.policyTest={NATIONAL_POLICY_OPTIONS,createNationalPolicies,normalizeNationalPolicies,setNationalPolicy,advanceNationalPolicies,nationalWarMorale,nationalBattleCost,nationalBattleCasualtyMultiplier,nationalDisasterMorale,nationalDisasterPopulation,nationalDisasterCost,nationalAttackPowerMultiplier,nationalDefensePowerMultiplier,nationalArmyMaintenanceMultiplier,nationalRecruitmentMultiplier,nationalBenevolentActive,nationalNaturalGrowthMultiplier,nationalAnnualMorale,nationalInspectorMoraleSummary,nationalDevelopmentPlan,nationalTerritoryEffect};`,context);
+const generated=fs.readFileSync(generateSharedRulesFragment(),'utf8');
+vm.runInContext(`${generated}\n${read('ClientPolicies.html')}\nglobalThis.policyTest={createNationalPolicies,normalizeNationalPolicies,setNationalPolicy,advanceNationalPolicies,nationalWarMorale,nationalBattleCost,nationalDisasterMorale,nationalDisasterCost,nationalTerritoryEffect,nationalBattleCasualtyMultiplier,nationalDisasterPopulation,nationalAttackPowerMultiplier,nationalDefensePowerMultiplier,nationalArmyMaintenanceMultiplier,nationalRecruitmentMultiplier,nationalBenevolentActive,nationalNaturalGrowthMultiplier,nationalAnnualMorale,nationalInspectorMoraleSummary,nationalDevelopmentPlan,NATIONAL_POLICY_OPTIONS};`,context);
 const p=context.policyTest;
 const withPolicy=(category,id,extra={})=>({...extra,nationalPolicies:{active:{land:'none',army:'none',morale:'none',tax:'none',[category]:id}}});
 const base={dynastyYear:8,treasury:1000,annualTaxRate:3,provinces:[{id:'home',name:'京城',development:40,officials:[]}]};
@@ -65,11 +67,11 @@ const labels=Object.fromEntries(Object.entries(p.NATIONAL_POLICY_OPTIONS).flatMa
 for(const [id,label] of Object.entries({war_rebuild:'經略州郡',border_rotation:'整軍經武',veteran_farms:'軍屯養兵',war_relief:'安民撫軍',new_land_relief:'整飭吏治',disaster_reserve:'節流理財'}))assert(labels[id]===label,`${id} save code must map to ${label}`);
 
 const app=read('AppState.html'),court=read('AppGovernment.html'),war=read('AppWarAndMain.html'),rules=read('ClientRules.html'),content=read('ClientContent.html'),modals=read('AppModals.html');
-for(const needle of ['getBaseConstructionDevelopmentGain','nationalDevelopmentPlan','nationalInspectorMoraleSummary','nationalArmyMaintenanceMultiplier','policyPreviewRows','projectNationalPolicy','corruptionLossMultiplier'])assert(app.includes(needle),`AppState wiring missing: ${needle}`);
+for(const needle of ['getBaseConstructionDevelopmentGain','nationalDevelopmentPlan','nationalInspectorMoraleSummary','nationalArmyMaintenanceMultiplier','policyPreviewRows','projectNationalPolicy','corruptionPolicyMultiplier'])assert(app.includes(needle),`AppState wiring missing: ${needle}`);
 for(const needle of ['施行前','施行後','實際差額','同類國策比較','5／10／20／40年簡易預測'])assert(court.includes(needle),`policy preview UI missing: ${needle}`);
 assert(!court.includes('解甲歸田')&&!court.includes('resettleDisband'),'obsolete veteran resettlement UI must be removed');
 assert(war.includes('nationalWarMorale')&&read('ClientContent.html').includes('nationalBattleCasualtyMultiplier(state,options)'),'war relief must affect battle settlement');
-assert(rules.includes("hasNationalPolicy(state,'tax','disaster_reserve')?1.25"),'minister tuition policy wiring missing');
+assert(rules.includes('QingPersonRules.manualAcademyCost')&&read('shared/person-rules.mjs').includes("tax==='disaster_reserve'?1.25"),'minister tuition policy wiring missing');
 assert(content.includes('【治國國策】')&&content.includes('平方根邊際遞減'),'manual must describe the new policies and inspector formula');
 assert(modals.includes('國策與地方治理摘要')&&modals.includes('policyDevelopment')&&app.includes('policyAnnualEffects'),'annual report must show actual policy effects');
 for(const years of [10,20,40,80,100]){

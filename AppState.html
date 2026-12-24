@@ -1,4 +1,7 @@
       function App() {
+        const isCrazyGamesPlatform=globalThis.qingPlatform?.id==='crazygames';
+        const cloudProviderName=isCrazyGamesPlatform?'CrazyGames':'Google';
+        const cloudPlayerLabel=isCrazyGamesPlatform?'CrazyGames 玩家':'Google 玩家';
         // 初始化時先載入舊存檔，避免首次 render 用預設值覆蓋存檔。
         const [initialSave] = useState(readAutoSave);
         const [unknownExpeditionSave] = useState(expeditionUnknownLocalSave);
@@ -6,6 +9,19 @@
         const [isGameStarted, setIsGameStarted] = useState(!!initialSave);
         const [gameState, setGameState] = useState(initialSave ? initialSave.gameState : INITIAL_STATE);
         const [betaPortraitAssignments,setBetaPortraitAssignments]=useState(initialSave?.betaPortraitAssignments||{});
+        useEffect(()=>{
+            const lifecycle=globalThis.qingPlatform?.lifecycle;if(!lifecycle||!isGameStarted)return;
+            const snapshot=lifecycle.snapshot();
+            if(gameState.gameOver){if(snapshot.state!=='ended')lifecycle.end({gameId:gameState.gameId,reason:gameState.endReason||''});}
+            else if(snapshot.state==='idle'||snapshot.state==='ended')lifecycle.start({gameId:gameState.gameId});
+        },[isGameStarted,gameState.gameId,gameState.gameOver,gameState.endReason]);
+        useEffect(()=>{
+            if(!isGameStarted||gameState.gameOver)return;
+            const lifecycle=globalThis.qingPlatform?.lifecycle;if(!lifecycle)return;
+            const visibilityChanged=()=>document.hidden?lifecycle.pause({source:'visibility'}):lifecycle.resume({source:'visibility'});
+            document.addEventListener('visibilitychange',visibilityChanged);
+            return()=>document.removeEventListener('visibilitychange',visibilityChanged);
+        },[isGameStarted,gameState.gameOver,gameState.gameId]);
         useEffect(()=>{
             if(!gameState.gameId)return;
             setBetaPortraitAssignments(previous=>{
@@ -39,7 +55,13 @@
         const [replayOpeningCinematic,setReplayOpeningCinematic]=useState(false);
         const scene=!isGameStarted||pendingCloudNewGameSlot||gameState.openingCinematicPending||replayOpeningCinematic?'title':['WAR','DEFEND','EXPEDITION'].includes(currentView)?'war':'court';
         const [rewardAudioPaused, setRewardAudioPaused] = useState(false);
-        const {preferences,change:changePreferences,reduceMotion,play:playPalaceCue}=usePlayerPreferences(scene,rewardAudioPaused);
+        const [platformAudioPaused,setPlatformAudioPaused]=useState(false);
+        useEffect(()=>{
+            const handler=event=>setPlatformAudioPaused(!!event.detail?.paused);
+            window.addEventListener('qing-platform-audio',handler);
+            return()=>window.removeEventListener('qing-platform-audio',handler);
+        },[]);
+        const {preferences,change:changePreferences,reduceMotion,play:playPalaceCue}=usePlayerPreferences(scene,rewardAudioPaused||platformAudioPaused);
         const completeOpeningCinematic=()=>{
             setReplayOpeningCinematic(false);
             setGameState(previous=>previous.openingCinematicPending?{...previous,openingCinematicPending:false}:previous);
@@ -165,16 +187,16 @@
             setAnnouncementAccess(cloudToken?'checking':'signed_out');
             const publicRequest=(async()=>{
                 try{
-                    const result=await qingCloudGas('getAnnouncements');
+                    const result=await globalThis.qingPlatform.announcement.getPublic();
                     setAnnouncementItems(Array.isArray(result?.announcements)?result.announcements:[]);
                 }catch(error){setAnnouncementError(error.message||'公告載入失敗');}
             })();
             const adminRequest=(async()=>{
                 if(!cloudToken)return;
                 try{
-                    const permission=await qingCloudGas('canManageAnnouncements',cloudToken);
+                    const permission=await globalThis.qingPlatform.announcement.canManage(cloudToken);
                     if(!permission?.allowed){setAnnouncementAccess('denied');return;}
-                    const admin=await qingCloudGas('listAnnouncementAdmin',cloudToken);
+                    const admin=await globalThis.qingPlatform.announcement.listAdmin(cloudToken);
                     setAnnouncementCanAdmin(true);setAnnouncementAdminItems(admin.announcements||[]);setAnnouncementAccess('allowed');
                 }catch(error){setAnnouncementAccess('error');setAnnouncementAdminError(error.message||'公告管理權限檢查失敗');}
             })();
@@ -192,10 +214,10 @@
             if(!cloudToken){setAnnouncementError('請先登入具備公告管理權限的 Google 帳號。');return;}
             setAnnouncementBusy(true);setAnnouncementError('');
             try{
-                await qingCloudGas('saveAnnouncement',cloudToken,item);
+                await globalThis.qingPlatform.announcement.save(cloudToken,item);
                 setAnnouncementDraft(null);
                 showMessage('公告已儲存','success');
-                const [publicResult,adminResult]=await Promise.allSettled([qingCloudGas('getAnnouncements'),qingCloudGas('listAnnouncementAdmin',cloudToken)]);
+                const [publicResult,adminResult]=await Promise.allSettled([globalThis.qingPlatform.announcement.getPublic(),globalThis.qingPlatform.announcement.listAdmin(cloudToken)]);
                 if(publicResult.status==='fulfilled')setAnnouncementItems(publicResult.value.announcements||[]);
                 if(adminResult.status==='fulfilled')setAnnouncementAdminItems(adminResult.value.announcements||[]);
                 if(publicResult.status==='rejected'||adminResult.status==='rejected')setAnnouncementError('公告已儲存，但列表更新失敗；請重新開啟公告中心確認。');
@@ -207,10 +229,10 @@
             if(!await requestGameConfirm('確定永久刪除此公告？', {title:'刪除公告',confirmLabel:'刪除公告',danger:true}))return;
             setAnnouncementBusy(true);setAnnouncementError('');
             try{
-                await qingCloudGas('deleteAnnouncement',cloudToken,id);
+                await globalThis.qingPlatform.announcement.delete(cloudToken,id);
                 setAnnouncementDraft(null);
                 showMessage('公告已刪除','success');
-                const [publicResult,adminResult]=await Promise.allSettled([qingCloudGas('getAnnouncements'),qingCloudGas('listAnnouncementAdmin',cloudToken)]);
+                const [publicResult,adminResult]=await Promise.allSettled([globalThis.qingPlatform.announcement.getPublic(),globalThis.qingPlatform.announcement.listAdmin(cloudToken)]);
                 if(publicResult.status==='fulfilled')setAnnouncementItems(publicResult.value.announcements||[]);
                 if(adminResult.status==='fulfilled')setAnnouncementAdminItems(adminResult.value.announcements||[]);
                 if(publicResult.status==='rejected'||adminResult.status==='rejected')setAnnouncementError('公告已刪除，但列表更新失敗；請重新開啟公告中心確認。');
@@ -262,7 +284,7 @@
         const [announcementDraft,setAnnouncementDraft]=useState(null);
         useEffect(()=>{
             let active=true;
-            const refresh=()=>qingCloudGas('getAnnouncements').then(result=>{if(active)setAnnouncementItems(Array.isArray(result?.announcements)?result.announcements:[]);}).catch(error=>console.warn('公告讀取失敗：',error));
+            const refresh=()=>globalThis.qingPlatform.announcement.getPublic().then(result=>{if(active)setAnnouncementItems(Array.isArray(result?.announcements)?result.announcements:[]);}).catch(error=>console.warn('公告讀取失敗：',error));
             const onFocus=()=>{if(document.visibilityState==='visible')refresh();};
             refresh();
             window.addEventListener('focus',onFocus);
@@ -356,6 +378,7 @@
         const [dynastyRankError,setDynastyRankError]=useState('');
         const [dynastyRankLoading,setDynastyRankLoading]=useState(false);
         const [dynastyRankUpdatedAt,setDynastyRankUpdatedAt]=useState(null);
+        const [dynastyRankNextCursor,setDynastyRankNextCursor]=useState('');
         const [dynastyRankVisibleKey,setDynastyRankVisibleKey]=useState('');
         const dynastyRankViewCacheRef=useRef(new Map());
         const [dynastyRankExpanded,setDynastyRankExpanded]=useState(null);
@@ -367,6 +390,14 @@
 
         // Google OAuth2 授權碼登入與五槽雲端存檔；Session Token 僅保存在目前分頁。
         const [showCloudPanel, setShowCloudPanel] = useState(false);
+        const platformMenuPaused=showSystemSettings||showReleaseNotes||showAnnouncementCenter||showGameManual||showLeaderboard||showCloudPanel;
+        useEffect(()=>{
+            if(!isGameStarted||gameState.gameOver)return;
+            const lifecycle=globalThis.qingPlatform?.lifecycle;if(!lifecycle)return;
+            const state=lifecycle.snapshot().state;
+            if(platformMenuPaused&&state==='running')lifecycle.pause({source:'menu'});
+            else if(!platformMenuPaused&&state==='paused'&&!document.hidden)lifecycle.resume({source:'menu'});
+        },[platformMenuPaused,isGameStarted,gameState.gameOver]);
         const [recoverySummary,setRecoverySummary]=useState([]);
         useEffect(()=>{if(showCloudPanel){listRecoverySaves().then(records=>{
             setRecoverySummary(records.flatMap(record=>{
@@ -507,7 +538,7 @@
             (async()=>{
                 try{
                     if(bootRequiresCloudCheck)setAppBootStatus('正在讀取雲端設定…');
-                    const config=await qingCloudGas('getCloudPublicConfig');
+                    const config=await globalThis.qingPlatform.auth.getConfig();
                     if(!active)return;
                     setCloudConfig({...config,enabled:!!config?.oauthReady,loading:false});
                     let session='';
@@ -554,8 +585,33 @@
             setGameState(previous => withLeaderboardPeaks(previous));
         }, [gameState.treasury, gameState.consorts?.length, gameState.childrenList?.length]);
         
-        const [activeTutorial, setActiveTutorial] = useState('INTRO'); 
+        const [activeTutorial, setActiveTutorial] = useState(isCrazyGamesPlatform?null:'INTRO');
         const [viewedTutorials, setViewedTutorials] = useState([]);
+        const QING_CRAZYGAMES_QUICK_TUTORIAL_KEY='qing_crazygames_quick_tutorial_v1';
+        const [crazyGamesQuickTutorialPending,setCrazyGamesQuickTutorialPending]=useState(()=>{
+            if(!isCrazyGamesPlatform)return false;
+            try{return localStorage.getItem(QING_CRAZYGAMES_QUICK_TUTORIAL_KEY)!=='complete';}
+            catch(error){return true;}
+        });
+        const [crazyGamesQuickTutorialStep,setCrazyGamesQuickTutorialStep]=useState(null);
+        const completeCrazyGamesQuickTutorial=()=>{
+            try{localStorage.setItem(QING_CRAZYGAMES_QUICK_TUTORIAL_KEY,'complete');}catch(error){}
+            setCrazyGamesQuickTutorialPending(false);setCrazyGamesQuickTutorialStep(null);
+        };
+        const replayCrazyGamesQuickTutorial=()=>{
+            if(!isCrazyGamesPlatform)return;
+            setShowSystemSettings(false);setCurrentView('THRONE');
+            setCrazyGamesQuickTutorialPending(true);setCrazyGamesQuickTutorialStep(0);
+        };
+        const openFullGuideFromQuickTutorial=()=>{
+            completeCrazyGamesQuickTutorial();setManualTab('INTRO');setShowGameManual(true);
+        };
+        useEffect(()=>{
+            if(!isCrazyGamesPlatform||!crazyGamesQuickTutorialPending||!isGameStarted||gameState.gameOver||
+                gameState.openingCinematicPending||replayOpeningCinematic||crazyGamesQuickTutorialStep!==null)return;
+            setCurrentView('THRONE');setCrazyGamesQuickTutorialStep(0);
+        },[isCrazyGamesPlatform,crazyGamesQuickTutorialPending,isGameStarted,gameState.gameOver,
+            gameState.openingCinematicPending,replayOpeningCinematic,crazyGamesQuickTutorialStep]);
 
         const namingQueue=gameState.pendingBabyNames||[];
         const birthNaming=namingQueue[0]||null;
@@ -584,8 +640,8 @@
 
         const createFreshGame = (eraName, playerName, avatarSelection={}) => {
             const gameId = royalNewId('run');
-            const finalEraName = String(eraName||'').trim() || generateRandomEraName();
-            const finalPlayerName = String(playerName||'').trim() || generateRandomEmperorName();
+            const finalEraName = normalizeCustomName(String(eraName||'').trim() || generateRandomEraName(),4);
+            const finalPlayerName = normalizeCustomName(String(playerName||'').trim() || generateRandomEmperorName(),16);
             const base = JSON.parse(JSON.stringify(INITIAL_STATE));
             const challengeConfig=normalizeChallengeConfig(avatarSelection.challengeConfig);
             const gameMode=avatarSelection.gameMode==='challenge'&&calculateChallengePoints(challengeConfig)>0?'challenge':'standard';
@@ -636,8 +692,8 @@
                     if(isGameStarted)await preserveCurrentProgress();
                     const id=draft.payload.gameState.gameId;
                     const saved=replacing
-                        ? await qingCloudGas('saveCloudGame',cloudToken,targetSlot,draft.name,draft.payload,replacing.revision,replacing.gameId,replacing.slotIdentity,id,true)
-                        : await qingCloudGas('saveCloudGame',cloudToken,targetSlot,draft.name,draft.payload,0,'','',id);
+                        ? await globalThis.qingPlatform.save.writeCloud(cloudToken,targetSlot,draft.name,draft.payload,replacing.revision,replacing.gameId,replacing.slotIdentity,id,true)
+                        : await globalThis.qingPlatform.save.writeCloud(cloudToken,targetSlot,draft.name,draft.payload,0,'','',id);
                     if(saved.slot!==targetSlot||saved.dynastyId!==cloudDynastyId(draft.payload.gameState))throw new Error('雲端回覆與開局草稿不符。');
                     applyLoadedCloudSave({...saved,payload:saved.payload||draft.payload});
                     setPendingCloudReplace(null);
@@ -808,7 +864,7 @@
             if(!token)throw new Error('請先登入 Google 帳號。');
             const generation=++cloudListGenerationRef.current;
             try{
-                const result=await qingCloudGas('listCloudSaves',token);
+                const result=await globalThis.qingPlatform.save.listCloud(token);
                 if(generation!==cloudListGenerationRef.current)return null;
                 const serverNow=Number(result.serverNow);
                 if(Number.isFinite(serverNow))cloudClockOffsetRef.current=Date.now()-serverNow;
@@ -858,11 +914,29 @@
 
         const beginCloudLogin = async (mode='popup') => {
             const sameTab=mode==='same_tab';
-            const popup=sameTab?null:window.open('about:blank','qing_google_login','popup,width=520,height=720');
+            const platformAuth=globalThis.qingPlatform?.auth;
+            const directLogin=platformAuth?.flow==='direct';
+            const popup=directLogin||sameTab||platformAuth?.flow!=='handoff'?null:window.open('about:blank','qing_google_login','popup,width=520,height=720');
             setCloudBusy(true);
-            setCloudStatus('正在建立 Google 授權…');
+            setCloudStatus(`正在建立 ${cloudProviderName} 授權…`);
             try{
-                const result=await qingCloudGas('getGoogleAuthUrl',sameTab?'same_tab':'popup');
+                if(directLogin){
+                    setCloudStatus(`正在開啟${globalThis.qingPlatform.label}登入…`);
+                    const handoff=await platformAuth.login();
+                    if(!handoff?.sessionToken)throw new Error(`${globalThis.qingPlatform.label}未回傳有效登入狀態。`);
+                    setBlockingLoadMessage(`${cloudProviderName} 帳號已授權，正在載入雲端槽位…`);
+                    const slotsResult=await refreshCloudSlots(handoff.sessionToken);
+                    if(!slotsResult)throw new Error('雲端登入狀態已變更，請重新登入。');
+                    setCloudToken(handoff.sessionToken);setCloudUser(slotsResult.user||handoff.user||null);
+                    setCloudLoginState('');setCloudAuthUrl('');
+                    try{sessionStorage.setItem('qing_cloud_session',handoff.sessionToken);sessionStorage.removeItem('qing_cloud_oauth_state');}catch(error){}
+                    const restored=restoreCloudBinding(slotsResult,handoff.sessionToken);
+                    if(!restored)setCloudStatus(`已登入：${slotsResult.user?.name||handoff.user?.name||cloudPlayerLabel}`);
+                    setShowCloudPanel(!restored||cloudSyncBlockedRef.current);
+                    showMessage(`${cloudProviderName} 帳號登入成功`,'success');
+                    return;
+                }
+                const result=await platformAuth.login(sameTab?'same_tab':'popup');
                 setCloudLoginState(result.state);
                 setCloudAuthUrl(result.url);
                 try{sessionStorage.setItem('qing_cloud_oauth_state',result.state);}catch(error){}
@@ -877,7 +951,7 @@
             }catch(error){
                 if(popup)popup.close();
                 setCloudStatus('登入啟動失敗');showMessage(error.message||'無法開啟 Google 登入','error');
-            }finally{setCloudBusy(false);}
+            }finally{setBlockingLoadMessage('');setCloudBusy(false);}
         };
 
         const finishCloudLogin = async state => {
@@ -885,19 +959,19 @@
             cloudLoginPollBusyRef.current=true;
             if(cloudBindingRef.current)setCloudSyncPhase('checking');
             try{
-                const handoff=await qingCloudGas('consumeCloudLoginHandoff',state);
+                const handoff=await globalThis.qingPlatform.auth.completeLogin(state);
                 if(handoff?.pending)return 'pending';
-                setBlockingLoadMessage('Google 帳號已授權，正在載入雲端槽位…');
+                setBlockingLoadMessage(`${cloudProviderName} 帳號已授權，正在載入雲端槽位…`);
                 const result=await refreshCloudSlots(handoff.sessionToken);
                 if(!result)throw new Error('雲端登入狀態已變更，請重新登入。');
                 setCloudToken(handoff.sessionToken);setCloudUser(result.user||null);setCloudLoginState('');setCloudAuthUrl('');
                 try{sessionStorage.setItem('qing_cloud_session',handoff.sessionToken);sessionStorage.removeItem('qing_cloud_oauth_state');}catch(error){}
                 const restored=restoreCloudBinding(result,handoff.sessionToken);
-                if(!restored)setCloudStatus(`已登入：${result.user?.name||'Google 玩家'}`);
+                if(!restored)setCloudStatus(`已登入：${result.user?.name||cloudPlayerLabel}`);
                 setShowCloudPanel(!restored||cloudSyncBlockedRef.current);
                 if(cloudLoginPopupRef.current&&!cloudLoginPopupRef.current.closed)cloudLoginPopupRef.current.close();
                 cloudLoginPopupRef.current=null;
-                showMessage('Google 帳號登入成功','success');
+                showMessage(`${cloudProviderName} 帳號登入成功`,'success');
                 return 'success';
             }catch(error){
                 setCloudLoginState('');setCloudAuthUrl('');setCloudStatus('Google 登入未完成');
@@ -953,7 +1027,7 @@
                 const synced=await cloudSync(true);
                 if(!synced){endCloudAction();showMessage('雲端同步未完成，已取消登出。請先排除同步問題。','error');return;}
             }
-            if(token){try{await qingCloudGas('logoutCloudSession',token);}catch(error){endCloudAction();showMessage('登出連線失敗，帳號與遊戲仍保持登入。','error');return;}}
+            if(token){try{await globalThis.qingPlatform.auth.logout(token);}catch(error){endCloudAction();showMessage('登出連線失敗，帳號與遊戲仍保持登入。','error');return;}}
             cloudListGenerationRef.current+=1;
             setCloudToken('');setCloudUser(null);setCloudSlot(null);setCloudRevision(0);setCloudName('');setCloudSavedAt('');
             setCloudSlots(Array.from({length:5},(_,index)=>({slot:index+1,empty:true})));
@@ -1135,7 +1209,7 @@
                 const revision=!recoverLocal&&current?.slotIdentity===slotRecord.slotIdentity&&current.slot===slotRecord.slot
                     ? Math.max(slotRecord.revision,current.revision):slotRecord.revision;
                 setBlockingLoadMessage(recoverLocal?'正在恢復雲端存檔到本機…':`正在讀取雲端槽位 ${slotRecord.slot}…`);
-                const loaded=await qingCloudGas('loadCloudSave',cloudToken,slotRecord.slot,revision,slotRecord.slotIdentity,recoverLocal);
+                const loaded=await globalThis.qingPlatform.save.loadCloud(cloudToken,slotRecord.slot,revision,slotRecord.slotIdentity,recoverLocal);
                 if(loaded.slot!==slotRecord.slot||loaded.slotIdentity!==slotRecord.slotIdentity||loaded.revision!==revision){
                     throw new Error('雲端槽位已變更，未切換目前進度。');
                 }
@@ -1167,7 +1241,7 @@
             try{
                 const payload=makeSavePayload();
                 const saveName=`${gameState.eraName||'本朝'}・${gameState.playerName||'皇帝'}`.slice(0,40);
-                const saved=await qingCloudGas('saveCloudGame',cloudToken,slotRecord.slot,saveName,payload,slotRecord.revision,slotRecord.gameId,slotRecord.slotIdentity,gameState.gameId,true);
+                const saved=await globalThis.qingPlatform.save.writeCloud(cloudToken,slotRecord.slot,saveName,payload,slotRecord.revision,slotRecord.gameId,slotRecord.slotIdentity,gameState.gameId,true);
                 if(String(saved.userId)!==String(cloudUser.id)||saved.slot!==slotRecord.slot||saved.dynastyId!==cloudDynastyId(gameState))throw new Error('雲端回覆與目前本機進度不符。');
                 const nextBinding=cloudBindingFor(saved);
                 writeLocalGameSave(JSON.stringify({...payload,cloudBinding:nextBinding}));
@@ -1203,7 +1277,7 @@
             try{
                 const payload=makeSavePayload();
                 const saveName=`${gameState.eraName||'本朝'}・${gameState.playerName||'皇帝'}`.slice(0,40);
-                const saved=await qingCloudGas('saveCloudGame',cloudToken,slotRecord.slot,saveName,payload,0,'','',gameState.gameId);
+                const saved=await globalThis.qingPlatform.save.writeCloud(cloudToken,slotRecord.slot,saveName,payload,0,'','',gameState.gameId);
                 const binding={...cloudBindingFor(saved),dirty:!!saved.payload};
                 if(saved.userId!==cloudUser.id||saved.slot!==slotRecord.slot||!saved.slotIdentity||
                     binding.dynastyId!==cloudDynastyId(gameState))throw new Error('雲端回覆與目前王朝不符。');
@@ -1232,7 +1306,7 @@
             setCloudStatus(`同步槽位 ${context.slot}…`);
             const payload={version:2,savedAt:Date.now(),gameState:cleanGameStateForSave(normalizeRoyalState(latest.gameState)),logs:latest.logs,betaPortraitAssignments:latest.betaPortraitAssignments||{}};
             try{
-                const saved=await qingCloudGas('saveCloudGame',context.token,context.slot,context.name,payload,context.revision,binding.gameId,binding.slotIdentity||'');
+                const saved=await globalThis.qingPlatform.save.writeCloud(context.token,context.slot,context.name,payload,context.revision,binding.gameId,binding.slotIdentity||'');
                 cloudContextRef.current={...context,revision:saved.revision,name:saved.name};
                 setCloudRevision(saved.revision);setCloudName(saved.name);setCloudSavedAt(saved.updatedAt||'');
                 updateCloudSlot(saved.summary);
@@ -1303,7 +1377,7 @@
             if(name===null||cloudActionRef.current||cloudWritingRef.current)return;
             beginCloudAction(`正在更新槽位 ${slotRecord.slot}…`);
             try{
-                const result=await qingCloudGas('renameCloudSave',cloudToken,slotRecord.slot,name,slotRecord.revision,slotRecord.slotIdentity);
+                const result=await globalThis.qingPlatform.save.renameCloud(cloudToken,slotRecord.slot,name,slotRecord.revision,slotRecord.slotIdentity);
                 if(cloudBindingRef.current?.slotIdentity===result.slotIdentity&&Number(cloudSlot)===Number(slotRecord.slot)){
                     cloudContextRef.current={...cloudContextRef.current,revision:result.revision,name:result.name};
                     setCloudRevision(result.revision);setCloudName(result.name);setCloudSavedAt(result.updatedAt||'');
@@ -1330,7 +1404,7 @@
             if(cloudActionRef.current||cloudWritingRef.current)return;
             beginCloudAction(`正在刪除槽位 ${slotRecord.slot}…`);
             try{
-                await qingCloudGas('deleteCloudSave',cloudToken,slotRecord.slot,slotRecord.revision,slotRecord.slotIdentity);
+                await globalThis.qingPlatform.save.deleteCloud(cloudToken,slotRecord.slot,slotRecord.revision,slotRecord.slotIdentity);
                 if(cloudBindingRef.current?.slotIdentity===slotRecord.slotIdentity){
                     clearCloudSyncTimer();
                     cloudContextRef.current={token:cloudToken,slot:null,revision:0,name:''};
@@ -1366,7 +1440,7 @@
         };
         const readCloudSlotForReview=async slot=>{
             if(!cloudToken||!cloudUser||slot.empty||slot.status==='review')throw new Error('此槽位無法讀取。');
-            const loaded=await qingCloudGas('loadCloudSave',cloudToken,slot.slot,slot.revision,slot.slotIdentity,slot.status==='recoverable');
+            const loaded=await globalThis.qingPlatform.save.loadCloud(cloudToken,slot.slot,slot.revision,slot.slotIdentity,slot.status==='recoverable');
             const normalized=normalizeLoadedGame(loaded.payload);
             if(!normalized||loaded.dynastyId!==cloudDynastyId(normalized.gameState)||loaded.slotIdentity!==slot.slotIdentity)throw new Error('雲端內容與槽位不符，已停止操作。');
             return {loaded,normalized};
@@ -1404,7 +1478,7 @@
                 if(!await requestGameConfirm(`已提供槽位 ${slot.slot} 的下載檔。請先確認裝置已收到備份；繼續後將以目前網頁進度取代該槽位。`,
                     {title:'確認雲端備份',cancelLabel:'取消',confirmLabel:'已確認備份，繼續'}))return;
                 const payload=makeSavePayload(),name=`${gameState.eraName||'本朝'}・${gameState.playerName||'皇帝'}`.slice(0,40);
-                const saved=await qingCloudGas('saveCloudGame',cloudToken,slot.slot,name,payload,slot.revision,slot.gameId,slot.slotIdentity,gameState.gameId,true);
+                const saved=await globalThis.qingPlatform.save.writeCloud(cloudToken,slot.slot,name,payload,slot.revision,slot.gameId,slot.slotIdentity,gameState.gameId,true);
                 const binding=cloudBindingFor(saved);
                 writeLocalGameSave(JSON.stringify({...payload,cloudBinding:binding}));
                 bindCloudRecord(saved,binding);
@@ -1475,7 +1549,7 @@
             }
         };
 
-        // 世界排行榜：透過 Apps Script 伺服器存取 Google Sheets。
+        // 世界排行榜：透過目前平台的 Leaderboard Adapter 存取。
         const loadLeaderboard = (requestedMode = leaderboardMode, requestedRulesVersion = leaderboardRulesVersion,
             requestedConsortVersion=leaderboardConsortRulesVersion, existingRequestId = null) => {
             const mode=requestedMode==='challenge'?'challenge':'standard';
@@ -1489,12 +1563,7 @@
             setShowLeaderboard(true);
             setIsLeaderboardLoading(true);
             setLeaderboardError('');
-            if (!qingServerAvailable()) {
-                setIsLeaderboardLoading(false);
-                setLeaderboardError('請由正式發佈的網頁開啟遊戲。');
-                return;
-            }
-            qingGameApi('getLeaderboard',gameState.gameId||'',mode,rulesVersion,consortVersion)
+            globalThis.qingPlatform.leaderboard.get(gameState.gameId || '',mode,rulesVersion,consortVersion)
                 .then(result => {
                     if(requestId!==leaderboardRequestRef.current)return;
                     if (!result || !result.ok || !Array.isArray(result.data)) {
@@ -1535,10 +1604,7 @@
             setShowLeaderboard(true);setLeaderboardExpandedId(null);
             setLeaderboardExpeditionLoading(true);setLeaderboardExpeditionError('');
             setLeaderboardExpeditionData([]);setLeaderboardExpeditionMine(null);
-            if(!qingServerAvailable()){
-                setLeaderboardExpeditionLoading(false);setLeaderboardExpeditionError('請由正式發佈的網頁開啟遊戲。');return;
-            }
-            qingGameApi('getExpeditionLeaderboard',mode,version,gameState.gameId||'',difficulty,metric).then(result=>{
+            globalThis.qingPlatform.leaderboard.getExpedition(mode,version,gameState.gameId||'',difficulty,metric).then(result=>{
                 if(requestId!==leaderboardExpeditionRequestRef.current)return;
                 if(!result?.ok||!Array.isArray(result.data))setLeaderboardExpeditionError(result?.error||'遠征排行榜回傳格式不正確');
                 else {setLeaderboardExpeditionData(result.data);setLeaderboardExpeditionMine(result.mine||null);}
@@ -1555,12 +1621,9 @@
             const opening=String(leaderboardExpandedId)!==id;
             setLeaderboardExpandedId(opening?id:null);
             if(!opening||entry.avatarKind!=='custom'||Object.prototype.hasOwnProperty.call(leaderboardAvatarCache,cacheKey)||leaderboardAvatarLoading[cacheKey])return;
-            if(!qingServerAvailable()){
-                setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:'請由正式遊戲網頁讀取玩家頭像'}));return;
-            }
             setLeaderboardAvatarLoading(previous=>({...previous,[cacheKey]:true}));
             setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:''}));
-            qingGameApi('getLeaderboardAvatar',id,leaderboardMode,leaderboardRulesVersion,leaderboardConsortRulesVersion).then(result=>{
+            globalThis.qingPlatform.leaderboard.getAvatar(id,leaderboardMode,leaderboardRulesVersion,leaderboardConsortRulesVersion).then(result=>{
                 if(result?.ok&&validEmperorCustomImage(result.value,18000))setLeaderboardAvatarCache(previous=>({...previous,[cacheKey]:result.value}));
                 else setLeaderboardAvatarErrors(previous=>({...previous,[cacheKey]:result?.error||'玩家頭像無法讀取'}));
                 setLeaderboardAvatarLoading(previous=>({...previous,[cacheKey]:false}));
@@ -1573,28 +1636,26 @@
         const dynastyRankViewKey=(mode,metric,search,dynastyId)=>JSON.stringify([
             mode,metric,String(search||'').trim().toLocaleLowerCase(),dynastyId||''
         ]);
-        const fetchDynastyLeaderboard=(mode=dynastyRankMode,metric=dynastyRankMetric,search=dynastyRankSearch)=>{
+        const fetchDynastyLeaderboard=(mode=dynastyRankMode,metric=dynastyRankMetric,search=dynastyRankSearch,cursor='')=>{
             const requestId=++dynastyRankRequestRef.current;
             const key=dynastyRankViewKey(mode,metric,search,gameState.dynastyId);
             const cached=dynastyRankViewCacheRef.current.get(key);
-            if(cached){
+            if(cached&&!cursor){
                 setDynastyRankRows(cached.data);setDynastyRankMine(cached.mine);
-                setDynastyRankUpdatedAt(cached.updatedAt);setDynastyRankVisibleKey(key);
-            }else setDynastyRankVisibleKey('');
+                setDynastyRankUpdatedAt(cached.updatedAt);setDynastyRankNextCursor(cached.nextCursor||'');setDynastyRankVisibleKey(key);
+            }else if(!cursor)setDynastyRankVisibleKey('');
             setDynastyRankLoading(true);setDynastyRankError('');
-            if(!qingServerAvailable()){
-                setDynastyRankError('請由正式遊戲網頁開啟排行榜。');setDynastyRankLoading(false);return;
-            }
-            qingGameApi('getDynastyLeaderboard',mode,metric,search,gameState.dynastyId||'').then(result=>{
+            globalThis.qingPlatform.leaderboard.getDynasty(mode,metric,search,gameState.dynastyId||'',cursor).then(result=>{
                 if(requestId!==dynastyRankRequestRef.current)return;
                 if(!result?.ok){setDynastyRankError(result?.error||'排行榜資料無法讀取');}
                 else{
-                    const view={data:result.data||[],mine:result.mine||null,updatedAt:result.updatedAt||Date.now()};
+                    const rows=cursor?[...dynastyRankRows,...(result.data||[])]:result.data||[];
+                    const view={data:rows,mine:result.mine||dynastyRankMine||null,updatedAt:result.updatedAt||Date.now(),nextCursor:result.nextCursor||''};
                     const cache=dynastyRankViewCacheRef.current;
                     cache.delete(key);cache.set(key,view);
                     if(cache.size>16)cache.delete(cache.keys().next().value);
                     setDynastyRankRows(view.data);setDynastyRankMine(view.mine);
-                    setDynastyRankUpdatedAt(view.updatedAt);setDynastyRankVisibleKey(key);
+                    setDynastyRankUpdatedAt(view.updatedAt);setDynastyRankNextCursor(view.nextCursor);setDynastyRankVisibleKey(key);
                 }
                 setDynastyRankLoading(false);
             }).catch(error=>{
@@ -1604,7 +1665,7 @@
         };
         const submitDynastyScore=(silent=true,onDone=null)=>{
             const saveEnvelope=readAutoSave(),saved=saveEnvelope?.gameState;
-            if(!saved||saved.gameId!==gameState.gameId||!qingServerAvailable()){if(onDone)onDone();return;}
+            if(!saved||saved.gameId!==gameState.gameId){if(onDone)onDone();return;}
             const proof=rankedNormalizeProof(saved);
             if(proof?.eligible===false){if(onDone)onDone();return;}
             if(proof?.version===2&&(proof.pending.length||Number(proof.verifiedSequence||0)<Number(proof.sequence||0))){
@@ -1624,7 +1685,7 @@
             if(signature===dynastyRankSubmittedRef.current){if(onDone)onDone();return;}
             dynastyRankSubmittedRef.current=signature;
             dynastyRankInFlightRef.current=true;
-            qingGameApi('submitDynastyLeaderboardScore',record).then(result=>{
+            globalThis.qingPlatform.leaderboard.submitDynasty(record).then(result=>{
                 dynastyRankInFlightRef.current=false;
                 if(!result?.ok){dynastyRankSubmittedRef.current='';console.warn('王朝排行未更新：',result?.error);
                     if(!silent)showMessage(result?.error||'排行榜同步失敗，稍後會重試','error');}
@@ -1645,14 +1706,14 @@
         useEffect(()=>{
             if(!isGameStarted||!gameState.gameId||rankReceiptInFlightRef.current)return;
             const proof=rankedNormalizeProof(gameState);
-            if(!proof?.eligible||!proof.pending.length||!qingServerAvailable())return;
+            if(!proof?.eligible||!proof.pending.length||!globalThis.qingPlatform?.supports?.('rankVerification'))return;
             const saved=readAutoSave();
             if(saved?.gameState?.gameId!==gameState.gameId||
                 Number(saved.gameState.rankProof?.sequence)!==proof.sequence)return;
             const dynastyId=cloudDynastyId(gameState),batch=proof.pending.slice(0,32);
             rankReceiptInFlightRef.current=true;
             let retryAfterCompletion=true;
-            qingCloudGas('syncRankedAttempts',dynastyId,proof.secret,proof.seed,batch).then(result=>{
+            globalThis.qingPlatform.rankVerification.syncAttempts(dynastyId,proof.secret,proof.seed,batch).then(result=>{
                 setGameState(previous=>{
                     if(cloudDynastyId(previous)!==dynastyId)return previous;
                     const current=rankedNormalizeProof(previous);
@@ -2146,7 +2207,7 @@
                 saveCloudDraft(null);setTechnologyCompletion(null);setShowRestartConfirm(false);setShowSystemSettings(false);setIsGameStarted(false);
                 return;
             }
-            try { if(expeditionUnknownLocalSave())throw new Error('較新版本存檔不得刪除');localStorage.removeItem(QING_SAVE_KEY); } catch (err) { console.warn(err); }
+            try { if(expeditionUnknownLocalSave())throw new Error('較新版本存檔不得刪除');qingRemoveLocalSave(); } catch (err) { console.warn(err); }
             setBetaPortraitAssignments({});
             setShowRestartConfirm(false);
             setShowSystemSettings(false);
@@ -2223,13 +2284,8 @@
             return {progress,gain,silver,energy,undiscountedSilver,undiscountedEnergy,wangAnshiActive,zhugeLiangActive,grandCouncilActive};
         };
 
-        const getAppointmentCost = () => {
-            const pm = getOfficialStats(gameState.centralOfficials.primeMinister);
-            const baseCost = 5; 
-            const reduction = Math.floor((pm.civil || 0) / 200 * 4); 
-            return applyChallengeEnergyCost(specialConsortReducedCost(gameState,
-                Math.max(1,baseCost-reduction)*getCostMultiplier(),[['wu_zetian',30]]),gameState);
-        };
+        const getAppointmentCost = () => QingPersonRules.calculateAppointmentEnergyCost(gameState,
+            challengeValue(gameState,'energyCost'));
         const getPrimeMinisterBonus = () => {
             const pm=getOfficialStats(gameState.centralOfficials.primeMinister);
             const specialBonus=pm.specialId==='zhuge_liang'?10:0;
@@ -2275,47 +2331,27 @@
             const state = currentState || gameState;
             const benefits=benefitState||state;
             const bonuses = calculateTechBonuses(state);
-            const taxRate = normalizeAnnualTaxRate(state.annualTaxRate);
-            const taxPolicy = getAnnualTaxPolicy(taxRate);
-            let totalCivilBonus = 0,marketCivilBonus=0,reliefCivilBonus=0;
             const relief=normalizeNationalPolicies(state.nationalPolicies).incomeRelief;
             const settlementYear=Number(state.dynastyYear||state.year||1)+1;
-            state.provinces.forEach(p => {
-              const gov = state.ministers.find(m => m.id === p.officials[0]) || { civil: 0 };
-              const weighted=(Number(p.development)||0)*(1+(Number(gov.civil)||0)/200);
-              totalCivilBonus += weighted;
-              if(hasNationalPolicy(state,'tax','border_market')&&Number(p.development)>=60)marketCivilBonus+=weighted;
-              if(Number(relief[String(p.id)]?.year)===settlementYear)reliefCivilBonus+=weighted*Number(relief[String(p.id)].rate||0);
-            });
             const revMinister = state.ministers.find(m => m.id === state.centralOfficials.revenueMinister) || { civil: 0 };
-            const revBonusRate = (revMinister.civil / 500);
-            const baseIncome = 600;
-            const taxableStability = Math.min(100, Math.max(0, Number(state.stability) || 0));
-            const basePopulationTax = Math.floor(state.population * 0.10 * (taxableStability / 100));
-            const populationPolicyLoss=(nationalBenevolentActive(state)?.15:0)+
-                (hasNationalPolicy(state,'tax','border_market')?.10:0);
-            const popTax = Math.floor(basePopulationTax * taxPolicy.incomeRate *
-                (1+scaledSpecialConsortPercent(benefits,'yang_yuhuan',5)/100)*(1-populationPolicyLoss));
-            const baseProvIncome = Math.floor(basePopulationTax * (totalCivilBonus / 100) * 0.8);
-            const grossProvIncome = Math.floor(baseProvIncome * (1 + bonuses.localIncomeBonus)*
-                (1+scaledSpecialConsortPercent(benefits,'xiao_qiao',10)/100));
-            const marketBonus=totalCivilBonus?Math.floor(grossProvIncome*marketCivilBonus/totalCivilBonus*.1):0;
-            const reliefLoss=totalCivilBonus?Math.round(grossProvIncome*reliefCivilBonus/totalCivilBonus):0;
-            const annualLocalPenalty=hasNationalPolicy(state,'morale','disaster_relief')?.05:0;
-            const provIncome=Math.max(0,Math.floor((grossProvIncome+marketBonus-reliefLoss)*(1-annualLocalPenalty)));
-            const unchangedIncomeBase = baseIncome + basePopulationTax + provIncome;
-            const ministryIncome = Math.floor(unchangedIncomeBase * revBonusRate);
-            const techIncome = Math.floor(unchangedIncomeBase * bonuses.taxBonus);
-            const subtotal = baseIncome + popTax + provIncome + ministryIncome + techIncome;
-            const xiaoHeBonus = revMinister.specialId==='xiao_he' ? Math.floor(subtotal*.08) : 0;
-            const rawTotal = subtotal + xiaoHeBonus;
-            const challengeReduction=challengeValue(state,'income');
-            const total = Math.floor(rawTotal*(1-challengeReduction/100));
-            const taxed=applyBorderIncomePenalty(applyDisasterIncomePenalty({ base: baseIncome, pop: popTax, basePopulationTax, prov: provIncome, ministry: ministryIncome,
-                tech: techIncome, special: xiaoHeBonus, taxRate, rawTotal,challengeReduction,
-                challengeLoss:rawTotal-total,total },state),state);
-            const tribute=expeditionSubjectTribute(state,settlementYear,total);
-            return {...taxed,domesticIncomeSnapshot:total,subjectPowerMultiplier:tribute.power,
+            const domestic=calculateAnnualDomesticIncome({
+                population:state.population,stability:state.stability,annualTaxRate:state.annualTaxRate,
+                provinces:(state.provinces||[]).map(p=>({development:p.development,
+                    governorCivil:(state.ministers.find(m=>m.id===p.officials[0])||{civil:0}).civil,
+                    marketEligible:hasNationalPolicy(state,'tax','border_market')&&Number(p.development)>=60,
+                    reliefRate:Number(relief[String(p.id)]?.year)===settlementYear?Number(relief[String(p.id)].rate||0):0})),
+                revenueMinisterCivil:revMinister.civil,revenueMinisterSpecialId:revMinister.specialId,
+                localIncomeBonus:bonuses.localIncomeBonus,taxBonus:bonuses.taxBonus,
+                populationPolicyLoss:(nationalBenevolentActive(state)?.15:0)+
+                    (hasNationalPolicy(state,'tax','border_market')?.10:0),
+                localIncomePenalty:(hasNationalPolicy(state,'morale','disaster_relief')?.05:0),
+                yangYuhuanIncomePercent:scaledSpecialConsortPercent(benefits,'yang_yuhuan',5),
+                xiaoQiaoIncomePercent:scaledSpecialConsortPercent(benefits,'xiao_qiao',10),
+                mode:state.gameMode,challengeConfig:state.challengeConfig
+            });
+            const taxed=applyBorderIncomePenalty(applyDisasterIncomePenalty(domestic,state),state);
+            const tribute=expeditionSubjectTribute(state,settlementYear,domestic.total);
+            return {...taxed,domesticIncomeSnapshot:domestic.total,subjectPowerMultiplier:tribute.power,
                 subjectTribute:tribute.total,subjectTributeItems:tribute.items,total:taxed.total+tribute.total};
         };
         const projectedAcademyTuition = state => {
@@ -2346,35 +2382,31 @@
         const calculateAnnualBudget = (currentState,specialState=currentState,academyPaid=null) => {
             const state=currentState||gameState,benefitState=specialState||state;
             const income=calculateYearlyIncome(state,benefitState),bonuses=calculateTechBonuses(state);
-            const baseArmyCost=Math.max(0,Number(state.army)||0)*4;
-            const newArmyExtra=(state.unlockedTechs||[]).includes('new_army')?Math.floor(baseArmyCost*.3):0;
-            const army=Math.floor((baseArmyCost+newArmyExtra)*bonuses.armyMaintenanceMultiplier*
-                (1-scaledSpecialConsortPercent(benefitState,'yu_ji',10)/100)*nationalArmyMaintenanceMultiplier(state));
-            const rawPalace=150+((state.consorts||[]).filter(c=>!c.inColdPalace).length*30)+((state.childrenList||[]).length*20);
-            const palaceDiscount=Math.min(50,scaledSpecialConsortPercent(benefitState,'wei_zifu',15));
-            const yangYuhuanCost=activeSpecialConsort(benefitState,'yang_yuhuan')?100:0;
-            const basePalace=150+Math.floor((rawPalace-150)*(1-palaceDiscount/100))+yangYuhuanCost;
-            const palace=Math.floor(basePalace*(hasNationalPolicy(state,'tax','disaster_reserve')?.6:1));
-            const baseSalary=Math.floor((state.ministers||[]).length*20*
-                (1-scaledSpecialConsortPercent(benefitState,'lu_zhi',15)/100));
-            const salary=Math.floor(baseSalary*(hasNationalPolicy(state,'tax','new_land_relief')?1.25:
-                hasNationalPolicy(state,'tax','disaster_reserve')?.6:1));
-            const baseCorruptionRate=normalizeCorruptionRate(state.corruptionRate,state);
-            const corruptionRate=hasNationalPolicy(state,'tax','border_market')?
-                normalizeCorruptionRate(baseCorruptionRate+.03,state):baseCorruptionRate;
-            const corruptionLossMultiplier=hasNationalPolicy(state,'tax','new_land_relief')?.6:1;
-            const corruption=Math.floor(calculateAnnualCorruptionCost(income.total,corruptionRate)*
-                (1-scaledSpecialConsortPercent(benefitState,'lu_zhi',30)/100)*corruptionLossMultiplier);
             const academy=academyPaid||projectedAcademyTuition(state);
-            const coreExpenses=army+palace+salary+corruption+academy.royal+academy.minister;
-            const coreNet=income.total-coreExpenses,treasuryBeforeDevelopment=(Number(state.treasury)||0)+coreNet;
+            const coreExpenses=calculateAnnualExpenses({army:state.army,
+                hasNewArmy:(state.unlockedTechs||[]).includes('new_army'),
+                armyMaintenanceMultiplier:bonuses.armyMaintenanceMultiplier,
+                yuJiDiscountPercent:scaledSpecialConsortPercent(benefitState,'yu_ji',10),
+                armyPolicyMultiplier:nationalArmyMaintenanceMultiplier(state),
+                activeConsortCount:(state.consorts||[]).filter(c=>!c.inColdPalace).length,
+                childCount:(state.childrenList||[]).length,
+                weiZifuDiscountPercent:scaledSpecialConsortPercent(benefitState,'wei_zifu',15),
+                yangYuhuanActive:activeSpecialConsort(benefitState,'yang_yuhuan'),
+                ministerCount:(state.ministers||[]).length,
+                luZhiSalaryDiscountPercent:scaledSpecialConsortPercent(benefitState,'lu_zhi',15),
+                incomeTotal:income.total,corruptionRate:state.corruptionRate,mode:state.gameMode,
+                palacePolicyMultiplier:hasNationalPolicy(state,'tax','disaster_reserve')?.6:1,
+                salaryPolicyMultiplier:hasNationalPolicy(state,'tax','new_land_relief')?1.25:hasNationalPolicy(state,'tax','disaster_reserve')?.6:1,
+                corruptionPolicyRateBonus:hasNationalPolicy(state,'tax','border_market')?.03:0,
+                corruptionPolicyMultiplier:hasNationalPolicy(state,'tax','new_land_relief')?.6:1,
+                challengeConfig:state.challengeConfig,
+                luZhiCorruptionDiscountPercent:scaledSpecialConsortPercent(benefitState,'lu_zhi',30),
+                royalAcademy:academy.royal,ministerAcademy:academy.minister});
             const development=nationalDevelopmentPlan(state,province=>({baseGain:getBaseConstructionDevelopmentGain(state,province),
-                baseCost:getBaseConstructionSilverCost(state,province).actual}),treasuryBeforeDevelopment);
+                baseCost:getBaseConstructionSilverCost(state,province).actual}),(Number(state.treasury)||0)+income.total-coreExpenses.total);
             const policyDevelopment=development.spent;
-            const expenses={army,palace,salary,corruption,baseCorruptionRate,corruptionRate,corruptionLossMultiplier,tech:0,
-                royalAcademy:academy.royal,ministerAcademy:academy.minister,
-                academy:academy.royal+academy.minister,
-                policyDevelopment,total:coreExpenses+policyDevelopment};
+            const expenses={...coreExpenses,policyDevelopment,total:coreExpenses.total+policyDevelopment};
+            const {army,palace,salary,corruption,baseArmyCost,newArmyExtra,rawPalace,basePalace,baseSalary,palaceDiscount,yangYuhuanCost}=expenses;
             const net=income.total-expenses.total,projectedTreasury=(Number(state.treasury)||0)+net;
             const expenseItems=[{key:'army',label:'軍隊維持',amount:army},{key:'palace',label:'宮廷用度',amount:palace},
                 {key:'salary',label:'官員俸祿',amount:salary},{key:'corruption',label:'貪腐損耗',amount:corruption},
@@ -2730,27 +2762,34 @@
               newLogsAdd.push(...corruptionAnnual.logs);
               const totalExpenses = annualBudget.expenses.total;
 
-              let newTreasury = gameState.treasury + incomeData.total - totalExpenses;
-              let debtPenalty = newTreasury < 0 ? (5 + Math.floor(Math.abs(newTreasury) / 500)) : 0;
               const annualTaxRate=normalizeAnnualTaxRate(gameState.annualTaxRate);
               const taxPolicy=getAnnualTaxPolicy(annualTaxRate);
               const challengeStabilityPenalty=challengeValue(gameState,'stabilityDrain');
               const policyAnnualMorale=nationalAnnualMorale(gameState);
-              let newStability = gameState.stability + inspectorSummary.morale + policyAnnualMorale - debtPenalty - bonuses.stabilityPenalty +
-                  scaledSpecialConsortValue(gameState,'yang_yuhuan',3)+scaledSpecialConsortValue(gameState,'da_qiao',1)-
-                  scaledSpecialConsortValue(gameState,'lu_zhi',2)+
-                  (allForeignStatesConquered(gameState)?scaledSpecialConsortValue(gameState,'wang_zhaojun',2):0)+taxPolicy.stability-challengeStabilityPenalty;
+              const policyNaturalGrowthMultiplier=nationalNaturalGrowthMultiplier(gameState);
+              const annualCore=settleAnnualResourceCore({treasury:gameState.treasury,incomeTotal:incomeData.total,
+                  expenseTotal:totalExpenses,stability:gameState.stability,inspectorMorale:inspectorSummary.morale,policyAnnualMorale,
+                  policyNaturalGrowthMultiplier,
+                  techStabilityPenalty:bonuses.stabilityPenalty,
+                  yangYuhuanStability:scaledSpecialConsortValue(gameState,'yang_yuhuan',3),
+                  daQiaoStability:scaledSpecialConsortValue(gameState,'da_qiao',1),
+                  luZhiStability:scaledSpecialConsortValue(gameState,'lu_zhi',2),
+                  foreignConquestStability:allForeignStatesConquered(gameState)?scaledSpecialConsortValue(gameState,'wang_zhaojun',2):0,
+                  annualTaxRate,mode:gameState.gameMode,challengeConfig:gameState.challengeConfig,
+                  population:gameState.population,provinceCount:(gameState.provinces||[]).length,
+                  hasAgriculturalReform:(gameState.unlockedTechs||[]).includes('agricultural_reform'),
+                  daQiaoPopulationPercent:scaledSpecialConsortPercent(gameState,'da_qiao',20),
+                  health:gameState.health,age:gameState.age,energy:gameState.energy});
+              let newTreasury=annualCore.treasury,debtPenalty=annualCore.debtPenalty,newStability=annualCore.stability;
               const yangStability=scaledSpecialConsortValue(gameState,'yang_yuhuan',3);
               if(yangStability)newLogsAdd.push(`【盛世霓裳】楊玉環年度民心+${yangStability}，固定宮廷費+100兩。`);
-              if(annualBudget.palaceDiscount)newLogsAdd.push(`【恭儉仁德】衛子夫使后妃與皇嗣宮廷費降低${annualBudget.palaceDiscount}%。`);
-              const populationStart=roundPopulation(gameState.population);
-              const populationBaseGrowthRate=Math.min(3,1+(gameState.provinces||[]).length*.5);
-              const agriculturalGrowthMultiplier=(gameState.unlockedTechs||[]).includes('agricultural_reform')?1.2:1;
-              const policyNaturalGrowthMultiplier=nationalNaturalGrowthMultiplier(gameState);
-              const populationNaturalGrowthRate=populationBaseGrowthRate*agriculturalGrowthMultiplier*
-                  (1+scaledSpecialConsortPercent(gameState,'da_qiao',20)/100)*policyNaturalGrowthMultiplier;
-              const populationTotalGrowthRate=populationNaturalGrowthRate+taxPolicy.populationGrowth;
-              let populationEnd=roundPopulation(populationStart*(1+populationTotalGrowthRate/100));
+              if(annualBudget.expenses.palaceDiscount)newLogsAdd.push(`【恭儉仁德】衛子夫使后妃與皇嗣宮廷費降低${annualBudget.expenses.palaceDiscount}%。`);
+              const populationStart=annualCore.populationStart;
+              const populationBaseGrowthRate=annualCore.baseGrowthRate;
+              const agriculturalGrowthMultiplier=annualCore.agriculturalGrowthMultiplier;
+              const populationNaturalGrowthRate=annualCore.naturalGrowthRate;
+              const populationTotalGrowthRate=annualCore.totalGrowthRate;
+              let populationEnd=annualCore.population;
               const disasterSettlement=settleDisasterYearlyLoss({...gameState,population:populationEnd,stability:newStability},targetDynastyYear);
               populationEnd=disasterSettlement.state.population;
               newStability=disasterSettlement.state.stability;
@@ -2761,10 +2800,8 @@
               if(policyAnnualMorale)newLogsAdd.push(`【國策・${NATIONAL_POLICY_OPTIONS.morale.find(item=>item.id===nationalPolicy(gameState,'morale'))?.label||'民心'}】年度民心+${policyAnnualMorale}${nationalBenevolentActive(gameState)?`，自然人口成長率×${policyNaturalGrowthMultiplier.toFixed(1)}、人口稅收減少15%`:hasNationalPolicy(gameState,'morale','disaster_relief')?'，自然人口成長率×1.1、地方上繳減少5%':''}。`);
               if(borderSettlement.populationLoss||borderSettlement.stabilityLoss)newLogsAdd.push(`【邊境危機】本年造成民心-${borderSettlement.stabilityLoss}點、人口-${formatPopulation(borderSettlement.populationLoss)}萬。`);
               
-              let newHealth = gameState.health;
-              let healthDecay = gameState.age > 50 ? 3 : 1;
-              if (gameState.energy < 10) { healthDecay += 5; addLog("去年操勞過度，龍體受損。"); }
-              newHealth = Math.max(0, newHealth - healthDecay);
+              let newHealth=annualCore.health,healthDecay=annualCore.healthDecay;
+              if (gameState.energy < 10) addLog("去年操勞過度，龍體受損。");
 
               // 宗室自 70 歲起逐年增加自然亡故機率（70歲 2%，每歲+2%，最高80%）。
               // 子女與宗人府使用同一永久 ID，同年只擲一次並同步存檔。

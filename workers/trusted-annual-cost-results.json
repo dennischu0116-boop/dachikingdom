@@ -1,0 +1,82 @@
+{
+  "generatedAt": "2026-12-20T17:16:07.506Z",
+  "environment": "linux/x64 Node v24.22.3",
+  "localMeasurement": {
+    "canonicalStateBytes": 3339,
+    "initialCheckpointBytes": 3339,
+    "annualEventBytes": 183
+  },
+  "batchMeasurements": [
+    {
+      "eventCount": 1,
+      "measuredPayloadBytes": 361,
+      "theoreticalD1Writes": 7,
+      "note": "events + batch receipt + two CAS guard rows (insert/delete) + attempt update + audit + checkpoint; formal reducer currently accepts only the first dependency-fixed annual core event"
+    },
+    {
+      "eventCount": 8,
+      "measuredPayloadBytes": 1649,
+      "theoreticalD1Writes": 14,
+      "note": "events + batch receipt + two CAS guard rows (insert/delete) + attempt update + audit + checkpoint; formal reducer currently accepts only the first dependency-fixed annual core event"
+    },
+    {
+      "eventCount": 32,
+      "measuredPayloadBytes": 6113,
+      "theoreticalD1Writes": 38,
+      "note": "events + batch receipt + two CAS guard rows (insert/delete) + attempt update + audit + checkpoint; formal reducer currently accepts only the first dependency-fixed annual core event"
+    }
+  ],
+  "yearProjections": [
+    {
+      "years": 1,
+      "measuredCpuMs": 0.727,
+      "finalCoreStateBytes": 2795,
+      "theoreticalEventPayloadBytes": 183,
+      "theoreticalCheckpointPayloadBytesAtAnnualFrequency": 3338,
+      "caveat": "CPU and serialized bytes are local measurements of the dependency-fixed annual core; full annual gameplay is not yet verified."
+    },
+    {
+      "years": 10,
+      "measuredCpuMs": 0.908,
+      "finalCoreStateBytes": 2799,
+      "theoreticalEventPayloadBytes": 1830,
+      "theoreticalCheckpointPayloadBytesAtAnnualFrequency": 33420,
+      "caveat": "CPU and serialized bytes are local measurements of the dependency-fixed annual core; full annual gameplay is not yet verified."
+    },
+    {
+      "years": 50,
+      "measuredCpuMs": 0.635,
+      "finalCoreStateBytes": 2801,
+      "theoreticalEventPayloadBytes": 9150,
+      "theoreticalCheckpointPayloadBytesAtAnnualFrequency": 167200,
+      "caveat": "CPU and serialized bytes are local measurements of the dependency-fixed annual core; full annual gameplay is not yet verified."
+    },
+    {
+      "years": 100,
+      "measuredCpuMs": 0.771,
+      "finalCoreStateBytes": 2804,
+      "theoreticalEventPayloadBytes": 18300,
+      "theoreticalCheckpointPayloadBytesAtAnnualFrequency": 334700,
+      "caveat": "CPU and serialized bytes are local measurements of the dependency-fixed annual core; full annual gameplay is not yet verified."
+    }
+  ],
+  "scaleEstimates": [
+    {
+      "dynasties": 100,
+      "projectedPayloadBytes": 686100,
+      "projectionBasis": "linear serialized-column estimate; D1 pages, indexes and production billing telemetry excluded"
+    },
+    {
+      "dynasties": 1000,
+      "projectedPayloadBytes": 6861000,
+      "projectionBasis": "linear serialized-column estimate; D1 pages, indexes and production billing telemetry excluded"
+    },
+    {
+      "dynasties": 10000,
+      "projectedPayloadBytes": 68610000,
+      "projectionBasis": "linear serialized-column estimate; D1 pages, indexes and production billing telemetry excluded"
+    }
+  ],
+  "retentionPolicy": "No production retention period is selected. Checkpoint compaction must retain audit evidence while bounding event growth.",
+  "billingCaveat": "No remote Workers/D1 request, CPU, row-read, row-write, storage or billing telemetry was measured."
+}

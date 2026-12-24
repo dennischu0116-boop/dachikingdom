@@ -1,0 +1,626 @@
+      /* 由 shared/*.mjs 自動產生；請勿直接編輯。 */
+      (()=>{
+// 大清帝國跨 GAS／Pages／SPA／Workers 的唯一規則來源。
+// 此檔必須保持無 DOM、無 Date.now、無 Math.random 及無平台 API。
+const DYNASTY_RULES_ENGINE_VERSION = 'dynasty-core-v2';
+const CAMPAIGN_RULES_VERSION = 1;
+const DEFAULT_CORRUPTION_RATE = 0.10;
+const MIN_CORRUPTION_RATE = 0.05;
+const MAX_CORRUPTION_RATE = 0.30;
+
+const ANNUAL_TAX_POLICIES = Object.freeze({
+  1:{incomeRate:1/3,stability:4,populationGrowth:1},
+  2:{incomeRate:2/3,stability:2,populationGrowth:.5},
+  3:{incomeRate:1,stability:0,populationGrowth:0},
+  4:{incomeRate:4/3,stability:-2,populationGrowth:-.5},
+  5:{incomeRate:5/3,stability:-5,populationGrowth:-1},
+  6:{incomeRate:2,stability:-9,populationGrowth:-2},
+  7:{incomeRate:7/3,stability:-14,populationGrowth:-3},
+  8:{incomeRate:8/3,stability:-20,populationGrowth:-5},
+  9:{incomeRate:3,stability:-27,populationGrowth:-8},
+  10:{incomeRate:10/3,stability:-35,populationGrowth:-12}
+});
+
+const CHALLENGE_DEBUFFS = Object.freeze([
+  {id:'recruitment',name:'募兵困難',icon:'🪖',points:[1,2,3],values:[15,30,45],unit:'%',description:'募兵實際人數降低'},
+  {id:'income',name:'稅收不振',icon:'🪙',points:[1,2,3],values:[10,20,30],unit:'%',description:'正常年度正向歲入降低'},
+  {id:'playerPower',name:'軍力受限',icon:'⚔️',points:[2,4,6],values:[10,20,30],unit:'%',description:'攻守戰我軍最終有效戰力降低'},
+  {id:'enemyPower',name:'強敵環伺',icon:'👹',points:[2,4,6],values:[10,20,30],unit:'%',description:'攻守戰敵軍最終有效戰力提高'},
+  {id:'energyCost',name:'政務繁重',icon:'⚡',points:[1,2,3],values:[10,20,30],unit:'%',description:'所有需要體力的行動消耗提高'},
+  {id:'corruptionFloor',name:'貪腐難治',icon:'💸',points:[1,2,3],values:[10,15,20],unit:'%',description:'國家貪腐率最低值提高'},
+  {id:'stabilityDrain',name:'民心動盪',icon:'💢',points:[1,2,3],values:[2,4,6],unit:'',description:'每年結算額外降低民心'}
+].map(item=>Object.freeze({...item,points:Object.freeze(item.points),values:Object.freeze(item.values)})));
+const CHALLENGE_DEBUFF_MAP = Object.freeze(Object.fromEntries(CHALLENGE_DEBUFFS.map(item=>[item.id,item])));
+
+const DEFAULT_MINISTERS_SOURCE = Object.freeze([
+  { id: 1, name: '索尼', civil: 88, military: 45, loyalty: 90, aptitude: 67, age: 48, avatar: '🦁' },
+  { id: 2, name: '鰲拜', civil: 30, military: 98, loyalty: 40, aptitude: 64, age: 37, avatar: '🐯' },
+  { id: 3, name: '蘇克薩哈', civil: 75, military: 60, loyalty: 70, aptitude: 68, age: 34, avatar: '🦊' },
+  { id: 4, name: '遏必隆', civil: 65, military: 65, loyalty: 80, aptitude: 65, age: 33, avatar: '🐹' },
+  { id: 5, name: '施琅', civil: 40, military: 92, loyalty: 85, aptitude: 66, age: 26, avatar: '🦈' },
+  { id: 6, name: '范文程', civil: 95, military: 20, loyalty: 95, aptitude: 58, age: 52, avatar: '🐢' },
+  { id: 7, name: '納蘭明珠', civil: 92, military: 50, loyalty: 85, aptitude: 71, age: 22, avatar: '🦚' },
+  { id: 8, name: '周培公', civil: 94, military: 88, loyalty: 95, aptitude: 91, age: 20, avatar: '🐲' },
+  { id: 9, name: '姚啟聖', civil: 89, military: 70, loyalty: 60, aptitude: 80, age: 31, avatar: '🐍' },
+  { id: 10, name: '李光地', civil: 85, military: 30, loyalty: 88, aptitude: 58, age: 20, avatar: '🦉' },
+  { id: 11, name: '納蘭性德', civil: 90, military: 80, loyalty: 100, aptitude: 85, age: 20, avatar: '🦋' }
+].map(Object.freeze));
+const DEFAULT_PROVINCES_SOURCE = Object.freeze([
+  Object.freeze({ id: 1, name: '京師', development: 40, officials: Object.freeze([null, null]) }),
+  Object.freeze({ id: 2, name: '江寧', development: 50, officials: Object.freeze([null, null]) })
+]);
+const DEFAULT_CONSORTS_SOURCE = Object.freeze([
+  Object.freeze({ id: 1, name: '富察氏', title: '孝賢', rank: '皇后', affection: 80, bio: '賢良淑德', isSoulmate: false, inColdPalace: false }),
+  Object.freeze({ id: 2, name: '烏拉那拉氏', title: '', rank: '貴妃', affection: 60, bio: '性格剛烈', isSoulmate: false, inColdPalace: false }),
+  Object.freeze({ id: 3, name: '高佳氏', title: '慧', rank: '貴妃', affection: 75, bio: '溫婉可人', isSoulmate: false, inColdPalace: false })
+]);
+
+const clone = value => JSON.parse(JSON.stringify(value));
+const finite = (value,fallback=0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+const roundPopulation = value => Math.max(0,Math.round(finite(value)*10)/10);
+const normalizeAnnualTaxRate = value => Math.max(1,Math.min(10,Math.round(finite(value,3)||3)));
+const getAnnualTaxPolicy = value => ANNUAL_TAX_POLICIES[normalizeAnnualTaxRate(value)];
+const emptyChallengeConfig = () => Object.fromEntries(CHALLENGE_DEBUFFS.map(item=>[item.id,0]));
+const normalizeChallengeConfig = raw => Object.fromEntries(CHALLENGE_DEBUFFS.map(item=>[
+  item.id,Math.max(0,Math.min(3,Math.floor(finite(raw?.[item.id]))))
+]));
+const calculateChallengePoints = raw => {
+  const config=normalizeChallengeConfig(raw);
+  return CHALLENGE_DEBUFFS.reduce((sum,item)=>sum+(config[item.id]?item.points[config[item.id]-1]:0),0);
+};
+const challengeValueFor = (mode,raw,id) => {
+  const rank=mode==='challenge'?normalizeChallengeConfig(raw)[id]||0:0,definition=CHALLENGE_DEBUFF_MAP[id];
+  return rank&&definition?definition.values[rank-1]:0;
+};
+const normalizeCorruptionRate = (rawRate,modeOrState='standard',challengeConfig={}) => {
+  const state=modeOrState&&typeof modeOrState==='object'?modeOrState:null;
+  const mode=state?.gameMode||modeOrState;
+  const config=state?.challengeConfig||challengeConfig;
+  const challengeFloor=mode==='challenge'?challengeValueFor(mode,config,'corruptionFloor')/100:0;
+  const floor=Math.max(MIN_CORRUPTION_RATE,challengeFloor);
+  const parsed=rawRate===undefined||rawRate===null||rawRate===''?DEFAULT_CORRUPTION_RATE:Number(rawRate);
+  const safe=Number.isFinite(parsed)?parsed:DEFAULT_CORRUPTION_RATE;
+  return Math.round(Math.max(floor,Math.min(MAX_CORRUPTION_RATE,safe))*10000)/10000;
+};
+const calculateAnnualCorruptionCost = (annualIncome,rate,mode='standard',challengeConfig={}) =>
+  Math.floor(Math.max(0,finite(annualIncome))*normalizeCorruptionRate(rate,mode,challengeConfig));
+const normalizeCustomName = (raw,maximum) => String(raw??'').normalize('NFKC').replace(/[\u0000-\u001f\u007f]/g,'')
+  .replace(/\s+/g,' ').trim().slice(0,maximum);
+
+const initialMaxMinister = DEFAULT_MINISTERS_SOURCE.reduce((acc,curr)=>{
+  const score=curr.civil+curr.military;
+  return score>acc.score?{name:curr.name,score}:acc;
+},{name:'無',score:0});
+
+const createInitialDynastyCore = (input={}) => {
+  const challengeConfig=normalizeChallengeConfig(input.challengeConfig);
+  const challengePoints=calculateChallengePoints(challengeConfig);
+  const mode=input.mode==='challenge'&&challengePoints>0?'challenge':'standard';
+  const finalConfig=mode==='challenge'?challengeConfig:emptyChallengeConfig();
+  const eraName=normalizeCustomName(input.eraName,4);
+  const playerName=normalizeCustomName(input.playerName,16);
+  if(input.requireNames!==false&&(!eraName||!playerName))throw new Error('TRUSTED_NAMES_REQUIRED');
+  return {
+    rulesEngineVersion:DYNASTY_RULES_ENGINE_VERSION,campaignVersion:CAMPAIGN_RULES_VERSION,
+    gameMode:mode,challengeConfig:finalConfig,challengePoints:mode==='challenge'?challengePoints:0,
+    challengeVersion:mode==='challenge'?1:0,year:1,dynastyYear:1,eraName,playerName,
+    treasury:3000,population:3000,annualTaxRate:3,army:50,stability:70,health:100,energy:100,
+    age:16,accessionAge:16,civil:60,military:60,corruptionRate:normalizeCorruptionRate(DEFAULT_CORRUPTION_RATE,mode,finalConfig),
+    ministers:clone(DEFAULT_MINISTERS_SOURCE),provinces:clone(DEFAULT_PROVINCES_SOURCE),consorts:clone(DEFAULT_CONSORTS_SOURCE),
+    childrenList:[],centralOfficials:{primeMinister:null,revenueMinister:null,warMinister:null},
+    unlockedTechs:[],techProgress:{},inventory:{},lostProvinces:[],conqueredEnemies:[],
+    nationalPolicies:{active:{land:'none',army:'none',morale:'none',tax:'none'},pending:{},changedYear:{},everSelected:{},recoveredIds:[],incomeRelief:{},disbandBonusYear:null},
+    statsHistory:{maxMinister:clone(initialMaxMinister),maxChild:{name:'無',score:0},maxTreasury:1000,maxConsortCount:3,maxDescendantCount:0}
+  };
+};
+
+const calculateAnnualDomesticIncome = input => {
+  const population=Math.max(0,finite(input.population)),stability=finite(input.stability),taxRate=normalizeAnnualTaxRate(input.annualTaxRate);
+  const taxPolicy=getAnnualTaxPolicy(taxRate),provinces=Array.isArray(input.provinces)?input.provinces:[];
+  let totalCivilBonus=0,marketCivilBonus=0,reliefCivilBonus=0;
+  provinces.forEach(province=>{
+    const weighted=Math.max(0,finite(province.development))*(1+finite(province.governorCivil)/200);
+    totalCivilBonus+=weighted;
+    if(province.marketEligible)marketCivilBonus+=weighted;
+    reliefCivilBonus+=weighted*Math.max(0,Math.min(1,finite(province.reliefRate)));
+  });
+  const baseIncome=600,taxableStability=Math.min(100,Math.max(0,stability));
+  const basePopulationTax=Math.floor(population*.10*(taxableStability/100));
+  const populationPolicyLoss=Math.max(0,Math.min(1,finite(input.populationPolicyLoss)));
+  const popTax=Math.floor(basePopulationTax*taxPolicy.incomeRate*(1+finite(input.yangYuhuanIncomePercent)/100)*(1-populationPolicyLoss));
+  const baseProvIncome=Math.floor(basePopulationTax*(totalCivilBonus/100)*.8);
+  const grossProvIncome=Math.floor(baseProvIncome*(1+finite(input.localIncomeBonus))*(1+finite(input.xiaoQiaoIncomePercent)/100));
+  const marketBonus=totalCivilBonus?Math.floor(grossProvIncome*marketCivilBonus/totalCivilBonus*.1):0;
+  const reliefLoss=totalCivilBonus?Math.round(grossProvIncome*reliefCivilBonus/totalCivilBonus):0;
+  const localPenalty=Math.max(0,Math.min(1,finite(input.localIncomePenalty)));
+  const provIncome=Math.max(0,Math.floor((grossProvIncome+marketBonus-reliefLoss)*(1-localPenalty)));
+  const unchangedIncomeBase=baseIncome+basePopulationTax+provIncome;
+  const ministryIncome=Math.floor(unchangedIncomeBase*(finite(input.revenueMinisterCivil)/500));
+  const techIncome=Math.floor(unchangedIncomeBase*finite(input.taxBonus));
+  const subtotal=baseIncome+popTax+provIncome+ministryIncome+techIncome;
+  const special= input.revenueMinisterSpecialId==='xiao_he'?Math.floor(subtotal*.08):0;
+  const rawTotal=subtotal+special,challengeReduction=challengeValueFor(input.mode,input.challengeConfig,'income');
+  const total=Math.floor(rawTotal*(1-challengeReduction/100));
+  return {base:baseIncome,pop:popTax,basePopulationTax,prov:provIncome,ministry:ministryIncome,tech:techIncome,
+    special,taxRate,rawTotal,challengeReduction,challengeLoss:rawTotal-total,total};
+};
+
+const calculateAnnualExpenses = input => {
+  const baseArmyCost=Math.max(0,finite(input.army))*4;
+  const newArmyExtra=input.hasNewArmy?Math.floor(baseArmyCost*.3):0;
+  const army=Math.floor((baseArmyCost+newArmyExtra)*finite(input.armyMaintenanceMultiplier,1)*
+    (1-finite(input.yuJiDiscountPercent)/100)*finite(input.armyPolicyMultiplier,1));
+  const rawPalace=150+Math.max(0,Math.floor(finite(input.activeConsortCount)))*30+
+    Math.max(0,Math.floor(finite(input.childCount)))*20;
+  const palaceDiscount=Math.min(50,Math.max(0,finite(input.weiZifuDiscountPercent)));
+  const yangYuhuanCost=input.yangYuhuanActive?100:0;
+  const basePalace=150+Math.floor((rawPalace-150)*(1-palaceDiscount/100))+yangYuhuanCost;
+  const palace=Math.floor(basePalace*finite(input.palacePolicyMultiplier,1));
+  const baseSalary=Math.floor(Math.max(0,Math.floor(finite(input.ministerCount)))*20*(1-finite(input.luZhiSalaryDiscountPercent)/100));
+  const salary=Math.floor(baseSalary*finite(input.salaryPolicyMultiplier,1));
+  const baseCorruptionRate=normalizeCorruptionRate(input.corruptionRate,input.mode,input.challengeConfig);
+  const corruptionRate=normalizeCorruptionRate(baseCorruptionRate+finite(input.corruptionPolicyRateBonus),input.mode,input.challengeConfig);
+  const corruptionLossMultiplier=finite(input.corruptionPolicyMultiplier,1);
+  const corruption=Math.floor(calculateAnnualCorruptionCost(input.incomeTotal,corruptionRate,input.mode,input.challengeConfig)*
+    (1-finite(input.luZhiCorruptionDiscountPercent)/100)*corruptionLossMultiplier);
+  const royalAcademy=Math.max(0,finite(input.royalAcademy)),ministerAcademy=Math.max(0,finite(input.ministerAcademy));
+  const total=army+palace+salary+corruption+royalAcademy+ministerAcademy;
+  return {army,palace,salary,corruption,basePalace,baseSalary,baseCorruptionRate,corruptionRate,corruptionLossMultiplier,
+    tech:0,royalAcademy,ministerAcademy,academy:royalAcademy+ministerAcademy,total,
+    baseArmyCost,newArmyExtra,rawPalace,palaceDiscount,yangYuhuanCost};
+};
+
+const settleAnnualResourceCore = input => {
+  const treasury=finite(input.treasury),incomeTotal=finite(input.incomeTotal),expenseTotal=finite(input.expenseTotal);
+  const nextTreasury=treasury+incomeTotal-expenseTotal;
+  const debtPenalty=nextTreasury<0?5+Math.floor(Math.abs(nextTreasury)/500):0;
+  const taxPolicy=getAnnualTaxPolicy(input.annualTaxRate);
+  const stability=finite(input.stability)+finite(input.inspectorMorale,Math.floor(finite(input.militaryStabilityBonus)/50))+
+    finite(input.policyAnnualMorale)-debtPenalty-
+    finite(input.techStabilityPenalty)+finite(input.yangYuhuanStability)+finite(input.daQiaoStability)-
+    finite(input.luZhiStability)+finite(input.foreignConquestStability)+taxPolicy.stability-
+    challengeValueFor(input.mode,input.challengeConfig,'stabilityDrain');
+  const populationStart=roundPopulation(input.population);
+  const baseGrowthRate=Math.min(3,1+Math.max(0,Math.floor(finite(input.provinceCount)))*.5);
+  const agriculturalGrowthMultiplier=input.hasAgriculturalReform?1.2:1;
+  const naturalGrowthRate=baseGrowthRate*agriculturalGrowthMultiplier*(1+finite(input.daQiaoPopulationPercent)/100)*
+    finite(input.policyNaturalGrowthMultiplier,1);
+  const totalGrowthRate=naturalGrowthRate+taxPolicy.populationGrowth;
+  const population=roundPopulation(populationStart*(1+totalGrowthRate/100));
+  const healthDecay=finite(input.age)>50?3:1;
+  const finalHealthDecay=healthDecay+(finite(input.energy)<10?5:0);
+  return {treasury:nextTreasury,debtPenalty,stability,population,populationStart,
+    baseGrowthRate,agriculturalGrowthMultiplier,naturalGrowthRate,totalGrowthRate,
+    health:Math.max(0,finite(input.health)-finalHealthDecay),healthDecay:finalHealthDecay};
+};
+
+const calculateInitialAnnualCore = state => {
+  const revenueMinister=(state.ministers||[]).find(item=>String(item.id)===String(state.centralOfficials?.revenueMinister));
+  const income=calculateAnnualDomesticIncome({population:state.population,stability:state.stability,annualTaxRate:state.annualTaxRate,
+    provinces:(state.provinces||[]).map(province=>({development:province.development,
+      governorCivil:(state.ministers||[]).find(item=>String(item.id)===String(province.officials?.[0]))?.civil||0,
+      marketEligible:false,reliefRate:0})),revenueMinisterCivil:revenueMinister?.civil||0,
+    revenueMinisterSpecialId:revenueMinister?.specialId||null,localIncomeBonus:0,taxBonus:0,populationPolicyLoss:0,
+    localIncomePenalty:0,yangYuhuanIncomePercent:0,xiaoQiaoIncomePercent:0,mode:state.gameMode,challengeConfig:state.challengeConfig});
+  const expenses=calculateAnnualExpenses({army:state.army,hasNewArmy:false,armyMaintenanceMultiplier:1,yuJiDiscountPercent:0,
+    armyPolicyMultiplier:1,activeConsortCount:(state.consorts||[]).filter(item=>!item.inColdPalace).length,
+    childCount:(state.childrenList||[]).length,weiZifuDiscountPercent:0,yangYuhuanActive:false,
+    ministerCount:(state.ministers||[]).length,luZhiSalaryDiscountPercent:0,incomeTotal:income.total,
+    corruptionRate:state.corruptionRate,mode:state.gameMode,challengeConfig:state.challengeConfig,
+    luZhiCorruptionDiscountPercent:0,royalAcademy:0,ministerAcademy:0});
+  const resources=settleAnnualResourceCore({treasury:state.treasury,incomeTotal:income.total,expenseTotal:expenses.total,
+    stability:state.stability,militaryStabilityBonus:0,techStabilityPenalty:0,yangYuhuanStability:0,daQiaoStability:0,
+    luZhiStability:0,foreignConquestStability:0,annualTaxRate:state.annualTaxRate,mode:state.gameMode,
+    challengeConfig:state.challengeConfig,population:state.population,provinceCount:(state.provinces||[]).length,
+    hasAgriculturalReform:false,daQiaoPopulationPercent:0,health:state.health,age:state.age,energy:state.energy});
+  return {income,expenses,resources};
+};
+
+const QingDynastyRules=Object.freeze({DYNASTY_RULES_ENGINE_VERSION,CAMPAIGN_RULES_VERSION,DEFAULT_CORRUPTION_RATE,
+  MIN_CORRUPTION_RATE,MAX_CORRUPTION_RATE,ANNUAL_TAX_POLICIES,CHALLENGE_DEBUFFS,CHALLENGE_DEBUFF_MAP,
+  defaultMinisters:()=>clone(DEFAULT_MINISTERS_SOURCE),defaultProvinces:()=>clone(DEFAULT_PROVINCES_SOURCE),
+  defaultConsorts:()=>clone(DEFAULT_CONSORTS_SOURCE),roundPopulation,normalizeAnnualTaxRate,getAnnualTaxPolicy,
+  emptyChallengeConfig,normalizeChallengeConfig,calculateChallengePoints,challengeValueFor,normalizeCorruptionRate,
+  calculateAnnualCorruptionCost,normalizeCustomName,createInitialDynastyCore,calculateAnnualDomesticIncome,
+  calculateAnnualExpenses,settleAnnualResourceCore,calculateInitialAnnualCore});
+
+
+      globalThis.QingDynastyRules=QingDynastyRules;
+      })();
+      (()=>{
+// 大清帝國人物／皇室／宮廷共用規則來源。
+// 必須保持無 DOM、無平台 API、無 Date.now 及無 Math.random；所有隨機值由呼叫端注入。
+const PERSON_RULES_ENGINE_VERSION='dynasty-person-v1';
+const MINISTER_RETIRE_AGE=70;
+const MINISTER_RETENTION_YEARS=3;
+const MINISTER_RETIRE_FINAL_AGE=MINISTER_RETIRE_AGE+MINISTER_RETENTION_YEARS;
+
+const CHILD_TALENTS=Object.freeze({
+  civil:Object.freeze({name:'文治之才',short:'文',course:'civil',civilRatio:.75}),
+  military:Object.freeze({name:'武略之才',short:'武',course:'military',civilRatio:.25}),
+  balanced:Object.freeze({name:'文武雙全',short:'文武',course:'balanced',civilRatio:.5})
+});
+
+const finite=(value,fallback=0)=>Number.isFinite(Number(value))?Number(value):fallback;
+const clamp=(value,minimum,maximum)=>Math.max(minimum,Math.min(maximum,finite(value,minimum)));
+const clone=value=>JSON.parse(JSON.stringify(value));
+const stableHash=value=>{
+  const text=String(value??''); let hash=2166136261;
+  for(let i=0;i<text.length;i++)hash=Math.imul(hash^text.charCodeAt(i),16777619);
+  return hash>>>0;
+};
+
+const calculateMaxEnergy=(health,consortBonus=0)=>{
+  const numeric=Number(health),current=Number.isFinite(numeric)?Math.max(0,Math.min(100,numeric)):100;
+  return 80+Math.round(current/5)+Math.max(0,Math.round(finite(consortBonus)));
+};
+const calculateSuccessionLoyaltyLoss=heir=>Math.max(5,Math.min(35,
+  Math.round(30-(Math.max(0,finite(heir?.civil))+Math.max(0,finite(heir?.military)))/20)));
+const calculateSuccessionHealth=heir=>Math.max(50,100-Math.max(0,Math.round(finite(heir?.age,16))-30));
+
+const inferChildEducationTalent=child=>{
+  const civil=finite(child?.civil),military=finite(child?.military);
+  return civil>=military+15?'civil':military>=civil+15?'military':'balanced';
+};
+const getChildEducationTalent=child=>CHILD_TALENTS[child?.educationTalent]?child.educationTalent:inferChildEducationTalent(child);
+const childTalentCourse=child=>CHILD_TALENTS[getChildEducationTalent(child)].course;
+const inferMinisterEducationTalent=minister=>{
+  const civil=finite(minister?.civil),military=finite(minister?.military);
+  return Math.abs(civil-military)<=15?'balanced':civil>military?'civil':'military';
+};
+const ministerEducationTalent=minister=>CHILD_TALENTS[minister?.educationTalent]
+  ?minister.educationTalent:inferMinisterEducationTalent(minister);
+const withMinisterEducationTalent=minister=>({...minister,educationTalent:ministerEducationTalent(minister)});
+const rollNewChildEducationTalent=(aptitude,random)=>{
+  if(typeof random!=='function')throw new Error('TRUSTED_RNG_REQUIRED');
+  const value=clamp(aptitude,0,100),balancedChance=value<40?.10:value<60?.15:value<80?.20:.30,roll=random();
+  return roll<balancedChance?'balanced':roll<balancedChance+(1-balancedChance)/2?'civil':'military';
+};
+const rollChildEducation=(child,random)=>{
+  if(typeof random!=='function')throw new Error('TRUSTED_RNG_REQUIRED');
+  const age=Math.max(0,Math.floor(finite(child?.age))),aptitude=Math.max(0,finite(child?.aptitude));
+  const ageMultiplier=age<=3?1.5:age<=7?1.25:age<=11?1:.65;
+  const total=Math.max(2,Math.round((3+Math.floor(aptitude/20)+Math.floor(random()*6))*ageMultiplier));
+  const talent=getChildEducationTalent(child),meta=CHILD_TALENTS[talent],civil=Math.round(total*meta.civilRatio);
+  return {civil,military:total-civil,total,focus:meta.name,talent};
+};
+
+const isRoyalChildMinister=minister=>Boolean(minister&&(minister.isRoyalChild===true||
+  /^(皇子|公主|宗室|長公主|宗親)\s/.test(String(minister.name||''))));
+const peakNonRoyalMinister=ministers=>(ministers||[]).filter(item=>!isRoyalChildMinister(item)).reduce((best,item)=>{
+  const score=finite(item.civil)+finite(item.military);
+  return score>best.score?{name:item.name||'無',score}:best;
+},{name:'無',score:0});
+const historicalNonRoyalMinister=(history,current)=>{
+  const previous=history?.maxMinister;
+  return previous&&!isRoyalChildMinister(previous)&&finite(previous.score)>=finite(current?.score)?previous:current;
+};
+const peakChild=children=>(children||[]).reduce((best,item)=>{
+  const score=finite(item.civil)+finite(item.military);
+  return score>best.score?{name:item.name||'無',score}:best;
+},{name:'無',score:0});
+const longestEmperorReign=state=>Math.max(Math.max(1,Math.floor(finite(state?.year,1))),
+  ...(state?.emperorHistory||[]).map(item=>Math.max(0,Math.floor(finite(item?.reignYears)))));
+const updatePersonHistoryPeaks=state=>{
+  const history=state?.statsHistory||{},minister=historicalNonRoyalMinister(history,peakNonRoyalMinister(state?.ministers));
+  const child=peakChild(state?.childrenList),previousChild=history.maxChild||{name:'無',score:0};
+  return {...history,maxMinister:minister,maxChild:child.score>finite(previousChild.score)?child:previousChild,
+    maxReignYears:Math.max(finite(history.maxReignYears),longestEmperorReign(state))};
+};
+
+const inferMinisterAge=(minister,state={})=>{
+  if(isRoyalChildMinister(minister)){
+    const child=(state.childrenList||[]).find(item=>minister.royalChildId!=null&&String(item.id)===String(minister.royalChildId));
+    if(child&&Number.isFinite(Number(child.age)))return Math.max(0,Math.floor(Number(child.age)));
+    const member=(state.royalFamily||[]).find(item=>minister.royalChildId!=null&&
+      (String(item.childId)===String(minister.royalChildId)||String(item.id)===String(minister.royalChildId)));
+    if(member&&member.age!=null&&Number.isFinite(Number(member.age)))return Math.max(0,Math.floor(Number(member.age)));
+  }
+  const age=Number(minister?.age);
+  if(minister?.age!==null&&minister?.age!==undefined&&Number.isFinite(age)&&age>=16)return Math.floor(age);
+  return 28+stableHash(`${minister?.id??''}|${minister?.name||''}`)%28;
+};
+const settleMinisterYear=(minister,state,loyaltyDecay,loyaltyBonus=0)=>{
+  const nextAge=inferMinisterAge(minister,state)+1;
+  return {...minister,age:nextAge,loyalty:Math.min(100,Math.max(0,
+    Math.round(finite(minister?.loyalty))-Math.max(0,Math.floor(finite(loyaltyDecay)))+Math.max(0,Math.floor(finite(loyaltyBonus)))))};
+};
+const isMinisterRetiring=minister=>finite(minister?.loyalty)<=0||
+  (minister?.retirementRetained&&finite(minister.age)>=MINISTER_RETIRE_FINAL_AGE+Math.max(0,finite(minister.retirementDelayYears)))||
+  (!minister?.retirementRetained&&finite(minister.age)>MINISTER_RETIRE_AGE+Math.max(0,finite(minister.retirementDelayYears)));
+
+const getFertility=consort=>consort?.fertility!==undefined&&consort?.fertility!==null&&Number.isFinite(Number(consort.fertility))
+  ?Math.max(1,Math.round(Number(consort.fertility))):20+stableHash(consort?.id??consort?.name??'unknown')%81;
+const getConsortAge=consort=>consort?.age!==undefined&&consort?.age!==null&&Number.isFinite(Number(consort.age))
+  ?Math.max(16,Math.floor(Number(consort.age))):18+stableHash(consort?.id??consort?.name??'consort')%18;
+const buildConsortFertilitySchedule=personId=>{
+  const hash=stableHash(personId??'consort'); let seed=hash,result=Array(30).fill(0);
+  const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  for(let i=0,target=20+hash%21;i<target;i++)result[Math.floor(random()*30)]++;
+  return result;
+};
+const yearlyConsortFertilityLoss=(age,personId)=>Number(age)<40||Number(age)>69?0:
+  buildConsortFertilitySchedule(personId)[Math.max(0,Math.min(29,Math.floor(Number(age)-40)))]||0;
+const consortOldAgeIllnessRate=age=>age<70?0:Math.min(.8,.02+(age-70)*.02);
+const ageConsortForNewYear=(raw,illnessRoll)=>{
+  const age=getConsortAge(raw)+1,oldFertility=getFertility(raw),fertility=Math.max(1,oldFertility-yearlyConsortFertilityLoss(age,raw?.id));
+  const changed=fertility!==oldFertility;
+  return {consort:{...raw,age,fertility,fertilityKnown:changed?false:!!raw?.fertilityKnown,
+    fertilityCheckExpired:changed&&!!(raw?.fertilityKnown||raw?.fertilityCheckExpired),pregnancy:raw?.pregnancy||null,
+    injuredUntil:finite(raw?.injuredUntil)},ill:Boolean(illnessRoll<consortOldAgeIllnessRate(age))};
+};
+const specialConsortMultiplier=(state,id)=>{
+  const person=(state?.consorts||[]).find(item=>item.specialConsortId===id&&item.alive!==false&&!item.inColdPalace);
+  const affection=finite(person?.affection);
+  if(!person||affection<60)return 0;
+  return (affection>=100?1:affection>=80?.75:.5)+(person.rank==='皇后'?.25:0);
+};
+const scaledSpecialConsortValue=(state,id,base)=>Math.round(Math.max(0,finite(base))*specialConsortMultiplier(state,id));
+const scaledSpecialConsortPercent=(state,id,base)=>Math.max(0,finite(base))*specialConsortMultiplier(state,id);
+const calculateSuccessionLoyaltyLossForState=(state,heir)=>Math.max(0,
+  calculateSuccessionLoyaltyLoss(heir)+finite(heir?.extraLoyaltyLoss)-scaledSpecialConsortValue(state,'xiaozhuang',10));
+const specialConsortReducedCost=(state,base,discountIds=[])=>{
+  const amount=Math.max(0,finite(base));
+  if(!amount)return 0;
+  const discounted=discountIds.reduce((value,[id,percent])=>value*(1-scaledSpecialConsortPercent(state,id,percent)/100),amount);
+  return Math.max(1,Math.floor(discounted));
+};
+const calculateAppointmentEnergyCost=(state,challengeEnergyPercent=0)=>{
+  const prime=(state?.ministers||[]).find(item=>String(item.id)===String(state?.centralOfficials?.primeMinister));
+  const reduction=Math.floor(finite(prime?.civil)/200*4),technologyMultiplier=(state?.unlockedTechs||[]).includes('grand_council')?.8:1;
+  const discounted=specialConsortReducedCost(state,Math.max(1,5-reduction)*technologyMultiplier,[['wu_zetian',30]]);
+  return discounted<=0?0:Math.ceil(discounted*(1+Math.max(0,finite(challengeEnergyPercent))/100));
+};
+const safeAcademyAbility=value=>Number.isFinite(Number(value))?Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Number(value))):0;
+const academyAptitudeMultiplier=person=>{
+  const aptitude=Math.max(0,finite(person?.aptitude));
+  return .75+.005*Math.min(100,aptitude)+.0025*Math.min(100,Math.max(0,aptitude-100))+
+    .00125*Math.min(100,Math.max(0,aptitude-200))+.000625*Math.min(200,Math.max(0,aptitude-300))+
+    .0003125*Math.max(0,aptitude-500);
+};
+const academyFeeNodes=[[120,1],[150,2],[170,4],[200,10],[250,40],[300,150]];
+const academyHighAbilityFeeMultiplier=ability=>{
+  const value=safeAcademyAbility(ability);
+  if(value<=120)return 1;
+  let index=1;
+  while(index<academyFeeNodes.length-1&&value>academyFeeNodes[index][0])index++;
+  const [lowAt,lowFee]=academyFeeNodes[index-1],[highAt,highFee]=academyFeeNodes[index];
+  return value===highAt?highFee:Math.exp(Math.log(lowFee)+(value-lowAt)/(highAt-lowAt)*(Math.log(highFee)-Math.log(lowFee)));
+};
+const academyRepeatFeeMultiplier=count=>{
+  const steps=[1,1.5,3,5.5,9],index=Math.max(1,Math.floor(finite(count,1)||1));
+  return index<=5?steps[index-1]:9+3.5*(index-5);
+};
+const manualAcademyCost=(person,minister=false,count=1,state=null)=>{
+  const civil=safeAcademyAbility(person?.civil),military=safeAcademyAbility(person?.military);
+  const base=(minister?100:30)+(minister?1.5:.6)*(civil+military);
+  const price=base*academyHighAbilityFeeMultiplier(Math.max(civil,military))*academyRepeatFeeMultiplier(count);
+  const policyMultiplier=minister&&state?.nationalPolicies?.active?.tax==='disaster_reserve'?1.25:1;
+  return Number.isFinite(price)?Math.min(Number.MAX_SAFE_INTEGER,Math.ceil(price*policyMultiplier)):Number.MAX_SAFE_INTEGER;
+};
+const getMinisterStudyTier=minister=>{
+  const aptitude=Math.max(0,finite(minister?.aptitude));
+  const label=aptitude<20?'基礎':aptitude<40?'普通':aptitude<60?'良好':aptitude<80?'優秀':'卓越';
+  const multiplier=Math.max(1,academyAptitudeMultiplier(minister)/1.25);
+  return {label,aptitude,minGain:1,maxGain:Math.round(8*multiplier),
+    expectedGain:(1+7*Math.min(100,aptitude)/100)*multiplier};
+};
+const rollMinisterStudyGain=(minister,state,randoms)=>{
+  if(!Array.isArray(randoms)||randoms.length!==7||randoms.some(value=>!Number.isFinite(value)||value<0||value>=1))
+    throw new Error('TRUSTED_RNG_REQUIRED');
+  const probability=Math.min(1,getMinisterStudyTier(minister).aptitude/100);
+  let gain=1; randoms.forEach(value=>{if(value<probability)gain++;});
+  return Math.max(1,Math.round(gain*Math.max(1,academyAptitudeMultiplier(minister)/1.25)*
+    imperialTrainingItemMultiplier(state,minister)));
+};
+const imperialTrainingItemMultiplier=(state,person)=>{
+  const year=finite(state?.dynastyYear||state?.year,1),teacher=finite(person?.itemTeacherUntilYear)>year?.30:0;
+  const rulerId=String(state?.currentEmperorId||`emperor_${state?.gameId||'unknown'}`);
+  const mothers=[...(state?.consorts||[]),...(state?.historicalConsorts||[]).flatMap(group=>group.consorts||[])];
+  const mother=mothers.find(consort=>consort.alive!==false&&String(consort.royalConsortId||`consort_${rulerId}_${consort.id}`)===String(person?.motherId));
+  return 1+teacher+(mother&&finite(mother.itemMotherUntilYear)>year?.20:0);
+};
+const calculateRoyalTrainingQuote=(state,child,count,challengeEnergyPercent=0)=>({
+  silver:specialConsortReducedCost(state,manualAcademyCost(child,false,count),[['wei_zifu',15]]),
+  energy:Math.ceil(5*(1+Math.max(0,finite(challengeEnergyPercent))/100))
+});
+const calculateRoyalTrainingGrowth=(state,child,growth)=>{
+  const crown=String(child.id)===String(state?.crownPrinceId);
+  const crownRate=crown?1+scaledSpecialConsortPercent(state,'xiaozhuang',20)/100:1;
+  const itemRate=imperialTrainingItemMultiplier(state,child)*Math.max(1,academyAptitudeMultiplier(child)/1.25);
+  return {civil:Math.round(finite(growth?.civil)*crownRate*itemRate),military:Math.round(finite(growth?.military)*crownRate*itemRate*
+    (1+scaledSpecialConsortPercent(state,'sun_shangxiang',20)/100))};
+};
+const annualConsortSkillSnapshot=(state,options={})=>Object.freeze({
+  ministerLoyalty:scaledSpecialConsortValue(state,'lu_zhi',5),maxEnergy:scaledSpecialConsortValue(state,'xi_shi',4),
+  emperorCivil:scaledSpecialConsortValue(state,'li_qingzhao',5)+scaledSpecialConsortValue(state,'chen_yuanyuan',3)+
+    (options.allTechnologiesUnlocked?scaledSpecialConsortValue(state,'ban_zhao',3):0),
+  emperorMilitary:scaledSpecialConsortValue(state,'chen_yuanyuan',3)+scaledSpecialConsortValue(state,'sun_shangxiang',3),
+  stability:scaledSpecialConsortValue(state,'yang_yuhuan',3)+scaledSpecialConsortValue(state,'da_qiao',1)-scaledSpecialConsortValue(state,'lu_zhi',2)
+});
+const specialEmperorDecay=ability=>ability<=120?1:ability<=150?.8:ability<=180?.6:ability<=200?.4:ability<=250?.2:.1;
+const applySpecialEmperorGain=(state,ability,baseGain,fractionKey)=>{
+  const raw=Math.max(0,finite(baseGain))*specialEmperorDecay(ability)+Math.max(0,finite(state?.[fractionKey]));
+  const gain=Math.floor(raw+1e-9);
+  return {ability:finite(ability)+gain,fraction:raw-gain,gain};
+};
+const specialEmperorAnnualGrowth=(state,civil,military,allTechnologiesUnlocked=false)=>{
+  const civilBase=scaledSpecialConsortPercent(state,'li_qingzhao',5)+scaledSpecialConsortPercent(state,'chen_yuanyuan',3)+
+    (allTechnologiesUnlocked?scaledSpecialConsortPercent(state,'ban_zhao',3):0);
+  const militaryBase=scaledSpecialConsortPercent(state,'chen_yuanyuan',3)+scaledSpecialConsortPercent(state,'sun_shangxiang',3);
+  const c=applySpecialEmperorGain(state,civil,civilBase,'specialCivilFraction');
+  const m=applySpecialEmperorGain(state,military,militaryBase,'specialMilitaryFraction');
+  return {civil:c.ability,military:m.ability,specialCivilFraction:c.fraction,specialMilitaryFraction:m.fraction,
+    civilGain:c.gain,militaryGain:m.gain};
+};
+
+const createRoyalBabyCore=(state,mother,input)=>{
+  const randoms=input?.randoms||[];
+  if(randoms.length!==5||randoms.some(value=>!Number.isFinite(value)||value<0||value>=1))throw new Error('TRUSTED_RNG_REQUIRED');
+  const pregnancy=mother?.pregnancy;
+  if(!pregnancy)throw new Error('PREGNANCY_REQUIRED');
+  const fertility=getFertility(mother),specialMother=mother.specialConsortId==='zhen_mi'&&specialConsortMultiplier(state,'zhen_mi')>0;
+  const gender=randoms[0]<.5?'male':'female';
+  const aptitude=Math.round(20+fertility*.55+randoms[1]*25)+(specialMother?scaledSpecialConsortValue(state,'zhen_mi',6):0)+Math.max(0,finite(mother.nextBirthAptitude));
+  const civil=Math.round(5+fertility/9+randoms[2]*5)+(specialMother?scaledSpecialConsortValue(state,'zhen_mi',8):0);
+  const military=Math.round(5+fertility/9+randoms[3]*5)+(specialMother?scaledSpecialConsortValue(state,'zhen_mi',5):0);
+  const educationTalent=rollNewChildEducationTalent(aptitude,()=>randoms[4]);
+  return {id:String(input.childId),royalId:String(input.royalId),fatherId:pregnancy.fatherId,motherId:pregnancy.motherId,
+    generation:input.fatherGeneration==null?null:Number(input.fatherGeneration)+1,name:String(input.name),gender,age:0,
+    aptitude,civil,military,educationTalent,motherName:pregnancy.motherName||mother.name||'',isAdult:false,isAppointed:false,alive:true};
+};
+const ageRoyalChild=child=>child?.alive===false?clone(child):{...child,age:Math.max(0,Math.floor(finite(child?.age)))+1,
+  isAdult:Math.max(0,Math.floor(finite(child?.age)))+1>=16};
+const validHeirs=state=>{
+  const family=new Map((state?.royalFamily||[]).map(person=>[String(person.id),person]));
+  return (state?.childrenList||[]).filter(child=>{
+    const member=family.get(String(child.royalId||(state?.gameId?`royal_${state.gameId}_${child.id}`:child.id)));
+    return child.gender==='male'&&finite(child.age)>=16&&child.alive!==false&&!child.expelled&&
+      member?.alive!==false&&!member?.expelled&&!member?.hasBeenEmperor;
+  });
+};
+
+const QingPersonRules=Object.freeze({PERSON_RULES_ENGINE_VERSION,MINISTER_RETIRE_AGE,MINISTER_RETENTION_YEARS,
+  MINISTER_RETIRE_FINAL_AGE,CHILD_TALENTS,calculateMaxEnergy,calculateSuccessionLoyaltyLoss,calculateSuccessionHealth,
+  inferChildEducationTalent,getChildEducationTalent,childTalentCourse,inferMinisterEducationTalent,ministerEducationTalent,
+  withMinisterEducationTalent,rollNewChildEducationTalent,rollChildEducation,isRoyalChildMinister,peakNonRoyalMinister,
+  historicalNonRoyalMinister,peakChild,longestEmperorReign,updatePersonHistoryPeaks,inferMinisterAge,settleMinisterYear,
+  isMinisterRetiring,getFertility,getConsortAge,buildConsortFertilitySchedule,yearlyConsortFertilityLoss,
+  consortOldAgeIllnessRate,ageConsortForNewYear,specialConsortMultiplier,scaledSpecialConsortValue,
+  scaledSpecialConsortPercent,calculateSuccessionLoyaltyLossForState,specialConsortReducedCost,calculateAppointmentEnergyCost,safeAcademyAbility,
+  academyAptitudeMultiplier,academyHighAbilityFeeMultiplier,academyRepeatFeeMultiplier,manualAcademyCost,
+  getMinisterStudyTier,rollMinisterStudyGain,
+  imperialTrainingItemMultiplier,calculateRoyalTrainingQuote,calculateRoyalTrainingGrowth,annualConsortSkillSnapshot,
+  specialEmperorDecay,applySpecialEmperorGain,specialEmperorAnnualGrowth,createRoyalBabyCore,ageRoyalChild,validHeirs});
+
+
+      globalThis.QingPersonRules=QingPersonRules;
+      })();
+      (()=>{
+const POLICY_RULES_ENGINE_VERSION='dynasty-policy-v2';
+// 正式 v1.7.11 國策公式；由 main 的 ClientPolicies.html 原式抽取，GAS／Pages／SPA／Workers 共用。
+const NATIONAL_POLICY_CATEGORIES=[
+  {id:'land',label:'土地發展',icon:'🏞️'},
+  {id:'army',label:'軍隊',icon:'⚔️'},
+  {id:'morale',label:'民心',icon:'💗'},
+  {id:'tax',label:'稅收',icon:'💰'}
+];
+const NATIONAL_POLICY_OPTIONS={
+  land:[
+    {id:'rapid_build',label:'加緊營建',gain:'建設發展 +60%',cost:'建設銀兩 +30%'},
+    {id:'frugal_build',label:'節用修築',gain:'建設銀兩 -40%',cost:'建設發展 -20%（最低 +1）'},
+    {id:'war_rebuild',label:'經略州郡',gain:'每年依財力使各省發展 +2，不耗體力',cost:'每省支付普通建設每點成本的 90%'}
+  ],
+  army:[
+    {id:'rapid_recruit',label:'急募擴軍',gain:'募兵軍力 +40%',cost:'募兵銀兩 +20%、民心 -3；人口按實得軍力消耗'},
+    {id:'border_rotation',label:'整軍經武',gain:'進攻有效戰力 +15%、防守有效戰力 +30%',cost:'年度軍費 +20%'},
+    {id:'veteran_farms',label:'軍屯養兵',gain:'年度軍費 -25%',cost:'進攻有效戰力 -15%、募兵軍力 -20%'}
+  ],
+  morale:[
+    {id:'benevolent_rule',label:'寬政養民',gain:'稅率不高於 3 成時年度民心 +3、自然人口成長 +30%',cost:'生效時年度人口稅收 -15%'},
+    {id:'war_relief',label:'安民撫軍',gain:'年度民心 +1、戰勝民心 +3、戰敗民心損失 -50%、戰損 -15%',cost:'每場符合條件的戰爭銀兩 +20%'},
+    {id:'disaster_relief',label:'賑災優先',gain:'年度民心 +1、自然人口成長 +10%、天災民心損失 -60%、人口損失 -50%',cost:'年度地方上繳 -5%'}
+  ],
+  tax:[
+    {id:'new_land_relief',label:'整飭吏治',gain:'年度實際貪腐損耗 -40%',cost:'年度官員俸祿 +25%'},
+    {id:'border_market',label:'關市通商',gain:'所有發展達 60 的省份地方上繳 +10%',cost:'人口稅收 -10%、年度有效貪腐率 +3 個百分點'},
+    {id:'disaster_reserve',label:'節流理財',gain:'官員俸祿、宮廷用度 -40%，科技研發銀兩 -20%',cost:'科舉銀兩 +30%、官員培訓銀兩 +25%'}
+  ]
+};
+const createNationalPolicies=()=>({active:{land:'none',army:'none',morale:'none',tax:'none'},pending:{},changedYear:{},everSelected:{},recoveredIds:[],incomeRelief:{},disbandBonusYear:null});
+const normalizeNationalPolicies=raw=>{
+  const source=raw&&typeof raw==='object'?raw:{},base=createNationalPolicies(),active={},pending={};
+  NATIONAL_POLICY_CATEGORIES.forEach(({id})=>{
+    const valid=new Set(['none',...NATIONAL_POLICY_OPTIONS[id].map(option=>option.id)]);
+    active[id]=valid.has(source.active?.[id])?source.active[id]:'none';
+    if(valid.has(source.pending?.[id]))pending[id]=source.pending[id];
+  });
+  const incomeRelief=Object.fromEntries(Object.entries(source.incomeRelief||{}).filter(([id,value])=>
+    id&&value&&Number.isFinite(Number(value.year))&&Number(value.rate)>=0&&Number(value.rate)<=1)
+    .map(([id,value])=>[id,{year:Math.max(1,Math.floor(Number(value.year))),rate:Number(value.rate)}]));
+  return {...base,active,pending,changedYear:{...(source.changedYear||{})},everSelected:{...(source.everSelected||{})},
+    recoveredIds:[...new Set((Array.isArray(source.recoveredIds)?source.recoveredIds:[]).map(String))],incomeRelief,
+    disbandBonusYear:Number.isFinite(Number(source.disbandBonusYear))?Number(source.disbandBonusYear):null};
+};
+const nationalPolicy=(state,category)=>normalizeNationalPolicies(state?.nationalPolicies).active[category]||'none';
+const hasNationalPolicy=(state,category,id)=>nationalPolicy(state,category)===id;
+const isNationalPolicyChoice=(category,choice)=>Boolean(NATIONAL_POLICY_OPTIONS[category]&&
+  ['none',...NATIONAL_POLICY_OPTIONS[category].map(item=>item.id)].includes(choice));
+const setNationalPolicy=(state,category,choice)=>{
+  if(!isNationalPolicyChoice(category,choice))return state;
+  const policies=normalizeNationalPolicies(state.nationalPolicies),year=Number(state.dynastyYear||state.year)||1;
+  if(Number(policies.changedYear[category])===year)return state;
+  const first=!policies.everSelected[category];
+  return {...state,nationalPolicies:{...policies,
+    active:first?{...policies.active,[category]:choice}:policies.active,
+    pending:first?policies.pending:{...policies.pending,[category]:choice},
+    changedYear:{...policies.changedYear,[category]:year},everSelected:{...policies.everSelected,[category]:true}}};
+};
+const advanceNationalPolicies=(state,newYear)=>{
+  const policies=normalizeNationalPolicies(state.nationalPolicies);
+  const incomeRelief=Object.fromEntries(Object.entries(policies.incomeRelief).filter(([,value])=>Number(value.year)>newYear));
+  return {...state,nationalPolicies:{...policies,active:{...policies.active,...policies.pending},pending:{},incomeRelief}};
+};
+const nationalWarMorale=(state,amount,kind,{funded=true,abandon=false}={})=>{
+  if(!funded||abandon||kind==='abandon'||!hasNationalPolicy(state,'morale','war_relief'))return amount;
+  if(kind==='win')return Number(amount||0)+3;
+  if(kind!=='loss'||amount>=0)return amount;
+  const loss=Math.abs(amount),saved=Math.min(15,Math.round(loss*.5));
+  return -Math.max(1,loss-saved);
+};
+const nationalBattleCost=(state,base)=>hasNationalPolicy(state,'morale','war_relief')?Math.ceil(base*1.2):base;
+const nationalBattleCasualtyMultiplier=(state,{funded=true,abandon=false}={})=>
+  funded&&!abandon&&hasNationalPolicy(state,'morale','war_relief')?0.85:1;
+const nationalDisasterMorale=(state,loss)=>hasNationalPolicy(state,'morale','disaster_relief')?
+  Math.max(0,Math.round(Number(loss||0)*.4)):Math.max(0,Number(loss)||0);
+const nationalDisasterPopulation=(state,loss)=>hasNationalPolicy(state,'morale','disaster_relief')?
+  Math.max(0,Number(loss||0)*.5):Math.max(0,Number(loss)||0);
+const nationalDisasterCost=(state,cost)=>Math.max(0,Math.round(Number(cost)||0));
+const nationalAttackPowerMultiplier=state=>hasNationalPolicy(state,'army','border_rotation')?1.15:
+  hasNationalPolicy(state,'army','veteran_farms')?0.85:1;
+const nationalDefensePowerMultiplier=state=>hasNationalPolicy(state,'army','border_rotation')?1.3:1;
+const nationalArmyMaintenanceMultiplier=state=>hasNationalPolicy(state,'army','border_rotation')?1.2:
+  hasNationalPolicy(state,'army','veteran_farms')?0.75:1;
+const nationalRecruitmentMultiplier=state=>hasNationalPolicy(state,'army','rapid_recruit')?1.4:
+  hasNationalPolicy(state,'army','veteran_farms')?0.8:1;
+const nationalBenevolentActive=state=>hasNationalPolicy(state,'morale','benevolent_rule')&&Number(state?.annualTaxRate||3)<=3;
+const nationalNaturalGrowthMultiplier=state=>nationalBenevolentActive(state)?1.3:
+  hasNationalPolicy(state,'morale','disaster_relief')?1.1:1;
+const nationalAnnualMorale=state=>nationalBenevolentActive(state)?3:
+  hasNationalPolicy(state,'morale','war_relief')||hasNationalPolicy(state,'morale','disaster_relief')?1:0;
+const nationalInspectorMoraleSummary=state=>{
+  const ministerMap=new Map((state?.ministers||[]).filter(item=>item&&item.alive!==false).map(item=>[String(item.id),item]));
+  const provinces=Array.isArray(state?.provinces)?state.provinces:[];
+  const inspectors=provinces.map(province=>ministerMap.get(String(province?.officials?.[1]))).filter(Boolean);
+  const totalMilitary=inspectors.reduce((sum,item)=>sum+Math.max(0,Number(item.military)||0),0);
+  const morale=Math.floor(Math.sqrt(totalMilitary/25)),nextThreshold=25*Math.pow(morale+1,2);
+  return {provinceCount:provinces.length,appointedCount:inspectors.length,totalMilitary,morale,nextThreshold,
+    additionalMilitary:Math.max(0,nextThreshold-totalMilitary)};
+};
+const nationalDevelopmentPlan=(state,quoteFor,availableTreasury=state?.treasury)=>{
+  const enabled=hasNationalPolicy(state,'land','war_rebuild'),sorted=[...(state?.provinces||[])].sort((a,b)=>
+    (Number(a.development)||0)-(Number(b.development)||0)||String(a.id).localeCompare(String(b.id)));
+  let remaining=Math.max(0,Math.floor(Number(availableTreasury)||0)),spent=0;
+  const provinces=sorted.map(province=>{
+    const quote=quoteFor(province),gain=Math.max(1,Number(quote?.baseGain)||1),cost=Math.max(0,Number(quote?.baseCost)||0);
+    const developmentGain=2,developmentCost=Math.max(0,Math.round(cost/gain*developmentGain*.9));
+    const funded=enabled&&remaining>=developmentCost;
+    if(funded){remaining-=developmentCost;spent+=developmentCost;}
+    return {id:String(province.id),name:province.name,development:Number(province.development)||0,
+      afterDevelopment:(Number(province.development)||0)+(funded?developmentGain:0),developmentGain:funded?developmentGain:0,
+      developmentCost,funded};
+  });
+  return {enabled,provinces,spent,remaining,fundedCount:provinces.filter(item=>item.funded).length,
+    unfundedCount:provinces.filter(item=>!item.funded).length,totalGain:provinces.reduce((sum,item)=>sum+item.developmentGain,0),
+    fullCost:provinces.reduce((sum,item)=>sum+item.developmentCost,0)};
+};
+const nationalTerritoryEffect=(state,{captured=[],recovered=[]}={})=>{
+  let next={...state},policies=normalizeNationalPolicies(state.nationalPolicies),provinces=[...(state.provinces||[])];
+  // 新版不再於征服或收復時建立土地／減賦收益；舊存檔承諾由年度收入流程履行一次。
+  next={...next,provinces,nationalPolicies:policies};
+  return {state:next,changes:[]};
+};
+const QingPolicyRules=Object.freeze({POLICY_RULES_ENGINE_VERSION,NATIONAL_POLICY_CATEGORIES,NATIONAL_POLICY_OPTIONS,createNationalPolicies,normalizeNationalPolicies,nationalPolicy,hasNationalPolicy,isNationalPolicyChoice,setNationalPolicy,advanceNationalPolicies,nationalWarMorale,nationalBattleCost,nationalBattleCasualtyMultiplier,nationalDisasterMorale,nationalDisasterPopulation,nationalDisasterCost,nationalAttackPowerMultiplier,nationalDefensePowerMultiplier,nationalArmyMaintenanceMultiplier,nationalRecruitmentMultiplier,nationalBenevolentActive,nationalNaturalGrowthMultiplier,nationalAnnualMorale,nationalInspectorMoraleSummary,nationalDevelopmentPlan,nationalTerritoryEffect});
+
+      globalThis.QingPolicyRules=QingPolicyRules;
+      })();

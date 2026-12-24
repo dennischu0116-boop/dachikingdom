@@ -5,10 +5,22 @@
 # Dependencies and generated output.
 node_modules/
 dist/
+dist-crazygames/
 build/
 coverage/
 .beta-preview/
 gas_production_deploy/
+.spa-public/
+src/generated/
+.firebase/
+workers/.dist/
+.wrangler/
+
+# Firebase/Vite local settings may contain project identifiers or secrets.
+.env
+.env.local
+.env.*.local
+.firebaserc
 
 # Temporary verification and local working files.
 .clasp-verify-*/

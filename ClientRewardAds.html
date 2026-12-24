@@ -1,10 +1,10 @@
       let qingRewardGpt;
       const QING_REWARD_TEST_UNIT = '/22639388115/rewarded_web_example';
       const QING_REWARD_TEST_KEY = 'qing_reward_test_throne_frame';
-      const qingDisplayAdPreviewMode = qingPagesGame && globalThis.QING_DISPLAY_AD_PREVIEW_MODE === true;
+      const qingDisplayAdPreviewMode = qingWebContentSite && globalThis.QING_DISPLAY_AD_PREVIEW_MODE === true;
       const qingRewardAdsEnabled = false;
       const qingRewardTestMode = qingRewardAdsEnabled && qingPagesGame && globalThis.QING_REWARD_AD_TEST_MODE === true;
-      const qingAdsenseLive = qingPagesGame && globalThis.QING_ADSENSE_LIVE === true;
+      const qingAdsenseLive = qingWebContentSite && globalThis.QING_ADSENSE_LIVE === true;
       const qingAdsensePublisherId = qingAdsenseLive ? String(globalThis.QING_ADSENSE_PUBLISHER_ID || '') : '';
       const qingAdsenseSlots = globalThis.QING_ADSENSE_SLOTS || {};
       const QING_DISPLAY_AD_MIN_LIFETIME_MS = 60000;
@@ -167,7 +167,7 @@
           if (!qingAdsenseLive || !qingAdsensePublisherId || !/^\d{10}$/.test(slot) || ['unfilled','timeout','failed'].includes(status)) return null;
           const rail = placement === 'throne-left' || placement === 'throne-right';
           return <aside ref={hostRef} aria-label={`${qingDisplayAdPlacementLabel(placement, contextLabel)}廣告`} className={`qing-adsense-unit ${rail?'qing-adsense-rail':'qing-adsense-bottom'}`}
-              data-ad-placement={placement} data-ad-state={status}>
+              data-ad-placement={placement} data-ad-context={contextLabel||undefined} data-ad-state={status}>
               <span className="qing-ad-disclosure">廣告</span>
               <ins ref={elementRef} className="adsbygoogle" style={{display:'block'}}
                   data-ad-client={qingAdsensePublisherId} data-ad-slot={slot}

@@ -21,6 +21,8 @@ assert(html.includes('react.production.min.js')&&html.includes('react-dom.produc
 const application=html.match(/<script data-qing-production-app>([\s\S]*?)<\/script>/)?.[1];
 assert(application&&application.length>500000,'precompiled application bundle is missing or unexpectedly small');
 new vm.Script(application,{filename:'gas-production-app.js'});
-assert(Buffer.byteLength(html)<2_000_000,'production Index unexpectedly exceeds 2 MB');
+// The shared zh-TW/en catalog intentionally adds roughly 1 MB to the single-file
+// GAS artifact. Keep a bounded regression guard without rejecting the bilingual build.
+assert(Buffer.byteLength(html)<4_000_000,'production Index unexpectedly exceeds 4 MB');
 
 console.log(`GAS production bundle verified: ${Buffer.byteLength(html).toLocaleString('en-US')} bytes, no browser Babel or Tailwind compiler.`);

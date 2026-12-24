@@ -1,16 +1,39 @@
       const PALACE_RELEASE_NOTES = [
-          {version:'v1.7.12',title:'多頁面桌面展示廣告',details:[
-              'Cloudflare Pages 的天下征伐、邊疆防守、遠征系統、管理疆域、中央與百官、上書房、後宮管理及科技研發，在寬度至少1824px、高度至少720px且文字100%時，使用遊戲主體外側的左右展示廣告；手機、平板、窄螢幕及文字放大時不顯示，也不縮小操作區。',
-              '八個頁面共用同一組左右版位，同一時間最多兩則廣告；切換主頁面時至少保留60秒才允許更新，同頁籤選擇、人物選擇及戰鬥選項不重新請求，也不使用定時或背景刷新。',
-              '彈窗、人物詳情、科技完成、戰鬥結果、招募揭曉、妃嬪轉場及其他全螢幕流程會卸載展示廣告；未填充、請求失敗或30秒未完成的版位自動收合。',
-              '朝堂既有左右及底部備援版位維持原規則；GAS遊戲維持無廣告，AdSense自動廣告及獎勵式廣告仍停用。本版不修改玩法、存檔格式、登入、排行榜或公告。'
+          {version:'v1.7.16',title:'最新國策與地方治理規則整合',details:[
+              '同步主分支已確認的十二項國策平衡、地方巡撫平方根民心公式、年度收支與人口結算；GAS、Pages、SPA 與 Workers 使用共用規則來源。',
+              '經略州郡依財力逐城開發；安民撫軍需支付完整戰費才有戰爭保障；國策介面顯示施行前後比較及多年簡易預測。',
+              '舊存檔國策代碼與既有一次性減免紀錄保持相容；未啟用正式排行榜寫入，不改五槽存檔格式。',
+              '舊 Pages 同步多頁面廣告安全機制與官方宣傳影片；SPA 廣告審核期間維持關閉，GAS 與 CrazyGames 不載入 AdSense。'
           ]},
-          {version:'v1.7.11',title:'國策系統與地方巡撫平衡改版',details:[
-              '十二項國策全面調整為各有明確收益與代價：建設、募兵、攻守戰力、軍費、民心、人口、災害、地方上繳、貪腐、科技、科舉及官員培訓均改用共用正式公式。',
-              '經略州郡按城市發展由低至高、依剩餘財政逐城自動開發；安民撫軍只在支付完整戰費時提供民心與傷亡保障；已取消的戰後整地、新地減賦及解甲歸田操作不再建立新收益。',
-              '地方巡撫年度民心改為全國有效巡撫武力總和的平方根邊際遞減，地方官員介面顯示任命數、武力總和、年度收益及下一點門檻。',
-              '國策選擇介面新增施行前、施行後與實際差額、同類四方案比較，以及5／10／20／40年確定性預測；預覽不扣資源、不抽取事件、不修改存檔。',
-              '沿用原國策代碼及active、pending、changedYear、everSelected欄位；舊存檔成果保留，既有尚未結算的一次性地方減免仍可安全讀取。'
+          {version:'v1.7.15',title:'多頁面桌面雙側廣告',details:[
+              'SPA 官網在朝堂、天下征伐、邊疆防守、遠征、管理疆域、中央與百官、上書房、後宮及科技研發頁面共用桌面雙側展示廣告；只有螢幕與字體比例提供足夠安全空間時顯示。',
+              '廣告保持在遊戲主體外側，不插入人物卡、戰鬥選項或操作按鈕；手機、平板、窄螢幕及彈窗、轉場、結果揭曉期間均隱藏。',
+              '沿用原有左右廣告單元，未填充、逾時或載入失敗會自動收合；朝堂較窄畫面的底部版位維持原規則。',
+              '本版不啟用正式廣告、不新增獎勵式廣告，也不修改玩法、平衡、排行榜、存檔格式；GAS 與 CrazyGames 仍不載入 AdSense。'
+          ]},
+          {version:'v1.7.14',title:'SPA 官網 AdSense 上線準備',details:[
+              '新版 SPA 官網沿用朝堂左右及底部三個響應式展示廣告版位；寬螢幕顯示雙側版位，較窄畫面改用底部版位，無填充或載入失敗時自動收合。',
+              '廣告預設關閉；只有 production 建置、有效發布商編號、明確 LIVE 開關及精確正式網域全部符合時才載入 Google AdSense。預覽模式只顯示版位，不發出廣告請求。',
+              '新增繁體中文與英文的介紹、玩法、戰役、雲端存檔、常見問題、聯絡、條款及隱私頁，並提供 ads.txt、網站驗證、中英文 sitemap 與同意管理部署指引。',
+              'CrazyGames 專用建置仍不包含 AdSense，GAS 維持無廣告，獎勵式廣告與正式排行寫入仍停用；本版不修改玩法、平衡或存檔格式。'
+          ]},
+          {version:'v1.7.13',title:'CrazyGames 英文預設與三步快速入門',details:[
+              'CrazyGames 首次遊玩預設顯示英文；玩家明確選擇繁體中文、英文或依平台語言後會保留偏好。GAS、Pages 與 SPA 官網的原有預設語言不變。',
+              'CrazyGames 新玩家可依三步提示認識資源、上朝處理政務及進入下一年；提示可跳過，亦可從系統設定重新查看，完整玩法說明仍保留。',
+              '補正 CrazyGames 帳號、雲端槽位、核心資源及歷史人物等仍可能誤導操作的英文，並整理 PEGI 12 敏感內容供人工送審確認。',
+              '本版不修改玩法、平衡、機率、排行榜公式或存檔格式，也不啟用廣告或正式排行寫入。'
+          ]},
+          {version:'v1.7.12',title:'英文翻譯品質修正',details:[
+              '人工修正新手教學、核心操作、戰爭、官員、科技、外交、遠征、皇室與後宮等英文誤譯，移除機器翻譯殘句、錯誤音效符號及錯置的現代國名。',
+              '統一文治、武力、體力、民心、銀兩、冷宮、入朝、皇嗣及歷史人物與國家名稱；動態參數、數字、費用及成功率維持原規則。',
+              '新增人工審閱覆寫來源與誤譯防線，建置時會拒絕已知模型殘句、參數不一致、內容異常縮短及未預期符號。',
+              '本版只修正英文顯示與維護工具，不修改中文、玩法、平衡、機率、排行榜公式或存檔格式。'
+          ]},
+          {version:'v1.7.11',title:'繁體中文／英文共用介面與 CrazyGames 上架準備',details:[
+              'GAS、Pages、SPA 與 CrazyGames 共用同一套繁體中文及英文語言資源；官網預設繁中，CrazyGames 依平台語系選擇，未支援語系回退英文，玩家可在顯示設定手動切換。',
+              '語言偏好只影響畫面文字與數字格式，不改王朝、人物、物品、玩法數值、五槽存檔或排行榜識別；自訂王朝、皇帝、年號與既有自由文字保持原樣。',
+              'CrazyGames 版本補上平台靜音設定、載入生命週期、App 安全區域與英文載入／錯誤提示；Firebase、GAS transport、AdSense 與正式廣告仍不進入專用建置。',
+              '本版不修改玩法、平衡、機率、排行榜公式或存檔格式；正式排行寫入與完整驗證仍維持關閉。'
           ]},
           {version:'v1.7.10',title:'字體縮放、朝堂捲動與全深色主題',details:[
               'Cloudflare Pages 的朝堂側邊廣告只在字體100%且螢幕有足夠寬度時顯示；字體115%或130%、瀏覽器放大及較窄畫面自動改用朝堂最下方廣告，版位不再覆蓋遊戲操作。GAS頁面仍維持無廣告，獎勵式廣告仍停用。',
@@ -771,15 +794,10 @@
           ...allConsortRecords(state).map(c=>c.specialConsortId).filter(Boolean)
       ].filter(id=>SPECIAL_CONSORT_MAP[id]));
       const specialConsortPerson=(state,id)=>(state?.consorts||[]).find(c=>c.specialConsortId===id&&c.alive!==false&&!c.inColdPalace)||null;
-      const specialConsortMultiplier=(state,id)=>{
-          const person=specialConsortPerson(state,id),affection=Number(person?.affection)||0;
-          if(!person||affection<60)return 0;
-          const base=affection>=100?1:affection>=80?.75:.5;
-          return base+(person.rank==='皇后'?.25:0);
-      };
+      const specialConsortMultiplier=QingPersonRules.specialConsortMultiplier;
       const activeSpecialConsort=(state,id)=>specialConsortMultiplier(state,id)>0;
-      const scaledSpecialConsortValue=(state,id,base)=>Math.round(Math.max(0,Number(base)||0)*specialConsortMultiplier(state,id));
-      const scaledSpecialConsortPercent=(state,id,base)=>Math.max(0,Number(base)||0)*specialConsortMultiplier(state,id);
+      const scaledSpecialConsortValue=QingPersonRules.scaledSpecialConsortValue;
+      const scaledSpecialConsortPercent=QingPersonRules.scaledSpecialConsortPercent;
       const specialConsortEffectNow=(state,id)=>{
           if(!activeSpecialConsort(state,id))return '目前未生效';
           const fixed=base=>scaledSpecialConsortValue(state,id,base);
@@ -821,22 +839,12 @@
       const allForeignStatesConquered=state=>FOREIGN_NATIONS.every(nation=>foreignNationIsSubject(state,nation.id));
       const diplomaticSilverCost=(state,base)=>allForeignStatesConquered(state)?Math.max(0,Number(base)||0):
           specialConsortReducedCost(state,base,[['wang_zhaojun',15]]);
-      const specialEmperorDecay=ability=>ability<=120?1:ability<=150?.8:ability<=180?.6:ability<=200?.4:ability<=250?.2:.1;
-      const applySpecialEmperorGain=(state,ability,baseGain,fractionKey)=>{
-          const raw=Math.max(0,Number(baseGain)||0)*specialEmperorDecay(ability)+Math.max(0,Number(state?.[fractionKey])||0);
-          const gain=Math.floor(raw+1e-9);
-          return {ability:ability+gain,fraction:raw-gain,gain};
-      };
-      const specialEmperorAnnualGrowth=(state,civil,military)=>{
-          const civilBase=scaledSpecialConsortPercent(state,'li_qingzhao',5)+scaledSpecialConsortPercent(state,'chen_yuanyuan',3)+
-              (TECHNOLOGIES.every(tech=>(state?.unlockedTechs||[]).includes(tech.id))?scaledSpecialConsortPercent(state,'ban_zhao',3):0);
-          const militaryBase=scaledSpecialConsortPercent(state,'chen_yuanyuan',3)+scaledSpecialConsortPercent(state,'sun_shangxiang',3);
-          const c=applySpecialEmperorGain(state,civil,civilBase,'specialCivilFraction');
-          const m=applySpecialEmperorGain(state,military,militaryBase,'specialMilitaryFraction');
-          return {civil:c.ability,military:m.ability,specialCivilFraction:c.fraction,specialMilitaryFraction:m.fraction,civilGain:c.gain,militaryGain:m.gain};
-      };
+      const specialEmperorDecay=QingPersonRules.specialEmperorDecay;
+      const applySpecialEmperorGain=QingPersonRules.applySpecialEmperorGain;
+      const specialEmperorAnnualGrowth=(state,civil,military)=>QingPersonRules.specialEmperorAnnualGrowth(state,civil,military,
+          TECHNOLOGIES.every(tech=>(state?.unlockedTechs||[]).includes(tech.id)));
       const courtSpecialChanceBonus=state=>(appointedSpecialId(state,'primeMinister')==='zhang_liang'?5:0)+scaledSpecialConsortPercent(state,'zhangsun',6);
-      const successionLossForState=(state,heir)=>Math.max(0,successionLoss(heir)-scaledSpecialConsortValue(state,'xiaozhuang',10));
+      const successionLossForState=QingPersonRules.calculateSuccessionLoyaltyLossForState;
       const specialConsortStatus=(state,id)=>{
           const current=(state?.consorts||[]).find(c=>c.specialConsortId===id);
           if(current)return {status:'current',label:current.inColdPalace?'冷宮中':'現任后妃',person:current};
@@ -947,7 +955,10 @@
       const regionForEnemy=enemyOrId=>REGIONAL_CITIES.find(city=>city.id===(typeof enemyOrId==='string'?enemyOrId:enemyOrId?.id));
       const regionNameForEnemy=enemyOrId=>regionForEnemy(enemyOrId)?.name||'未知地區';
       const regionBattleTarget=enemyOrId=>regionForEnemy(enemyOrId)||null;
-      const CAMPAIGN_RULES_VERSION=1;
+      const {CAMPAIGN_RULES_VERSION,DEFAULT_CORRUPTION_RATE,MIN_CORRUPTION_RATE,MAX_CORRUPTION_RATE,
+          normalizeCorruptionRate,calculateAnnualCorruptionCost,normalizeCustomName,
+          createInitialDynastyCore,calculateAnnualDomesticIncome,calculateAnnualExpenses,
+          settleAnnualResourceCore}=QingDynastyRules;
       const SPECIAL_CONSORT_RULES_VERSION=1;
       // v1.5.1 上線前建立的王朝原本只有10國單戰；v1.5.1 曾誤把它們寫成戰役制。
       const CAMPAIGN_RULES_INTRODUCED_AT=1795936543000;
@@ -1596,60 +1607,25 @@
           { id: 'expedition_v2_merit_100k', name: '萬世武功', desc: '累計戰功 100,000', condition: (s) => ['A','B','C'].reduce((sum,mode)=>sum+Number(s.expedition?.warMerit?.[mode]||0),0)>=100000, title: '萬世武功' },
       ];
 
-      const initialMaxMinister = DEFAULT_MINISTERS.reduce((acc, curr) => {
-          const score = curr.civil + curr.military;
-          return score > acc.score ? { name: curr.name, score: score } : acc;
-      }, { name: '無', score: 0 });
-
       // === v1.1.9 統一貪腐率：初始10%，最低5%，最高30% ===
       // 同一數值同時決定年度歲入損耗比例與年度新貪污案件觸發機率。
       // 舊存檔原有數值予以保留，但低於5%的數值一律遷移至5%。
-      const DEFAULT_CORRUPTION_RATE = 0.10;
-      const MIN_CORRUPTION_RATE = 0.05;
-      const MAX_CORRUPTION_RATE = 0.30;
-      const normalizeCorruptionRate = (rawRate, state = null) => {
-          const challengeFloor=state?.gameMode==='challenge'?challengeValue(state,'corruptionFloor')/100:0;
-          const floor=Math.max(MIN_CORRUPTION_RATE,challengeFloor);
-          if (rawRate === undefined || rawRate === null || rawRate === '') return Math.max(DEFAULT_CORRUPTION_RATE,floor);
-          const parsed = Number(rawRate);
-          if (!Number.isFinite(parsed)) return Math.max(DEFAULT_CORRUPTION_RATE,floor);
-          return Math.round(Math.max(floor, Math.min(MAX_CORRUPTION_RATE, parsed)) * 10000) / 10000;
-      };
-      const calculateAnnualCorruptionCost = (annualIncome, rate) => {
-          const numericIncome = Number(annualIncome);
-          const safeIncome = Number.isFinite(numericIncome) ? Math.max(0, numericIncome) : 0;
-          return Math.floor(safeIncome * normalizeCorruptionRate(rate));
-      };
       const formatCorruptionPercentage = rate => `${Math.round(normalizeCorruptionRate(rate) * 10000) / 100}%`;
 
+      const {rulesEngineVersion:INITIAL_RULES_ENGINE_VERSION,...INITIAL_RULES_STATE}=
+          createInitialDynastyCore({mode:'standard',eraName:'天命',playerName:'',requireNames:false});
       const INITIAL_STATE = {
+        ...INITIAL_RULES_STATE,
         gameId: null,
-        gameMode: 'standard',
-        challengeConfig: emptyChallengeConfig(),
-        challengePoints: 0,
-        challengeVersion: 0,
         expedition:createExpeditionState(),
-        year: 1,
-        eraName: '天命', 
-        playerName: '',  
-        treasury: 3000,
-        population: 3000,
-        annualTaxRate: 3,
         nationalPolicies:createNationalPolicies(),
         lastForcedTaxDynastyYear: null,
-        army: 50, 
-        stability: 70,
-        health: 100,
-        energy: 100,
-        age: 16,
-        civil: 60, military: 60, // 帝王進修數值：原始皇帝採用60／60，歷代人物獨立保存
         imperialStudyYear: 1, imperialStudyCount: 0,
         academyRecords: {}, academyAnnualReport: null, academyTuitionVersion:1,
         ministerTrainingRoster: {}, ministerTrainingNextCourses:{}, ministerTrainingLastSettledYear: 1, ministerTrainingAnnualReport: null,
         bulkAppointmentScope: {primeMinister:true,revenueMinister:true,warMinister:true,provinceGovernor:true,provinceMagistrate:true},
         autoAppointmentIdleIds: [],
         pendingRetirementPlan: null, retirementPreparedYear: null, retirementPreparedRolls: null,
-        corruptionRate: DEFAULT_CORRUPTION_RATE,
         corruptionRecords: {},
         corruptionCases: [],
         corruptionGroups: [],
@@ -1664,18 +1640,13 @@
         recruitableSpecialIds: [], // 退休後已故的特殊人才，可再次進入單抽與十連招募池
         pendingRecruitDraw: null,
         
-        ministers: DEFAULT_MINISTERS,
         retiredMinisters: [], // 已告老／離職官員的完整歷史紀錄
         pendingRetirements: [], // v1.1.2：年滿70歲待請旨的官員 ID，可跨存檔保存
-        provinces: DEFAULT_PROVINCES,
-        lostProvinces: [],
-        childrenList: [],
         crownPrinceId: null,
         currentEmperorId: null,
         emperorAvatar: null,
         emperorAvatarAssets: {},
         dynastyId: null,
-        accessionAge: 16,
         royalFamily: [],
         emperorHistory: [],
         // 歷代後宮的完整封存紀錄；不屬於現任皇帝後宮，也不參與生育或費用計算。
@@ -1689,7 +1660,6 @@
         pendingHaremNews: [], pendingConsortCrises: [], pendingConsortIllnesses: [], palaceTruces: [],
         pendingAnnualDraft: null,
         pendingAdventureCandidate: null,
-        inventory: {},
         inventorySchemaVersion: 2,
         imperialRewardMigrationVersion: 2,
         imperialShopYear: null,
@@ -1699,15 +1669,6 @@
         pendingDeathCandidates: [],
         rescuedThisDynastyYear: [],
         rescuedThisDynastyYearValue: 1,
-        dynastyYear: 1,
-        
-        consorts: [
-          { id: 1, name: '富察氏', title: '孝賢', rank: '皇后', affection: 80, bio: '賢良淑德', isSoulmate: false, inColdPalace: false },
-          { id: 2, name: '烏拉那拉氏', title: '', rank: '貴妃', affection: 60, bio: '性格剛烈', isSoulmate: false, inColdPalace: false },
-          { id: 3, name: '高佳氏', title: '慧', rank: '貴妃', affection: 75, bio: '溫婉可人', isSoulmate: false, inColdPalace: false },
-        ],
-
-        centralOfficials: { primeMinister: null, revenueMinister: null, warMinister: null },
         warSetup: { commanderId: null, viceId: null, strategistId: null, targetIndex: 0 },
         defenseSetup: { commanderId: null, viceId: null, strategistId: null },
         enemyDiplomacy: initialEnemyDiplomacy(),
@@ -1725,21 +1686,13 @@
         regionalWarVersion: 2,
         foreignPacifiedIds: [],
         recoveryProgress: {},
-        campaignVersion: CAMPAIGN_RULES_VERSION,
         specialConsortRulesVersion: SPECIAL_CONSORT_RULES_VERSION,
         campaignProgress: {},
         campaignStats: emptyCampaignStats(),
         
-        unlockedTechs: [],
-        techProgress: {}, 
         unlockedAchievements: [],
         activeTitle: '',
         
-        statsHistory: {
-          maxMinister: initialMaxMinister, maxChild: { name: '無', score: 0 },
-          maxTreasury: 1000, maxConsortCount: 3, maxDescendantCount: 0
-        },
-        conqueredEnemies: [],
         incomingInvasion: null,
         
         gameOver: false,
@@ -1820,6 +1773,10 @@
       TUTORIAL_CONTENT.WAR.desc += '\n\n【出征前檢查】\n● 主動出征前會顯示兵力、銀兩或體力不足與差額，並暫停出征按鈕；補足條件後即可出征，戰鬥公式不變。防守仍為必辦階段，戰線會保存在本機，可稍後接續；雲端是否同步請看頂端狀態。';
       TUTORIAL_CONTENT.INTRO.desc += '\n\n【年結待辦與提示】\n● 朝堂「結束本年」旁列出已出現的必辦事項，點按可前往可開啟的處理頁。年結過程可能新增告老奏請，須完成裁決才會進入下一年。阻止操作的錯誤提示會保留到手動關閉；成功提示會自動消失。';
       TUTORIAL_CONTENT.CLOUD.desc += '\n\n【登入操作】\n● Google登入預設另開OAuth授權視窗；授權成功後視窗會自動關閉，原遊戲分頁自動取得登入結果，不需要再按完成按鈕。遊戲進行中可直接使用頂端「Google登入／槽位」按鈕。\n● 若瀏覽器阻擋彈窗，可按「重新開啟Google授權」，或選擇「改在目前頁面登入」；同頁授權完成後會自動返回遊戲並續接本機進度。App內建瀏覽器若禁止Google OAuth，請改用Safari或Chrome。';
+      if(globalThis.QING_PLATFORM_KIND==='crazygames'){
+          TUTORIAL_CONTENT.CLOUD.title='CrazyGames 帳號與五槽進度';
+          TUTORIAL_CONTENT.CLOUD.desc='CrazyGames 帳號與官網 Firebase 帳號彼此獨立，不會自動連結或同步。登入玩家可透過 CrazyGames Data SDK 使用 5 個槽位；訪客仍可本機遊玩、下載與匯入存檔。\n\n● 登入只會在玩家按下登入按鈕後開啟 CrazyGames 官方提示，不會強制登入。\n● 帳號切換與登出由 CrazyGames 平台頁面管理；短效身分權杖不會寫入存檔或瀏覽器儲存。\n● 每個槽位保留 revision 與 slot identity 衝突保護；遇到版本衝突時會停止覆寫並要求重新讀取。\n● CrazyGames Data SDK 總容量上限為 1 MB。接近上限時會保留原檔並提示先下載備份或清理槽位，不會自動刪減五槽或改變存檔格式。\n● 下載、Base64／URL-safe／JSON 匯入及本機復原仍保留；匯入資料不會因此取得可信排行榜資格。';
+      }
       TUTORIAL_CONTENT.INTRO.desc += '\n\n【排行榜頭像】\n● 排行榜展開詳細資料時會顯示該局皇帝頭像。自訂圖片只公開96×96、最多12KB的裁切縮圖，原始檔不會上傳；圖片不參與排名或玩法計算。';
       TUTORIAL_CONTENT.INTRO.desc += '\n\n【開局動畫】\n● 新王朝建立成功後在遊戲頁面內播放約15秒的五幕電影式轉場，包含推拉運鏡、晨光薄霧、金色粒子、玉璽落印與片尾文字揭示；先完成雲端槽位寫入才會顯示，讀取舊存檔不補播。動畫不影響開局數值、戰爭規則或任何獎勵。\n● 畫面隨時可按「跳過動畫」；個別插畫載入失敗時會標出失敗幕數並顯示備用片尾，可繼續觀看下一幕或按「進入遊戲」。玉璽載入失敗只會略過玉璽。\n● 若裝置啟用「減少動態效果」，開局先顯示靜態片尾，可按「播放動畫」主動觀看；系統設定中的「重播開局動畫」會直接播放。尚未完成的開局動畫會隨存檔保留；完成或跳過後不自動重播，不會修改目前進度。';
       TUTORIAL_CONTENT.CLOUD.desc = TUTORIAL_CONTENT.CLOUD.desc
@@ -1907,7 +1864,7 @@
       TUTORIAL_CONTENT.DIPLOMACY.desc += '\n\n【邊境掠奪】\n● 邦交40以上不觸發；20～39每年8%、10～19為18%、0～9為32%。每年先依低邦交加權選一個未征服的國家，再判定一次；當年有待處理戰線不新增掠奪，每年最多一件。這與正式入侵分開計算。\n● 一次性掠奪可能損失人口0.1%與民心3、銀180與民心1、銀220、省份發展3與民心2，或軍力5千與民心1。可免費承受全部損失，或付150兩免除事件銀兩損失並減半其他損失；須先善後才能進入下一年。\n● 邦交低於20的掠奪有45%機率改為持續危機，同一敵國最多一件。B01／B02／B03分別使下年收入減少3.5%／5%／6%、民心減少2／1／2；邦交低於10時損失乘1.4。治理進度按剩餘比例降低損失；危機不自動到期。';
       TUTORIAL_CONTENT.FINANCE.desc += '\n\n【危機收支】\n● 年度預算與財報分別顯示天災和邊境危機減收。天災先扣，邊境危機再按剩餘收入扣減，國庫不會因收入減益直接再次扣款。';
       TUTORIAL_CONTENT.COURT.desc += '\n\n【天災治理費與分期】\n● 判定治理與全面撥款費用＝四捨五入（基礎費＋發生時受影響人口〔萬〕×該災種人口單價×未完成比例）；災情規模已計入受影響人口，治理費不再額外乘規模倍率。京城糧價騰貴不按人口計價，判定200兩、全面撥款400兩。\n● 各災種判定／全面撥款每萬人口單價：黃河決堤3／5、大旱3／5、蝗災2／4、疫病4／6、地震4／7、暴雪2／4、沿海風災3／5、饑荒4／6、京城糧價0／0、山洪3／5兩；固定基礎費以治理卡顯示為準。\n● 分期治理以進度0%的全面撥款原價分四份；每年每場最多支付一份，消耗一次治理體力，保證進度+25%。四份合計恰為一次付清原價；若已由判定治理取得部分進度，只須支付剩餘進度的份額。分期期間的收入、人口與民心損失仍依剩餘進度結算。暫緩仍免費。\n● 舊存檔中的未解除天災保留種類、受影響人口、進度與累計支出，未來治理使用新費用；歷史支出不退還。';
-      TUTORIAL_CONTENT.COURT.desc += '\n\n【治國國策】\n● 上朝聽政的「制定國策」分土地發展、軍隊、民心、稅收四類，每類可實施一項或沿用現制。首次制定立即生效；之後每類每年最多改選一次，改選結果下一年生效。年結先完成舊國策，再啟用下年預定國策。制定不占奏摺、不耗體力，王朝傳承保留選擇。\n● 土地發展：加緊營建使建設發展×1.6、銀費×1.3；節用修築使發展×0.8（最低1）、銀費×0.6；經略州郡每年按發展由低到高，逐城支付普通建設每點成本90%的費用並增加2點發展，資金不足不免費開發、不負債。\n● 軍隊：急募擴軍使募兵×1.4、銀費×1.2，每次成功募兵民心-3；整軍經武使進攻有效戰力×1.15、防守×1.3、年度軍費×1.2；軍屯養兵使軍費×0.75、進攻戰力×0.85、募兵×0.8，防守與普通遣散不變。\n● 地方巡撫：年度民心為向下取整√（全國有效巡撫武力總和÷25）。地方官員頁顯示城市數、任命數、武力總和、年度民心及下一點門檻；總督不計入。\n● 民心：寬政養民在人口稅率不高於3成時，年度民心+3、自然人口成長率×1.3、人口稅收-15%，超過3成時全部效果暫停；安民撫軍年度民心+1，付足戰費時戰費×1.2、勝利額外民心+3、戰敗民心損失減半（最多減免15）且戰損×0.85，棄守無保障；賑災優先年度民心+1、自然人口成長×1.1、天災民心損失×0.4、人口損失×0.5、地方上繳-5%。\n● 稅收：整飭吏治使實際貪腐損耗×0.6、官員俸祿×1.25，不永久降低存檔貪腐率；關市通商使所有發展60以上城市地方上繳+10%、人口稅收-10%，本年有效貪腐率+3百分點（最高30%）；節流理財使俸祿與宮廷用度×0.6、科技銀費×0.8，但科舉×1.3、官員年度學費與立即培訓×1.25，皇嗣教育不受影響。\n● 試算：選擇前顯示同一套正式公式算出的施行前、施行後、差額、同類方案及5／10／20／40年預測。預測維持目前官員、科技及稅率，不把戰爭、天災、人物死亡或隨機事件視為必然；所有預覽均不修改遊戲狀態。';
+      TUTORIAL_CONTENT.COURT.desc += '\n\n【治國國策】\n● 上朝聽政的「制定國策」分土地發展、軍隊、民心、稅收四類，每類可實施一項或沿用現制。首次制定立即生效；之後每類每年最多改選一次，改選結果下一年生效。年結先完成舊國策，再啟用下年預定國策。制定不占奏摺、不耗體力，王朝傳承保留選擇。\n● 土地發展：加緊營建使建設發展×1.6、銀費×1.3；節用修築使發展×0.8（最低1）、銀費×0.6；經略州郡每年按發展由低到高，逐城支付普通建設每點成本90%的費用並增加2點發展，資金不足不免費開發、不負債。\n● 軍隊：急募擴軍使募兵×1.4、銀費×1.2，每次成功募兵民心-3；整軍經武使進攻有效戰力×1.15、防守×1.3、年度軍費×1.2；軍屯養兵使軍費×0.75、進攻戰力×0.85、募兵×0.8，防守與普通遣散不變。\n● 地方巡撫：年度民心採平方根邊際遞減，為向下取整√（全國有效巡撫武力總和÷25）。地方官員頁顯示城市數、任命數、武力總和、年度民心及下一點門檻；總督不計入。\n● 民心：寬政養民在人口稅率不高於3成時，年度民心+3、自然人口成長率×1.3、人口稅收-15%，超過3成時全部效果暫停；安民撫軍年度民心+1，付足戰費時戰費×1.2、勝利額外民心+3、戰敗民心損失減半（最多減免15）且戰損×0.85，棄守無保障；賑災優先年度民心+1、自然人口成長×1.1、天災民心損失×0.4、人口損失×0.5、地方上繳-5%。\n● 稅收：整飭吏治使實際貪腐損耗×0.6、官員俸祿×1.25，不永久降低存檔貪腐率；關市通商使所有發展60以上城市地方上繳+10%、人口稅收-10%，本年有效貪腐率+3百分點（最高30%）；節流理財使俸祿與宮廷用度×0.6、科技銀費×0.8，但科舉×1.3、官員年度學費與立即培訓×1.25，皇嗣教育不受影響。\n● 試算：選擇前顯示同一套正式公式算出的施行前、施行後、差額、同類方案及5／10／20／40年預測。預測維持目前官員、科技及稅率，不把戰爭、天災、人物死亡或隨機事件視為必然；所有預覽均不修改遊戲狀態。';
       TUTORIAL_CONTENT.DIPLOMACY.desc = TUTORIAL_CONTENT.DIPLOMACY.desc.replace('一次性掠奪可能損失人口0.1%與民心3、銀180與民心1、銀220、省份發展3與民心2，或軍力5千與民心1。可免費承受全部損失，或付150兩免除事件銀兩損失並減半其他損失；須先善後才能進入下一年。','一次性掠奪可能損失人口0.1%與民心3、商路銀兩與民心1、稅收銀兩與民心2、省份發展3與民心2，或軍力5千與民心1。商路與稅收銀損依人口倍率 max(1,當前人口萬數÷3000) 計算：地方善後基準分別為180／220兩並承受民心損失；朝廷撥銀分別為地方銀損的1.25倍，可免除民心損失。其他三種掠奪仍可付150兩減半非銀兩損失；須先善後才能進入下一年。國庫不足時地方善後仍可執行，最多扣除現有銀兩。');
 
       // 以最後成稿覆蓋舊版累加說明，避免玩法頁仍顯示已移除的奏摺或舊數值。

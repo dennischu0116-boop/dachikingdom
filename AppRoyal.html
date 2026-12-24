@@ -114,8 +114,8 @@
 
         // 上書房實際教導流程：先擲出一次隨機結果，再寫入狀態與通知，避免重複結算。
         const royalTrainingCount=child=>Number(child.manualTrainingYear)===Number(gameState.dynastyYear)?Number(child.manualTrainingCount)||0:0;
-        const royalTrainingCostFor=(state,child,count)=>specialConsortReducedCost(state,
-            manualAcademyCost(child,false,count),[['wei_zifu',15]]);
+        const royalTrainingCostFor=(state,child,count)=>QingPersonRules.calculateRoyalTrainingQuote(state,child,count,
+            challengeValue(state,'energyCost')).silver;
         const royalTrainingCost=child=>royalTrainingCostFor(gameState,child,royalTrainingCount(child)+1);
         const royalStudyBlockedReason=child=>{
             const silverShort=Math.max(0,royalTrainingCost(child)-Number(gameState.treasury||0));
@@ -123,14 +123,7 @@
             const injured=Number(child.injuredUntil||0)>Number(gameState.dynastyYear);
             return [injured?'養傷中，暫不能培養':'',silverShort?`還差銀 ${silverShort.toLocaleString()} 兩`:'',energyShort?`還差體力 ${energyShort} 點`:''].filter(Boolean).join('、');
         };
-        const royalTrainingGrowthFor=(state,child,growth)=>{
-            const crown=String(child.id)===String(state.crownPrinceId);
-            const crownRate=crown?1+scaledSpecialConsortPercent(state,'xiaozhuang',20)/100:1;
-            const itemRate=imperialTrainingItemMultiplier(state,child)*
-                Math.max(1,academyAptitudeMultiplier(child)/1.25);
-            return {civil:Math.round(growth.civil*crownRate*itemRate),military:Math.round(growth.military*crownRate*itemRate*
-                (1+scaledSpecialConsortPercent(state,'sun_shangxiang',20)/100))};
-        };
+        const royalTrainingGrowthFor=QingPersonRules.calculateRoyalTrainingGrowth;
         const doQuickTraining=async (child,countOption)=>{
             const chosen=gameState.childrenList.find(c=>String(c.id)===String(child.id));
             if(!chosen || chosen.alive===false || chosen.age>=16 || Number(chosen.injuredUntil||0)>Number(gameState.dynastyYear)){

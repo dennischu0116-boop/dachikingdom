@@ -1,0 +1,74 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function googleUser() {
+      return signedIn() && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.enabled == true;
+    }
+
+    function validSaveSlot(slotId, slot) {
+      return (slotId == '1' && slot == 1)
+        || (slotId == '2' && slot == 2)
+        || (slotId == '3' && slot == 3)
+        || (slotId == '4' && slot == 4)
+        || (slotId == '5' && slot == 5);
+    }
+
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /saves/{slotId} {
+        allow list: if googleUser() && request.auth.uid == userId;
+        allow get: if googleUser() && request.auth.uid == userId;
+        allow create: if googleUser()
+          && request.auth.uid == userId
+          && request.resource.data.ownerUid == userId
+          && validSaveSlot(slotId, request.resource.data.slot)
+          && request.resource.data.revision == 1;
+        allow update: if googleUser()
+          && request.auth.uid == userId
+          && resource.data.ownerUid == userId
+          && request.resource.data.ownerUid == userId
+          && validSaveSlot(slotId, request.resource.data.slot)
+          && request.resource.data.slot == resource.data.slot
+          && request.resource.data.slotIdentity == resource.data.slotIdentity
+          && request.resource.data.revision == resource.data.revision + 1;
+        allow delete: if googleUser() && request.auth.uid == userId
+          && validSaveSlot(slotId, resource.data.slot);
+      }
+    }
+
+    match /leaderboards/{recordId} {
+      allow read: if true;
+      // Phase 06A: public clients cannot prove a ranked result. Keep public
+      // reads, but reserve all writes for the future trusted Workers service.
+      allow create, update, delete: if false;
+    }
+
+    match /dynastyLeaderboards/{dynastyId} {
+      allow read: if true;
+      allow create, update, delete: if false;
+    }
+
+    match /announcements/{announcementId} {
+      allow read: if isAdmin() || resource.data.status == 'published';
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /admins/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow write: if false;
+    }
+  }
+}
+

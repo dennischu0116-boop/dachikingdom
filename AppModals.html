@@ -25,14 +25,14 @@
                     {recoverySummary.length>0&&<div className="mt-2 space-y-1"><b className="text-xs">切換前保留的網頁進度</b>{recoverySummary.map(record=><div key={record.id} className="flex flex-wrap items-center justify-between gap-2 rounded bg-white p-2 text-xs"><span>{record.eraName}{record.year}年・{record.emperor}・{saveModeLabel(record)}・{formatTime(record.savedAt)}</span><button onClick={()=>restoreRecoverySnapshot(record.id)} className="rounded border border-amber-500 px-2 py-1 font-bold">復原這份</button></div>)}</div>}
                   </section>
                   {cloudConfig.loading&&<div className="rounded border bg-white p-5 text-center">正在讀取雲端設定…</div>}
-                  {!cloudConfig.loading&&!cloudConfig.enabled&&<div className="rounded border border-amber-400 bg-amber-50 p-4 text-amber-950"><b>雲端登入尚未啟用</b><p className="text-sm mt-2">請確認 GAS 指令碼屬性已設定 <code>QING_CLOUD_CLIENT_ID</code> 與 <code>QING_OAUTH_CLIENT_SECRET</code>，再執行一次 <code>setupCloudSaves()</code>。</p>{cloudConfig.error&&<p className="text-xs mt-2">{cloudConfig.error}</p>}</div>}
-                  {cloudConfig.enabled&&!cloudUser&&<div className="rounded-xl border bg-white p-6 flex flex-col items-center gap-4"><p className="text-sm text-stone-700">登入後可查看自己的五個槽位。未連結雲端的本機遊戲可以遊客模式遊玩；已連結槽位的遊戲必須登入原帳號並核對版本。Google 授權成功後，登入視窗會自動關閉，遊戲也會自動完成登入。</p><button disabled={cloudBusy} onClick={()=>beginCloudLogin('popup')} className="rounded bg-sky-700 text-white px-5 py-3 font-bold disabled:opacity-40">使用 Google 帳號登入</button>{cloudAuthUrl&&<a href={cloudAuthUrl} target="qing_google_login" rel="noopener" className="rounded border border-sky-400 bg-sky-50 text-sky-900 px-4 py-2 text-sm font-bold">重新開啟 Google 授權</a>}{cloudLoginState&&<button disabled={cloudBusy} onClick={()=>beginCloudLogin('same_tab')} className="rounded bg-emerald-700 text-white px-5 py-3 font-bold disabled:opacity-40">改在目前頁面登入</button>}{cloudLoginState&&<p className="text-sm text-sky-800">{cloudStatus}</p>}{cloudBusy&&!cloudLoginState&&<p className="text-sm text-sky-800">{cloudStatus}</p>}</div>}
+                  {!cloudConfig.loading&&!cloudConfig.enabled&&<div className="rounded border border-amber-400 bg-amber-50 p-4 text-amber-950"><b>雲端登入尚未啟用</b><p className="text-sm mt-2">{globalThis.qingPlatform?.id==='gas'?<>請確認 GAS 指令碼屬性已設定 <code>QING_CLOUD_CLIENT_ID</code> 與 <code>QING_OAUTH_CLIENT_SECRET</code>，再執行一次 <code>setupCloudSaves()</code>。</>:(cloudConfig.disabledReason||`${globalThis.qingPlatform?.label||'目前平台'}未提供雲端登入；仍可離線遊玩及使用本機存檔。`)}</p>{cloudConfig.error&&<p className="text-xs mt-2">{cloudConfig.error}</p>}</div>}
+                  {cloudConfig.enabled&&!cloudUser&&<div className="rounded-xl border bg-white p-6 flex flex-col items-center gap-4"><p className="text-sm text-stone-700">登入後可查看自己的五個槽位。未連結雲端的本機遊戲可以遊客模式遊玩；已連結槽位的遊戲必須登入原帳號並核對版本。{cloudProviderName} 授權完成後會自動載入雲端槽位。</p><button disabled={cloudBusy} onClick={()=>beginCloudLogin('popup')} className="rounded bg-sky-700 text-white px-5 py-3 font-bold disabled:opacity-40">使用 {cloudProviderName} 帳號登入</button>{cloudAuthUrl&&<a href={cloudAuthUrl} target="qing_google_login" rel="noopener" className="rounded border border-sky-400 bg-sky-50 text-sky-900 px-4 py-2 text-sm font-bold">重新開啟 {cloudProviderName} 授權</a>}{cloudLoginState&&<button disabled={cloudBusy} onClick={()=>beginCloudLogin('same_tab')} className="rounded bg-emerald-700 text-white px-5 py-3 font-bold disabled:opacity-40">改在目前頁面登入</button>}{cloudLoginState&&<p className="text-sm text-sky-800">{cloudStatus}</p>}{cloudBusy&&!cloudLoginState&&<p className="text-sm text-sky-800">{cloudStatus}</p>}</div>}
                   {cloudUser&&<>
                     <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 flex flex-wrap items-center gap-3">
-                      {cloudUser.picture&&<img src={cloudUser.picture} alt="Google 帳號頭像" className="w-10 h-10 rounded-full" referrerPolicy="no-referrer"/>}
-                      <div className="mr-auto"><b className="text-sky-950">{cloudUser.name||'Google 玩家'}</b><p className="text-xs text-sky-800">{cloudUser.email||''}</p><p className="text-xs text-stone-600">{cloudStatus}{cloudSavedAt?`・最後同步 ${formatTime(cloudSavedAt)}`:''}</p></div>
+                      {(cloudUser.picture||cloudUser.avatar)&&<img src={cloudUser.picture||cloudUser.avatar} alt={`${cloudProviderName} 帳號頭像`} className="w-10 h-10 rounded-full" referrerPolicy="no-referrer"/>}
+                      <div className="mr-auto"><b className="text-sky-950">{cloudUser.name||cloudPlayerLabel}</b><p className="text-xs text-sky-800">{cloudUser.email||''}</p><p className="text-xs text-stone-600">{cloudStatus}{cloudSavedAt?`・最後同步 ${formatTime(cloudSavedAt)}`:''}</p></div>
                       <button disabled={cloudBusy} onClick={refreshCloudPanel} className="rounded bg-white border border-sky-300 px-3 py-2 text-sm disabled:opacity-40">重新整理</button>
-                      <button disabled={cloudBusy} onClick={cloudLogout} className="rounded bg-stone-700 text-white px-3 py-2 text-sm disabled:opacity-40">登出</button>
+                      {cloudConfig.logoutSupported===false?<span className="text-xs text-stone-600">帳號切換與登出由 {cloudProviderName} 平台管理</span>:<button disabled={cloudBusy} onClick={cloudLogout} className="rounded bg-stone-700 text-white px-3 py-2 text-sm disabled:opacity-40">登出</button>}
                     </div>
                     {isGameStarted&&!matchingSlot&&cloudGuard?.type!=='conflict'&&cloudSlots.some(slot=>slot.empty)&&<p className="rounded border border-sky-300 bg-sky-50 p-3 text-sm text-sky-950">目前王朝尚未存入雲端，可選空槽存入。</p>}
                     {isGameStarted&&!matchingSlot&&cloudGuard?.type!=='conflict'&&cloudSlots.every(slot=>!slot.empty)&&<p className="rounded border border-sky-300 bg-sky-50 p-3 text-sm text-sky-950">槽位已滿。請先下載要保留的存檔，再清出空槽。</p>}
@@ -263,19 +263,31 @@
                 ['遠征戰功',`${valueOf(record,'MERIT')}（域外 ${number(record.merit?.A)}／無盡 ${number(record.merit?.B)}／戰役 ${number(record.merit?.C)}${Number(record.merit?.legacyUnsplit||0)>Number(record.merit?.A||0)+Number(record.merit?.B||0)+Number(record.merit?.C||0)?'；部分舊戰功缺少分項':''}）`,null],
                 ...(dynastyRankMode==='challenge'?[['挑戰功勳',`${valueOf(record,'CHALLENGE')}（基礎 ${number(record.challengeResult?.base)} × ${Number(record.challengeResult?.multiplier||1).toFixed(2)}）`,null]]:[])
             ];
-            const toggle=record=>{
+            const loadDynastyAvatar=record=>{
                 const id=record.dynastyId;
-                setDynastyRankExpanded(previous=>previous===id?null:id);
-                if(record.avatarKind!=='custom'||leaderboardAvatarCache[id]||leaderboardAvatarLoading[id]||typeof google==='undefined'||!google.script?.run)return;
+                if(record.avatarKind!=='custom'||leaderboardAvatarCache[id]||leaderboardAvatarLoading[id])return;
                 setLeaderboardAvatarLoading(previous=>({...previous,[id]:true}));
-                google.script.run.withSuccessHandler(result=>{
+                globalThis.qingPlatform.leaderboard.getDynastyAvatar(id).then(result=>{
                     if(result?.ok&&validEmperorCustomImage(result.value,18000))setLeaderboardAvatarCache(previous=>({...previous,[id]:result.value}));
                     else setLeaderboardAvatarErrors(previous=>({...previous,[id]:result?.error||'頭像無法讀取'}));
                     setLeaderboardAvatarLoading(previous=>({...previous,[id]:false}));
-                }).withFailureHandler(error=>{
+                }).catch(error=>{
                     setLeaderboardAvatarErrors(previous=>({...previous,[id]:error?.message||'頭像無法讀取'}));
                     setLeaderboardAvatarLoading(previous=>({...previous,[id]:false}));
-                }).getDynastyLeaderboardAvatar(id);
+                });
+            };
+            const toggle=record=>{
+                const id=record.dynastyId;
+                setDynastyRankExpanded(previous=>previous===id?null:id);
+                if(globalThis.qingPlatform?.id==='web'&&!record.detailsLoaded){
+                    globalThis.qingPlatform.leaderboard.getDynastyDetails(id).then(result=>{
+                        if(!result?.ok||!result.record)return;
+                        const detailed={...record,...result.record,detailsLoaded:true};
+                        setDynastyRankRows(previous=>previous.map(item=>item.record.dynastyId===id
+                            ?{...item,record:detailed}:item));
+                        loadDynastyAvatar(detailed);
+                    }).catch(error=>console.warn('王朝詳細資料讀取失敗：',error));
+                }else loadDynastyAvatar(record);
             };
             const avatar=record=>{
                 if(record.dynastyId===gameState.dynastyId)return <EmperorAvatar avatar={gameState.emperorAvatar} assets={gameState.emperorAvatarAssets} label="皇帝頭像" className="w-20 h-20 rounded-lg"/>;
@@ -296,7 +308,8 @@
                             <label className="flex-1 min-w-[180px] text-xs text-stone-600">搜尋王朝或皇帝<input value={dynastyRankSearch} onChange={event=>setDynastyRankSearch(event.target.value)} placeholder="輸入名稱，搜尋全榜" className="block mt-1 w-full rounded border border-stone-300 bg-white p-2 text-sm text-stone-900"/></label>
                             <button onClick={()=>fetchDynastyLeaderboard(dynastyRankMode,dynastyRankMetric,dynastyRankSearch)} className="rounded bg-stone-700 text-white px-3 py-2 text-sm">重新整理</button>
                         </div>
-                        <p className="mt-2 text-xs text-stone-500">只顯示可確認的25關王朝紀錄；經典10關歷史成績仍保留。{dynastyRankSearch?'顯示全榜搜尋結果與原始名次':'顯示前 20 名'}・更新時間 {dynastyRankHasView&&dynastyRankUpdatedAt?new Date(dynastyRankUpdatedAt).toLocaleString('zh-TW'):'尚未讀取'}{dynastyRankLoading&&dynastyRankHasView?'・正在更新…':''}{dynastyRankError&&dynastyRankHasView?`・更新失敗，顯示上次資料：${dynastyRankError}`:''}</p>
+                        <p className="mt-2 text-xs text-stone-500">歷史匯入成績標示為「歷史」，不等同新後端驗證；「已驗證」只代表通過相應規則版本。{dynastyRankSearch?'顯示搜尋結果':'每頁顯示 20 名'}・更新時間 {dynastyRankHasView&&dynastyRankUpdatedAt?new Date(dynastyRankUpdatedAt).toLocaleString('zh-TW'):'尚未讀取'}{dynastyRankLoading&&dynastyRankHasView?'・正在更新…':''}{dynastyRankError&&dynastyRankHasView?`・更新失敗，顯示上次資料：${dynastyRankError}`:''}</p>
+                        {['web','crazygames'].includes(globalThis.qingPlatform?.id)&&<p className="mt-1 rounded border border-amber-300 bg-amber-50 p-2 text-xs font-bold text-amber-950">目前僅開放全球排行榜查詢；成績提交與可信驗證尚未開放，不會把本機或匯入進度標示為已驗證。</p>}
                         {gameState.rankProof?.version===2&&<p className="mt-1 text-xs font-bold text-amber-900">本局戰鬥紀錄：{gameState.rankProof.eligible===false?'歷史分支，不提交新成績':rankedIsOlderLocalProgress(gameState)?'較早進度，待核對':gameState.rankProof.pending?.length?'待核對':'已核對'}。戰鬥不必等待排行同步。</p>}
                     </header>
                     <div className="min-h-0 flex-1 overflow-y-auto p-2 sm:p-4">
@@ -304,10 +317,11 @@
                             <div className="hidden md:grid grid-cols-[72px_minmax(130px,2fr)_minmax(130px,2fr)_minmax(120px,1fr)_120px] gap-2 rounded-t bg-slate-800 text-white p-2 text-sm font-bold"><span>排名</span><span>王朝</span><span>現任皇帝</span><span>成績</span><span>詳細</span></div>
                             {dynastyRankRows.map(({rank,record})=><div key={record.dynastyId} className={`rounded border ${record.dynastyId===gameState.dynastyId?'border-blue-400 bg-blue-50':'border-stone-200 bg-white'}`}>
                                 <div className="grid grid-cols-[48px_minmax(0,1fr)_auto] md:grid-cols-[72px_minmax(130px,2fr)_minmax(130px,2fr)_minmax(120px,1fr)_120px] gap-2 items-center p-2 text-sm">
-                                    <strong className="text-center">{rank<=3?['🥇','🥈','🥉'][rank-1]:rank}</strong><div className="min-w-0"><strong className="block truncate">{record.dynastyName}</strong><small className="text-stone-500 md:hidden">{record.emperorName}・{record.eraName}</small></div><div className="hidden md:block truncate">{record.emperorName}・{record.eraName}</div><strong className="col-start-2 md:col-auto text-amber-900">{valueOf(record,dynastyRankMetric)}</strong><button onClick={()=>toggle(record)} className="col-start-3 row-span-2 md:col-auto md:row-auto rounded bg-stone-200 px-3 py-2 text-xs font-bold">{dynastyRankExpanded===record.dynastyId?'收起':'查看詳情'}</button>
+                                    <strong className="text-center">{rank<=3?['🥇','🥈','🥉'][rank-1]:rank}</strong><div className="min-w-0"><strong className="block truncate">{record.dynastyName}</strong><small className="text-stone-500 md:hidden">{record.emperorName}・{record.eraName}</small><span className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${record.verificationStatus==='verified'?'bg-emerald-100 text-emerald-900':'bg-stone-200 text-stone-700'}`}>{record.verificationStatus==='verified'?'已驗證':'歷史'}</span></div><div className="hidden md:block truncate">{record.emperorName}・{record.eraName}</div><strong className="col-start-2 md:col-auto text-amber-900">{valueOf(record,dynastyRankMetric)}</strong><button onClick={()=>toggle(record)} className="col-start-3 row-span-2 md:col-auto md:row-auto rounded bg-stone-200 px-3 py-2 text-xs font-bold">{dynastyRankExpanded===record.dynastyId?'收起':'查看詳情'}</button>
                                 </div>
-                                {dynastyRankExpanded===record.dynastyId&&<div className="border-t border-amber-200 bg-[#fffdf5] p-3 flex flex-col sm:flex-row gap-3">{avatar(record)}<div className="flex-1 min-w-0"><p className="text-xs text-stone-600 mb-2">王朝 {number(record.dynastyYears)} 年・歷代皇帝：{(record.emperorNames||[]).join('、')||record.emperorName}{dynastyRankMode==='challenge'?`・${challengeTierOf(record.challengePoints).label}・挑戰積分 ${record.challengePoints}`:''}</p><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">{detailItems(record).map(([label,value,creator])=><div key={label} className="rounded border border-amber-200 bg-white px-3 py-2 text-xs"><b>{label}</b><div>{value}</div>{creator&&<div className="text-stone-500">紀錄皇帝：{creator}</div>}</div>)}</div>{record.itemStats?.ruleVersion>0&&<p className="mt-2 text-xs text-stone-600">皇家寶庫：取得 {number(record.itemStats.acquired)} 件、使用 {number(record.itemStats.used)} 件、稀世 {number(record.itemStats.legendary)} 件、異國貢品 {number(record.itemStats.foreignTribute)} 件；永久提升文 {number(record.itemStats.permanentAbility?.civil)}／武 {number(record.itemStats.permanentAbility?.military)}／資質 {number(record.itemStats.permanentAbility?.aptitude)}／生育 {number(record.itemStats.permanentAbility?.fertility)}。</p>}</div></div>}
+                                {dynastyRankExpanded===record.dynastyId&&<div className="border-t border-amber-200 bg-[#fffdf5] p-3 flex flex-col sm:flex-row gap-3">{avatar(record)}<div className="flex-1 min-w-0"><p className="text-xs text-stone-600 mb-2">王朝 {number(record.dynastyYears)} 年・歷代皇帝：{(record.emperorNames||[]).join('、')||record.emperorName}{dynastyRankMode==='challenge'?`・${challengeTierOf(record.challengePoints).label}・挑戰積分 ${record.challengePoints}`:''}</p><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">{detailItems(record).map(([label,value,creator])=><div key={label} className="rounded border border-amber-200 bg-white px-3 py-2 text-xs"><b>{label}</b><div>{value}</div>{creator&&<div className="text-stone-500">紀錄皇帝：{creator}</div>}</div>)}</div>{record.history?.length>0&&<p className="mt-2 text-xs text-stone-600">歷史紀錄：{record.history.map(item=>`${item.metric} ${number(item.scoreValue)}（${item.verificationStatus==='verified'?'已驗證':'歷史'}・${item.rulesVersion}）`).join('；')}</p>}{record.itemStats?.ruleVersion>0&&<p className="mt-2 text-xs text-stone-600">皇家寶庫：取得 {number(record.itemStats.acquired)} 件、使用 {number(record.itemStats.used)} 件、稀世 {number(record.itemStats.legendary)} 件、異國貢品 {number(record.itemStats.foreignTribute)} 件；永久提升文 {number(record.itemStats.permanentAbility?.civil)}／武 {number(record.itemStats.permanentAbility?.military)}／資質 {number(record.itemStats.permanentAbility?.aptitude)}／生育 {number(record.itemStats.permanentAbility?.fertility)}。</p>}</div></div>}
                             </div>)}
+                            {dynastyRankNextCursor&&<div className="pt-3 text-center"><button disabled={dynastyRankLoading} onClick={()=>fetchDynastyLeaderboard(dynastyRankMode,dynastyRankMetric,dynastyRankSearch,dynastyRankNextCursor)} className="min-h-[44px] rounded border border-stone-400 bg-white px-5 py-2 font-bold disabled:opacity-50">{dynastyRankLoading?'載入中…':'載入下一頁'}</button></div>}
                         </div>}
                     </div>
                     <footer className="shrink-0 border-t border-yellow-300 bg-[#fffdf5] p-3 text-sm flex flex-wrap justify-between gap-2"><span>本局王朝：{!usesCampaignRules(gameState)?'經典10關歷史紀錄不列入遊戲榜':!dynastyRankHasView?'讀取中':dynastyRankMine?`第 ${dynastyRankMine.rank} 名`:'尚無此項成績'}</span><strong>{dynastyRankHasView&&dynastyRankMine?valueOf(dynastyRankMine.record,dynastyRankMetric):'—'}</strong></footer>
@@ -329,6 +343,22 @@
                     </div>
                 </div>
             );
+        };
+
+        const CrazyGamesQuickTutorial = () => {
+            if(!isCrazyGamesPlatform||crazyGamesQuickTutorialStep===null)return null;
+            const steps=[
+                {title:'第一步：先看資源',text:'頂端會顯示國庫、民心、健康與體力。國庫或民心耗盡都可能結束王朝。',target:'resources'},
+                {title:'第二步：上朝處理政務',text:'按「上朝政務」查看本年度奏摺。瀏覽免費，而且不必在教學中選擇任何結果。',target:'court'},
+                {title:'第三步：進入下一年',text:'處理好想做的事情後，按「結束本年」進行年度結算並開始下一年。',target:'end-year'}
+            ];
+            const step=steps[crazyGamesQuickTutorialStep]||steps[0],last=crazyGamesQuickTutorialStep===steps.length-1;
+            return <aside data-cg-quick-tutorial={step.target} role="dialog" aria-label="快速入門" aria-live="polite"
+                className="fixed bottom-3 left-3 right-3 z-[80] mx-auto max-w-md rounded-xl border-2 border-amber-400 bg-stone-950/95 p-4 text-amber-50 shadow-2xl backdrop-blur sm:bottom-5">
+                <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-amber-300">快速入門 {crazyGamesQuickTutorialStep+1}/3</p><h3 className="mt-1 font-serif text-lg font-bold">{step.title}</h3></div><button type="button" onClick={completeCrazyGamesQuickTutorial} className="shrink-0 rounded border border-stone-500 px-2 py-1 text-xs font-bold text-stone-200">跳過教學</button></div>
+                <p className="mt-2 text-sm leading-6 text-stone-100">{step.text}</p>
+                <div className="mt-3 flex flex-wrap justify-end gap-2"><button type="button" onClick={openFullGuideFromQuickTutorial} className="rounded border border-amber-500 px-3 py-2 text-sm font-bold text-amber-200">完整玩法說明</button><button type="button" onClick={()=>last?completeCrazyGamesQuickTutorial():setCrazyGamesQuickTutorialStep(step=>Math.min(2,step+1))} className="rounded bg-amber-500 px-4 py-2 text-sm font-bold text-stone-950">{last?'開始治理':'下一步'}</button></div>
+            </aside>;
         };
 
         const DeathModal = () => {
@@ -646,7 +676,7 @@
         );
 
         const ResourceBar = () => (
-            <div className="bg-stone-800 text-white px-4 py-2 flex items-center gap-4 text-sm shadow-inner overflow-x-auto whitespace-nowrap sticky top-0 z-10">
+            <div data-cg-tutorial-target="resources" className={`bg-stone-800 text-white px-4 py-2 flex items-center gap-4 text-sm shadow-inner overflow-x-auto whitespace-nowrap sticky top-0 z-10 ${crazyGamesQuickTutorialStep===0?'ring-4 ring-amber-400 ring-inset':''}`}>
                 <div className="flex items-center gap-1 text-yellow-400"><Coins/> 國庫: {Number(gameState.treasury||0).toLocaleString()}兩</div>
                 <div className="flex items-center gap-1 text-amber-300" title="御書房進修影響後續奏摺效果">👑 文治 {gameState.civil}／武力 {gameState.military}</div>
                 <div className="flex items-center gap-1 text-amber-200" title="貪腐損耗按每年歲入計算，不再依國庫存款計算">貪腐率: {formatCorruptionPercentage(gameState.corruptionRate)}</div>

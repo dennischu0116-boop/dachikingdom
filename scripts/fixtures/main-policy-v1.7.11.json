@@ -1,0 +1,789 @@
+{
+  "sourceCommit": "cfc89ef",
+  "sourceFile": "ClientPolicies.html",
+  "cases": [
+    {
+      "name": "first policy activation",
+      "method": "setNationalPolicy",
+      "args": [
+        {
+          "dynastyYear": 8,
+          "year": 8,
+          "treasury": 1000,
+          "annualTaxRate": 3,
+          "provinces": [
+            {
+              "id": "b",
+              "name": "乙",
+              "development": 20,
+              "officials": [
+                null,
+                "i"
+              ]
+            },
+            {
+              "id": "a",
+              "name": "甲",
+              "development": 10,
+              "officials": [
+                null,
+                "i"
+              ]
+            },
+            {
+              "id": "c",
+              "name": "丙",
+              "development": 20,
+              "officials": []
+            }
+          ],
+          "ministers": [
+            {
+              "id": "i",
+              "military": 100,
+              "alive": true
+            }
+          ]
+        },
+        "land",
+        "war_rebuild"
+      ],
+      "expected": {
+        "dynastyYear": 8,
+        "year": 8,
+        "treasury": 1000,
+        "annualTaxRate": 3,
+        "provinces": [
+          {
+            "id": "b",
+            "name": "乙",
+            "development": 20,
+            "officials": [
+              null,
+              "i"
+            ]
+          },
+          {
+            "id": "a",
+            "name": "甲",
+            "development": 10,
+            "officials": [
+              null,
+              "i"
+            ]
+          },
+          {
+            "id": "c",
+            "name": "丙",
+            "development": 20,
+            "officials": []
+          }
+        ],
+        "ministers": [
+          {
+            "id": "i",
+            "military": 100,
+            "alive": true
+          }
+        ],
+        "nationalPolicies": {
+          "active": {
+            "land": "war_rebuild",
+            "army": "none",
+            "morale": "none",
+            "tax": "none"
+          },
+          "pending": {},
+          "changedYear": {
+            "land": 8
+          },
+          "everSelected": {
+            "land": true
+          },
+          "recoveredIds": [],
+          "incomeRelief": {},
+          "disbandBonusYear": null
+        }
+      }
+    },
+    {
+      "name": "annual policy rollover",
+      "method": "advanceNationalPolicies",
+      "args": [
+        {
+          "dynastyYear": 8,
+          "year": 8,
+          "treasury": 1000,
+          "annualTaxRate": 3,
+          "provinces": [
+            {
+              "id": "b",
+              "name": "乙",
+              "development": 20,
+              "officials": [
+                null,
+                "i"
+              ]
+            },
+            {
+              "id": "a",
+              "name": "甲",
+              "development": 10,
+              "officials": [
+                null,
+                "i"
+              ]
+            },
+            {
+              "id": "c",
+              "name": "丙",
+              "development": 20,
+              "officials": []
+            }
+          ],
+          "ministers": [
+            {
+              "id": "i",
+              "military": 100,
+              "alive": true
+            }
+          ],
+          "nationalPolicies": {
+            "active": {
+              "land": "rapid_build"
+            },
+            "pending": {
+              "land": "war_rebuild"
+            },
+            "incomeRelief": {
+              "a": {
+                "year": 9,
+                "rate": 0.25
+              },
+              "b": {
+                "year": 10,
+                "rate": 1
+              }
+            }
+          }
+        },
+        9
+      ],
+      "expected": {
+        "dynastyYear": 8,
+        "year": 8,
+        "treasury": 1000,
+        "annualTaxRate": 3,
+        "provinces": [
+          {
+            "id": "b",
+            "name": "乙",
+            "development": 20,
+            "officials": [
+              null,
+              "i"
+            ]
+          },
+          {
+            "id": "a",
+            "name": "甲",
+            "development": 10,
+            "officials": [
+              null,
+              "i"
+            ]
+          },
+          {
+            "id": "c",
+            "name": "丙",
+            "development": 20,
+            "officials": []
+          }
+        ],
+        "ministers": [
+          {
+            "id": "i",
+            "military": 100,
+            "alive": true
+          }
+        ],
+        "nationalPolicies": {
+          "active": {
+            "land": "war_rebuild",
+            "army": "none",
+            "morale": "none",
+            "tax": "none"
+          },
+          "pending": {},
+          "changedYear": {},
+          "everSelected": {},
+          "recoveredIds": [],
+          "incomeRelief": {
+            "b": {
+              "year": 10,
+              "rate": 1
+            }
+          },
+          "disbandBonusYear": null
+        }
+      }
+    },
+    {
+      "name": "war funded victory",
+      "method": "nationalWarMorale",
+      "args": [
+        {
+          "nationalPolicies": {
+            "active": {
+              "land": "none",
+              "army": "none",
+              "morale": "war_relief",
+              "tax": "none"
+            }
+          }
+        },
+        2,
+        "win",
+        {
+          "funded": true
+        }
+      ],
+      "expected": 5
+    },
+    {
+      "name": "war funded defeat",
+      "method": "nationalWarMorale",
+      "args": [
+        {
+          "nationalPolicies": {
+            "active": {
+              "land": "none",
+              "army": "none",
+              "morale": "war_relief",
+              "tax": "none"
+            }
+          }
+        },
+        -40,
+        "loss",
+        {
+          "funded": true
+        }
+      ],
+      "expected": -25
+    },
+    {
+      "name": "war unfunded defeat",
+      "method": "nationalWarMorale",
+      "args": [
+        {
+          "nationalPolicies": {
+            "active": {
+              "land": "none",
+              "army": "none",
+              "morale": "war_relief",
+              "tax": "none"
+            }
+          }
+        },
+        -20,
+        "loss",
+        {
+          "funded": false
+        }
+      ],
+      "expected": -20
+    },
+    {
+      "name": "battle cost",
+      "method": "nationalBattleCost",
+      "args": [
+        {
+          "nationalPolicies": {
+            "active": {
+              "land": "none",
+              "army": "none",
+              "morale": "war_relief",
+              "tax": "none"
+            }
+          }
+        },
+        500
+      ],
+      "expected": 600
+    },
+    {
+      "name": "battle casualties",
+      "method": "nationalBattleCasualtyMultiplier",
+      "args": [
+        {
+          "nationalPolicies": {
+            "active": {
+              "land": "none",
+              "army": "none",
+              "morale": "war_relief",
+              "tax": "none"
+            }
+          }
+        },
+        {
+          "funded": true
+        }
+      ],
+      "expected": 0.85
+    },
+    {
+      "name": "disaster morale",
+      "method": "nationalDisasterMorale",
+      "args": [
+        {
+          "nationalPolicies": {
+            "active": {
+              "land": "none",
+              "army": "none",
+              "morale": "disaster_relief",
+              "tax": "none"
+            }
+          }
+        },
+        10
+      ],
+      "expected": 4
+    },
+    {
+      "name": "disaster population",
+      "method": "nationalDisasterPopulation",
+      "args": [
+        {
+          "nationalPolicies": {
+            "active": {
+              "land": "none",
+              "army": "none",
+              "morale": "disaster_relief",
+              "tax": "none"
+            }
+          }
+        },
+        10
+      ],
+      "expected": 5
+    },
+    {
+      "name": "disaster silver",
+      "method": "nationalDisasterCost",
+      "args": [
+        {
+          "nationalPolicies": {
+            "active": {
+              "land": "none",
+              "army": "none",
+              "morale": "none",
+              "tax": "disaster_reserve"
+            }
+          }
+        },
+        401
+      ],
+      "expected": 401
+    },
+    {
+      "name": "attack policy",
+      "method": "nationalAttackPowerMultiplier",
+      "args": [
+        {
+          "nationalPolicies": {
+            "active": {
+              "land": "none",
+              "army": "border_rotation",
+              "morale": "none",
+              "tax": "none"
+            }
+          }
+        }
+      ],
+      "expected": 1.15
+    },
+    {
+      "name": "defense policy",
+      "method": "nationalDefensePowerMultiplier",
+      "args": [
+        {
+          "nationalPolicies": {
+            "active": {
+              "land": "none",
+              "army": "border_rotation",
+              "morale": "none",
+              "tax": "none"
+            }
+          }
+        }
+      ],
+      "expected": 1.3
+    },
+    {
+      "name": "army maintenance",
+      "method": "nationalArmyMaintenanceMultiplier",
+      "args": [
+        {
+          "nationalPolicies": {
+            "active": {
+              "land": "none",
+              "army": "veteran_farms",
+              "morale": "none",
+              "tax": "none"
+            }
+          }
+        }
+      ],
+      "expected": 0.75
+    },
+    {
+      "name": "recruitment",
+      "method": "nationalRecruitmentMultiplier",
+      "args": [
+        {
+          "nationalPolicies": {
+            "active": {
+              "land": "none",
+              "army": "rapid_recruit",
+              "morale": "none",
+              "tax": "none"
+            }
+          }
+        }
+      ],
+      "expected": 1.4
+    },
+    {
+      "name": "benevolent tax cutoff",
+      "method": "nationalBenevolentActive",
+      "args": [
+        {
+          "annualTaxRate": 4,
+          "nationalPolicies": {
+            "active": {
+              "land": "none",
+              "army": "none",
+              "morale": "benevolent_rule",
+              "tax": "none"
+            }
+          }
+        }
+      ],
+      "expected": false
+    },
+    {
+      "name": "natural growth",
+      "method": "nationalNaturalGrowthMultiplier",
+      "args": [
+        {
+          "annualTaxRate": 3,
+          "nationalPolicies": {
+            "active": {
+              "land": "none",
+              "army": "none",
+              "morale": "benevolent_rule",
+              "tax": "none"
+            }
+          }
+        }
+      ],
+      "expected": 1.3
+    },
+    {
+      "name": "annual morale",
+      "method": "nationalAnnualMorale",
+      "args": [
+        {
+          "nationalPolicies": {
+            "active": {
+              "land": "none",
+              "army": "none",
+              "morale": "disaster_relief",
+              "tax": "none"
+            }
+          }
+        }
+      ],
+      "expected": 1
+    },
+    {
+      "name": "inspector threshold",
+      "method": "nationalInspectorMoraleSummary",
+      "args": [
+        {
+          "dynastyYear": 8,
+          "year": 8,
+          "treasury": 1000,
+          "annualTaxRate": 3,
+          "provinces": [
+            {
+              "id": "b",
+              "name": "乙",
+              "development": 20,
+              "officials": [
+                null,
+                "i"
+              ]
+            },
+            {
+              "id": "a",
+              "name": "甲",
+              "development": 10,
+              "officials": [
+                null,
+                "i"
+              ]
+            },
+            {
+              "id": "c",
+              "name": "丙",
+              "development": 20,
+              "officials": []
+            }
+          ],
+          "ministers": [
+            {
+              "id": "i",
+              "military": 100,
+              "alive": true
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "provinceCount": 3,
+        "appointedCount": 2,
+        "totalMilitary": 200,
+        "morale": 2,
+        "nextThreshold": 225,
+        "additionalMilitary": 25
+      }
+    },
+    {
+      "name": "ordered annual development",
+      "method": "nationalDevelopmentPlan",
+      "args": [
+        {
+          "dynastyYear": 8,
+          "year": 8,
+          "treasury": 1000,
+          "annualTaxRate": 3,
+          "provinces": [
+            {
+              "id": "b",
+              "name": "乙",
+              "development": 20,
+              "officials": [
+                null,
+                "i"
+              ]
+            },
+            {
+              "id": "a",
+              "name": "甲",
+              "development": 10,
+              "officials": [
+                null,
+                "i"
+              ]
+            },
+            {
+              "id": "c",
+              "name": "丙",
+              "development": 20,
+              "officials": []
+            }
+          ],
+          "ministers": [
+            {
+              "id": "i",
+              "military": 100,
+              "alive": true
+            }
+          ],
+          "nationalPolicies": {
+            "active": {
+              "land": "war_rebuild",
+              "army": "none",
+              "morale": "none",
+              "tax": "none"
+            }
+          }
+        },
+        72
+      ],
+      "expected": {
+        "enabled": true,
+        "provinces": [
+          {
+            "id": "a",
+            "name": "甲",
+            "development": 10,
+            "afterDevelopment": 12,
+            "developmentGain": 2,
+            "developmentCost": 36,
+            "funded": true
+          },
+          {
+            "id": "b",
+            "name": "乙",
+            "development": 20,
+            "afterDevelopment": 22,
+            "developmentGain": 2,
+            "developmentCost": 36,
+            "funded": true
+          },
+          {
+            "id": "c",
+            "name": "丙",
+            "development": 20,
+            "afterDevelopment": 20,
+            "developmentGain": 0,
+            "developmentCost": 36,
+            "funded": false
+          }
+        ],
+        "spent": 72,
+        "remaining": 0,
+        "fundedCount": 2,
+        "unfundedCount": 1,
+        "totalGain": 4,
+        "fullCost": 108
+      }
+    },
+    {
+      "name": "legacy territory no new reward",
+      "method": "nationalTerritoryEffect",
+      "args": [
+        {
+          "dynastyYear": 8,
+          "year": 8,
+          "treasury": 1000,
+          "annualTaxRate": 3,
+          "provinces": [
+            {
+              "id": "b",
+              "name": "乙",
+              "development": 20,
+              "officials": [
+                null,
+                "i"
+              ]
+            },
+            {
+              "id": "a",
+              "name": "甲",
+              "development": 10,
+              "officials": [
+                null,
+                "i"
+              ]
+            },
+            {
+              "id": "c",
+              "name": "丙",
+              "development": 20,
+              "officials": []
+            }
+          ],
+          "ministers": [
+            {
+              "id": "i",
+              "military": 100,
+              "alive": true
+            }
+          ],
+          "nationalPolicies": {
+            "active": {
+              "land": "war_rebuild",
+              "army": "none",
+              "morale": "none",
+              "tax": "none"
+            }
+          }
+        },
+        {
+          "captured": [
+            {
+              "id": "b",
+              "name": "乙",
+              "development": 20,
+              "officials": [
+                null,
+                "i"
+              ]
+            }
+          ],
+          "recovered": [
+            {
+              "id": "a",
+              "name": "甲",
+              "development": 10,
+              "officials": [
+                null,
+                "i"
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "state": {
+          "dynastyYear": 8,
+          "year": 8,
+          "treasury": 1000,
+          "annualTaxRate": 3,
+          "provinces": [
+            {
+              "id": "b",
+              "name": "乙",
+              "development": 20,
+              "officials": [
+                null,
+                "i"
+              ]
+            },
+            {
+              "id": "a",
+              "name": "甲",
+              "development": 10,
+              "officials": [
+                null,
+                "i"
+              ]
+            },
+            {
+              "id": "c",
+              "name": "丙",
+              "development": 20,
+              "officials": []
+            }
+          ],
+          "ministers": [
+            {
+              "id": "i",
+              "military": 100,
+              "alive": true
+            }
+          ],
+          "nationalPolicies": {
+            "active": {
+              "land": "war_rebuild",
+              "army": "none",
+              "morale": "none",
+              "tax": "none"
+            },
+            "pending": {},
+            "changedYear": {},
+            "everSelected": {},
+            "recoveredIds": [],
+            "incomeRelief": {},
+            "disbandBonusYear": null
+          }
+        },
+        "changes": []
+      }
+    }
+  ]
+}

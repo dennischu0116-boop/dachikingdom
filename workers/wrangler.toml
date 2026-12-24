@@ -1,0 +1,58 @@
+name = "daqingkingdom-api-local"
+main = "src/index.ts"
+compatibility_date = "2026-08-06"
+compatibility_flags = ["nodejs_compat"]
+preview_urls = false
+
+[observability]
+enabled = true
+
+# The default and test environments are local-only. The production binding
+# targets the owner-confirmed Phase 07 D1 resource.
+[[d1_databases]]
+binding = "DB"
+database_name = "daqingkingdom-local"
+database_id = "LOCAL_ONLY_DO_NOT_DEPLOY"
+migrations_dir = "migrations"
+
+[vars]
+APP_ENV = "development"
+API_VERSION = "v1"
+ALLOWED_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
+FIREBASE_PROJECT_IDS = "demo-dachikingdom-spa"
+RANKED_WRITES_ENABLED = "false"
+MOCK_AUTH_ENABLED = "false"
+
+[env.test]
+name = "daqingkingdom-api-test-local"
+
+[[env.test.d1_databases]]
+binding = "DB"
+database_name = "daqingkingdom-test-local"
+database_id = "LOCAL_TEST_ONLY_DO_NOT_DEPLOY"
+migrations_dir = "migrations"
+
+[env.test.vars]
+APP_ENV = "test"
+API_VERSION = "v1"
+ALLOWED_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
+FIREBASE_PROJECT_IDS = "demo-dachikingdom-spa,daqingkingdom-spa-test"
+RANKED_WRITES_ENABLED = "false"
+MOCK_AUTH_ENABLED = "true"
+
+[env.production]
+name = "daqingkingdom-api"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "daqingkingdom-db"
+database_id = "745b1ff3-4a2d-4015-8d5c-a8e0020fc3c4"
+migrations_dir = "migrations"
+
+[env.production.vars]
+APP_ENV = "production"
+API_VERSION = "v1"
+ALLOWED_ORIGINS = "https://daqingkingdom.pages.dev"
+FIREBASE_PROJECT_IDS = "daqingkingdom-spa"
+RANKED_WRITES_ENABLED = "false"
+MOCK_AUTH_ENABLED = "false"
