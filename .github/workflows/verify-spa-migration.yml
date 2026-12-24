@@ -2,9 +2,9 @@ name: Verify GAS and SPA migration
 
 on:
   push:
-    branches: [migration/spa]
+    branches: [main, migration/spa]
   pull_request:
-    branches: [migration/spa]
+    branches: [main, migration/spa]
 
 permissions:
   contents: read
