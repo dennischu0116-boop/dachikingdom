@@ -1,12 +1,12 @@
 # Phase 10：正式合併前整合查核
 
-狀態：`migration/spa` 已在本地整合最新 `main` 的玩法與網站內容，正式 `main` 合併和所有正式部署仍未執行。**舊 Pages 的遠端 Git 自動部署設定尚未驗證，因此不得合併 main。** 本報告描述本次整合；最終提交 SHA 以 `git log -1 --format=%H migration/spa` 和交付訊息為準。
+狀態：`migration/spa` 已整合並推送最新 `main` 的玩法與網站內容，正式 `main` 合併和所有正式部署仍未執行。**舊 Pages 的遠端 Git 自動部署設定尚未驗證，因此不得合併 main。** 本報告描述本次整合；文件提交本身會改變 HEAD，最終提交 SHA 以 `git log -1 --format=%H migration/spa` 和交付訊息為準。
 
 ## 1. 基準、同步與回復點
 
 - fetch 後的 `origin/main`：`765639f5221554d71942bae085110f264eb1ba19`；本次工作前 `migration/spa`：`688e96cfc1c6d95a468cc2636c6478a289fe0f3d`，領先 56／落後 6。共同玩法基準為 v1.7.10；main 後續 6 commits 加入 v1.7.11 國策／地方巡撫、v1.7.12 多頁面廣告及正式宣傳影片。本次 fetch 沒有更新上述 SHA。
 - 本地備份 tag `phase10-pre-final-sync-688e96c` 指向整合前 SHA。以 `git merge --no-commit --no-ff origin/main` 進行逐檔整合；12 個衝突逐一解決，沒有整批選用 ours／theirs。`migration/spa` 保留共用規則、平台 Adapter、Firebase、Workers 與 i18n 架構；`main` 是玩法、國策數值、年度公式、巡撫與舊 Pages 廣告規則的來源。
-- 完成推送後應以 `git rev-list --left-right --count origin/main...origin/migration/spa` 確認落後 0。**main 本身沒有修改。** 若需回復本分支，在尚無後續工作依賴時從備份 tag 建立審查分支或用 revert PR；不得強制推送 main。
+- 2026-12-24 再次 fetch 後：`origin/main` 仍為 `765639f5221554d71942bae085110f264eb1ba19`，`origin/migration/spa` 為 `5af5cd855abc64052b952fa20cefd7fcd1e1a5c5`，領先 59／落後 0，工作樹乾淨。**main 本身沒有修改。** 若需回復本分支，在尚無後續工作依賴時從備份 tag 建立審查分支或用 revert PR；不得強制推送 main。
 
 ## 2. 規則及版本整合
 
@@ -33,11 +33,43 @@
 | GAS 正式 `/exec` | 尚未查核 | 此次未讀取 Apps Script 控制台部署 ID／版本；repository 的 source push 與 `/exec` 發布均需手動批准。 |
 | Workers／D1、Firebase | API 可用；遠端設定未變更 | Workers `/api/v1/health` 公開 GET 回 200。本次只修改本地共用規則及測試，未發布 Workers、D1、Firebase Rules／Indexes，未讀取玩家資料。`rankedWrites=false`、`rankedVerification=false`。 |
 
+### 合併前正式服務清單
+
+下表的「上次記錄」只供回復點參考，**不代表本次已重新核對目前 production deployment**。不得據此選擇回滾版本。2026-12-24 本次公開 GET：舊站首頁 200、舊站 `ads.txt` 200、新 SPA 首頁 200、Workers health 200；這些結果僅證明入口可達，未驗證登入、廣告填充或存檔。
+
+| 服務 | 上次記錄／倉庫設定 | 本次狀態與合併前待核對 |
+|---|---|---|
+| 舊 Pages `dachikingdom` | `https://dachikingdom.pages.dev/`；main 廣告建置有 GAS transport、三個 slot `8246994281`／`8352779377`／`1787371029`、`ads.txt` | 入口與 `ads.txt` **通過**；當前 production deployment ID、production branch、自動部署、build command/output、環境變數 scope **尚未查核**。不能由 HTTP 200 推定合併 main 安全。 |
+| 新 Pages `daqingkingdom` | `https://daqingkingdom.pages.dev/`；Phase 09 已記錄 v1.7.14 Direct Upload；Phase 07 更早的 `cb28abc4-4a80-4d61-b430-70e9671e8232` 是 v1.7.10，不是現行 ID | 入口 **通過**；現行 production deployment ID 與 env scope **尚未查核**。本次沒有上傳 v1.7.16。 |
+| GAS | 由 `deploy-gas.yml` 手動推送 source，`publish-gas-webapp.yml` 另行更新既有 `/exec` | workflow 隔離 **通過**；正式 deployment ID、版本與 `/exec` 入口 **尚未查核**。 |
+| Workers | `https://daqingkingdom-api.dennischu0116.workers.dev/`；Phase 07 記錄版本 `e6e0885c-6b80-413f-a461-6f5c3e5fd20e` | health **通過**；當前部署版本 **尚未查核**，無本次部署。 |
+| D1 | `daqingkingdom-db`，`DB` binding；Phase 07 記錄 ID `745b1ff3-4a2d-4015-8d5c-a8e0020fc3c4`、migration 0001–0004 | 倉庫設定 **通過**；遠端 binding 與 migration 現況 **尚未查核**。未讀取或修改玩家資料。 |
+| Firebase | production `daqingkingdom-spa`、test `daqingkingdom-spa-test` | 專案命名與本機規則測試 **通過**；遠端 Rules／Indexes 版本 **尚未查核**。 |
+| AdSense | Publisher `ca-pub-9438286342791256`；舊站三個 slot 如上；SPA Phase 09 審核版 `VITE_ADSENSE_LIVE=false` | 倉庫設定 **通過**；舊站實際投放、新站審核狀態及 Cloudflare production env **尚未查核**。不得更動兩站現有設定。 |
+
 合併前請登入 Cloudflare 控制台，打開 Workers & Pages → `dachikingdom` → Settings → Builds & deployments，記錄 production branch、自動部署狀態、production deployment ID、build command 與 output directory；再到 Environment variables 只記名稱與 Production／Preview scope。對 `daqingkingdom` 重做相同唯讀查核，確認 Direct Upload 及 Firebase／Workers 變數名稱。若舊站仍由 `main` push 自動部署，先截圖／記錄原設定與可回復的 deployment，提出暫停 production 自動部署的確切 UI 步驟，**再次取得使用者對遠端設定變更的確認後才操作**；保留舊站在線，合併後按原設定回復並驗證。
 
 ## 5. 本機驗證、CI 與合併清單
 
 - 本機 **通過** `npm run verify:i18n`（7,438 項、缺漏／過期 0）、`npm run verify:release-triggers`、`npm run verify:all`、`npm run build:pages`、`npm run verify:pages`、`npm run verify:emulator` 及 `git diff --check`。`verify:all` 涵蓋 GAS、SPA、CrazyGames、Workers、平台相容及共用規則；main 國策 20 組及年度公式差分通過。Emulator 的 Firestore Rules、SPA 登入／存檔／年度結算／桌面／手機流程通過，並確認未授權排行寫入被封鎖。這些本地結果不等於正式帳號人工驗收。
-- GitHub Actions [51549428697](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/51549428697) 對整合與 CrazyGames 修正提交 `7d68a8561230b48527775c948e230cba673ede1d` 的 Linux、Windows、Firebase Emulator／CrazyGames 瀏覽器三個工作全部通過。首次整合提交 `1cce1c6` 的 CI 曾因 CrazyGames 廣告 hook 缺失失敗；修正已包含在前述成功 run 中。報告補記若產生文件提交，該提交的 CI 及最終 SHA 以交付訊息為準。
+- GitHub Actions [51550171279](https://github.com/dennischu0116-boop/dachikingdom/actions/runs/51550171279) 對提交 `5af5cd855abc64052b952fa20cefd7fcd1e1a5c5` 的 Linux、Windows、Firebase Emulator／CrazyGames 瀏覽器三個工作全部通過。首次整合提交 `1cce1c6` 的 CI 曾因 CrazyGames 廣告 hook 缺失失敗；修正及回歸已包含在成功 run 中。若之後只有文件提交，該提交的 CI 及最終 SHA 以交付訊息為準。
 - 正式合併操作清單：① 回讀兩個 Pages production deployment ID、舊站 Git 自動部署、build/output、變數 scope；② 回讀 GitHub Secrets／Variables 名稱、branch protection／rulesets 與 GAS `/exec` 部署版本；③ 必要時經再次確認暫停舊站 production 自動部署；④ 保存 main 與 migration/spa 完整 SHA 和可回復 deployment；⑤ 對比 `main...migration/spa`、CI 與廣告策略；⑥ 提交可審查的 main 合併方案，**等待使用者明確授權**；⑦ 合併後分平台獨立發布，依 `docs/RELEASE_GUIDE.md` 驗證與回復。
 - 風險：遠端自動部署狀態未知；AdSense 審核期間不應啟用 SPA live ads；Workers 可信國策年度重播未完成，排行寫入維持關閉；CrazyGames Portal 上架人工驗收仍待平台恢復。這些不阻止本分支完成同步，但舊站發布風險阻止正式 main 合併。
+
+## 6. 正式合併與回滾預案（尚未執行）
+
+1. 合併審查當天重新 fetch，確認 `main` 及 `migration/spa` 完整 SHA、領先／落後、乾淨工作樹與最新 CI。`phase10-pre-final-sync-688e96c` 是本地同步前備份 tag；正式合併前另以當天的 main／migration SHA 記錄不可變回復點，避免使用過時 tag。
+2. 先回讀舊 Pages 的當前成功 production deployment ID、production branch、自動部署開關、build/output、production 變數名稱／scope，以及新 SPA deployment ID、GAS `/exec` 版本和 Worker 版本。GitHub Secrets／Variables 僅核對名稱，分支保護核對是否要求 CI／PR。任何缺值仍為合併阻擋，不能以 Phase 07 舊 ID 代替。
+3. 若舊 Pages 連接 `main` 且 push 會自動部署，先保存畫面與設定，再提出只暫停**該專案** production Git 自動部署的操作。這個遠端設定變更須另獲使用者確認；變更後回讀設定並確認現有 production deployment、首頁、`ads.txt` 與廣告仍在線，然後才允許 main 合併審查。不得關閉 Pages 專案或改動 SPA 專案。
+4. 建立以最新 `main` 為 base、`migration/spa` 為 head 的受控 PR，檢查差異、CI、必需審查與舊站發布風險；取得**正式合併授權**後才合併。合併本身不等於 GAS、SPA、Workers、D1 或 Firebase 發布。若 PR 衝突，僅在開發分支逐項解決並重跑 CI，不用強制推送 main。
+5. 若合併後程式有問題，在短期修復分支對合併提交做 `git revert -m 1 <merge-commit>`，經 PR／CI 審查後回復 main；若採用非 merge-commit 的合併方式，先依實際提交圖準備反向提交 PR，**不要**重設或強推 main。對仍在正常運作的平台，不因 source 回退而盲目重部署。
+
+| 平台 | 回復動作（僅在另行授權後） | 保護條件 |
+|---|---|---|
+| 舊 Pages | 在 `dachikingdom` 專案將合併前記錄的成功 deployment 設回 production；回讀首頁、GAS 代理、廣告與 `ads.txt`，再依核准策略恢復 Git 自動部署 | 不改新 SPA 專案、不清除玩家存檔、不停用舊廣告 |
+| 新 SPA | 在 `daqingkingdom` 專案回復它自己的前一個成功 deployment | 不改舊 Pages；Firebase／Workers 設定和存檔保持原樣 |
+| GAS | 從既有 `/exec` deployment 選回已驗證版本；source push 與 web app 版本更新分開處理 | 不建立新正式入口、不修改 Script Properties 或資料 |
+| Workers／D1 | 回退到事前記錄的 Worker 版本；若 migration 已執行，以向前相容修復另案處理 | 不刪 D1、不回滾或覆蓋正式玩家資料 |
+| AdSense | SPA 若意外啟用，回復先前 LIVE=false deployment；舊站只按其獨立開關／前版 deployment 回復 | 不交叉修改兩站的 Publisher ID、slot 或廣告開關 |
+
+目前只完成倉庫內合併準備；**遠端自動部署、成功 deployment ID、GAS 版本與 GitHub 管理員設定的未查核項目補齊前，不具備正式合併 main 條件。**
