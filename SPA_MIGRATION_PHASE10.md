@@ -44,6 +44,7 @@ GitHub Secrets、Variables 及 main branch protection 的 API 查詢回傳 403�
 ## 5. 發布、回復與未完成事項
 
 - 各平台獨立指令、授權與回滾見 `docs/RELEASE_GUIDE.md`；日常分支、shared 規則與 i18n 見 `docs/DEVELOPMENT_GUIDE.md`。正式合併後短期 `feature/*`、`fix/*`、必要時 `release/*`；main 為唯一程式來源。
+- `AGENTS.md` 的舊「main push 自動 clasp push」敘述已同步改成手動發布規則，避免日常開發依過期流程操作。
 - main 合併前先記錄當前 SHA 並建立經批准的備份 tag／分支。合併失敗時停止 PR，不強制 reset；若已合併且需回復，對該 merge 提交建立 reviewable revert PR。意外部署則依各平台前一個已驗證 deployment／GAS 版本回復，不刪 D1 或玩家存檔。SPA 廣告以 LIVE=false 的核准 bundle 回復；舊站廣告設定獨立保留。
 - CrazyGames Game ID／Portal Preview、實際帳號與跨裝置存檔、手機與非開發者測試、英文／PEGI 12 人工審閱、正式送審及平台廣告均留待後續。SPA AdSense 網站已送審；Google CMP、審核結果、live ads 與真實版位驗收仍待辦。完整防作弊、可信排行寫入、歷史排行及跨平台資料遷移另案處理。
 - `RANKED_WRITES_ENABLED=false`、`rankedVerification=false`、`MOCK_AUTH_ENABLED=false`（production）、獎勵式廣告關閉。任何發布、遠端環境變更、付費服務或玩家資料操作均未在本階段執行。
