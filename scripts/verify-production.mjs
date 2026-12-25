@@ -13,12 +13,22 @@ const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 
 const packageJson = JSON.parse(read('package.json'));
+const packageLock = JSON.parse(read('package-lock.json'));
 const gameVersion = `v${packageJson.version}`;
-const clientVersion = read('ClientCore.html').match(/const APP_VERSION\s*=\s*["']([^"']+)["']/)?.[1];
+const clientVersion = read('ClientVersion.html').match(/const APP_VERSION\s*=\s*["']([^"']+)["']/)?.[1];
 const manifest = JSON.parse(read('assets/characters/manifest.json'));
 const audioManifest = JSON.parse(read('assets/audio/manifest.json'));
 assert(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(packageJson.version), 'package.json version must be valid semver');
-assert(clientVersion === gameVersion, `ClientCore version ${clientVersion || '(missing)'} does not match package ${gameVersion}`);
+assert(packageLock.version === packageJson.version && packageLock.packages?.['']?.version === packageJson.version,
+  'package-lock.json release version must match package.json');
+assert(clientVersion === gameVersion, `ClientVersion version ${clientVersion || '(missing)'} does not match package ${gameVersion}`);
+assert(read('Index.html').includes("include('ClientVersion')"), 'GAS and Pages must include the generated game version');
+const releaseNotes = read('ClientContent.html');
+assert(releaseNotes.match(/PALACE_RELEASE_NOTES\s*=\s*\[\s*\{version:'([^']+)'/)?.[1] === gameVersion,
+  'the newest release note must match the game version');
+for (const publishedVersion of ['v1.7.14', 'v1.7.12', 'v1.7.11', 'v1.7.10']) {
+  assert(releaseNotes.includes(`{version:'${publishedVersion}'`), `${publishedVersion} release history is missing`);
+}
 assert(/^v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(manifest.version) && manifest.status === 'PRODUCTION',
   'character manifest must have a valid production asset version');
 assert(audioManifest.version === 'v1.5.4' && audioManifest.status === 'PRODUCTION', 'audio manifest is not production v1.5.4');

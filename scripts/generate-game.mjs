@@ -5,15 +5,18 @@ import { transformSync } from '@babel/core';
 import { generateSharedRulesFragment } from './shared-rules-generator.mjs';
 import { generateI18nFragment } from './i18n-runtime-generator.mjs';
 import i18nDisplayPlugin from './i18n-babel-plugin.mjs';
+import { generateGameVersionFragment } from './game-version.mjs';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(scriptDir, '..');
 const outputDir = path.join(root, 'src', 'generated');
 generateSharedRulesFragment();
 generateI18nFragment();
+generateGameVersionFragment();
 const fragments = [
   'ClientSharedRules',
   'ClientI18n',
+  'ClientVersion',
   'ClientCore',
   'ClientPolicies',
   'ClientForeignNations',

@@ -15,6 +15,8 @@ assert.match(html, /name="viewport"/);
 assert.match(html, /src="\/game\.js"/);
 assert.doesNotMatch(html, /<\?!=|text\/babel|node_modules|cdn\.tailwindcss/);
 const gameJs = read('dist/pages/game.js');
+const gameVersion = `v${JSON.parse(read('package.json')).version}`;
+assert.ok(gameJs.includes(gameVersion), `Pages build must display ${gameVersion}`);
 assert.match(gameJs, /^globalThis.QING_PAGES_GAME = true;/);
 const pagesBranch = process.env.CF_PAGES_BRANCH?.trim();
 const productionBranch = 'main';

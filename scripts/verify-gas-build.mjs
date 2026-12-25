@@ -11,6 +11,8 @@ assert(JSON.stringify(files)===JSON.stringify(['CodeSave.js','CodeDynastyLeaderb
   `unexpected GAS production files: ${files.join(', ')}`);
 
 const html=fs.readFileSync(path.join(outputDir,'Index.html'),'utf8');
+const gameVersion=`v${JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version}`;
+assert(html.includes(gameVersion),`GAS build must display ${gameVersion}`);
 assert(!html.includes('<?!='),'production Index contains an unresolved GAS include');
 assert(!html.includes('type="text/babel"')&&!html.includes('@babel/standalone'),
   'production Index must not compile Babel in the browser');
