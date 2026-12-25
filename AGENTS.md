@@ -12,7 +12,7 @@
 
 ## 需求與版本
 
-1. `main` 是 GAS、舊 Pages、SPA 與 CrazyGames 的共用遊戲來源。從最新 `main` 建短期工作分支，經 PR、測試及檢閱整合；不直接改寫 `main` 歷史。
+1. `main` 是 GAS、舊 Pages、SPA 與 CrazyGames 的唯一正式共用遊戲來源。從最新 `main` 建短期工作分支，經 PR、測試及檢閱整合；不直接改寫 `main` 歷史。不再維護各平台獨立的長期開發分支；`migration/spa` 只作歷史及回復參考。
 2. 玩法與介面需求依上節完成討論與確認；已授權工作的實作不得超出確認清單。內部開發進度與正式遊戲版本分開管理。
 3. 正式遊戲版本使用 `MAJOR.MINOR.PATCH`：重大遊戲改版或架構升級增主版本，大型玩法或系統更新增次版本，平衡、Bug、介面及翻譯改善增修訂版本。
 4. **只有準備發布新的遊戲版本時**才統一調整正式版本號。文件、測試、CI、部署流程與內部重構不單獨增版；開發進度用 Git SHA 追蹤。同一版本發布到不同平台不重複增版。玩家可見版本由 `package.json` 產生，`package-lock.json` 與建置產物須一致。
@@ -21,8 +21,14 @@
 
 ## 實作與發布
 
-1. 依需求做最小範圍修改，保留共用規則單一來源、平台 Adapter、五槽存檔及各平台獨立設定。說明實際修改、測試與限制。
-2. 執行受影響的語法、靜態邏輯、主要功能及舊存檔相容檢查；跨平台或發布版本變更須驗證各平台建置與 CI。Mock／Emulator 結果不等同正式服務人工驗收。
+1. 依需求做最小範圍修改，優先沿用現有程式及測試；保留共用規則單一正式來源、平台 Adapter、五槽存檔，以及各平台獨立的登入、存檔、廣告與發布方式。集中完成相關工作，不因換對話重新全面分析專案或重做 SPA 遷移。說明實際修改、測試與限制。
+2. 依實際修改範圍執行必要的語法、靜態邏輯、主要功能與相容檢查；跨平台共用規則修改須適當回歸，準備發布版本時驗證各平台建置與 CI。小型修改不必重跑全部歷史遷移測試。新增玩家可見文字時同步維護繁中及英文。Mock／Emulator 結果不等同正式服務人工驗收。
 3. 測試通過後提交短期分支並開 PR。正式合併 `main`、GAS source、現有 `/exec`、Cloudflare Pages、Workers、Firebase 及其他正式服務各自依使用者授權執行；普通 push 不等於正式發布。
 4. GAS source 僅在獲授權後從 `main` 手動執行 `.github/workflows/deploy-gas.yml`，輸入核准的完整來源 SHA；正式 `/exec` 版本更新另行核准 `.github/workflows/publish-gas-webapp.yml`。不重複從本機執行 `clasp push`。
 5. 正式 Secrets 不提交、不輸出；不操作正式玩家資料以完成版本或建置驗證。各平台發布與回復依 `docs/RELEASE_GUIDE.md`。
+6. 不擅自停用舊廣告網站、重新啟用其 Pages Production 自動部署、啟用廣告或付費服務；一般遊戲更新不無條件部署 Workers／Firebase。正式排行榜寫入與驗證保持關閉，直到另行完成驗證並取得授權；不刪除重要回復分支或標籤。
+
+## 交接與文件分工
+
+- [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) 是目前已驗證正式狀態及待辦的入口；[docs/DEVELOPMENT_GUIDE.md](docs/DEVELOPMENT_GUIDE.md) 說明如何開發，[docs/RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) 說明如何獨立發布與回滾。本文件只記必守協作規則。
+- 正式發布、deployment／回滾點、平台或重大架構狀態改變時更新 `PROJECT_STATUS.md`；普通 commit 不必更新所有交接文件。只在協作規則、開發流程或發布方法改變時修訂對應指南。重要決策應保存在 GitHub，避免只留在單一對話。
