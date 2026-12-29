@@ -248,5 +248,10 @@
   "正在讀取槽位 {{0}} 的原檔…": "Reading the raw file for slot {{0}}…",
   "原檔可能不完整，下載後也可能無法匯入；此操作不修改雲端槽位。": "The raw file may be incomplete and may not be importable. Downloading it does not change the cloud slot.",
   "原檔可能為空白或損壞，下載不代表可匯入，也不會修改雲端槽位。": "The file may be empty or damaged. Downloading it does not mean it can be imported and does not change the cloud slot.",
-  "無法下載槽位原檔": "Could not download the raw slot file"
+  "無法下載槽位原檔": "Could not download the raw slot file",
+  "國策與存檔修正": "Policy and cloud save fixes",
+  "修正上朝國策中的稅收頁無法顯示；政策收益、代價與預覽數值可正常查看。": "Fixed the tax policy page so policy benefits, costs, and previews display correctly.",
+  "健康在畫面上顯示為整數，遊戲計算與既有存檔中的小數精度維持不變。": "Health now displays as a whole number. Calculations and existing saves retain their decimal precision.",
+  "GAS 與舊 Pages 站的雲端槽位若顯示「需核對」，可下載原始檔案供核對；原檔可能不完整，下載不代表可匯入，也不會修改雲端資料。": "Cloud slots marked for review on GAS and the legacy Pages site now allow downloading the raw file for inspection. The file may be incomplete; downloading it does not make it importable or change cloud data.",
+  "此版不變更存檔格式、玩法數值、排行榜規則或廣告設定。": "This release does not change the save format, gameplay values, leaderboard rules, or ad settings."
 }
