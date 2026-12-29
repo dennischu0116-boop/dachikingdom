@@ -81,7 +81,7 @@ function doPost(e) {
     const methods = {
       getCloudPublicConfig: () => ({ ...getCloudPublicConfig(), rewardAds: qprPublicAdConfig_() }),
       getGoogleAuthUrl: mode => qcsGoogleAuthUrl_(mode, true),
-      consumeCloudLoginHandoff, logoutCloudSession, listCloudSaves, loadCloudSave,
+      consumeCloudLoginHandoff, logoutCloudSession, listCloudSaves, loadCloudSave, downloadRawCloudSave,
       saveCloudGame, renameCloudSave, deleteCloudSave,
       getLeaderboard, getLeaderboardAvatar, submitLeaderboardScore,
       getExpeditionLeaderboard, submitExpeditionLeaderboardScore,
