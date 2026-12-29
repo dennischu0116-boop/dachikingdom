@@ -5,7 +5,7 @@
           services:Object.freeze({
               platform:['supports','describe'],
               auth:['getConfig','login','completeLogin','logout','identity'],
-              save:['listCloud','loadCloud','writeCloud','renameCloud','deleteCloud','readLocalRaw','writeLocalRaw','removeLocal','describeLimits'],
+              save:['listCloud','loadCloud','downloadRawCloud','writeCloud','renameCloud','deleteCloud','readLocalRaw','writeLocalRaw','removeLocal','describeLimits'],
               leaderboard:['get','submit','getAvatar','getDynasty','getDynastyDetails','submitDynasty','getDynastyAvatar','getExpedition'],
               rankVerification:['beginAttempt','syncAttempts','status'],
               announcement:['getPublic','listAdmin','canManage','save','delete'],
@@ -20,6 +20,7 @@
               logoutCloudSession:['auth','logout'],
               listCloudSaves:['save','listCloud'],
               loadCloudSave:['save','loadCloud'],
+              downloadRawCloudSave:['save','downloadRawCloud'],
               saveCloudGame:['save','writeCloud'],
               renameCloudSave:['save','renameCloud'],
               deleteCloudSave:['save','deleteCloud'],
@@ -203,7 +204,8 @@
               identity:()=>id==='offline'?{kind:'guest',authenticated:false,platform:id}:null
           };
           adapter.save={...(localSaveApi||qingLocalSaveApi()),listCloud:(...args)=>adapter.requestLegacy('listCloudSaves',...args),
-              loadCloud:(...args)=>adapter.requestLegacy('loadCloudSave',...args),writeCloud:(...args)=>adapter.requestLegacy('saveCloudGame',...args),
+              loadCloud:(...args)=>adapter.requestLegacy('loadCloudSave',...args),
+              downloadRawCloud:(...args)=>adapter.requestLegacy('downloadRawCloudSave',...args),writeCloud:(...args)=>adapter.requestLegacy('saveCloudGame',...args),
               renameCloud:(...args)=>adapter.requestLegacy('renameCloudSave',...args),deleteCloud:(...args)=>adapter.requestLegacy('deleteCloudSave',...args)};
           adapter.leaderboard={get:(...args)=>adapter.requestLegacy('getLeaderboard',...args),submit:(...args)=>adapter.requestLegacy('submitLeaderboardScore',...args),
               getAvatar:(...args)=>adapter.requestLegacy('getLeaderboardAvatar',...args),getDynasty:(...args)=>adapter.requestLegacy('getDynastyLeaderboard',...args),

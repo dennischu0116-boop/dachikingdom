@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-24T16:07:30.451Z",
+  "generatedAt": "2026-12-29T06:54:35.315Z",
   "messages": [
     {
       "id": "msg_23fe0dd3738ce3a6",
@@ -5677,6 +5677,24 @@
       ]
     },
     {
+      "id": "msg_105eafb55439b398",
+      "zhTW": "【需核對槽位的原檔】",
+      "en": "【Raw files for slots needing review】",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_ef90dc766d1fc476",
+      "zhTW": "【需核對槽位的原檔】\n● GAS 與舊 Pages 站的槽位若無法開啟，可先下載待核對原檔；原檔可能為空白或損壞，下載不代表可匯入，也不會修改雲端槽位。",
+      "en": "【Raw files for slots needing review】\n● If a GAS or legacy Pages slot cannot be opened, download its raw file for review. The file may be empty or damaged; downloading it does not mean it can be imported and does not change the cloud slot.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_6eac97d0a5e0e261",
       "zhTW": "【敵國解鎖與成長】",
       "en": "Enemies Unlocked and Grown",
@@ -10057,6 +10075,15 @@
       ]
     },
     {
+      "id": "msg_ec7e1cb41b90abd0",
+      "zhTW": "● GAS 與舊 Pages 站的槽位若無法開啟，可先下載待核對原檔；",
+      "en": "● If a GAS or legacy Pages slot cannot be opened, download its raw file for review;",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
       "id": "msg_8fe25e16d40b8c0f",
       "zhTW": "● Google 授權完成後會顯示載入畫面，直到帳號與槽位核對完畢。",
       "en": "• The Google license will be completed and the loaded image will be displayed until the account and slot check is completed.",
@@ -13849,6 +13876,15 @@
       ]
     },
     {
+      "id": "msg_28c7fbca145297e5",
+      "zhTW": "下載待核對原檔",
+      "en": "Download raw file for review",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
       "id": "msg_be054e88eea22345",
       "zhTW": "下載原始物品資料",
       "en": "Download Raw Object Data",
@@ -14096,6 +14132,15 @@
       "id": "msg_bf1969ce1981ef49",
       "zhTW": "大清帝國-雲端槽位{{0}}-刪除前備份.txt",
       "en": "The Great Qing Empire - Cloud Trail{{0}}- Deleting backup. txt",
+      "locations": [
+        "src/generated/Game.tsx:template",
+        "src/generated/CrazyGamesGame.tsx:template"
+      ]
+    },
+    {
+      "id": "msg_f9fa4e84aa26b23b",
+      "zhTW": "大清帝國-雲端槽位{{0}}-待核對原檔.json",
+      "en": "The Qing Empire-cloud-slot-{{0}}-raw-for-review.json",
       "locations": [
         "src/generated/Game.tsx:template",
         "src/generated/CrazyGamesGame.tsx:template"
@@ -15080,6 +15125,15 @@
       ]
     },
     {
+      "id": "msg_9cc95d20ab8ce8ed",
+      "zhTW": "已提供原始空檔；此檔沒有可匯入的遊戲資料，請保留以供核對。",
+      "en": "The raw file is empty and contains no importable game data. Keep it for review.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_659373961ea063fb",
       "zhTW": "已提供槽位 {{0}} 的下載檔，請在裝置下載清單核對。",
       "en": "Rendered slots{{0}}, check the download list on the device.",
@@ -15092,6 +15146,15 @@
       "id": "msg_37bf9685961263a7",
       "zhTW": "已提供槽位 {{0}} 的下載檔。請先確認裝置已收到備份；繼續後將以目前網頁進度取代該槽位。",
       "en": "Rendered slots{{0}}. Make sure the device is backed up; continue with the current progress of the web page to replace the slot.",
+      "locations": [
+        "src/generated/Game.tsx:template",
+        "src/generated/CrazyGamesGame.tsx:template"
+      ]
+    },
+    {
+      "id": "msg_7af04bcadeea97a5",
+      "zhTW": "已提供槽位 {{0}} 的原始檔案；資料尚未驗證，可能無法匯入。",
+      "en": "The raw file for slot {{0}} is ready. Its data has not been verified and may not be importable.",
       "locations": [
         "src/generated/Game.tsx:template",
         "src/generated/CrazyGamesGame.tsx:template"
@@ -22304,6 +22367,15 @@
       ]
     },
     {
+      "id": "msg_1981a6309ca58ae8",
+      "zhTW": "正在準備槽位 {{0}} 的原始檔案…",
+      "en": "Preparing the raw file for slot {{0}}…",
+      "locations": [
+        "src/generated/Game.tsx:template",
+        "src/generated/CrazyGamesGame.tsx:template"
+      ]
+    },
+    {
       "id": "msg_0fd2877a9dab2ace",
       "zhTW": "正在載入 Google 官方測試廣告…",
       "en": "Loading Google Official Test Advertising...",
@@ -22382,6 +22454,15 @@
       "en": "Reading game and cloud state, please wait...",
       "locations": [
         "Index.html:static"
+      ]
+    },
+    {
+      "id": "msg_a3e25a25fcf4cb1b",
+      "zhTW": "正在讀取槽位 {{0}} 的原檔…",
+      "en": "Reading the raw file for slot {{0}}…",
+      "locations": [
+        "src/generated/Game.tsx:template",
+        "src/generated/CrazyGamesGame.tsx:template"
       ]
     },
     {
@@ -28854,6 +28935,15 @@
         "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_85a7615bf8460e6a",
+      "zhTW": "此版不變更存檔格式、玩法數值、排行榜規則或廣告設定。",
+      "en": "This release does not change the save format, gameplay values, leaderboard rules, or ad settings.",
+      "locations": [
+        "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
@@ -44024,6 +44114,15 @@
       ]
     },
     {
+      "id": "msg_b4a3f7465a9f7ac4",
+      "zhTW": "修正上朝國策中的稅收頁無法顯示；政策收益、代價與預覽數值可正常查看。",
+      "en": "Fixed the tax policy page so policy benefits, costs, and previews display correctly.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_50819a6a084ac137",
       "zhTW": "修正已征服敵國的舊地遭第三國奪走後，原敵國關卡也被錯誤開放的問題；原關卡改為顯示實際佔領者並鎖定，只能攻打佔領國收復原地塊。",
       "en": "When the old lands of the conquered enemy were taken away by the third, the former enemy was also wrongly opened; the original borders were changed to show the actual occupiers and locked down, and only the occupation of the former lands could be attacked.",
@@ -44594,6 +44693,24 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_280bb0b8255b7df5",
+      "zhTW": "原檔可能不完整，下載後也可能無法匯入；此操作不修改雲端槽位。",
+      "en": "The raw file may be incomplete and may not be importable. Downloading it does not change the cloud slot.",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_4434988d1fa6e94d",
+      "zhTW": "原檔可能為空白或損壞，下載不代表可匯入，也不會修改雲端槽位。",
+      "en": "The file may be empty or damaged. Downloading it does not mean it can be imported and does not change the cloud slot.",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
       ]
     },
     {
@@ -46755,6 +46872,15 @@
       ]
     },
     {
+      "id": "msg_3a752b33188d70af",
+      "zhTW": "健康在畫面上顯示為整數，遊戲計算與既有存檔中的小數精度維持不變。",
+      "en": "Health now displays as a whole number. Calculations and existing saves retain their decimal precision.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_275a6bec1d2650a2",
       "zhTW": "健康物品依皇帝年齡降低恢復量，顯示一位小數。",
       "en": "The health items are reduced by the age of the Emperor, showing a decimal number.",
@@ -47573,6 +47699,15 @@
       "id": "msg_ed027c2cbe78702d",
       "zhTW": "國策系統與地方巡撫平衡改版",
       "en": "National Policy and Provincial Governor Balance Update",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_426cdc639f00bff2",
+      "zhTW": "國策與存檔修正",
+      "en": "Policy and cloud save fixes",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -52450,6 +52585,15 @@
       "id": "msg_cc6dca2fac8cddd8",
       "zhTW": "無兵可遣散",
       "en": "There's no one to release.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_3bdc287fa9d91755",
+      "zhTW": "無法下載槽位原檔",
+      "en": "Could not download the raw slot file",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -68123,6 +68267,15 @@
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_65a7de78942e258b",
+      "zhTW": "GAS 與舊 Pages 站的雲端槽位若顯示「需核對」，可下載原始檔案供核對；原檔可能不完整，下載不代表可匯入，也不會修改雲端資料。",
+      "en": "Cloud slots marked for review on GAS and the legacy Pages site now allow downloading the raw file for inspection. The file may be incomplete; downloading it does not make it importable or change cloud data.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {

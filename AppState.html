@@ -1457,6 +1457,18 @@
             }catch(error){showMessage(error.message||'雲端備份下載失敗','error');}
             finally{setBlockingLoadMessage('');endCloudAction();}
         };
+        const downloadReviewSlotRaw=async slot=>{
+            if(cloudActionRef.current)return;
+            beginCloudAction(`正在讀取槽位 ${slot.slot} 的原檔…`);
+            setBlockingLoadMessage(`正在準備槽位 ${slot.slot} 的原始檔案…`);
+            try{
+                const result=await globalThis.qingPlatform.save.downloadRawCloud(cloudToken,slot.slot);
+                downloadBackup(result.raw,`大清帝國-雲端槽位${slot.slot}-待核對原檔.json`);
+                showMessage(result.empty?'已提供原始空檔；此檔沒有可匯入的遊戲資料，請保留以供核對。':
+                    `已提供槽位 ${slot.slot} 的原始檔案；資料尚未驗證，可能無法匯入。`,'success');
+            }catch(error){showMessage(error.message||'無法下載槽位原檔','error');}
+            finally{setBlockingLoadMessage('');endCloudAction();}
+        };
         const reconnectMatchingCloudSlot=async slot=>{
             if(!isGameStarted||slot.dynastyId!==cloudDynastyId(gameState)||cloudActionRef.current||cloudWritingRef.current)return;
             beginCloudAction(`正在核對槽位 ${slot.slot}…`);
@@ -2508,6 +2520,8 @@
                     row('示範天災人口損失（原始10）',nationalDisasterPopulation(state,10),nationalDisasterPopulation(candidate,10),'lower','萬')],beforeBudget,afterBudget};
             }
             const firstMinister=(state.ministers||[])[0],tech=TECHNOLOGY_MAP[selectedTechnologyId]||Object.values(TECHNOLOGY_MAP)[0];
+            const manualCount=firstMinister&&Number(firstMinister.manualTrainingYear)===Number(state.dynastyYear)
+                ? Number(firstMinister.manualTrainingCount)||0 : 0;
             const beforeTech=getTechnologyResearchQuote(state,tech),afterTech=getTechnologyResearchQuote(candidate,tech);
             return {candidate,province,rows:[row('基礎收入',beforeBudget.income.base,afterBudget.income.base,'higher','兩'),row('人口稅收',beforeBudget.income.pop,afterBudget.income.pop,'higher','兩'),
                 row('地方上繳',beforeBudget.income.prov,afterBudget.income.prov,'higher','兩'),row('戶部額外收入',beforeBudget.income.ministry,afterBudget.income.ministry,'higher','兩'),
@@ -2521,7 +2535,7 @@
                 row('有效貪腐率',beforeBudget.expenses.corruptionRate*100,afterBudget.expenses.corruptionRate*100,'lower','%'),
                 row('單次科舉費',getRecruitSilverCost(state,1),getRecruitSilverCost(candidate,1),'lower','兩'),row('十連科舉費',getRecruitSilverCost(state,10),getRecruitSilverCost(candidate,10),'lower','兩'),
                 row(`${tech?.name||'選定科技'}研發費`,beforeTech.silver,afterTech.silver,'lower','兩'),
-                row(`${firstMinister?.name||'官員'}單次培訓`,firstMinister?manualAcademyCost(firstMinister,true,ministerManualCount(firstMinister)+1,state):0,firstMinister?manualAcademyCost(firstMinister,true,ministerManualCount(firstMinister)+1,candidate):0,'lower','兩')],beforeBudget,afterBudget};
+                row(`${firstMinister?.name||'官員'}單次培訓`,firstMinister?manualAcademyCost(firstMinister,true,manualCount+1,state):0,firstMinister?manualAcademyCost(firstMinister,true,manualCount+1,candidate):0,'lower','兩')],beforeBudget,afterBudget};
         };
         const projectNationalPolicy=(state,category,choice,years)=>{
             let simulated=withNationalPolicyCandidate(state,category,choice),treasury=Number(state.treasury)||0;

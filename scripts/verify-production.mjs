@@ -1094,7 +1094,7 @@ qcsProperties_ = () => ({getProperty: () => 'folder'});
 qcsSha256_ = hash;
 qcsRandom_ = newId;
 `,cloudApiContext);
-const {listCloudSaves,loadCloudSave,saveCloudGame,renameCloudSave,deleteCloudSave}=cloudApiContext;
+const {listCloudSaves,loadCloudSave,downloadRawCloudSave,saveCloudGame,renameCloudSave,deleteCloudSave}=cloudApiContext;
 assert(cloudApiContext.qcsSummary_({gameId:'run_1796000000000_heir',dynastyId:'dynasty_run_1795930000000_old',campaignVersion:1}).campaignRulesVersion===0,
   'cloud summary must restore a pre-v1.5.1 dynasty to classic rules');
 assert(cloudApiContext.qcsSummary_({gameId:'run_1796000000000_heir',emperorHistory:[{gameId:'run_1795930000000_founder'}],campaignVersion:1}).campaignRulesVersion===0,
@@ -1217,6 +1217,21 @@ const putLegacy=(slot,gameId,payload,name=legacyName('player',slot),parent='fold
   cloudRows.push(['player',slot,'相容檔',file.getId(),1,1,'',1,gameId]);
   return file;
 };
+const brokenUser='broken-player',brokenName=`save_${cloudApiContext.hash(brokenUser).slice(0,12)}_1_broken.json`;
+const brokenFile=cloudDriveFolder.createFile({name:brokenName,raw:''});
+cloudRows.push([brokenUser,1,'需核對原檔',brokenFile.getId(),1,1,'',1,'run_broken']);
+assert(listCloudSaves(brokenUser).slots[0].status==='review' && !loadCloudSave(brokenUser,1,1,'').ok,
+  'an empty cloud file must remain blocked from loading');
+const rawBroken=downloadRawCloudSave(brokenUser,1);
+assert(rawBroken.ok && rawBroken.empty && rawBroken.raw==='',
+  'a reviewed empty file must remain downloadable through its own account');
+assert(!downloadRawCloudSave('different-player',1).ok,
+  'another account must not download the reviewed raw file');
+const misownedFile=cloudDriveFolder.createFile({name:`save_${cloudApiContext.hash(brokenUser).slice(0,12)}_2_wrong.json`,
+  raw:JSON.stringify({cloudSaveFormat:1,userId:'different-player',slot:2,payload:cloudPayload('run_other','dynasty_other',1)})});
+cloudRows.push([brokenUser,2,'歸屬不符',misownedFile.getId(),1,1,'',1,'run_other']);
+assert(!downloadRawCloudSave(brokenUser,2).ok,
+  'raw download must reject a file that explicitly belongs to another account');
 putLegacy(3,'run_renamed',{gameState:cloudPayload('run_renamed','dynasty_renamed',4).gameState},'以前的存檔.json');
 const renamed=listCloudSaves('player').slots.find(slot=>slot.slot===3);
 assert(renamed.gameId==='run_renamed'&&loadCloudSave('player',3,1,renamed.slotIdentity).payload.logs.length===0,

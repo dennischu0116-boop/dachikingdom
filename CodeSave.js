@@ -532,6 +532,38 @@ function loadCloudSave(sessionToken, slot, expectedRevision, expectedIdentity, r
     return read();
   });
 }
+/** 只交付目前帳號、單一槽位索引所指向的原檔；不要求遊戲資料可解析。 */
+function downloadRawCloudSave(sessionToken, slot) {
+  return qcsResult_(() => {
+    const user = qcsUser_(sessionToken), n = qcsSlot_(slot), sheet = qcsSheet_();
+    const matches = qcsSlotRows_(qcsRows_(sheet, user.id), n);
+    if (matches.length !== 1) throw new Error('槽位索引不唯一，無法安全下載原檔。');
+    const row = matches[0];
+    if (!row.fileId || row.fileReferences !== 1) throw new Error('槽位檔案歸屬不明，無法安全下載原檔。');
+    let file, name, raw;
+    try {
+      file = DriveApp.getFileById(row.fileId);
+      if (file.isTrashed()) throw new Error('trashed');
+      name = file.getName();
+      const prefix = qcsFilePrefix_(user.id, n);
+      if ((name !== prefix + '.json' && !(name.startsWith(prefix + '_') && name.endsWith('.json'))) ||
+          !qcsInSaveFolder_(file)) throw new Error('ownership');
+      raw = file.getBlob().getDataAsString('UTF-8');
+      // 可辨識的新格式若明確宣告其他帳號或槽位，不交付其內容。
+      let stored = null;
+      try { stored = JSON.parse(raw); } catch (error) { /* 損壞原檔仍可下載。 */ }
+      if (stored && stored.cloudSaveFormat === 1 &&
+          (String(stored.userId) !== user.id || Number(stored.slot) !== n)) throw new Error('ownership');
+    } catch (error) {
+      if (error.reviewCode) throw error;
+      throw new Error('無法確認或讀取此帳號槽位的原始檔案。');
+    }
+    const after = qcsSlotRows_(qcsRows_(sheet, user.id), n);
+    if (after.length !== 1 || after[0].fileId !== row.fileId || after[0].revision !== row.revision ||
+        after[0].fileReferences !== 1) throw new Error('下載期間槽位已變更，請重新整理後再試。');
+    return { ok:true, slot:n, revision:row.revision, raw, empty:raw.length === 0 };
+  });
+}
 function qcsSaveReply_(record, userId) {
   return { ok:true, userId, ...record, summary:record, serverNow:Date.now() };
 }
