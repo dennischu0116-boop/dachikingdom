@@ -585,8 +585,83 @@
             setGameState(previous => withLeaderboardPeaks(previous));
         }, [gameState.treasury, gameState.consorts?.length, gameState.childrenList?.length]);
         
-        const [activeTutorial, setActiveTutorial] = useState(isCrazyGamesPlatform?null:'INTRO');
-        const [viewedTutorials, setViewedTutorials] = useState([]);
+        const PAGE_GUIDE_STORAGE_KEY='qing_page_guides_v1';
+        const NEW_PLAYER_GUIDE_STORAGE_KEY='qing_new_player_guide_v1';
+        const PAGE_GUIDE_CONTENT={
+            COURT:{title:'上朝政務',text:'先免費查看本年的奏摺與待辦，再決定要處理哪件事。制定國策也在此頁；改選國策的生效時間會顯示在選項旁。'},
+            MINISTERS:{title:'中央與百官',text:'先查看官職空缺，再依文治或武力任命官員。任命會消耗體力，同一人不能兼任多個常設官職。'},
+            PROVINCES:{title:'管理疆域',text:'在城市卡查看發展度與地方官職，再選擇建設或任命。建設會花費國庫與體力。'},
+            WAR:{title:'天下征伐',text:'先查看目標與出征條件，再安排主將、副將和軍師。進攻、防守與遠征都要留意兵力和國庫。'},
+            HAREM:{title:'後宮管理',text:'從妃嬪清單查看人物與互動選項。互動會影響好感、健康或體力，選擇前可先看效果。'},
+            SCHOOL:{title:'上書房',text:'先查看在學皇嗣，再安排教育。不同課程會培養不同能力，花費也會顯示在操作旁。'},
+            BUREAU:{title:'宗人府',text:'這裡整理皇族、繼承與婚姻。先查看人物身分與關係，再決定是否辦理冊立或婚配。'},
+            WORKS:{title:'科技研發',text:'先查看科技的條件、進度與費用，再選擇研發方向。完成的科技會持續影響王朝。'},
+            ADVENTURE:{title:'微服私訪',text:'先查看可探索的事件與體力消耗。結果可能帶來人物、物品或資源變化。'},
+            TREASURY:{title:'皇家寶庫',text:'先查看持有的物品及效果，再選擇使用對象或前往商店。使用前會核對數量與目標。'}
+        };
+        const tutorialKeyForView=view=>({MINISTERS:'MINISTERS',PROVINCES:'PROVINCES',WAR:'WAR',DEFEND:'WAR',EXPEDITION:'WAR',HAREM:'HAREM',SCHOOL:'SCHOOL',BUREAU:'BUREAU',WORKS:'WORKS',ADVENTURE:'ADVENTURE',TREASURY:'TREASURY',COURT:'COURT'}[view]||null);
+        const [activeTutorial, setActiveTutorial] = useState(null);
+        const [viewedTutorials, setViewedTutorials] = useState(()=>{
+            if(isCrazyGamesPlatform)return [];
+            try{const value=JSON.parse(localStorage.getItem(PAGE_GUIDE_STORAGE_KEY)||'[]');return Array.isArray(value)?value.filter(key=>PAGE_GUIDE_CONTENT[key]):[];}
+            catch(error){return [];}
+        });
+        useEffect(()=>{
+            if(isCrazyGamesPlatform)return;
+            try{localStorage.setItem(PAGE_GUIDE_STORAGE_KEY,JSON.stringify(viewedTutorials));}catch(error){}
+        },[isCrazyGamesPlatform,viewedTutorials]);
+        const [newPlayerGuidePending,setNewPlayerGuidePending]=useState(false);
+        const [newPlayerGuideStep,setNewPlayerGuideStep]=useState(null);
+        const queueNewPlayerGuide=()=>{
+            if(isCrazyGamesPlatform)return;
+            try{if(localStorage.getItem(NEW_PLAYER_GUIDE_STORAGE_KEY)==='complete')return;}catch(error){}
+            setNewPlayerGuidePending(true);
+        };
+        const completeNewPlayerGuide=()=>{
+            try{localStorage.setItem(NEW_PLAYER_GUIDE_STORAGE_KEY,'complete');}catch(error){}
+            setNewPlayerGuidePending(false);setNewPlayerGuideStep(null);
+        };
+        const replayNewPlayerGuide=()=>{
+            if(!isGameStarted||isCrazyGamesPlatform)return;
+            setShowSystemSettings(false);setCurrentView('THRONE');setActiveTutorial(null);
+            setNewPlayerGuidePending(false);setNewPlayerGuideStep(0);
+        };
+        const replayPageGuides=()=>{
+            if(isCrazyGamesPlatform)return;
+            setViewedTutorials([]);
+            try{localStorage.removeItem(PAGE_GUIDE_STORAGE_KEY);}catch(error){}
+            setShowSystemSettings(false);
+            const key=tutorialKeyForView(currentView);
+            if(key)setActiveTutorial(key);
+            else showMessage('頁面提示已重設，下次進入功能頁時會顯示。','success');
+        };
+        const closePageGuide=()=>{
+            if(activeTutorial&&!isCrazyGamesPlatform){
+                setViewedTutorials(previous=>previous.includes(activeTutorial)?previous:[...previous,activeTutorial]);
+            }
+            setActiveTutorial(null);
+        };
+        const openFullGuideFromPageGuide=()=>{
+            if(!activeTutorial)return;
+            setManualTab(activeTutorial);closePageGuide();setShowGameManual(true);
+        };
+        const openFullGuideFromNewPlayerGuide=()=>{
+            completeNewPlayerGuide();setManualTab('INTRO');setShowGameManual(true);
+        };
+        useEffect(()=>{
+            if(isCrazyGamesPlatform||!newPlayerGuidePending||newPlayerGuideStep!==null||!isGameStarted||appBooting||
+                gameState.openingCinematicPending||replayOpeningCinematic||blockingLoadMessage||cloudSessionChecking||gameState.gameOver)return;
+            setCurrentView('THRONE');setNewPlayerGuideStep(0);
+        },[isCrazyGamesPlatform,newPlayerGuidePending,newPlayerGuideStep,isGameStarted,appBooting,
+            gameState.openingCinematicPending,replayOpeningCinematic,blockingLoadMessage,cloudSessionChecking,gameState.gameOver]);
+        useEffect(()=>{
+            if(newPlayerGuideStep===null)return;
+            const target=['resources','court','end-year','settings'][newPlayerGuideStep];
+            const frame=requestAnimationFrame(()=>{
+                document.querySelector(`[data-new-player-target="${target}"]`)?.scrollIntoView({block:'center',behavior:reduceMotion?'auto':'smooth'});
+            });
+            return()=>cancelAnimationFrame(frame);
+        },[newPlayerGuideStep,currentView,reduceMotion]);
         const QING_CRAZYGAMES_QUICK_TUTORIAL_KEY='qing_crazygames_quick_tutorial_v1';
         const [crazyGamesQuickTutorialPending,setCrazyGamesQuickTutorialPending]=useState(()=>{
             if(!isCrazyGamesPlatform)return false;
@@ -696,6 +771,7 @@
                         : await globalThis.qingPlatform.save.writeCloud(cloudToken,targetSlot,draft.name,draft.payload,0,'','',id);
                     if(saved.slot!==targetSlot||saved.dynastyId!==cloudDynastyId(draft.payload.gameState))throw new Error('雲端回覆與開局草稿不符。');
                     applyLoadedCloudSave({...saved,payload:saved.payload||draft.payload});
+                    queueNewPlayerGuide();
                     setPendingCloudReplace(null);
                     showMessage(replacing?`新遊戲已覆蓋並沿用雲端槽位 ${targetSlot}`:`新遊戲已建立於雲端槽位 ${targetSlot}`,'success');
                 }catch(error){
@@ -716,6 +792,7 @@
             setCloudStatus(cloudUser?'本機進度・未連結':'遊客模式');
             setBetaPortraitAssignments(betaAllocatePortraits(betaStateWithPortraitCandidates(fresh.state),{}));
             setGameState(fresh.state);setLogs(fresh.logs);setCurrentView('THRONE');setShowSystemSettings(false);setIsGameStarted(true);
+            queueNewPlayerGuide();
             setTimeout(()=>{cloudPauseRef.current=false;},100);
         };
 
@@ -1764,23 +1841,13 @@
         useEffect(() => { if (gameState.gameOver && gameState.gameId) submitScore(gameState, true); }, [gameState.gameOver]);
 
         useEffect(() => {
-            let tutorialKey = null;
-            if (currentView === 'MINISTERS') tutorialKey = 'MINISTERS';
-            else if (currentView === 'PROVINCES') tutorialKey = 'PROVINCES';
-            else if (currentView === 'WAR' || currentView === 'DEFEND' || currentView === 'EXPEDITION') tutorialKey = 'WAR';
-            else if (currentView === 'HAREM') tutorialKey = 'HAREM';
-            else if (currentView === 'SCHOOL') tutorialKey = 'SCHOOL';
-            else if (currentView === 'BUREAU') tutorialKey = 'BUREAU';
-            else if (currentView === 'WORKS') tutorialKey = 'WORKS';
-            else if (currentView === 'ADVENTURE') tutorialKey = 'ADVENTURE';
-            else if (currentView === 'TREASURY') tutorialKey = 'TREASURY';
-            else if (currentView === 'COURT') tutorialKey = 'COURT';
-
-            if (tutorialKey && !viewedTutorials.includes(tutorialKey)) {
+            if(!isGameStarted||newPlayerGuidePending||newPlayerGuideStep!==null||activeTutorial||showGameManual)return;
+            const tutorialKey=tutorialKeyForView(currentView);
+            if(tutorialKey&&!viewedTutorials.includes(tutorialKey)){
                 setActiveTutorial(tutorialKey);
-                setViewedTutorials(prev => [...prev, tutorialKey]);
+                if(isCrazyGamesPlatform)setViewedTutorials(previous=>[...previous,tutorialKey]);
             }
-        }, [currentView, viewedTutorials]);
+        },[currentView,viewedTutorials,isGameStarted,newPlayerGuidePending,newPlayerGuideStep,activeTutorial,showGameManual]);
 
         useLayoutEffect(() => {
             const container=logScrollRef.current;
@@ -2242,8 +2309,8 @@
             setYearReport(null);
             setNotifications([]);
             setCurrentView('THRONE');
-            setActiveTutorial('INTRO');
-            setViewedTutorials([]);
+            setActiveTutorial(null);
+            setNewPlayerGuidePending(false);setNewPlayerGuideStep(null);
             clearCloudBinding();setCloudGuard(null);cloudSyncBlockedRef.current=false;
             setPendingCloudReplace(null);
             setCloudSlot(null);setCloudRevision(0);setCloudName('');setCloudSavedAt('');cloudDirtyRef.current=false;

@@ -180,7 +180,7 @@
           );
       };
 
-      const SystemSettingsModal = ({ onClose, onSave, onLoad, onExport, onDownload, onImport, onRestart, onReplayOpening, onReplayQuickTutorial, crazyGames, onAvatarChange, emperorAvatar, emperorAvatarAssets, autoSaveStatus, isGameStarted, preferences, setPreferences, preferenceGame, gameState }) => {
+      const SystemSettingsModal = ({ onClose, onSave, onLoad, onExport, onDownload, onImport, onRestart, onReplayOpening, onReplayQuickTutorial, onReplayNewPlayerGuide, onReplayPageGuides, crazyGames, onAvatarChange, emperorAvatar, emperorAvatarAssets, autoSaveStatus, isGameStarted, preferences, setPreferences, preferenceGame, gameState }) => {
           const [activeSettingsTab,setActiveSettingsTab]=useState('display');
           const tabs=[['display','顯示'],['audio','音訊'],['notices','通知'],['saves','存檔與遊戲']];
           return <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 p-2 sm:p-4 animate-in fade-in" role="dialog" aria-modal="true" aria-label="系統設定">
@@ -195,6 +195,7 @@
                   <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
                       {activeSettingsTab!=='saves'&&<PlayerPreferenceControls preferences={preferences} setPreferences={setPreferences} gameState={preferenceGame} section={activeSettingsTab}/>}
                       {activeSettingsTab==='display'&&crazyGames&&isGameStarted&&<section className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-stone-800"><h4 className="font-bold text-red-950">快速入門</h4><p className="mt-1 text-xs text-stone-600">重新查看資源、上朝政務與進入下一年的三步操作提示。</p><button type="button" onClick={onReplayQuickTutorial} className="mt-3 w-full rounded bg-amber-700 px-3 py-2 font-bold text-white">重新查看快速入門</button></section>}
+                      {activeSettingsTab==='display'&&!crazyGames&&isGameStarted&&<section className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-stone-800"><h4 className="font-bold text-red-950">新手引導與頁面提示</h4><p className="mt-1 text-xs text-stone-600">可重新查看開局操作；頁面提示重設後，首次進入各功能頁時會再次顯示。</p><div className="mt-3 grid gap-2 sm:grid-cols-2"><button type="button" onClick={onReplayNewPlayerGuide} className="rounded bg-amber-700 px-3 py-2 font-bold text-white">重播新手引導</button><button type="button" onClick={onReplayPageGuides} className="rounded border border-amber-700 px-3 py-2 font-bold text-amber-900">重設頁面提示</button></div></section>}
                       {activeSettingsTab==='display'&&qingWebContentSite&&<section className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-stone-800">
                           <h4 className="font-bold text-red-950">廣告與隱私</h4>
                           <p className="mt-1">一般展示廣告不影響遊戲結果，也不提供遊戲獎勵。獎勵式廣告目前未啟用。</p>

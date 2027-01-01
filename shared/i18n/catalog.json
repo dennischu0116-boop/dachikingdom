@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-29T06:54:35.315Z",
+  "generatedAt": "2026-12-31T18:19:28.524Z",
   "messages": [
     {
       "id": "msg_23fe0dd3738ce3a6",
@@ -5410,6 +5410,24 @@
       ]
     },
     {
+      "id": "msg_dbb4ecbe9c196f04",
+      "zhTW": "【新手引導】",
+      "en": "【New Player Guidance】",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_5d6c8cd786b983c8",
+      "zhTW": "【新手引導】\n● 新王朝開局後可依短提示認識資源、上朝政務、年結與備份；讀取舊存檔不會自動開始開局引導。首次進入各功能頁會顯示簡短頁面提示，可跳過或開啟完整玩法說明。已看過的提示只存在目前瀏覽器，可到系統設定的「顯示」頁重播開局引導或重設頁面提示。",
+      "en": "【New Player Guidance】\n● After starting a new dynasty, short prompts introduce resources, court affairs, ending the year, and backups. Loading an existing save does not start the opening guide. A short tip appears the first time you visit each feature page; you can skip it or open the full guide. Viewed tips are saved only in this browser. Use the Display tab in Settings to replay the opening guide or reset page tips.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_3bc10b8e1628a8a3",
       "zhTW": "【新年天災通知】",
       "en": "New Year's Disaster Alert",
@@ -9373,6 +9391,15 @@
       ]
     },
     {
+      "id": "msg_10d74fe2e312229d",
+      "zhTW": "● 新王朝開局後可依短提示認識資源、上朝政務、年結與備份；",
+      "en": "● After starting a new dynasty, short prompts introduce resources, court affairs, ending the year, and backups;",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
       "id": "msg_24b4fb1f5a1effc5",
       "zhTW": "● 新生皇嗣永久獲得文治之才、武略之才或文武雙全天賦。",
       "en": "• Newborn sons and daughters are permanently gifted with a gift of culture, martial arts or both.",
@@ -13194,8 +13221,10 @@
       "zhTW": "上書房",
       "en": "Go to the study.",
       "locations": [
+        "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:jsx",
         "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:jsx",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
@@ -13457,7 +13486,9 @@
       "zhTW": "上朝政務",
       "en": "Court Affairs",
       "locations": [
+        "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
@@ -13613,6 +13644,8 @@
       "en": "Next",
       "locations": [
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
@@ -14917,6 +14950,15 @@
       ]
     },
     {
+      "id": "msg_a04bfc074eeb6838",
+      "zhTW": "已看過的提示只存在目前瀏覽器，可到系統設定的「顯示」頁重播開局引導或重設頁面提示。",
+      "en": "Viewed tips are saved only in this browser. Use the Display tab in Settings to replay the opening guide or reset page tips.",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
       "id": "msg_4c367071fc4cc3c4",
       "zhTW": "已重設本次瀏覽器工作階段的測試獎勵。",
       "en": "The test incentive for this browser session has been reset.",
@@ -15851,6 +15893,8 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
@@ -16829,6 +16873,8 @@
       "en": "Imperial Conquest",
       "locations": [
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
@@ -19836,6 +19882,15 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_dea183f98b78ca93",
+      "zhTW": "可重新查看開局操作；頁面提示重設後，首次進入各功能頁時會再次顯示。",
+      "en": "Replay the opening guide. After resetting page tips, each tip appears again when you next visit that page.",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
     {
@@ -24368,6 +24423,15 @@
       ]
     },
     {
+      "id": "msg_a4c2a685275b0d9c",
+      "zhTW": "先上朝查看政務",
+      "en": "First, Visit the Court",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_bff727ea9e0c3ea8",
       "zhTW": "先不切換",
       "en": "Not yet.",
@@ -24415,6 +24479,15 @@
       ]
     },
     {
+      "id": "msg_a99a6a6f163bdaa5",
+      "zhTW": "先免費查看本年的奏摺與待辦，再決定要處理哪件事。制定國策也在此頁；改選國策的生效時間會顯示在選項旁。",
+      "en": "Review this year's petitions and tasks for free before choosing what to handle. National policies are also here; each option shows when a policy change takes effect.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_32e4bbfc7b774841",
       "zhTW": "先完成雲端槽位寫入才會顯示，讀取舊存檔不補播。",
       "en": "Finish the cloud slot before showing it, and read the old memory file is not available.",
@@ -24443,6 +24516,60 @@
       "locations": [
         "src/generated/Game.tsx:jsx",
         "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_8bcb47939352dfca",
+      "zhTW": "先查看可探索的事件與體力消耗。結果可能帶來人物、物品或資源變化。",
+      "en": "Review available encounters and their energy cost first. Outcomes may affect people, items, or resources.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_30687147a3574808",
+      "zhTW": "先查看目標與出征條件，再安排主將、副將和軍師。進攻、防守與遠征都要留意兵力和國庫。",
+      "en": "Check the target and deployment requirements before assigning a commander, deputy, and strategist. Watch your troops and treasury in attacks, defense, and expeditions.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_d4b5b9787f0ec825",
+      "zhTW": "先查看在學皇嗣，再安排教育。不同課程會培養不同能力，花費也會顯示在操作旁。",
+      "en": "Review enrolled royal children before assigning lessons. Courses develop different abilities, and their costs appear beside the actions.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_506773e1e080c5f7",
+      "zhTW": "先查看官職空缺，再依文治或武力任命官員。任命會消耗體力，同一人不能兼任多個常設官職。",
+      "en": "Check vacant offices, then appoint officials based on Civil or Martial Ability. Appointments cost energy, and one person cannot hold multiple permanent offices.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_0fc3a09ea9f08e6d",
+      "zhTW": "先查看持有的物品及效果，再選擇使用對象或前往商店。使用前會核對數量與目標。",
+      "en": "Review your items and their effects before choosing a recipient or visiting the shop. Quantity and target are checked before use.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_9269d0799b8e97ca",
+      "zhTW": "先查看科技的條件、進度與費用，再選擇研發方向。完成的科技會持續影響王朝。",
+      "en": "Review each technology's requirements, progress, and cost before choosing research. Completed technologies continue to benefit the dynasty.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -25940,6 +26067,15 @@
       "id": "msg_49353f18e0e9a788",
       "zhTW": "在位超過 50 年",
       "en": "Over 50 years in position",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_e7a90dcec1f7d41c",
+      "zhTW": "在城市卡查看發展度與地方官職，再選擇建設或任命。建設會花費國庫與體力。",
+      "en": "Check development and local offices on a city card before building or appointing. Construction costs treasury funds and energy.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -30865,6 +31001,15 @@
       ]
     },
     {
+      "id": "msg_908019a586305a72",
+      "zhTW": "完成想做的事後，按「結束本年」進入年度結算。若有必須裁決的事件，請先處理待辦。",
+      "en": "When you have finished your plans, select End Year to run the annual settlement. Resolve any required decisions first.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_4a32b60c150baaf8",
       "zhTW": "完成新式學堂後各項提高20%並四捨五入，清單與財報顯示實際數值。",
       "en": "The list and financial reports show real values.",
@@ -30915,6 +31060,10 @@
       "en": "Full How to Play Guide",
       "locations": [
         "src/generated/Game.tsx:jsx",
+        "src/generated/Game.tsx:jsx",
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx",
         "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
@@ -34995,6 +35144,8 @@
       "en": "The royal palace.",
       "locations": [
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
@@ -37327,6 +37478,15 @@
       ]
     },
     {
+      "id": "msg_d8f2ee621a72a04f",
+      "zhTW": "治理王朝時，先看國庫、民心、健康與體力。國庫支付開支，民心維持穩定；本年行動會消耗體力，健康也會影響未來。",
+      "en": "Start by watching the treasury, public support, health, and energy. The treasury pays expenses, public support keeps the dynasty stable, actions use energy, and health affects future years.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_7fa19299369cc38a",
       "zhTW": "治理尚未完成，進度提升至{{0}}%。",
       "en": "Governance is not yet complete. Progress is up.{{0}}%.",
@@ -37793,6 +37953,15 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_de32e20193ad1042",
+      "zhTW": "知道了",
+      "en": "Got it",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
     {
@@ -39466,6 +39635,8 @@
       "en": "Inner Court",
       "locations": [
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
@@ -39682,6 +39853,15 @@
       "id": "msg_57ed818bdf69c4fd",
       "zhTW": "指導部分將士",
       "en": "Guide the generals.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_9306b440c6f196ad",
+      "zhTW": "按「上朝政務」免費查看奏摺與本年待辦，再決定要處理什麼。不必為了完成引導而選擇任何結果。",
+      "en": "Select Court Affairs to review petitions and this year's tasks for free. Decide what to handle afterward; the guide does not require you to choose an outcome.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -41792,6 +41972,8 @@
       "en": "The Royal Treasury.",
       "locations": [
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
@@ -42271,6 +42453,8 @@
       "en": "Technology Research",
       "locations": [
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
@@ -43640,6 +43824,15 @@
       ]
     },
     {
+      "id": "msg_5a52372e33f49ad9",
+      "zhTW": "重設頁面提示",
+      "en": "Reset Page Tips",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
       "id": "msg_40de137601fdc536",
       "zhTW": "重設測試獎勵",
       "en": "Reset Test Awards",
@@ -43851,6 +44044,15 @@
       ]
     },
     {
+      "id": "msg_52f10ed4a75e8fdd",
+      "zhTW": "重播新手引導",
+      "en": "Replay New Player Guide",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
       "id": "msg_5ec725c06c5bf3e9",
       "zhTW": "重賞斥候",
       "en": "Rewarding the reward.",
@@ -43997,6 +44199,33 @@
       ]
     },
     {
+      "id": "msg_76966d1f10beaa7f",
+      "zhTW": "頁面快速提示",
+      "en": "Quick Page Tip",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_163d29d8657ec844",
+      "zhTW": "頁面提示已重設，下次進入功能頁時會顯示。",
+      "en": "Page tips have been reset. They will appear when you next enter each feature page.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_c034592922d7edf3",
+      "zhTW": "頁首會顯示目前的存檔位置與同步狀態。你也可到「系統設定」的「存檔與遊戲」下載備份。",
+      "en": "The top bar shows the current save location and sync status. You can also download a backup from Settings > Saves & Game.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_5deda83237eecf1b",
       "zhTW": "風流天子",
       "en": "You're such a good boy.",
@@ -44057,6 +44286,24 @@
       "locations": [
         "src/generated/Game.tsx:template",
         "src/generated/CrazyGamesGame.tsx:template"
+      ]
+    },
+    {
+      "id": "msg_a6568db5a020cc5d",
+      "zhTW": "首次進入各功能頁會顯示簡短頁面提示，可跳過或開啟完整玩法說明。",
+      "en": "A short tip appears the first time you visit each feature page. You can skip it or open the full guide.",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_b0a33dbc1e593f39",
+      "zhTW": "首次進入此頁",
+      "en": "First Visit to This Page",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
     {
@@ -48521,6 +48768,15 @@
       ]
     },
     {
+      "id": "msg_21f8ae5732b3f294",
+      "zhTW": "從妃嬪清單查看人物與互動選項。互動會影響好感、健康或體力，選擇前可先看效果。",
+      "en": "Open the consort list to review people and interactions. An interaction can affect affection, health, or energy; check its effect before choosing.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_70daf23293229571",
       "zhTW": "從朝堂的收復入口會先選定失守城市，京師與江寧按單關收復；",
       "en": "From the entrance to the hall, the city will be chosen first, and the Japanese master and Jiang Ning will recover as soon as possible.",
@@ -49816,6 +50072,15 @@
       ]
     },
     {
+      "id": "msg_e2485d4c29a45a58",
+      "zhTW": "略過",
+      "en": "Skip",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
       "id": "msg_e3ac66bddea590b4",
       "zhTW": "略過無法匯入的舊排行榜紀錄",
       "en": "Skip old list logs that cannot be imported",
@@ -50761,6 +51026,15 @@
       "locations": [
         "src/generated/Game.tsx:jsx",
         "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_af4cb91bb063742b",
+      "zhTW": "這裡整理皇族、繼承與婚姻。先查看人物身分與關係，再決定是否辦理冊立或婚配。",
+      "en": "Review the royal family, succession, and marriages here. Check each person's role and relationships before deciding on an appointment or marriage.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -54193,6 +54467,8 @@
       "en": "Start Ruling",
       "locations": [
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
@@ -55599,7 +55875,9 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
         "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:jsx"
@@ -55955,6 +56233,33 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_08735db68630c2ab",
+      "zhTW": "新手引導",
+      "en": "New Player Guide",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_60b341f527d32032",
+      "zhTW": "新手引導 {{0}}/4",
+      "en": "New Player Guide {{0}}/4",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_86c8db6c10eebe1f",
+      "zhTW": "新手引導與頁面提示",
+      "en": "New Player Guide and Page Tips",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
       ]
     },
     {
@@ -57961,6 +58266,15 @@
       ]
     },
     {
+      "id": "msg_55f0121ba72f62a4",
+      "zhTW": "跳過引導",
+      "en": "Skip Guide",
+      "locations": [
+        "src/generated/Game.tsx:jsx",
+        "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
       "id": "msg_0a6fd2a6e32706e7",
       "zhTW": "跳過動畫",
       "en": "Skip Animations",
@@ -59134,6 +59448,8 @@
       "en": "Territory Management",
       "locations": [
         "src/generated/Game.tsx:string",
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
@@ -59482,6 +59798,15 @@
       "id": "msg_2b4ed15e80c33f4d",
       "zhTW": "蒼狼鐵騎",
       "en": "The Wolf Rider.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_dceb3b63651fea67",
+      "zhTW": "認識王朝與資源",
+      "en": "Your Dynasty and Resources",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -61570,6 +61895,15 @@
       "locations": [
         "src/generated/Game.tsx:jsx",
         "src/generated/CrazyGamesGame.tsx:jsx"
+      ]
+    },
+    {
+      "id": "msg_07cc6f24204bba24",
+      "zhTW": "確認存檔並保留備份",
+      "en": "Check Saves and Keep a Backup",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
       ]
     },
     {
@@ -64669,6 +65003,15 @@
       ]
     },
     {
+      "id": "msg_77e909cd595eec5f",
+      "zhTW": "檢查待辦並結束本年",
+      "en": "Review Tasks and End the Year",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
       "id": "msg_7c7177fcd0b14c63",
       "zhTW": "檢查備份",
       "en": "Check Backup",
@@ -67330,6 +67673,15 @@
       "id": "msg_bd40ba892f558a5c",
       "zhTW": "讀取較早備份會提示但不阻止遊玩；",
       "en": "Read the earlier backup alert without stopping the game.",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_053009ffd9d5b02c",
+      "zhTW": "讀取舊存檔不會自動開始開局引導。",
+      "en": "Loading an existing save does not start the opening guide.",
       "locations": [
         "src/generated/Game.tsx:string-segment",
         "src/generated/CrazyGamesGame.tsx:string-segment"

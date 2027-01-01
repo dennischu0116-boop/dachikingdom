@@ -202,7 +202,41 @@ try {
   await page.locator('input[placeholder="例如：愛新覺羅·玄燁"]').fill('測試皇帝');
   await page.getByRole('button', { name: '登基大典（開始新遊戲）', exact: true }).click();
   await finishOpeningIfVisible(page);
-  await closeTutorialIfVisible(page);
+  const newPlayerGuide=page.locator('[data-new-player-guide]');
+  await newPlayerGuide.waitFor();
+  for(const target of ['resources','court','end-year','settings']){
+    assert(await newPlayerGuide.getAttribute('data-new-player-guide')===target,`New player guide missed ${target}`);
+    assert(String(await page.locator(`[data-new-player-target="${target}"]`).getAttribute('class')).includes('ring-4'),
+      `New player guide did not highlight ${target}`);
+    await newPlayerGuide.getByRole('button',{name:target==='settings'?'開始治理':'下一步'}).click();
+  }
+  assert(await newPlayerGuide.count()===0,'New player guide did not close');
+  assert(await page.evaluate(()=>localStorage.getItem('qing_new_player_guide_v1'))==='complete',
+    'New player guide completion was not saved');
+  await page.getByTestId('game-settings').click();
+  await page.getByRole('button',{name:'重播新手引導'}).click();
+  await newPlayerGuide.waitFor();
+  await newPlayerGuide.getByRole('button',{name:'跳過引導'}).click();
+  assert(await newPlayerGuide.count()===0,'Skipped new player guide stayed open');
+
+  await page.locator('[data-new-player-target="court"]').click();
+  const pageTip=page.getByRole('dialog',{name:'頁面快速提示'});
+  await pageTip.waitFor();
+  assert(await pageTip.getByText('上朝政務',{exact:true}).count()===1,'First court visit did not show its short tip');
+  await pageTip.getByRole('button',{name:'知道了'}).click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qing_page_guides_v1')||'[]').includes('COURT'));
+  await page.evaluate(()=>localStorage.removeItem('qing_new_player_guide_v1'));
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.getByRole('button',{name:/結束本年/}).waitFor();
+  assert(await newPlayerGuide.count()===0,'Loading an existing save started the opening guide');
+  await page.locator('[data-new-player-target="court"]').click();
+  assert(await pageTip.count()===0,'Viewed court page tip reappeared after reload');
+  await page.getByTestId('game-settings').click();
+  await page.getByRole('button',{name:'重設頁面提示'}).click();
+  await pageTip.waitFor();
+  await pageTip.getByRole('button',{name:'略過'}).click();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.getByRole('button',{name:/結束本年/}).waitFor();
   try {
     await page.getByRole('button', { name: /結束本年/ }).waitFor({ timeout: 12_000 });
   } catch (error) {
@@ -365,6 +399,24 @@ try {
   await mobilePage.getByRole('dialog', { name: '系統設定' }).waitFor();
   const mobileOverflow = await mobilePage.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert(mobileOverflow <= 2, `Mobile layout has horizontal overflow: ${mobileOverflow}px`);
+  await mobilePage.getByRole('dialog',{name:'系統設定'}).getByRole('button',{name:'關閉'}).click();
+  await mobilePage.locator('input[placeholder="例如：康熙"]').fill('手機測試');
+  await mobilePage.locator('input[placeholder="例如：愛新覺羅·玄燁"]').fill('手機皇帝');
+  await mobilePage.getByRole('button',{name:'登基大典（開始新遊戲）',exact:true}).click();
+  await finishOpeningIfVisible(mobilePage);
+  const mobileGuide=mobilePage.locator('[data-new-player-guide]');
+  await mobileGuide.waitFor();
+  for(const target of ['resources','court','end-year','settings']){
+    await mobilePage.waitForFunction(value=>{
+      const element=document.querySelector(`[data-new-player-target="${value}"]`);
+      const guide=document.querySelector('[data-new-player-guide]');
+      if(!element||!guide)return false;
+      const rectangle=element.getBoundingClientRect();
+      return rectangle.bottom>0&&rectangle.top<guide.getBoundingClientRect().top;
+    },target,{timeout:4000});
+    await mobileGuide.getByRole('button',{name:target==='settings'?'開始治理':'下一步'}).click();
+  }
+  assert(await mobileGuide.count()===0,'Mobile guide did not finish');
   await mobile.close();
 
   console.log('SPA browser integration passed: startup, simulated auth, persistence, local/legacy saves, annual settlement, cloud CRUD/conflicts, unverified ranking blocks, announcements, offline handling, and desktop/mobile flows.');
