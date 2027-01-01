@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-31T18:19:28.524Z",
+  "generatedAt": "2027-01-01T01:44:37.304Z",
   "messages": [
     {
       "id": "msg_23fe0dd3738ce3a6",
@@ -5410,24 +5410,6 @@
       ]
     },
     {
-      "id": "msg_dbb4ecbe9c196f04",
-      "zhTW": "【新手引導】",
-      "en": "【New Player Guidance】",
-      "locations": [
-        "src/generated/Game.tsx:string-segment",
-        "src/generated/CrazyGamesGame.tsx:string-segment"
-      ]
-    },
-    {
-      "id": "msg_5d6c8cd786b983c8",
-      "zhTW": "【新手引導】\n● 新王朝開局後可依短提示認識資源、上朝政務、年結與備份；讀取舊存檔不會自動開始開局引導。首次進入各功能頁會顯示簡短頁面提示，可跳過或開啟完整玩法說明。已看過的提示只存在目前瀏覽器，可到系統設定的「顯示」頁重播開局引導或重設頁面提示。",
-      "en": "【New Player Guidance】\n● After starting a new dynasty, short prompts introduce resources, court affairs, ending the year, and backups. Loading an existing save does not start the opening guide. A short tip appears the first time you visit each feature page; you can skip it or open the full guide. Viewed tips are saved only in this browser. Use the Display tab in Settings to replay the opening guide or reset page tips.",
-      "locations": [
-        "src/generated/Game.tsx:string",
-        "src/generated/CrazyGamesGame.tsx:string"
-      ]
-    },
-    {
       "id": "msg_3bc10b8e1628a8a3",
       "zhTW": "【新年天災通知】",
       "en": "New Year's Disaster Alert",
@@ -5579,6 +5561,24 @@
       "id": "msg_489867313288e4da",
       "zhTW": "【滿版城市畫面】\n● 十二座城市各級圖片均以端正的長方形景觀鋪滿卡片，通用備援圖也採相同構圖；只調整圖片畫面，不改發展度門檻、建設收益或升級動畫。",
       "en": "• Twelve city-level images have been filled with cards in a straight-square view, and the general backup map has taken the same structure; only the image is adjusted, and no changes are made to the portal, construction proceeds or upgrade animations.",
+      "locations": [
+        "src/generated/Game.tsx:string",
+        "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_1ebb687bddaab0a6",
+      "zhTW": "【網站版新手引導】",
+      "en": "【Website New Player Guidance】",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
+      ]
+    },
+    {
+      "id": "msg_dd50abda7847c193",
+      "zhTW": "【網站版新手引導】\n● 網站版建立新王朝後，可依短提示認識資源、上朝政務、年結與備份；讀取舊存檔不會自動開始開局引導。網站版首次進入各功能頁會顯示簡短頁面提示，可跳過或開啟完整玩法說明。已看過的提示只存在目前瀏覽器，可到系統設定的「顯示」頁重播開局引導或重設頁面提示。",
+      "en": "【Website New Player Guidance】\n● After starting a new dynasty on a website, short prompts introduce resources, court affairs, ending the year, and backups. Loading an existing save does not start the opening guide. On the websites, a short tip appears the first time you visit each feature page; you can skip it or open the full guide. Viewed tips are saved only in this browser. Use the Display tab in Settings to replay the opening guide or reset page tips.",
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
@@ -9391,15 +9391,6 @@
       ]
     },
     {
-      "id": "msg_10d74fe2e312229d",
-      "zhTW": "● 新王朝開局後可依短提示認識資源、上朝政務、年結與備份；",
-      "en": "● After starting a new dynasty, short prompts introduce resources, court affairs, ending the year, and backups;",
-      "locations": [
-        "src/generated/Game.tsx:string-segment",
-        "src/generated/CrazyGamesGame.tsx:string-segment"
-      ]
-    },
-    {
       "id": "msg_24b4fb1f5a1effc5",
       "zhTW": "● 新生皇嗣永久獲得文治之才、武略之才或文武雙全天賦。",
       "en": "• Newborn sons and daughters are permanently gifted with a gift of culture, martial arts or both.",
@@ -9613,6 +9604,15 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_614747994b8c576e",
+      "zhTW": "● 網站版建立新王朝後，可依短提示認識資源、上朝政務、年結與備份；",
+      "en": "● After starting a new dynasty on a website, short prompts introduce resources, court affairs, ending the year, and backups;",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
       ]
     },
     {
@@ -44289,15 +44289,6 @@
       ]
     },
     {
-      "id": "msg_a6568db5a020cc5d",
-      "zhTW": "首次進入各功能頁會顯示簡短頁面提示，可跳過或開啟完整玩法說明。",
-      "en": "A short tip appears the first time you visit each feature page. You can skip it or open the full guide.",
-      "locations": [
-        "src/generated/Game.tsx:string-segment",
-        "src/generated/CrazyGamesGame.tsx:string-segment"
-      ]
-    },
-    {
       "id": "msg_b0a33dbc1e593f39",
       "zhTW": "首次進入此頁",
       "en": "First Visit to This Page",
@@ -59610,6 +59601,15 @@
       "locations": [
         "src/generated/Game.tsx:string",
         "src/generated/CrazyGamesGame.tsx:string"
+      ]
+    },
+    {
+      "id": "msg_cf5b27983fc3ba86",
+      "zhTW": "網站版首次進入各功能頁會顯示簡短頁面提示，可跳過或開啟完整玩法說明。",
+      "en": "On the websites, a short tip appears the first time you visit each feature page. You can skip it or open the full guide.",
+      "locations": [
+        "src/generated/Game.tsx:string-segment",
+        "src/generated/CrazyGamesGame.tsx:string-segment"
       ]
     },
     {
