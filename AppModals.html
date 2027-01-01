@@ -334,6 +334,14 @@
             if (!activeTutorial) return null;
             const content = TUTORIAL_CONTENT[activeTutorial];
             if (!content) return null;
+            const pageTip=PAGE_GUIDE_CONTENT[activeTutorial];
+            if(!isCrazyGamesPlatform&&pageTip)return (
+                <aside role="dialog" aria-label="頁面快速提示" aria-live="polite" className="fixed bottom-3 left-3 right-3 z-[80] mx-auto max-w-md rounded-xl border-2 border-amber-500 bg-stone-950/95 p-4 text-amber-50 shadow-2xl backdrop-blur sm:bottom-5">
+                    <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold text-amber-300">首次進入此頁</p><h3 className="mt-1 font-serif text-lg font-bold">{pageTip.title}</h3></div><button type="button" onClick={closePageGuide} className="shrink-0 rounded border border-stone-500 px-2 py-1 text-xs font-bold text-stone-200">略過</button></div>
+                    <p className="mt-2 text-sm leading-6 text-stone-100">{pageTip.text}</p>
+                    <div className="mt-3 flex flex-wrap justify-end gap-2"><button type="button" onClick={openFullGuideFromPageGuide} className="rounded border border-amber-500 px-3 py-2 text-sm font-bold text-amber-200">完整玩法說明</button><button type="button" onClick={closePageGuide} className="rounded bg-amber-500 px-4 py-2 text-sm font-bold text-stone-950">知道了</button></div>
+                </aside>
+            );
             return (
                 <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4 animate-in fade-in">
                     <div className="bg-[#fffdf5] rounded-lg max-w-md w-full max-h-[90dvh] text-left border-4 border-yellow-600 shadow-2xl relative flex flex-col overflow-hidden">
@@ -344,6 +352,22 @@
                     </div>
                 </div>
             );
+        };
+
+        const NewPlayerGuide = () => {
+            if(isCrazyGamesPlatform||newPlayerGuideStep===null)return null;
+            const steps=[
+                {title:'認識王朝與資源',text:'治理王朝時，先看國庫、民心、健康與體力。國庫支付開支，民心維持穩定；本年行動會消耗體力，健康也會影響未來。',target:'resources'},
+                {title:'先上朝查看政務',text:'按「上朝政務」免費查看奏摺與本年待辦，再決定要處理什麼。不必為了完成引導而選擇任何結果。',target:'court'},
+                {title:'檢查待辦並結束本年',text:'完成想做的事後，按「結束本年」進入年度結算。若有必須裁決的事件，請先處理待辦。',target:'end-year'},
+                {title:'確認存檔並保留備份',text:'頁首會顯示目前的存檔位置與同步狀態。你也可到「系統設定」的「存檔與遊戲」下載備份。',target:'settings'}
+            ];
+            const step=steps[newPlayerGuideStep]||steps[0],last=newPlayerGuideStep===steps.length-1;
+            return <aside data-new-player-guide={step.target} role="dialog" aria-label="新手引導" aria-live="polite" className="fixed bottom-3 left-3 right-3 z-[80] mx-auto max-w-md rounded-xl border-2 border-amber-400 bg-stone-950/95 p-4 text-amber-50 shadow-2xl backdrop-blur sm:bottom-5">
+                <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold text-amber-300">新手引導 {newPlayerGuideStep+1}/4</p><h3 className="mt-1 font-serif text-lg font-bold">{step.title}</h3></div><button type="button" onClick={completeNewPlayerGuide} className="shrink-0 rounded border border-stone-500 px-2 py-1 text-xs font-bold text-stone-200">跳過引導</button></div>
+                <p className="mt-2 text-sm leading-6 text-stone-100">{step.text}</p>
+                <div className="mt-3 flex flex-wrap justify-end gap-2"><button type="button" onClick={openFullGuideFromNewPlayerGuide} className="rounded border border-amber-500 px-3 py-2 text-sm font-bold text-amber-200">完整玩法說明</button><button type="button" onClick={()=>last?completeNewPlayerGuide():setNewPlayerGuideStep(value=>Math.min(steps.length-1,value+1))} className="rounded bg-amber-500 px-4 py-2 text-sm font-bold text-stone-950">{last?'開始治理':'下一步'}</button></div>
+            </aside>;
         };
 
         const CrazyGamesQuickTutorial = () => {
